@@ -18,7 +18,7 @@ export function createRail({ THREE, L, parent, mats }) {
   // snap: the app's snapshot (core/app.js snapshot(): live.perch[i] is null or { mass, sp })
   function update(snap) {
     const perch = snap && snap.live ? snap.live.perch : null;
-    const cells = order.map((i) => { const p = perch ? perch[i] : null; return p ? { mass: p.mass || 0, name: p.sp ? nameOf(p.sp) : '', state: p.mass ? 'still' : 'weighing' } : null; });
+    const cells = order.map((i) => { const p = perch ? perch[i] : null; return p ? { mass: Math.round((p.mass || 0) * 10) / 10, name: p.sp ? nameOf(p.sp) : '', state: p.mass ? 'still' : 'weighing' } : null; });
     const k = JSON.stringify(cells);
     if (k === key) return false;
     key = k; redraws++;
