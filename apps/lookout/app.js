@@ -116,6 +116,28 @@ function consoleGrips(a, now) {
   for (const id of [...grips.keys()]) if (!seen.has(id)) { grips.delete(id); sendCtl(now, null, null, null, true); }      // (the hand went away)
 }
 
+// Everything but the drawing: the mirror of the simulator, the phone's iframe, the camera picture and the photos, the sound. It runs every frame while the page is drawn, and from a timer
+// while it is not (a hidden or minimised tab gets no animation frames and its timers slow to about 1 Hz: enough for the 1 Hz camera, as in the simulator's view/main.js), so that the
+// phone camera, the gallery and the sound never stop. Only the drawing stops.
+let workAt = 0;
+function work(a, now, dt) {
+  workAt = now;
+  const sp = a.space;
+  if (sp.ok) { common.position.set(sp.frame.x, sp.fz, -sp.frame.y); common.rotation.set(0, sp.frame.yaw, 0); } else { common.position.set(0, 0, 0); common.rotation.set(0, 0, 0); }
+  common.updateMatrixWorld(true);
+  a.camera.getWorldPosition(camW); camA[0] = camW.x; camA[1] = camW.y; camA[2] = camW.z;
+  const doc = a.S.doc, sn = a.S.serverNow() / 1000;
+  sim.update(doc);
+  phoneApp.update(doc, sn * 1000, now);
+  const ct = a.boardTouches('console'), pt = a.boardTouches('phone');
+  scene3d.update(doc, sn, camA, { touches: ct.length ? ct : NONE, phoneTouches: pt.length ? pt : NONE, rank: 1 + (a.S.me || 0), perfMs: now, dt });
+  // the sound starts at the first touch of the page (a browser needs one) or when a headset session starts
+  if (!soundTried && ((a.xr && a.xr()) || navigator.userActivation.hasBeenActive)) { soundTried = true; sound.start(); }
+  sound.listen(a.camera);
+  if (sim.world && sim.world.cur) sound.frame(sim, scene3d.feeder, sim.world.weather(), sim.world.t);
+}
+setInterval(() => { const now = performance.now(); if (app && scene3d && now - workAt > 700) work(app, now, Math.min(1, (now - workAt) / 1000)); }, 500);
+
 const perf = { at: 0, frames: 0, worst: 0, ms: 0, last: performance.now() };
 let aimed = false, soundTried = false;
 app = await createApp({
@@ -137,20 +159,9 @@ app = await createApp({
     const t0 = performance.now(), sp = a.space, dt = Math.min(0.1, (now - perf.last) / 1000);
     // the desktop rehearsal's camera starts in front of the feeder (the feeder faces +x, the common frame's x axis: THREE +x), at standing height
     if (!aimed && a.controls) { aimed = true; if (!new URLSearchParams(location.search).has('cam')) { a.camera.position.set(1.7, 1.65, 1.2); a.controls.target.set(0, 1.4, 0); a.controls.update(); } }
-    if (sp.ok) { common.position.set(sp.frame.x, sp.fz, -sp.frame.y); common.rotation.set(0, sp.frame.yaw, 0); } else { common.position.set(0, 0, 0); common.rotation.set(0, 0, 0); }
-    common.updateMatrixWorld(true);
-    a.camera.getWorldPosition(camW); camA[0] = camW.x; camA[1] = camW.y; camA[2] = camW.z;
-    const doc = a.S.doc, sn = a.S.serverNow() / 1000;
-    sim.update(doc);
-    phoneApp.update(doc, sn * 1000, now);
-    const ct = a.boardTouches('console'), pt = a.boardTouches('phone');
+    work(a, now, dt);
     phoneFingers(a, now);
-    scene3d.update(doc, sn, camA, { touches: ct.length ? ct : NONE, phoneTouches: pt.length ? pt : NONE, rank: 1 + (a.S.me || 0), perfMs: now, dt });
     if (a.xr && a.xr()) consoleGrips(a, now);
-    // the sound starts at the first touch of the page (a browser needs one) or when a headset session starts
-    if (!soundTried && ((a.xr && a.xr()) || navigator.userActivation.hasBeenActive)) { soundTried = true; sound.start(); }
-    sound.listen(a.camera);
-    if (sim.world && sim.world.cur) sound.frame(sim, scene3d.feeder, sim.world.weather(), sim.world.t);
     perf.frames++; perf.worst = Math.max(perf.worst, now - perf.last); perf.ms += performance.now() - t0; perf.last = now;
     if (now - perf.at >= 5000) {
       const i = a.renderer.info, b = scene3d.birds.info();

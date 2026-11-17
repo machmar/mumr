@@ -88,6 +88,8 @@ function frame() {
 function resize() { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 renderer.setAnimationLoop(frame);
+// a hidden or minimised page gets no animation frames: its timers (about 1 Hz) keep the mirror, the phone, the camera picture and the photos going (only the drawing stops)
+setInterval(() => { if (performance.now() - lastNow > 700) frame(); }, 500);
 // what the webcam page (phase 9) and the review screenshots need of this view (shot: tools/save-server.js, a dev helper, saves the PNG into review/)
 const grab = () => new Promise((ok) => { frame(); renderer.domElement.toBlob(ok, 'image/png'); });          // (frame() updates and renders: the pane may not run the animation loop)
 // aim the camera at the console's face from its normal (the face leans back 60 degrees from upright), d metres away

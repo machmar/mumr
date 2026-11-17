@@ -15,11 +15,13 @@ export function createCamShot({ THREE, L, feeder, scene, renderer, sim, house, e
   // L.Scene.prototype.photo makes its own camera in house-frame numbers: it goes into the feeder's group and aims at house-frame points (Object3D.lookAt takes world ones)
   let pc = null;
   Object.defineProperty(fake, 'photoCam', { get: () => pc, set: (c) => { pc = c; feeder.add(c); const la = c.lookAt.bind(c); c.lookAt = (t) => la(feeder.localToWorld(t.clone())); } });
-  let busy = false, last = -1e9, sent = 0, lastAt = -1;
+  let busy = false, last = -1e9, sent = 0, lastAt = -1, freeSince = null;
   // doc.camimg: the newest picture; rank: 0 for the PC view, 1 + the slot for a player (a lower rank takes over the moment a higher one is late); xray: Show > X-ray; perfMs: this page's clock
   function maybe(doc, serverMs, perfMs, rank, xray) {
     const ci = doc.camimg, age = ci ? serverMs - ci.at : 1e9;
-    if (busy || !sim.world || !sim.world.app.online || perfMs - last < 900 || age < 1000 + 700 * rank + (rank ? 1500 : 0)) return false;
+    // the owner of the key sends it; when the owner leaves the key goes (the host's `gone`), and the next page takes it over: the PC view at once, then the players by slot (hand-over within ~2 s)
+    if (ci) freeSince = null; else if (freeSince === null) freeSince = perfMs;
+    if (busy || !sim.world || !sim.world.app.online || perfMs - last < 900 || (ci ? age < 1000 : perfMs - freeSince < 700 * rank)) return false;
     busy = true; last = perfMs;
     try {
       const xr = renderer.xr.enabled; renderer.xr.enabled = false;              // (a render into a target, also while a headset is presenting)
