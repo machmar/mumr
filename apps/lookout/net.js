@@ -60,18 +60,25 @@
   // two samples of the flock, f of the way from a to b. Birds are matched by id: one that is new in b is shown as it is; position and pitch
   // are linear, the yaw and the wing phase go the short way round. A bird that changed its state (or is far from where it was: it left and
   // came back) is not glided: the new state is shown at once.
-  function blend(a, b, f) {
+  // `out` (optional): a { seq, flags, birds: [] } to fill in place, with its bird objects kept from call to call: a page draws every frame and must not
+  // allocate (DESIGN.md 14.4). Without it a fresh result is made (the PC view's WorldFeed does that).
+  function blend(a, b, f, out) {
     if (!a || !b) return b || a;
-    const byId = new Map(); for (const x of a.birds) byId.set(x.id, x);
-    const out = [];
-    for (const y of b.birds) {
-      const x = byId.get(y.id);
-      if (!x || Math.hypot(y.x - x.x, y.y - x.y, y.z - x.z) > 3) { out.push(y); continue; }
-      out.push({ id: y.id, sp: y.sp, state: f < 0.5 && x.state !== y.state ? x.state : y.state, male: y.male, onHand: y.onHand, perch: y.perch, hand: y.hand,
-        x: x.x + (y.x - x.x) * f, y: x.y + (y.y - x.y) * f, z: x.z + (y.z - x.z) * f,
-        yaw: wrap(x.yaw + turn(x.yaw, y.yaw, TAU) * f), pitch: x.pitch + (y.pitch - x.pitch) * f, phase: wrap((x.phase + turn(x.phase, y.phase, 1) * f) * TAU) / TAU });
+    const res = out || { seq: 0, flags: 0, birds: [] }, A = a.birds, B = b.birds;
+    res.seq = b.seq; res.flags = b.flags;
+    for (let k = 0; k < B.length; k++) {
+      const y = B[k];
+      let x = A[k] && A[k].id === y.id ? A[k] : null;
+      if (!x) for (let j = 0; j < A.length; j++) if (A[j].id === y.id) { x = A[j]; break; }
+      const o = res.birds[k] || (res.birds[k] = { id: 0, sp: 0, state: 0, male: false, onHand: false, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, phase: 0, perch: -1, hand: -1 });
+      o.id = y.id; o.sp = y.sp; o.male = y.male; o.onHand = y.onHand; o.perch = y.perch; o.hand = y.hand;
+      if (!x || Math.hypot(y.x - x.x, y.y - x.y, y.z - x.z) > 3) { o.state = y.state; o.x = y.x; o.y = y.y; o.z = y.z; o.yaw = y.yaw; o.pitch = y.pitch; o.phase = y.phase; continue; }
+      o.state = f < 0.5 && x.state !== y.state ? x.state : y.state;
+      o.x = x.x + (y.x - x.x) * f; o.y = x.y + (y.y - x.y) * f; o.z = x.z + (y.z - x.z) * f;
+      o.yaw = wrap(x.yaw + turn(x.yaw, y.yaw, TAU) * f); o.pitch = x.pitch + (y.pitch - x.pitch) * f; o.phase = wrap((x.phase + turn(x.phase, y.phase, 1) * f) * TAU) / TAU;
     }
-    return { seq: b.seq, flags: b.flags, birds: out };
+    res.birds.length = B.length;
+    return res;
   }
   function register() { return M.wire.register({ type: TYPE, name: NAME, pack, unpack, blend, token: TOKEN }); }
   if (!M.wire.spec(TYPE)) register();
@@ -79,7 +86,7 @@
   // The page's side: the host's states with the time they were taken (its clock turned into ours: the smallest arrival-minus-clock of the last
   // 2 to 4 s, the packet that came quickest), and `at(nowMs)` the flock as it was `delay` ms ago, between the two states around then.
   class Stream {
-    constructor(delay = 100) { this.delay = delay; this.buf = []; this.clk = { cur: null, prev: null, at: 0 }; this.count = 0; }
+    constructor(delay = 100) { this.delay = delay; this.out = { seq: 0, flags: 0, birds: [] }; this.buf = []; this.clk = { cur: null, prev: null, at: 0 }; this.count = 0; }
     hostTime(clock, nowMs) {
       const c = this.clk, d = nowMs - clock;
       if (nowMs - c.at > 2000) { c.prev = c.cur; c.cur = null; c.at = nowMs; }
@@ -105,7 +112,7 @@
       while (i > 0 && b[i - 1].t >= T) i--;
       const x = b[Math.max(0, i - 1)], y = b[i];
       if (T >= y.t || x === y || T <= x.t) return T >= y.t ? y.data : x.data;
-      return blend(x.data, y.data, (T - x.t) / (y.t - x.t));
+      return blend(x.data, y.data, (T - x.t) / (y.t - x.t), this.out);       // (the same object every frame: use it before the next call)
     }
   }
   // The body adapter of a page (headset or PC view): it never simulates or claims anything, it only takes in what the host sends (body.js).

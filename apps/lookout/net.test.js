@@ -83,3 +83,15 @@ test('Stream: shows the flock 100 ms in the past, between the two states around 
   assert.strictEqual(st.at(99999).birds[0].x, 4);                     // after everything: the newest
   assert.strictEqual(st.feed(at(9), { clock: 1000, now: 6000, first: false }), false);   // an old one is dropped
 });
+
+test('blend into `out` gives the same flock and reuses its objects (a page draws every frame and must not allocate)', () => {
+  const a = { seq: 1, flags: 0, birds: [bird({ id: 1, x: 0, yaw: 6.2 }), bird({ id: 2, x: 1 })] }, b = { seq: 2, flags: 0, birds: [bird({ id: 2, x: 2 }), bird({ id: 1, x: 1, yaw: 0.1 }), bird({ id: 3, x: 7 })] };
+  const fresh = N.blend(a, b, 0.4), out = { seq: 0, flags: 0, birds: [] };
+  const r1 = N.blend(a, b, 0.4, out), o0 = r1.birds[0];
+  assert.strictEqual(r1, out);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(r1)), JSON.parse(JSON.stringify(fresh)));
+  const r2 = N.blend(a, b, 0.9, out);
+  assert.strictEqual(r2.birds[0], o0, 'the same bird object is reused');
+  assert.strictEqual(r2.birds.length, 3);
+  assert.strictEqual(N.blend(a, { seq: 3, flags: 0, birds: [bird({ id: 2 })] }, 0.5, out).birds.length, 1, 'a shorter flock shortens the list');
+});
