@@ -14,6 +14,7 @@ let scene3d = null, common = null, app = null;
 const camW = new THREE.Vector3(), camA = [0, 0, 0], NONE = [];
 const hostHere = () => !!app && (app.S.hostHere || app.S.isHost);
 const hostBody = () => app.bodies[0];
+const PHONE_IDS = /^(tab|note|filter|feed|fat|cmd|sp):/;
 await loadFonts();                                           // (nothing is drawn on a canvas before the fonts are in)
 
 // the console's buttons: the settings are the shared Document's (doc.js press); the rest is the host's to do (the pages only ask)
@@ -22,8 +23,68 @@ function press(id) {
   else if (id.startsWith('jump:')) hostBody().ask('jump', { v: id.slice(5) });
   else if (id.startsWith('f:')) hostBody().ask('fault', { id: id.slice(2) });
   else if (id === 'faults') { const c = app.S.doc.console; if (c) app.S.emit({ k: 'console', x: c.x, y: c.y, yaw: c.yaw, open: !c.open }); }
+  else if (PHONE_IDS.test(id)) phonePress(id);
   else app.S.press(null, id);
 }
+
+// ---- the 15" phone: its taps (the engine's board press: a fingertip at the glass, or the mouse) change the shared `bigphone` or ask the host; the host answers in `pstatus`
+const setPhone = (patch) => { const b = app.S.doc.bigphone; if (b) app.S.emit(Object.assign({ k: 'bigphone' }, b, patch, { by: app.S.me })); };
+const CMDS = { 'cmd:limit80:on': { type: 'limit80', on: true }, 'cmd:limit80:off': { type: 'limit80', on: false }, 'cmd:cleaned': { type: 'cleaned' } };
+function phonePress(id) {
+  const b = app.S.doc.bigphone, [k, v, w] = id.split(':');
+  if (!b) return;
+  if (k === 'tab') setPhone({ tab: v, scroll: 0, open: null });
+  else if (k === 'note') setPhone({ open: b.open === Number(v) ? null : Number(v) });
+  else if (k === 'filter') setPhone({ filter: v, scroll: 0 });
+  else if (k === 'feed') { const n = app.S.doc.asnap && app.S.doc.asnap.notes[0]; setPhone({ cleared: n ? n.id : b.cleared, scroll: 0 }); }
+  else if (k === 'fat') setPhone({ fat: v });
+  else if (k === 'cmd') {
+    const cmd = CMDS[id] || (v === 'fan' ? { type: 'fan', v: Number(w) } : v === 'tare' ? { type: 'tare', ch: Number(w) } : null);
+    if (!cmd) return;
+    if (cmd.type === 'fan') setPhone({ fan: w });
+    hostBody().ask('phonecmd', { cmd });
+  }
+}
+// scrolling: a drag of the finger on the glass (a headset) or the mouse wheel over it (the desktop); the page that scrolls sends the position 10 times a second
+const touches = new Map(), tmpS = { u: 0, v: 0, d: 0 };
+let scrollAt = 0, scrollSent = -1, scrolling = false;
+function phoneScroll(a, now, dt) {
+  const ph = scene3d.phone, sc = ph.scroller, view = 780 - 72 - 58;
+  if (a.xr && a.xr() && a.space.ok) {
+    const sp = a.space, seen = new Set();
+    for (const s of a.everyone || []) {
+      if (s.foot || !(s.slot === undefined || s.slot === null)) continue;
+      const ix = (s.points || []).find((q) => q.name === 'index'); if (!ix) continue;
+      seen.add(s.id);
+      const c = sp.toCommon([ix.x, ix.y, ix.z]); ph.toScreen([c[0], c[2], -c[1]], tmpS);
+      let t = touches.get(s.id); if (!t) touches.set(s.id, t = new K.Touch());
+      const onGlass = tmpS.u > 0 && tmpS.u < 0.1609 && tmpS.v > 0 && tmpS.v < 0.3487;
+      const e = t.update(now, onGlass ? tmpS : null);
+      if (!e || !e.type) continue;
+      if (e.type === 'down') { sc.set(ph.shown, ph.height - view); }
+      else if (e.type === 'drag') { sc.drag(e.dv * ph.PX); scrolling = true; }
+      else if (e.type === 'long') { const b = K.hitBox(ph.boardLay().buttons, e.u * ph.PX, e.v * ph.PX); if (b && b.id.startsWith('note:')) phonePress(b.id); }
+      else if (e.type === 'up') sc.release(e.vv * ph.PX);
+    }
+    for (const id of [...touches.keys()]) if (!seen.has(id)) { touches.get(id).update(now, null); touches.delete(id); }
+  }
+  const moving = sc.step(dt);
+  if (sc.held || moving) scrolling = true;
+  if (scrolling && now - scrollAt >= 100) {
+    scrollAt = now;
+    if (Math.abs(sc.pos - scrollSent) > 0.5) { scrollSent = sc.pos; setPhone({ scroll: sc.pos }); }
+    if (!sc.held && !moving) { scrolling = false; setPhone({ scroll: sc.pos }); }
+  }
+}
+addEventListener('wheel', (e) => {
+  if (!scene3d || !app || !e.target || e.target !== app.renderer.domElement) return;
+  const ph = scene3d.phone; if (!ph.rig.visible) return;
+  const r = e.target.getBoundingClientRect(); ray.setFromCamera({ x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -((e.clientY - r.top) / r.height) * 2 + 1 }, app.camera);
+  if (!ray.intersectObject(ph.phone.userData.screen, false).length) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  ph.scroller.set(scrolling ? ph.scroller.pos : ph.shown, ph.height - (780 - 72 - 58)); ph.scroller.drag(-e.deltaY * 0.6); ph.scroller.vel = 0; scrolling = true;
+}, { passive: false, capture: true });
+const ray = new THREE.Raycaster();
 
 // ---- the knob and the lever in a headset: a pinch at the knob turns it with the hand (the thumb-to-index line on the glass is the hand's roll, one to one) and it
 // snaps to a detent on release; a pinch at the lever slides it, and letting go on a notch makes the world jump. What the hand is doing goes to everybody as the Document's
@@ -85,10 +146,11 @@ app = await createApp({
   menu: false,                                               // no menu of each player's own: the world console is the one menu, for everybody
   handMask: true,
   bodies: () => [{ token: K.TOKEN, type: 'flock', policy: 'host', slowEvery: 0, adapter: K.pageAdapter(stream) }],
-  boards: [{ id: 'console', w: 0.6, panel: false, pose: () => (scene3d ? scene3d.console.boardPose() : null), lay: () => (scene3d ? scene3d.console.boardLay() : { w: 1024, h: 683, buttons: [] }), press }],
+  boards: [{ id: 'phone', w: 0.1609, panel: false, pose: () => (scene3d ? scene3d.phone.boardPose() : null), lay: () => (scene3d ? scene3d.phone.boardLay() : { w: 360, h: 780, buttons: [] }), press },
+    { id: 'console', w: 0.6, panel: false, pose: () => (scene3d ? scene3d.console.boardPose() : null), lay: () => (scene3d ? scene3d.console.boardLay() : { w: 1024, h: 683, buttons: [] }), press }],
   setup: ({ world, scene, renderer, lights, life }) => {
     common = new THREE.Group(); world.add(common);           // the common frame: moved by this page's line-up every frame
-    scene3d = createLookout({ THREE, L, LK: K, parent: common, scene, renderer, lights, life: life || ((m) => console.log(m)) });
+    scene3d = createLookout({ THREE, L, LK: K, parent: common, scene, renderer, lights, life: life || ((m) => console.log(m)), emit: (e) => app && app.S.emit(e) });
     scene.userData.lookout = scene3d;
   },
   draw: (a, now) => {
@@ -99,13 +161,14 @@ app = await createApp({
     common.updateMatrixWorld(true);
     a.camera.getWorldPosition(camW); common.worldToLocal(camW);
     camA[0] = camW.x; camA[1] = camW.y; camA[2] = camW.z;
-    const touches = a.boardTouches('console');
-    scene3d.update(a.S.doc, stream.empty ? null : stream.at(now), a.S.serverNow() / 1000, camA, { touches: touches.length ? touches : NONE, perfMs: now, dt });
+    const ct = a.boardTouches('console'), pt = a.boardTouches('phone');
+    phoneScroll(a, now, dt);
+    scene3d.update(a.S.doc, stream.empty ? null : stream.at(now), a.S.serverNow() / 1000, camA, { touches: ct.length ? ct : NONE, phoneTouches: pt.length ? pt : NONE, mineScroll: scrolling, rank: 1 + (a.S.me || 0), perfMs: now, dt });
     if (a.xr && a.xr()) consoleGrips(a, now);
     perf.frames++; perf.worst = Math.max(perf.worst, now - perf.last); perf.ms += performance.now() - t0; perf.last = now;
     if (now - perf.at >= 5000) {
       const i = a.renderer.info, b = scene3d.birds.info();
-      a.life(`lookout perf: ${(perf.frames * 1000 / (now - perf.at)).toFixed(0)} fps, worst frame ${perf.worst.toFixed(0)} ms, scene ${(perf.ms / Math.max(1, perf.frames)).toFixed(2)} ms, ${i.render.calls} draw calls (birds ${b.draws}), ${i.render.triangles} triangles, ${i.memory.textures} textures, ${i.programs ? i.programs.length : 0} programs, flock ${stream.count} states, ${b.birds} birds, rail redraws ${scene3d.rail.redraws}, console redraws ${scene3d.console.draws}`);
+      a.life(`lookout perf: ${(perf.frames * 1000 / (now - perf.at)).toFixed(0)} fps, worst frame ${perf.worst.toFixed(0)} ms, scene ${(perf.ms / Math.max(1, perf.frames)).toFixed(2)} ms, ${i.render.calls} draw calls (birds ${b.draws}), ${i.render.triangles} triangles, ${i.memory.textures} textures, ${i.programs ? i.programs.length : 0} programs, flock ${stream.count} states, ${b.birds} birds, rail redraws ${scene3d.rail.redraws}, console redraws ${scene3d.console.draws}, phone redraws ${scene3d.phone.draws}, camera pictures ${scene3d.camshot ? scene3d.camshot.sent : 0}`);
       perf.at = now; perf.frames = 0; perf.worst = 0; perf.ms = 0;
     }
   },

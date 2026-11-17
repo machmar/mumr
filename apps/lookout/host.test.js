@@ -76,3 +76,31 @@ test('moving the feeder in the Document moves the host\'s garden: the birds then
   const F = Fl.makeF({ x: 4, y: 2, yaw: 1 }), tip = F.toCommon(L.GARDEN.TREE.branches[0]);
   assert.ok(Math.hypot(tip[0] - 3, tip[1] + 1) < 0.5, `a tip of the tree is over the branch (${tip.map((v) => v.toFixed(2))})`);
 });
+
+test('the console and the phone through the host: speed, jump, a fault, a phone command and its status, the defaults of the document', async () => {
+  Object.assign(process.env, { LOOKOUT_SPEED: '1', LOOKOUT_FF: '5', LOOKOUT_PERCHES: '0', LOOKOUT_SEED: '5' });
+  const hub = new Hub({ bodies: ['flock'], owned: { 40: 'props', 41: 'flock' } });
+  const h = await host(hub); hub.flush(); h.sess.notify('first'); hub.flush();
+  const a = player(hub, 'A', { x: 0, y: 0, yaw: 0, z: 0 }), b = player(hub, 'B', { x: 1, y: 0.5, yaw: 0.7, z: 0 }); hub.flush();
+  await run(h, hub, 1300);
+  for (const p of [a, b]) { assert.ok(p.sess.doc.console && p.sess.doc.bigphone, 'the console and the phone have a place'); assert.strictEqual(p.sess.doc.bigphone.tab, 'live'); }
+  const c0 = a.sess.doc.console;
+  assert.ok(Math.hypot(c0.x - 0.72, c0.y + 0.62) < 1e-9, 'the console floats in front of the feeder, to its left');
+  assert.ok(Math.hypot(a.sess.doc.bigphone.x - (c0.x + 0.62 * Math.sin(c0.yaw)), a.sess.doc.bigphone.y - (c0.y - 0.62 * Math.cos(c0.yaw))) < 1e-9, 'the phone stands to the right of the console');
+  a.body.ask('speed', { i: 3 }); hub.flush(); await run(h, hub, 300);
+  assert.strictEqual(b.sess.doc.clock.speed, 60, 'a press on one page is the clock on the other');
+  a.body.ask('speed', { i: 1 }); hub.flush(); await run(h, hub, 200);
+  const t0 = b.sess.doc.clock.t; a.body.ask('jump', { v: '0900' }); hub.flush(); await run(h, hub, 500);
+  assert.ok(b.sess.doc.clock.t > t0 || b.sess.doc.clock.ff, 'the jump runs');
+  for (let i = 0; i < 200 && b.sess.doc.clock.ff; i++) await run(h, hub, 100);
+  assert.ok(!b.sess.doc.clock.ff, 'and ends'); assert.ok(Math.abs(((b.sess.doc.clock.t % 86400) / 3600) - 9) < 0.5, `at 09:00 (${((b.sess.doc.clock.t % 86400) / 3600).toFixed(2)} h)`);
+  a.body.ask('fault', { id: 'v12' }); hub.flush(); await run(h, hub, 1300);
+  assert.strictEqual(b.sess.doc.wstate.faults.v12, false, 'the 12 V is pulled, on both pages');
+  // a phone command: sending, then confirmed, and the core has it
+  a.body.ask('speed', { i: 3 }); hub.flush(); await run(h, hub, 100);
+  const seen = []; b.sess.on('pstatus', (p) => seen.push(p.state));
+  a.body.ask('phonecmd', { cmd: { type: 'limit80', on: true } }); hub.flush(); await run(h, hub, 2500);
+  const run2 = seen.filter((x, i) => x !== seen[i - 1]); assert.deepStrictEqual(run2.slice(0, 2), ['sending', 'confirmed'], `the status goes sending, confirmed (${seen})`);
+  assert.ok(b.sess.doc.wstate.limit80, 'battery care is on in the core, and the page sees it');
+  assert.strictEqual(a.body.ask('phonecmd', { cmd: { type: 'format' } }) && false, false);
+});

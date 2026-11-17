@@ -11,8 +11,10 @@ import { createRail } from './labels.js';
 import { createLight } from './light.js';
 import { createConsole } from './console3d.js';
 import { createTruth } from './truth.js';
+import { createPhone } from './phone3d.js';
+import { createCamShot } from './camshot.js';
 
-export function createLookout({ THREE, L, LK, parent, scene, renderer, lights = null, life = () => {} }) {
+export function createLookout({ THREE, L, LK, parent, scene, renderer, lights = null, life = () => {}, emit = null }) {
   const mats = materials(THREE);
   const light = createLight({ THREE, scene, renderer, lights });
 
@@ -28,6 +30,8 @@ export function createLookout({ THREE, L, LK, parent, scene, renderer, lights = 
 
   const birds = createBirds({ THREE, L, parent });
   const con = createConsole({ THREE, L, LK, parent, mats });
+  const phone = createPhone({ THREE, L, LK, parent, mats });
+  const camshot = emit ? createCamShot({ THREE, L, feeder, scene, renderer, emit, life }) : null;
   const truth = createTruth({ THREE, L, parent, house: house.grp, mats });
   const animals = createAnimals({ THREE, parent });
 
@@ -46,7 +50,8 @@ export function createLookout({ THREE, L, LK, parent, scene, renderer, lights = 
 
   // doc: the Document (session.doc); flock: net.js's { birds } (blended to now minus the delay) or null; t: the SERVER's clock in seconds (the birds' flourishes
   // follow it, so that every page shows the same flap and the same head turn at the same moment); cam: the camera's place in `parent`'s frame, [x, y, z] THREE
-  // (for the birds' level of detail and the tags); ctx: { touches: this page's board touches at the console, perfMs, dt }
+  // (for the birds' level of detail and the tags); ctx: { touches, phoneTouches (this page's board touches at the console and the phone), mineScroll (this page's finger
+  // scrolls the phone), rank (0: the PC view, 1 + slot: a player: who makes the camera picture), perfMs, dt }
   let xray = null;
   function update(doc, flock, t, cam, ctx) {
     const fp = doc.feeder || LK.DEFAULT_FEEDER;
@@ -64,7 +69,9 @@ export function createLookout({ THREE, L, LK, parent, scene, renderer, lights = 
     animals.update(list);
     truth.update(list, doc.wstate, !!g.truth, lang, cam, !!g.cone);
     con.update(doc, t * 1000, ctx.touches, ctx.perfMs, ctx.dt);
+    phone.update(doc, t * 1000, ctx.phoneTouches, ctx.perfMs, ctx.dt, ctx.mineScroll);
+    if (camshot && doc.asnap) camshot.maybe(doc, t * 1000, ctx.perfMs, ctx.rank);
   }
   const EMPTY = [];
-  return { feeder, house, rail, branch, birds, animals, light, mats, update, console: con, truth };
+  return { feeder, house, rail, branch, birds, animals, light, mats, update, console: con, truth, phone, camshot };
 }

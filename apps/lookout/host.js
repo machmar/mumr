@@ -77,8 +77,34 @@ module.exports = {
     const doCmd = (what, args) => {
       if (what === 'speed' && Number.isInteger(args.i) && args.i >= 0 && args.i < C.SPEEDS.length) { speed = C.SPEEDS[args.i]; ff = null; owed = 0; clockNow(performance.now()); life(`lookout host: speed ${speed}x`); return true; }
       if (what === 'jump' && C.JUMPS.includes(args.v)) { ff = new C.FastForward(world, C.jumpTarget(world.t, (i) => world.wx.riseSet(i), args.v)); ffRate = 0; life(`lookout host: jump to ${args.v}: ${((ff.target - world.t) / 3600).toFixed(1)} sim hours`); clockNow(performance.now(), ffRate); return true; }
+      if (what === 'phonecmd') return phoneCmd(args.cmd);
       if (what === 'fault') { const ok = C.toggleFault(world, args.id); life(`lookout host: fault ${args.id}${ok ? '' : ' (no hook in the core)'}`); return ok; }
       return false;
+    };
+    // the phone's commands (the web app's own: limit80, fan, cleaned, tare): done in the core at once, and told to everybody as the Document's `pstatus`: sending ... confirmed
+    // (the web app's confirmPending: the feeder has moved on since the tap, and for battery care it now has the asked state; no answer after 8 s)
+    const LABEL = { limit80: (c) => `battery care ${c.on ? 'on' : 'off'}`, fan: (c) => `fan ${c.v === -1 ? 'auto' : c.v ? 'on' : 'off'}`, cleaned: () => 'tray cleaned', tare: (c) => `perch ${c.ch} zeroed` };
+    let pend = null, pstatus = { state: null, label: '', at: 0, banner: null }, confirmedAt = 0, lastNote = null;
+    const emitStatus = () => { const sn = serverMs(); if (session.connected && sn !== null) session.emit(Object.assign({ k: 'pstatus' }, pstatus, { at: sn })); };
+    const phoneCmd = (c) => {
+      if (!c || !LABEL[c.type] || (c.type === 'tare' && !(c.ch >= 1 && c.ch <= 4)) || (c.type === 'fan' && ![-1, 0, 1].includes(c.v))) return false;
+      world.act('phonecmd', c);
+      pend = { cmd: c, label: LABEL[c.type](c), tSim: world.t, at: performance.now() };
+      pstatus.state = 'sending'; pstatus.label = pend.label; emitStatus();
+      life(`lookout host: phone command: ${pend.label}`);
+      return true;
+    };
+    const watchPhone = (now, snap) => {
+      if (pend) {
+        const d = snap.device || {}, since = now - pend.at;
+        let done = world.t > pend.tSim + 0.5;
+        if (pend.cmd.type === 'limit80') done = done && !!d.limit80 === !!pend.cmd.on;
+        if (done && since >= 600) { pstatus.state = 'confirmed'; pend = null; confirmedAt = now; emitStatus(); }
+        else if (since > 8000) { pstatus.state = 'noanswer'; pend = null; confirmedAt = now; emitStatus(); }
+      } else if (pstatus.state && now - confirmedAt > 1800) { pstatus.state = null; emitStatus(); }
+      const top = snap.notes && snap.notes[0] ? snap.notes[0].id : 0;           // a new notification slides in as a banner on the phone (the Document's word, so that every page shows it at the same moment)
+      if (lastNote === null) lastNote = top;
+      else if (top > lastNote) { lastNote = top; const sn = serverMs(); pstatus.banner = { id: top, at: sn }; emitStatus(); }
     };
     const body = new M.body.Body(session, { token: N.TOKEN, type: N.TYPE, policy: 'host', every: 50, slowEvery: 500, adapter: {
       reach: () => false, touching: () => false, pack: () => frame(performance.now()), apply: () => false, settle: () => {}, do: (what, args) => doCmd(what, args || {}),
@@ -102,9 +128,12 @@ module.exports = {
     const publish = (now) => {
       if (!session.connected) return;
       if (now - clockAt > (speed > 1 || ff ? 2000 : 30000) || lastSpeed !== speed || (ff && now - clockAt > 400)) clockNow(now, ff ? ffRate : speed);
+      if (pend || (pstatus.state && now - confirmedAt > 1800)) watchPhone(now, world.appSnapshot());
       if (now - snapAt >= 1000) {
         snapAt = now;
-        session.emit({ k: 'asnap', s: world.appSnapshot() });
+        const snap = world.appSnapshot();
+        session.emit({ k: 'asnap', s: snap });
+        watchPhone(now, snap);
         session.emit({ k: 'wstate', s: wstate() });
       }
     };
@@ -133,7 +162,9 @@ module.exports = {
       if (!session.connected) return;
       if (!session.doc.feeder) session.emit(Object.assign({ k: 'feeder' }, D.DEFAULT_FEEDER));
       if (!session.doc.branch) session.emit(Object.assign({ k: 'branch' }, Fl.defaultBranch(pose())));
-      if (!session.doc.console) { const p = Fl.makeF(pose()).toCommon(CONSOLE_HOUSE); session.emit({ k: 'console', x: p[0], y: p[1], yaw: pose().yaw, open: false }); }
+      let c = session.doc.console;
+      if (!c) { const p = Fl.makeF(pose()).toCommon(CONSOLE_HOUSE); c = { x: p[0], y: p[1], yaw: pose().yaw, open: false }; session.emit(Object.assign({ k: 'console' }, c)); }
+      if (!session.doc.bigphone) { session.emit({ k: 'bigphone', x: c.x + 0.62 * Math.sin(c.yaw), y: c.y - 0.62 * Math.cos(c.yaw), yaw: c.yaw, tab: 'live', scroll: 0 }); }
       inject();
     };
     session.on('first', defaults); session.on('synced', defaults);

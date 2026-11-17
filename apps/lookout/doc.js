@@ -5,6 +5,8 @@
 //   clock    { t, at, speed } the sim's time: t sim seconds at the server time `at` (ms), running at `speed` x since then       the host's
 //   console  { x, y, yaw, open }   where the world console floats (its face turned to the people by the host), and whether the faults cover is open
 //   ctl      { knob, lever, jump, by }  what a hand is doing at the console's knob (degrees) and lever (0..1), live, or null when let go
+//   bigphone { x, y, yaw, tab, scroll, open, filter, fat, fan, cleared, by }   the 15" phone: where it stands and what its screen shows, the same for everybody (by: the finger that scrolls)
+//   pstatus  the host's word on the phone's last command and the banner that slid in;  camimg  the phone camera's picture, a JPEG, from one page
 //   asnap    the app's snapshot (core/app.js snapshot()), once a second: what the product knows (the readout rail, later the phone)  the host's
 //   wstate   what is really so at the feeder: seed, capacity, dirt, snow, baffle, the bay's fan and heater (the house draws it)  the host's
 (function (K) {
@@ -37,6 +39,26 @@ const press = (id, st) => {
     ctl: {
       keep: () => ({ key: 'lookout:ctl' }),
       apply(S, e) { S.doc.ctl = { knob: num(e.knob) ? e.knob : null, lever: num(e.lever) ? e.lever : null, jump: typeof e.jump === 'string' ? e.jump : null, by: Number.isInteger(e.by) ? e.by : null }; S.notify('ctl', S.doc.ctl); },
+    },
+    bigphone: {
+      keep: () => ({ key: 'lookout:bigphone' }),
+      apply(S, e) {
+        const p = pose(e); if (!p) return;
+        const tabs = ['live', 'feed', 'birds', 'insights', 'device'], str = (v, d) => (typeof v === 'string' && v.length < 40 ? v : d);
+        S.doc.bigphone = { x: p.x, y: p.y, yaw: p.yaw, tab: tabs.includes(e.tab) ? e.tab : 'live', scroll: num(e.scroll) ? Math.max(0, Math.min(3000, e.scroll)) : 0, open: Number.isInteger(e.open) ? e.open : null,
+          filter: str(e.filter, 'all'), fat: str(e.fat, null), fan: str(e.fan, '-1'), cleared: Number.isInteger(e.cleared) ? e.cleared : 0, by: Number.isInteger(e.by) ? e.by : null };
+        S.notify('bigphone', S.doc.bigphone);
+      },
+    },
+    // the host's word on the last command from the phone ('sending' | 'confirmed' | 'noanswer' | null) and the newest notification that slid in as a banner (its id and when)
+    pstatus: {
+      keep: () => ({ key: 'lookout:pstatus' }),
+      apply(S, e) { S.doc.pstatus = { state: ['sending', 'confirmed', 'noanswer'].includes(e.state) ? e.state : null, label: typeof e.label === 'string' ? e.label.slice(0, 60) : '', at: num(e.at) ? e.at : 0, banner: e.banner && Number.isInteger(e.banner.id) && num(e.banner.at) ? { id: e.banner.id, at: e.banner.at } : null }; S.notify('pstatus', S.doc.pstatus); },
+    },
+    // the phone camera's picture (a JPEG data URL, 640 x 480, under 40 KB), made once a second by one page: the PC view if one is open, else the lowest player (it is that page's, so a viewer may send it)
+    camimg: {
+      keep: () => ({ key: 'lookout:camimg', own: true, gone: { k: 'camimg', jpg: null, at: 0 } }),
+      apply(S, e) { const ok = typeof e.jpg === 'string' && e.jpg.startsWith('data:image/jpeg;base64,') && e.jpg.length < 60000; S.doc.camimg = ok ? { jpg: e.jpg, at: num(e.at) ? e.at : 0 } : null; S.notify('camimg', S.doc.camimg); },
     },
     asnap: { keep: () => ({ key: 'lookout:asnap' }), apply(S, e) { if (e.s && typeof e.s === 'object' && e.s.live) { S.doc.asnap = e.s; S.notify('asnap', e.s); } } },
     wstate: { keep: () => ({ key: 'lookout:wstate' }), apply(S, e) { if (e.s && typeof e.s === 'object' && num(e.s.seed)) { S.doc.wstate = e.s; S.notify('wstate', e.s); } } },

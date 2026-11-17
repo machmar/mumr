@@ -30,8 +30,9 @@ const info = await fetch('/info').then((r) => r.json()).catch(() => ({ build: 0 
 const life = M.life.make({ name: 'PC view' });
 life(`PC view loaded (${navigator.userAgent.slice(0, 90)})`);
 await loadFonts();                                           // (nothing is drawn on a canvas before the fonts are in)
-const lookout = createLookout({ THREE, L, LK: K, parent: world, scene, renderer, life });
-const feed = M.worldfeed.WorldFeed.connect(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, { build: info.build, name: 'PC view', session: { game: K.GAME, player: K.PLAYER, kinds: K.KINDS } });
+let feed = null;
+const lookout = createLookout({ THREE, L, LK: K, parent: world, scene, renderer, life, emit: (e) => feed && feed.announce(e) });
+feed = M.worldfeed.WorldFeed.connect(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, { build: info.build, name: 'PC view', session: { game: K.GAME, player: K.PLAYER, kinds: K.KINDS } });
 
 // each player: a cone for the head and a dot for every joint (the cube's view draws them the same way)
 const drawn = new Map(), mtx = new THREE.Matrix4(), toV = (x, y, z) => new THREE.Vector3(x, z, -y);
@@ -51,7 +52,7 @@ function frame() {
   room3d.set(S.doc.room ? S.doc.room.data : null);
   const smp = feed.sample('flock', null, at);
   camL[0] = camera.position.x; camL[1] = camera.position.y; camL[2] = camera.position.z;
-  lookout.update(S.doc, smp ? smp.data : null, (sn === null ? Date.now() : sn) / 1000, camL, { touches: NOTOUCH, perfMs: now, dt: Math.min(0.1, (now - lastNow) / 1000) });
+  lookout.update(S.doc, smp ? smp.data : null, (sn === null ? Date.now() : sn) / 1000, camL, { touches: NOTOUCH, phoneTouches: NOTOUCH, mineScroll: false, rank: 0, perfMs: now, dt: Math.min(0.1, (now - lastNow) / 1000) });
   lastNow = now;
   const here = new Set();
   for (const p of feed.players()) {
@@ -85,6 +86,7 @@ renderer.setAnimationLoop(frame);
 const grab = () => new Promise((ok) => { frame(); renderer.domElement.toBlob(ok, 'image/png'); });          // (frame() updates and renders: the pane may not run the animation loop)
 // aim the camera at the console's face from its normal (the face leans back 60 degrees from upright), d metres away
 const aimConsole = (d = 0.7) => { const r = lookout.console.rig, p = new THREE.Vector3(); r.updateMatrixWorld(true); lookout.console.top.localToWorld(p.set(0, 0, 0)); const n = new THREE.Vector3(0, 1, 0).transformDirection(lookout.console.top.matrixWorld); camera.position.copy(p).addScaledVector(n, d); controls.target.copy(p); controls.update(); };
-window.view = { aimConsole, feed, scene, camera, renderer, orbit: controls, setDelay: (ms) => { DELAY = ms; }, camMarks, world, lookout, frame, grab,
+const aimPhone = (d = 0.55) => { const sc = lookout.phone.phone.userData.screen, p = new THREE.Vector3(); lookout.phone.rig.updateMatrixWorld(true); sc.localToWorld(p.set(0, 0, 0)); const n = new THREE.Vector3(0, 0, 1).transformDirection(sc.matrixWorld); camera.position.copy(p).addScaledVector(n, d); controls.target.copy(p); controls.update(); };
+window.view = { aimConsole, aimPhone, feed, scene, camera, renderer, orbit: controls, setDelay: (ms) => { DELAY = ms; }, camMarks, world, lookout, frame, grab,
   shot: (name) => grab().then((b) => fetch(`http://localhost:8791/save/${name}.png`, { method: 'POST', body: b }).then((r) => r.text())) };
 setInterval(async () => { try { const i = await (await fetch('/info')).json(); if (i.build && info.build && i.build !== info.build) location.reload(); } catch (e) { /* the server is away */ } }, 3000);
