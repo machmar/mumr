@@ -1,40 +1,35 @@
 # Lookout (MUMR app)
 
-The Lookout bird feeder, life-size, in a real room: the product simulator's own core runs on the PC host, the host's birds fly in through a
-window (or a gate) and land on the perches, the scales weigh them and the readout rail shows what the product knows. Design:
-`Project4/docs/mumr/DESIGN.md` (the build book); feature list: `Project4/docs/superpowers/specs/2026-11-16-lookout-mr-speclist.md`.
-Rule 1 holds: pages draw, the host simulates.
-
-**Built so far: phases 1 and 2** (skeleton; host, flock and the birds). Not built: the console, the phone, props, light, weather, sound.
+The Lookout bird feeder, life-size, in a real room. It runs **the product simulator's own code** (DESIGN.md section 17): Project4's `simulator/host.js` is the world, its `core/` mirrors
+on every page (`L.RemoteWorld`), its `scene.js` draws the house, the animals and the weather, its `app.html` + `appui/ui.js` are the phone, its `audio.js` is the sound. This app adds only what a
+room needs: the line-up, the common frame, hands, the console, the garden (where the waiting tree and the window's exits are) and the props. Design: `Project4/docs/mumr/DESIGN.md`.
+Rule 1 holds: pages draw, the simulator's host simulates.
 
 ```bash
 node tools/run.js lookout --http          # tabs: /?name=A&frame=0,0,0   /?name=B&frame=1,0.5,40   and the PC view: /view.html
-node --test "apps/lookout/*.test.js"      # net, flight, flock and the product core's own tests (core.test.js, about a minute)
-node apps/lookout/tools/sync-core.js      # copy Project4's simulator/core/ (and its test) into core/ (never edit core/ here)
+node --test "apps/lookout/*.test.js"      # the host with a stand-in simulator, ctl, ops, flight, touch, and the product core's own tests (core.test.js, about a minute)
+node apps/lookout/tools/sync-core.js      # copy Project4's simulator core/, view/scene.js, view/audio.js, app.html, appui/ui.js and the core test here (never edit those copies)
 node apps/lookout/tools/make-branch-tips.js   # branch.js from look/props3d.js waitingBranch (only if that asset changes)
 node apps/lookout/tools/save-server.js    # dev: PNGs POSTed to :8791/save/<name>.png land in review/ (window.view.shot('name') in the PC view)
 ```
 
-Dev knobs for the host (environment): `LOOKOUT_SPEED` (sim seconds per second, 1), `LOOKOUT_START` (hour of day, 7.4), `LOOKOUT_FF` (sim minutes to run before
-anybody arrives), `LOOKOUT_PERCHES` (then run on until this many perches are taken: something to see at once), `LOOKOUT_SEED`.
-PC view: `?shot=hero|feeder|birds|branch`, `?delay=ms`. Headset page: `?cam=1` keeps the engine's own desktop camera.
+Needs `Project4/simulator/` next to the repo (`LOOKOUT_SIM` names its host.js if it is elsewhere). The world is saved in `state/` (gitignored). Dev knobs (environment): `LOOKOUT_SPEED`
+(sim seconds per second at the start), `LOOKOUT_JUMP` (dawn, morning, noon, dusk). PC view: `?shot=hero|feeder|birds|branch`.
 
-| File | What |
+| Where | What |
 |---|---|
-| `mumr.json` | host `host.js`; token `flock` (type 41) held by the host; type 40 `props` reserved for phase 5 |
-| `host.js` | the host module: `L.World` at 10 Hz on the wall clock, F, the garden, the flock out at 20/2 Hz, the Document things it owns |
-| `flock.js` | the core's birds, hawk, squirrel, cat as packet birds in the common frame (plain, tested) |
-| `net.js` | packet 41: pack, unpack, blend (yaw and phase wrap), the page's `Stream` (plain, tested) |
-| `flight.js` | house frame <-> common frame `F`, the garden injection into `L.GARDEN`, wall and head avoidance (plain, tested) |
-| `doc.js` | settings and the Document kinds: `feeder`, `branch`, `clock`, `asnap`, `wstate` |
-| `branch.js` | the waiting branch's 16 tips (made by `tools/make-branch-tips.js`; the page checks them against real three.js) |
-| `draw/world3d.js` | ONE drawing module for the headset page and the PC view: house, branch, rail, birds, animals, light |
-| `draw/feeder3d.js` | the house, ported from `Project4/simulator/view/scene.js buildHouse` (r128) to three r170 |
-| `draw/birds.js` | instanced birds (`look/birds3d.js` parts), animation from state and clock |
-| `draw/labels.js`, `draw/light.js`, `draw/animals.js` | the perch readout rail, the scene light, squirrel/cat/hawk |
-| `look/` | the design package's assets (colours, fonts, materials, birds, tags, props, console face, phone live tab) |
-| `core/`, `core.test.js` | the product simulator's core, copied by `tools/sync-core.js` |
-| `fonts/` | Inter, Bricolage Grotesque, IBM Plex Mono (OFL), `fonts.js` loads them |
+| `mumr.json`, `host.js` | the host spawns the simulator's host.js (`LOOKOUT_STATE`, `LOOKOUT_GARDEN`) and relays its `f`, `d`, `snap`, `settings` and the init reply unchanged as keyed Document things; `session.request('lookout:simhost', op)` is the one door for ops (checked, then written to the simulator's stdin); it keeps the poses (feeder, branch, console, phone) |
+| `doc.js` | the Document kinds: `simfull simf simd simsnap simset` (relayed), `simhost`, `feeder branch console ctl bigphone ptap pstore camimg` |
+| `sim.js` | the page's L.RemoteWorld from those things (as `view/main.js`), and the THREE r170 shim that loads the simulator's `scene.js` unchanged (`L.SceneParts`) |
+| `draw/world3d.js` | ONE module for the headset page and the PC view: one `THREE.Group` at the feeder's pose holds `scene.js`'s house, squirrel, cat, hawk, precipitation, x-ray; the instanced birds, rail, truth tags and camera are its children |
+| `draw/birds.js` | instanced birds (Quest), fed from `RemoteWorld.renderState().birds` |
+| `draw/camshot.js` | the phone camera's picture: the simulator's own `L.Scene.prototype.snapshot`, from one page, once a second |
+| `phone.js`, `draw/phone3d.js` | the phone: the simulator's app in a hidden 360 x 780 iframe on every page, rasterised (SVG foreignObject, 20-30 ms) onto the screen at <= 4 Hz and after a touch; touches are shared `ptap` events replayed into every iframe; `phone3d.js` is the body, the pose and the board |
+| `ops.js`, `ctl.js`, `draw/console3d.js`, `look/console-face.js` | the console: each button is the op the World panel sends; the face is worked out from the RemoteWorld |
+| `sound3d.js` | `sim/audio.js` unchanged, each call through an HRTF panner at the bird's room position |
+| `flight.js`, `branch.js` | house frame <-> common frame, and the garden (branch tips, window exits, bush) given to the simulator |
+| `core/`, `sim/`, `appui/ref/`, `core.test.js` | the simulator's files, copied by `tools/sync-core.js` |
+| `look/`, `fonts/` | the design package's assets (colours, materials, birds, tags, props, console face), fonts (OFL) |
 
-Frames: the core works in the house frame (pole at the origin, front +Z). `flight.js F` is built from the Document's `feeder` pose `{ x, y, yaw }`
-(common frame; `yaw` = the heading of the feeder's front). Everything the host sends is common frame; everything the core is told goes through `F`.
+Not built yet: the props, the room's light (DESIGN.md 13). Known limits: birds follow the core's paths (no wall avoidance); the bird sheet's gallery in the phone is empty (its `api/photos`
+fetch gets a 404 here and the app takes that quietly); the camera picture is made by one page (the first to ask: the Document's owner rule) and a hidden browser tab makes none.
