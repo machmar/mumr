@@ -33,7 +33,7 @@
   const KINDS = {
     feeder: { keep: () => ({ key: 'lookout:feeder' }), apply(S, e) { const p = pose(e); if (p) { S.doc.feeder = p; S.notify('feeder', p); } } },
     branch: { keep: () => ({ key: 'lookout:branch' }), apply(S, e) { const p = pose(e); if (p) { S.doc.branch = p; S.notify('branch', p); } } },
-    console: { keep: () => ({ key: 'lookout:console' }), apply(S, e) { const p = pose(e); if (p) { S.doc.console = { x: p.x, y: p.y, yaw: p.yaw, open: !!e.open }; S.notify('console', S.doc.console); } } },
+    console: { keep: () => ({ key: 'lookout:console' }), apply(S, e) { const p = pose(e); if (p) { S.doc.console = { x: p.x, y: p.y, yaw: p.yaw, open: !!e.open, more: !!e.more }; S.notify('console', S.doc.console); } } },
     ctl: {
       keep: () => ({ key: 'lookout:ctl' }),
       apply(S, e) { S.doc.ctl = { knob: num(e.knob) ? e.knob : null, lever: num(e.lever) ? e.lever : null, jump: typeof e.jump === 'string' ? e.jump : null, by: Number.isInteger(e.by) ? e.by : null }; S.notify('ctl', S.doc.ctl); },

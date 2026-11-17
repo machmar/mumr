@@ -18,6 +18,7 @@ export function createSound(L, THREE) {
   return {
     sound,
     get on() { return sound.on; },
+    stop() { sound.stop(); },
     start() { const ok = sound.on || sound.start(); patch(); return ok; },
     // the listener: the camera (world): its place and the way it faces
     listen(camera) {

@@ -22,13 +22,17 @@ const sim = createSim(L), sound = createSound(L, THREE);
 let phoneApp = null;
 
 // the simulator's ops: a page asks the host (it owns `lookout:simhost`), which writes the op to the simulator's stdin
+let armedUntil = 0;
 const simOp = (op) => !!op && app.S.request('lookout:simhost', op);
 
 // the console's buttons: the settings are the shared Document's (doc.js press) and, where the simulator keeps them too, its op as well; the rest is the op the World panel sends (ops.js)
 function press(id) {
-  if (id === 'faults') { const c = app.S.doc.console; if (c) app.S.emit({ k: 'console', x: c.x, y: c.y, yaw: c.yaw, open: !c.open }); return; }
+  if (id === 'faults') { const c = app.S.doc.console; if (c) app.S.emit({ k: 'console', x: c.x, y: c.y, yaw: c.yaw, open: !c.open, more: c.more }); return; }
   if (id.startsWith('e:')) { phoneApp.press(id); return; }
-  simOp(K.opFor(id, sim.flags));
+  if (id === 'more') { const c = app.S.doc.console; if (c) app.S.emit({ k: 'console', x: c.x, y: c.y, yaw: c.yaw, open: c.open, more: !c.more }); return; }
+  if (id === 'snd') { if (sound.on) sound.stop(); else sound.start(); return; }               // (per page: it is the listener's ears)
+  if (id === 'reset') { if (Date.now() > armedUntil) { armedUntil = Date.now() + 3000; return; } armedUntil = 0; }      // New world: press twice within 3 s
+  simOp(K.opFor(id, sim.flags, sim.settings));
   app.S.press(null, id);
 }
 
@@ -127,7 +131,7 @@ function work(a, now, dt) {
   common.updateMatrixWorld(true);
   a.camera.getWorldPosition(camW); camA[0] = camW.x; camA[1] = camW.y; camA[2] = camW.z;
   const doc = a.S.doc, sn = a.S.serverNow() / 1000;
-  sim.update(doc);
+  sim.update(doc); sim.sound = sound.on; sim.armed = Date.now() < armedUntil;
   phoneApp.update(doc, sn * 1000, now);
   const ct = a.boardTouches('console'), pt = a.boardTouches('phone');
   scene3d.update(doc, sn, camA, { touches: ct.length ? ct : NONE, phoneTouches: pt.length ? pt : NONE, rank: 1 + (a.S.me || 0), perfMs: now, dt });

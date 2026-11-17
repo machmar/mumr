@@ -54,12 +54,12 @@ test('the host relays the simulator\'s messages unchanged, takes ops from the pa
   // a page asks for things: well-formed ops reach the simulator as they are, the rest does not
   const n0 = ops().length;
   a.request('lookout:simhost', { op: 'speed', s: 10 }); a.request('lookout:simhost', { op: 'jump', v: 'noon' }); a.request('lookout:simhost', { op: 'act', kind: 'unplug', arg: true });
-  b.request('lookout:simhost', { op: 'preset', id: 'village' }); b.request('lookout:simhost', { op: 'set', lang: 'cz' });
-  for (const bad of [{ op: 'speed', s: 1e9 }, { op: 'act', kind: 'rm' }, { op: 'quit' }, { op: 'jump', v: 'never' }, 'speed', null]) a.request('lookout:simhost', bad);
+  b.request('lookout:simhost', { op: 'preset', id: 'village' }); b.request('lookout:simhost', { op: 'set', lang: 'cz' }); b.request('lookout:simhost', { op: 'scenario', key: 'spring' }); b.request('lookout:simhost', { op: 'act', kind: 'rate', arg: 1.25 });
+  for (const bad of [{ op: 'speed', s: 1e9 }, { op: 'act', kind: 'rm' }, { op: 'quit' }, { op: 'scenario', key: 'mars' }, { op: 'act', kind: 'rate', arg: 99 }, { op: 'jump', v: 'never' }, 'speed', null]) a.request('lookout:simhost', bad);
   hub.flush(); await run(h, hub, 300);
   assert.deepStrictEqual(ops().slice(n0).filter((o) => o.op !== 'init' && o.op !== 'garden').map((o) => JSON.stringify(o)), [
-    '{"op":"speed","s":10}', '{"op":"jump","v":"noon"}', '{"op":"act","kind":"unplug","arg":true}', '{"op":"preset","id":"village"}', '{"op":"set","lang":"cz"}']);
-  assert.ok(h.logs.filter((l) => /refused an op/.test(l)).length >= 6, 'the bad ones were refused and logged');
+    '{"op":"speed","s":10}', '{"op":"jump","v":"noon"}', '{"op":"act","kind":"unplug","arg":true}', '{"op":"preset","id":"village"}', '{"op":"set","lang":"cz"}', '{"op":"scenario","key":"spring"}', '{"op":"act","kind":"rate","arg":1.25}']);
+  assert.ok(h.logs.filter((l) => /refused an op/.test(l)).length >= 8, 'the bad ones were refused and logged');
   // moving the feeder moves the garden: the simulator is sent { op: 'garden' } with the tree over the branch's new place
   a.emit({ k: 'feeder', x: 4, y: 2, yaw: 1 }); a.emit({ k: 'branch', x: 3, y: -1, yaw: 1 }); hub.flush();
   await run(h, hub, 300);

@@ -148,12 +148,22 @@ export function drawConsole(g, st, now = 0) {
 
   // ---- C1: the world's settings
   panel(g, 24, 564, 676, 95);
-  caps(g, 'Birds', 44, 592); segmented(g, out, st, 'pop', 44, 604, 270, 40, [['balcony', 'Balcony'], ['garden', 'Garden'], ['village', 'Village']], st.pop);
-  caps(g, 'Names', 334, 592); segmented(g, out, st, 'lang', 334, 604, 96, 40, [['en', 'EN'], ['cz', 'CZ']], st.lang);
-  caps(g, 'Show', 450, 592);
-  button(g, out, st, 'show:truth', 450, 604, 78, 40, 'Truth', st.show.truth, { px: 15 });
-  button(g, out, st, 'show:xray', 532, 604, 78, 40, 'X-ray', st.show.xray, { px: 15 });
-  button(g, out, st, 'show:cone', 614, 604, 78, 40, 'Camera', st.show.cone, { px: 15 });
+  button(g, out, st, 'snd', 540, 570, 72, 22, st.sound ? 'Sound on' : 'Sound off', st.sound, { px: 12 });
+  button(g, out, st, 'more', 620, 570, 72, 22, st.more ? 'Back' : 'World', st.more, { px: 12 });
+  if (!st.more) {
+    caps(g, 'Birds', 44, 592); segmented(g, out, st, 'pop', 44, 604, 270, 40, [['balcony', 'Balcony'], ['garden', 'Garden'], ['village', 'Village']], st.pop);
+    caps(g, 'Names', 334, 592); segmented(g, out, st, 'lang', 334, 604, 96, 40, [['en', 'EN'], ['cz', 'CZ']], st.lang);
+    caps(g, 'Show', 450, 592);
+    button(g, out, st, 'show:truth', 450, 604, 78, 40, 'Truth', st.show.truth, { px: 15 });
+    button(g, out, st, 'show:xray', 532, 604, 78, 40, 'X-ray', st.show.xray, { px: 15 });
+    button(g, out, st, 'show:cone', 614, 604, 78, 40, 'Camera', st.show.cone, { px: 15 });
+  } else {                                                   // the simulator's World panel: scenario, new world, how many birds, how often they come, predators
+    caps(g, 'Scenario', 44, 592); segmented(g, out, st, 'scn', 44, 604, 200, 40, [['winter', 'Win'], ['spring', 'Spr'], ['summer', 'Sum'], ['autumn', 'Aut']], st.scn);
+    caps(g, 'World', 258, 592); button(g, out, st, 'reset', 258, 604, 84, 40, st.armed ? 'Sure?' : 'New', st.armed, { px: 15 });
+    caps(g, `Birds ${st.nBirds}`, 354, 592); button(g, out, st, 'n:-', 354, 604, 40, 40, '−', false, { px: 18 }); button(g, out, st, 'n:+', 398, 604, 40, 40, '+', false, { px: 18 });
+    caps(g, `Visits ×${st.rate.toFixed(1)}`, 450, 592); button(g, out, st, 'r:-', 450, 604, 40, 40, '−', false, { px: 18 }); button(g, out, st, 'r:+', 494, 604, 40, 40, '+', false, { px: 18 });
+    caps(g, 'Predators', 546, 592); segmented(g, out, st, 'ev', 546, 604, 150, 40, [['0', 'No'], ['1', 'Mid'], ['2.5', 'Lots']], String(st.events));
+  }
 
   // ---- C2: faults, under a hinged cover (the cover is 3D; closed, the face shows the status lamps through a slot)
   panel(g, 716, 564, 284, 95);

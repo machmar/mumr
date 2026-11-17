@@ -38,7 +38,7 @@
     if (e.kind === 'song') return { t: T, text: `${n(e.sp)} sang${e.first ? ' (first today)' : ''}`, kind: 'bird' };
     return { t: T, text: e.kind, kind: 'event' };
   }
-  // doc: the Document (session.doc); S: { world: the page's L.RemoteWorld, speed, ff, scenario: its name } (the newest frame's `sim`); names: L.SPECIES_BY_ID; press: { id: depth }; held: id | null.
+  // doc: the Document (session.doc); S: sim.js's object ({ world, speed, ff, scenario (key), scenarioName, settings, sound, armed }) (the newest frame's `sim`); names: L.SPECIES_BY_ID; press: { id: depth }; held: id | null.
   // -> console-face.js st, or null before the simulator has spoken
   function faceState(doc, S, names, press = {}, held = null) {
     const world = S && S.world;
@@ -51,13 +51,14 @@
     const alarms = (world.app.notes || []).filter((n) => /alarm/i.test(String(n.title)) && n.t >= day * 86400).length;
     const m = world.metricSummary();
     return {
-      clock: clockStr(simT), date: `Day ${day + 1} · ${DAYS[date.getUTCDay()]} ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`, scenario: S.scenario,
+      clock: clockStr(simT), date: `Day ${day + 1} · ${DAYS[date.getUTCDay()]} ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`, scenario: S.scenarioName,
       rise: fh(w.rise), set: fh(w.set), sunElev: w.sunElev, sunT: (h - w.rise) / (w.set - w.rise), speed: speedIndex(S.speed), ff: !!S.ff, jump: ctl.jump || null,
       wx: { temp: w.temp, wind: w.wind, sky: SKY(w), low: w.tminNext }, seed: { truth: nat.seed, app: snap && snap.seed ? snap.seed.g : 0, cap: nat.capacity },
       garden: Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([id, n]) => { const sp = names[id] || {}, lk = sp.look || {}; return { name: lang === 'cz' ? sp.cz || sp.en || id : sp.en || id, n, c1: lk.head ?? 0x777777, c2: lk.belly ?? 0xaaaaaa }; }),
       log: nat.events.filter((e) => e.kind !== 'song' || e.first).slice(-5).reverse().map((e) => logLine(e, names, lang)),
       tiles: { found: pc(m.found), species: pc(m.species), weigh: m.massRms == null ? '±—' : `±${m.massRms.toFixed(1)} g`, hawk: `${hawks} · ${Math.max(0, alarms - hawks)}` },
       pop: game.pop || 'garden', lang, show: { truth: !!game.truth, xray: !!game.xray, cone: !!game.cone },
+      more: !!(doc.console && doc.console.more), sound: !!S.sound, armed: !!S.armed, scn: S.scenario, nBirds: nat.popCount, rate: (S.settings || {}).rate ?? 1, events: (S.settings || {}).events ?? 1,
       faultsOpen: !!(doc.console && doc.console.open), faults: { v12: !fl.unplug, power: !fl.powercut, batt: bay.soc / 100, frost: false, heat: false }, press, held,
     };
   }

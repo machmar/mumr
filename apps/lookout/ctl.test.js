@@ -31,7 +31,7 @@ test('settings buttons: population, names and the Show toggles act on the shared
 test('the face state is worked out from the page RemoteWorld and the Document: clock, speed, garden, log, tiles, faults, in the chosen language', () => {
   const names = L.SPECIES_BY_ID, w = new L.World({ scenario: 'winter', seed: 3, startHour: 7.5 }), fr = new L.Frames();
   w.advance(1800, 1e9); w.act('unplug', true);
-  const rw = new L.RemoteWorld(fr.full(w), 'winter'), S = { world: rw, speed: 60, ff: false, scenario: 'Winter' };
+  const rw = new L.RemoteWorld(fr.full(w), 'winter'), S = { world: rw, speed: 60, ff: false, scenarioName: 'Winter', scenario: 'winter', settings: { pop: 1, rate: 1, events: 1 } };
   const doc = { game: Object.assign({}, D.GAME), console: { open: true }, ctl: { jump: 'noon' } };
   assert.strictEqual(C.faceState(doc, { world: null }, names), null, 'nothing before the simulator has spoken');
   const st = C.faceState(doc, S, names, { 'show:xray': 0.5 }, null);
@@ -48,6 +48,7 @@ test('console buttons are the simulator own ops: the World panel speed, jump, ac
   assert.deepStrictEqual(O.opFor('speed:3'), { op: 'speed', s: 60 }); assert.deepStrictEqual(O.opFor('speed:0'), { op: 'speed', s: 0 });
   assert.deepStrictEqual(O.opFor('jump:0900'), { op: 'jump', v: 'morning' }); assert.deepStrictEqual(O.opFor('jump:dusk'), { op: 'jump', v: 'dusk' });
   assert.deepStrictEqual(O.opFor('f:v12', { unplug: false }), { op: 'act', kind: 'unplug', arg: true }); assert.deepStrictEqual(O.opFor('f:power', { powercut: true }), { op: 'act', kind: 'powercut', arg: false });
+  assert.deepStrictEqual(O.opFor('scn:autumn'), { op: 'scenario', key: 'autumn' }); assert.deepStrictEqual(O.opFor('reset'), { op: 'reset' }); assert.deepStrictEqual(O.opFor('n:+', {}, { pop: 1 }), { op: 'act', kind: 'population', arg: 1.25 }); assert.deepStrictEqual(O.opFor('r:-', {}, { rate: 0.3 }), { op: 'act', kind: 'rate', arg: 0.2 }); assert.deepStrictEqual(O.opFor('ev:2.5'), { op: 'act', kind: 'events', arg: 2.5 });
   assert.deepStrictEqual(O.opFor('pop:village'), { op: 'preset', id: 'village' }); assert.deepStrictEqual(O.opFor('lang:cz'), { op: 'set', lang: 'cz' });
   for (const id of ['faults', 'show:truth', 'f:batt', 'speed:9', 'jump:never', 'lang:de']) assert.strictEqual(O.opFor(id), null, id);
 });
