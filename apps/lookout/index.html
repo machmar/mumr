@@ -8,15 +8,20 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
 <script src="/mumr/all.js"></script>
-<!-- the core's data only (species, the house's CAD numbers, the garden's constants): the page simulates nothing, the host runs the core -->
+<!-- the simulator's core (its RemoteWorld mirrors the host's frames) and its sound; the page simulates nothing, the simulator's host does -->
 <script src="core/data.js"></script>
 <script src="core/base.js"></script>
 <script src="core/species.js"></script>
 <script src="core/birds.js"></script>
+<script src="core/sensors.js"></script>
+<script src="core/app.js"></script>
+<script src="core/world.js"></script>
+<script src="core/remote.js"></script>
+<script src="sim/audio.js"></script>
 <script src="doc.js"></script>
-<script src="net.js"></script>
 <script src="flight.js"></script>
 <script src="ctl.js"></script>
+<script src="ops.js"></script>
 <script src="touch.js"></script>
 <script src="branch.js"></script>
 </head>

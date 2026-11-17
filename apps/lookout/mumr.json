@@ -2,6 +2,6 @@
   "title": "Lookout",
   "index": "index.html",
   "host": "host.js",
-  "bodies": ["flock"],
-  "owned": { "40": "props", "41": "flock" }
+  "bodies": [],
+  "owned": {}
 }

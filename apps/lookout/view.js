@@ -1,6 +1,6 @@
 // The PC's view of the Lookout: a watcher (WorldFeed), no logic. The room, the feeder, the birds and the readout rail come from draw/world3d.js, the same module as
 // the headsets' page, so they cannot differ; everybody's head and hands are dots, as in the cube's view. Everything is in the common frame, which is this page's floor plan.
-//   http://<PC>:8766/view.html          (?delay=ms draws the world that much in the past, 100 by default; ?shot=hero|feeder|birds|branch sets the camera)
+//   http://<PC>:8766/view.html          (?shot=hero|feeder|birds|branch sets the camera)
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PLAYER_COLOURS } from '/mumr/xr/players3d.js';
@@ -8,9 +8,11 @@ import { createRoom3d } from '/mumr/xr/room3d.js';
 import { createCameraMarks } from '/mumr/xr/cammark3d.js';
 import { loadFonts } from './fonts.js';
 import { createLookout } from './draw/world3d.js';
+import { createSim, loadSimScene } from './sim.js';
+import { createPhoneApp } from './phone.js';
 
 const M = window.MUMR, K = window.LK, L = window.Lookout, q = new URLSearchParams(location.search);
-let DELAY = Math.max(0, Math.min(1000, Number(q.get('delay') ?? 100)));
+let DELAY = Math.max(0, Math.min(1000, Number(q.get('delay') ?? 100)));      // (presence is drawn this far in the past; the simulator's own frames are interpolated by its RemoteWorld)
 const canvas = document.getElementById('view'), hud = document.getElementById('hud');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));
@@ -30,8 +32,11 @@ const info = await fetch('/info').then((r) => r.json()).catch(() => ({ build: 0 
 const life = M.life.make({ name: 'PC view' });
 life(`PC view loaded (${navigator.userAgent.slice(0, 90)})`);
 await loadFonts();                                           // (nothing is drawn on a canvas before the fonts are in)
+await loadSimScene(THREE, OrbitControls);                    // (the simulator's scene.js, unchanged, under r170: L.SceneParts)
 let feed = null;
-const lookout = createLookout({ THREE, L, LK: K, parent: world, scene, renderer, life, emit: (e) => feed && feed.announce(e) });
+const sim = createSim(L);
+const phoneApp = createPhoneApp({ L, K, sim, request: () => false, emit: (e) => feed && feed.announce(e), me: () => null, serverNow: () => (feed && feed.serverNow()) || Date.now(), getDoc: () => (feed ? feed.session.doc : {}), life });   // (the PC view only looks: it never sends a tap or a command)
+const lookout = createLookout({ THREE, L, LK: K, parent: world, scene, renderer, life, emit: (e) => feed && feed.announce(e), sim, phoneApp });
 feed = M.worldfeed.WorldFeed.connect(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, { build: info.build, name: 'PC view', session: { game: K.GAME, player: K.PLAYER, kinds: K.KINDS } });
 
 // each player: a cone for the head and a dot for every joint (the cube's view draws them the same way)
@@ -50,9 +55,9 @@ const perf0 = null,  perf = { t0: performance.now(), frames: 0, p0: 0 };
 function frame() {
   const sn = feed.serverNow(), at = sn === null ? undefined : sn - DELAY, S = feed.session, now = performance.now();
   room3d.set(S.doc.room ? S.doc.room.data : null);
-  const smp = feed.sample('flock', null, at);
   camL[0] = camera.position.x; camL[1] = camera.position.y; camL[2] = camera.position.z;
-  lookout.update(S.doc, smp ? smp.data : null, (sn === null ? Date.now() : sn) / 1000, camL, { touches: NOTOUCH, phoneTouches: NOTOUCH, mineScroll: false, rank: 0, perfMs: now, dt: Math.min(0.1, (now - lastNow) / 1000) });
+  sim.update(S.doc); phoneApp.update(S.doc, sn === null ? Date.now() : sn, now);
+  lookout.update(S.doc, (sn === null ? Date.now() : sn) / 1000, camL, { touches: NOTOUCH, phoneTouches: NOTOUCH, rank: 0, perfMs: now, dt: Math.min(0.1, (now - lastNow) / 1000) });
   lastNow = now;
   const here = new Set();
   for (const p of feed.players()) {
@@ -68,14 +73,15 @@ function frame() {
   }
   for (const [slot, o] of [...drawn]) if (!here.has(slot)) { world.remove(o.headM, o.dots); drawn.delete(slot); }
   camMarks.update(Object.values(S.doc.cameras));
-  const st = feed.status(), bi = lookout.birds.info(), fl = smp ? smp.data.birds.length : 0;
-  hud.textContent = `${feed.ready ? 'connected' : 'waiting for the server'}, ${st.players} here, drawn ${DELAY} ms in the past, ${st.packets} packets\n`
-    + `${fl ? `${fl} in view` : S.hostHere ? 'the garden is empty' : 'NO HOST: no birds'}   ${bi.draws} bird draws   ${S.doc.clock ? `sim ${new Date(K.simTime(S.doc.clock, sn || Date.now()) * 1000).toISOString().slice(11, 19)}` : ''}`;
+  const st = feed.status(), bi = lookout.birds.info(), fl = bi.birds;
+  hud.textContent = `${feed.ready ? 'connected' : 'waiting for the server'}, ${st.players} here, ${st.packets} packets
+`
+    + `${fl ? `${fl} in view` : S.doc.simhost ? 'the garden is empty' : 'NO HOST: no world'}   ${bi.draws} bird draws   ${sim.world ? `sim ${K.clockStr(sim.world.t)} at ${sim.speed}x` : 'waiting for the simulator'}`;
   controls.update();
   renderer.render(scene, camera);
   perf.frames++;
   if (now - perf.t0 >= 10000) {
-    life(`view: ${(perf.frames * 1000 / (now - perf.t0)).toFixed(0)} fps, ${((st.packets - perf.p0) * 1000 / (now - perf.t0)).toFixed(0)} packets/s, ${renderer.info.render.calls} draw calls, ${fl} birds, ${lookout.rail.redraws} rail redraws, clock spread ${st.clockSpreadMs === null ? '-' : st.clockSpreadMs.toFixed(1)} ms`);
+    life(`view: ${(perf.frames * 1000 / (now - perf.t0)).toFixed(0)} fps, ${((st.packets - perf.p0) * 1000 / (now - perf.t0)).toFixed(0)} packets/s, ${renderer.info.render.calls} draw calls, ${fl} birds, ${lookout.rail.redraws} rail redraws, frames ${sim.frames}`);
     perf.t0 = now; perf.frames = 0; perf.p0 = st.packets;
   }
 }

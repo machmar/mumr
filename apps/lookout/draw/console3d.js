@@ -6,7 +6,7 @@ import * as P3 from '../look/props3d.js';
 import { drawConsole, KNOB, LEVER } from '../look/console-face.js';
 
 const H = 1.0, PITCH = Math.PI / 3;           // the face centre's height, and how far the face leans back from upright (the top is tilted 30 degrees from flat)
-const DISABLED = new Set(['f:frost', 'f:heat']);   // faults the core has no hook for
+const DISABLED = new Set(['f:frost', 'f:heat', 'f:batt']);   // faults the simulator has no op for
 
 export function createConsole({ THREE, L, LK, parent, mats }) {
   const canvas = Object.assign(document.createElement('canvas'), { width: 2048, height: 1366 }), g = canvas.getContext('2d');
@@ -25,9 +25,9 @@ export function createConsole({ THREE, L, LK, parent, mats }) {
     lay = { w: out.w, h: out.h, buttons: out.buttons.map((b) => (DISABLED.has(b.id) ? Object.assign({ off: true }, b) : b)) };
     tex.needsUpdate = true; draws++;
   }
-  // doc: the Document; serverMs: the server's time; touches: app.boardTouches('console') (this frame's fingertips: [{ button, top, push, held }]); perfMs: performance.now();
+  // doc: the Document; sim: { world, speed, ff, scenario } (the page's mirror of the simulator host); touches: app.boardTouches('console') (this frame's fingertips: [{ button, top, push, held }]); perfMs: performance.now();
   // dt: seconds since the last frame
-  function update(doc, serverMs, touches, perfMs, dt) {
+  function update(doc, sim, touches, perfMs, dt) {
     const c = doc.console;
     if (!c) { rig.visible = false; return; }
     rig.visible = true;
@@ -37,8 +37,8 @@ export function createConsole({ THREE, L, LK, parent, mats }) {
     const dy = Math.atan2(Math.sin(c.yaw - eased.yaw), Math.cos(c.yaw - eased.yaw)); eased.yaw += dy * (1 - Math.exp(-dt * 10));
     rig.position.set(c.x, H, -c.y); rig.rotation.set(0, eased.yaw + Math.PI / 2, 0);
     // the knob, the lever and the cover: from the Document (the hand that holds one sends where it is: ctl)
-    const ctl = doc.ctl || {}, clk = doc.clock, k = 1 - Math.exp(-dt * 18);
-    const kt = ctl.knob !== null && ctl.knob !== undefined ? ctl.knob : LK.stopAngle(clk ? LK.speedIndex(clk.speed) : 1);
+    const ctl = doc.ctl || {}, k = 1 - Math.exp(-dt * 18);
+    const kt = ctl.knob !== null && ctl.knob !== undefined ? ctl.knob : LK.stopAngle(sim && sim.world ? LK.speedIndex(sim.speed) : 1);
     eased.knob = eased.knob === null ? kt : eased.knob + (kt - eased.knob) * k;
     U.knob.rotation.y = -eased.knob * Math.PI / 180;
     const lt = ctl.lever !== null && ctl.lever !== undefined ? ctl.lever : LK.REST;
@@ -54,7 +54,7 @@ export function createConsole({ THREE, L, LK, parent, mats }) {
     for (const id of Object.keys(press)) delete press[id];
     let held = null;
     for (let i = 0; i < touches.length; i++) { const t = touches[i]; press[t.button] = t.held ? 1 : 0.35; if (t.held) held = t.button; }
-    const next = LK.faceState(doc, serverMs, L.SPECIES_BY_ID, press, held);
+    const next = LK.faceState(doc, sim, L.SPECIES_BY_ID, press, held);
     if (!next) return;
     const nk = touched ? null : JSON.stringify(next);
     if (!touched && nk === key) { drawnAt = perfMs; return; }

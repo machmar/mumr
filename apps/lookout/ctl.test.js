@@ -3,6 +3,7 @@ const assert = require('node:assert');
 const L = require('./core/index.js');
 const C = require('./ctl.js');
 const D = require('./doc.js');
+const O = require('./ops.js');
 
 test('the knob snaps to the nearest detent, springs back to the last one under 18 degrees, and stops at the ends', () => {
   assert.deepStrictEqual([0, 1, 2, 3, 4, 5].map((i) => C.stopAngle(i)), [-135, -81, -27, 27, 81, 135]);
@@ -20,32 +21,6 @@ test('the lever: a notch only when let go on one; rest is not a notch', () => {
   assert.strictEqual(C.notchFor(0.5), null, 'between two notches');
 });
 
-test('jump targets: the next dawn (36 min before sunrise), 09:00, noon, dusk (42 min before sunset), never in the past', () => {
-  const rs = () => ({ rise: 8, set: 16 }), H = 3600;
-  assert.strictEqual(C.jumpTarget(6 * H, rs, 'dawn'), 7.4 * H);            // before today's dawn: today
-  assert.strictEqual(C.jumpTarget(10 * H, rs, 'dawn'), (24 + 7.4) * H);     // after: tomorrow's
-  assert.strictEqual(C.jumpTarget(7 * H, rs, '0900'), 9 * H); assert.strictEqual(C.jumpTarget(9.5 * H, rs, '0900'), 33 * H);
-  assert.strictEqual(C.jumpTarget(13 * H, rs, 'noon'), 36 * H);
-  assert.ok(Math.abs(C.jumpTarget(10 * H, rs, 'dusk') - 15.3 * H) < 1e-6);
-});
-
-test('fast-forward runs the real world to the target in chunks that each stay within their budget', () => {
-  const w = new L.World({ scenario: 'winter', seed: 3, startHour: 8 }), t0 = w.t, ff = new C.FastForward(w, t0 + 600);
-  let calls = 0, worst = 0;
-  while (!ff.done && calls < 1000) { const a = performance.now(); ff.step(3); worst = Math.max(worst, performance.now() - a); calls++; }
-  assert.ok(ff.done); assert.ok(Math.abs(w.t - (t0 + 600)) < 0.2, `arrived (${w.t - t0})`); assert.ok(calls > 1, `in several chunks (${calls})`); assert.ok(worst < 150, `each chunk short (${worst.toFixed(1)} ms)`);
-  assert.ok(ff.progress > 0.999);
-});
-
-test('faults: 12 V and mains are the core\'s unplug and powercut, the battery steps down, frost and heat have no hook', () => {
-  const w = new L.World({ scenario: 'winter', seed: 3, startHour: 8 });
-  assert.deepStrictEqual(Object.assign({}, C.faults(w), { batt: 0 }), { v12: true, power: true, batt: 0, frost: false, heat: false });
-  assert.ok(C.toggleFault(w, 'v12')); assert.strictEqual(w.bay.unplugged, true); assert.strictEqual(C.faults(w).v12, false); C.toggleFault(w, 'v12'); assert.strictEqual(w.bay.unplugged, false);
-  C.toggleFault(w, 'power'); assert.strictEqual(w.bay.powerCut, true);
-  w.bay.soc = 64; C.toggleFault(w, 'batt'); assert.strictEqual(w.bay.soc, 50); C.toggleFault(w, 'batt'); assert.strictEqual(w.bay.soc, 20); C.toggleFault(w, 'batt'); C.toggleFault(w, 'batt'); assert.strictEqual(w.bay.soc, 100);
-  assert.strictEqual(C.toggleFault(w, 'frost'), false); assert.strictEqual(C.toggleFault(w, 'heat'), false);
-});
-
 test('settings buttons: population, names and the Show toggles act on the shared settings', () => {
   const st = Object.assign({}, D.GAME);
   assert.strictEqual(D.press('pop:village', st).pop, 'village'); assert.strictEqual(D.press('lang:cz', st).lang, 'cz');
@@ -53,21 +28,26 @@ test('settings buttons: population, names and the Show toggles act on the shared
   assert.strictEqual(D.press('speed:2', st), null); assert.strictEqual(D.press('pop:moon', st), null);
 });
 
-test('the face state is worked out from the Document: clock, speed, garden, log, tiles, faults, in the chosen language', () => {
-  const names = L.SPECIES_BY_ID, doc = { game: Object.assign({}, D.GAME), clock: { t: 7.5 * 3600, at: 1000, speed: 60, ff: false }, console: { open: true },
-    asnap: { seed: { g: 120 } }, ctl: { jump: 'noon' },
-    wstate: { seed: 150, capacity: 300, w: { temp: -3.2, wind: 2.4, cloud: 0.8, precip: null, sunElev: 4, tminNext: -7 }, rise: 7.85, set: 16.35, date0: [2027, 1, 11], scenario: 'Winter',
-      garden: [{ sp: 'greattit', n: 2 }, { sp: 'robin', n: 1 }], log: [{ t: 7.4 * 3600, kind: 'flock', sp: 'sparrow', n: 5 }, { t: 7.3 * 3600, kind: 'hawk' }],
-      metrics: { found: 0.93, species: 0.88, massRms: 0.42, hawk: '2 · 0' }, faults: { v12: true, power: true, batt: 0.64, frost: false, heat: false } } };
-  assert.strictEqual(C.faceState({ game: {}, clock: null }, 0, names), null, 'nothing before the host has spoken');
-  const st = C.faceState(doc, 1000 + 60 * 1000, names, { 'show:xray': 0.5 }, null);       // a minute of server time at 60x = an hour of sim
-  assert.strictEqual(st.clock, '08:30:00'); assert.strictEqual(st.speed, 3); assert.strictEqual(st.jump, 'noon'); assert.strictEqual(st.faultsOpen, true);
-  assert.strictEqual(st.date, 'Day 1 · Mon 11 Jan 2027');
-  assert.deepStrictEqual(st.garden.map((g) => [g.name, g.n]), [['Great tit', 2], ['Robin', 1]]);
-  assert.deepStrictEqual(st.log.map((l) => l.text), ['House sparrow flock of 5', 'Sparrowhawk passed']);
-  assert.strictEqual(st.tiles.found, '93 %'); assert.strictEqual(st.tiles.weigh, '±0.4 g'); assert.strictEqual(st.seed.app, 120); assert.strictEqual(st.wx.sky, 'overcast');
-  assert.ok(st.sunT > 0.05 && st.sunT < 0.2, `the sun is early in its day (${st.sunT})`);
+test('the face state is worked out from the page RemoteWorld and the Document: clock, speed, garden, log, tiles, faults, in the chosen language', () => {
+  const names = L.SPECIES_BY_ID, w = new L.World({ scenario: 'winter', seed: 3, startHour: 7.5 }), fr = new L.Frames();
+  w.advance(1800, 1e9); w.act('unplug', true);
+  const rw = new L.RemoteWorld(fr.full(w), 'winter'), S = { world: rw, speed: 60, ff: false, scenario: 'Winter' };
+  const doc = { game: Object.assign({}, D.GAME), console: { open: true }, ctl: { jump: 'noon' } };
+  assert.strictEqual(C.faceState(doc, { world: null }, names), null, 'nothing before the simulator has spoken');
+  const st = C.faceState(doc, S, names, { 'show:xray': 0.5 }, null);
+  assert.strictEqual(st.clock, C.clockStr(w.t)); assert.strictEqual(st.speed, 3); assert.strictEqual(st.jump, 'noon'); assert.strictEqual(st.faultsOpen, true);
+  assert.ok(/^Day 1 · \w{3} \d+ Jan 2027$/.test(st.date), st.date); assert.strictEqual(st.scenario, 'Winter');
+  assert.strictEqual(st.faults.v12, false, 'unplugged shows in the faults'); assert.strictEqual(st.faults.power, true);
+  assert.strictEqual(st.seed.truth, w.nature.seed); assert.ok(st.garden.length > 0 && st.garden.every((g) => g.n > 0), 'birds live round the garden');
+  assert.ok(typeof st.tiles.found === 'string' && st.tiles.hawk.includes('·'));
   doc.game.lang = 'cz';
-  assert.strictEqual(C.faceState(doc, 1000, names).garden[0].name, names.greattit.cz);
-  assert.ok(C.faceState(doc, 1000, names).log[0].text.startsWith(names.sparrow.cz));
+  assert.strictEqual(C.faceState(doc, S, names).garden[0].name, names[rw.cur.rs.birds.map((b) => b.sp).sort((a, b) => rw.cur.rs.birds.filter((x) => x.sp === b).length - rw.cur.rs.birds.filter((x) => x.sp === a).length)[0]].cz);
+});
+
+test('console buttons are the simulator own ops: the World panel speed, jump, act, preset and set', () => {
+  assert.deepStrictEqual(O.opFor('speed:3'), { op: 'speed', s: 60 }); assert.deepStrictEqual(O.opFor('speed:0'), { op: 'speed', s: 0 });
+  assert.deepStrictEqual(O.opFor('jump:0900'), { op: 'jump', v: 'morning' }); assert.deepStrictEqual(O.opFor('jump:dusk'), { op: 'jump', v: 'dusk' });
+  assert.deepStrictEqual(O.opFor('f:v12', { unplug: false }), { op: 'act', kind: 'unplug', arg: true }); assert.deepStrictEqual(O.opFor('f:power', { powercut: true }), { op: 'act', kind: 'powercut', arg: false });
+  assert.deepStrictEqual(O.opFor('pop:village'), { op: 'preset', id: 'village' }); assert.deepStrictEqual(O.opFor('lang:cz'), { op: 'set', lang: 'cz' });
+  for (const id of ['faults', 'show:truth', 'f:batt', 'speed:9', 'jump:never', 'lang:de']) assert.strictEqual(O.opFor(id), null, id);
 });

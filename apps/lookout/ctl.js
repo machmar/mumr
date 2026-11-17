@@ -1,7 +1,7 @@
-// The world console's logic, plain (no THREE, no DOM): the speed detents, the knob's snapping, the jump targets and the fast-forward in chunks, the faults,
-// and the face's state worked out from the Document (every page draws the same face from the same things). Tested in ctl.test.js.
+// The world console's logic, plain (no THREE, no DOM): the speed detents and the knob's snapping, the lever's notches, and the face's state worked out from the simulator's
+// RemoteWorld (what the page mirrors of the simulator host's frames) and the Document (every page draws the same face from the same things). Tested in ctl.test.js.
+// What a button does is the simulator's own op (host.js asks them: ops.js).
 (function (K) {
-  const need = (n) => (typeof module !== 'undefined' ? require(`./${n}.js`) : K);
   const TWO = (n) => String(n).padStart(2, '0');
 
   // ---- speed: six detents of the knob, 54 degrees apart from -135 (console-face.js KNOB.stops: pause, 1x, 10x, 1 min/s, 10 min/s, 1 h/s)
@@ -19,39 +19,6 @@
   const JUMPS = ['dawn', '0900', 'noon', 'dusk'];
   const REST = -0.12;                                  // the lever's rest, a little left of the first notch (dawn): u < 0 is not a notch
   const notchFor = (u) => { const k = Math.round(u * 3); return k >= 0 && k <= 3 && Math.abs(u - k / 3) < 0.08 ? JUMPS[k] : null; };
-
-  // ---- jumping: the sim time a jump goes to (the simulator host's jumpTarget). riseSet(dayIndex) -> { rise, set } in hours
-  function jumpTarget(t, riseSet, v) {
-    const di = Math.floor(t / 86400), h = (t % 86400) / 3600;
-    const at = (hh) => { let d = di; if (hh <= h + 0.01) d++; return d * 86400 + hh * 3600; };
-    if (v === 'dawn') { const r = riseSet(di).rise - 0.6; return r > h ? di * 86400 + r * 3600 : (di + 1) * 86400 + (riseSet(di + 1).rise - 0.6) * 3600; }
-    if (v === '0900') return at(9);
-    if (v === 'noon') return at(12);
-    if (v === 'dusk') { const s = riseSet(di).set - 0.7; return s > h ? di * 86400 + s * 3600 : (di + 1) * 86400 + (riseSet(di + 1).set - 0.7) * 3600; }
-    return t + 86400;
-  }
-  // The world run to a target in chunks, so that the host's loop is never held for long: each call advances for at most budgetMs.
-  class FastForward {
-    constructor(world, target) { this.world = world; this.target = target; this.done = false; this.start = world.t; }
-    step(budgetMs = 8) {
-      const w = this.world, left = this.target - w.t;
-      if (left < w.dt / 2) { this.done = true; return 0; }
-      return w.advance(Math.min(left, 36000), budgetMs);
-    }
-    get progress() { return Math.max(0, Math.min(1, (this.world.t - this.start) / Math.max(1, this.target - this.start))); }
-  }
-
-  // ---- faults (the simulator's: view/main.js unplug and powercut; the core has no frost or heat hook, the battery is the bay's charge)
-  const BATT_STEPS = [100, 80, 50, 20, 5];
-  function faults(world) { const b = world.bay; return { v12: !b.unplugged, power: !b.powerCut, batt: b.soc / 100, frost: false, heat: false }; }
-  function toggleFault(world, id) {
-    const b = world.bay;
-    if (id === 'v12') world.act('unplug', !b.unplugged);
-    else if (id === 'power') world.act('powercut', !b.powerCut);
-    else if (id === 'batt') b.soc = BATT_STEPS.find((s) => s < b.soc - 0.5) ?? BATT_STEPS[0];        // a tap takes the charge to the next lower step, then back to full
-    else return false;                                                                                   // frost and heat: nothing in the core to do it
-    return true;
-  }
 
   // ---- the face
   const SKY = (w) => (w.precip ? (w.precip === 'snow' || w.precip.kind === 'snow' ? 'snow' : 'rain') : w.cloud > 0.6 ? 'overcast' : w.cloud > 0.25 ? 'partly cloudy' : 'clear');
@@ -71,26 +38,31 @@
     if (e.kind === 'song') return { t: T, text: `${n(e.sp)} sang${e.first ? ' (first today)' : ''}`, kind: 'bird' };
     return { t: T, text: e.kind, kind: 'event' };
   }
-  // doc: the Document (session.doc), nowMs: the server's time, names: L.SPECIES_BY_ID, press: { id: depth }, held: id | null.  -> console-face.js st, or null before the host has spoken
-  function faceState(doc, nowMs, names, press = {}, held = null) {
-    const ws = doc.wstate, clock = doc.clock;
-    if (!ws || !clock) return null;
-    const need2 = need('doc'), simT = need2.simTime(clock, nowMs), game = doc.game || {}, lang = game.lang || 'en', w = ws.w, d0 = ws.date0 || [2027, 1, 11];
-    const day = Math.floor(simT / 86400), date = new Date(Date.UTC(d0[0], d0[1] - 1, d0[2] + day)), h = (simT % 86400) / 3600;
-    const asn = doc.asnap, ctl = doc.ctl || {};
+  // doc: the Document (session.doc); S: { world: the page's L.RemoteWorld, speed, ff, scenario: its name } (the newest frame's `sim`); names: L.SPECIES_BY_ID; press: { id: depth }; held: id | null.
+  // -> console-face.js st, or null before the simulator has spoken
+  function faceState(doc, S, names, press = {}, held = null) {
+    const world = S && S.world;
+    if (!world || !world.cur) return null;
+    const simT = world.t, game = doc.game || {}, lang = game.lang || 'en', w = world.weather(), nat = world.nature, ctl = doc.ctl || {}, snap = world.appSnapshot();
+    const day = Math.floor(simT / 86400), date = world.wx.dateOf(simT), h = (simT % 86400) / 3600, bay = world.bay.status(), fl = world.flags || {};
+    const counts = {};
+    for (const b of world.cur.rs.birds) counts[b.sp] = (counts[b.sp] || 0) + 1;
+    const hawks = nat.events.filter((e) => e.kind === 'hawk' && e.t >= day * 86400).length;
+    const alarms = (world.app.notes || []).filter((n) => /alarm/i.test(String(n.title)) && n.t >= day * 86400).length;
+    const m = world.metricSummary();
     return {
-      clock: clockStr(simT), date: `Day ${day + 1} · ${DAYS[date.getUTCDay()]} ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`, scenario: ws.scenario,
-      rise: fh(ws.rise), set: fh(ws.set), sunElev: w.sunElev, sunT: (h - ws.rise) / (ws.set - ws.rise), speed: speedIndex(clock.speed), ff: !!clock.ff, jump: ctl.jump || null,
-      wx: { temp: w.temp, wind: w.wind, sky: SKY(w), low: w.tminNext }, seed: { truth: ws.seed, app: asn && asn.seed ? asn.seed.g : 0, cap: ws.capacity },
-      garden: (ws.garden || []).map((g) => { const sp = names[g.sp] || {}, lk = sp.look || {}; return { name: lang === 'cz' ? sp.cz || sp.en || g.sp : sp.en || g.sp, n: g.n, c1: lk.head ?? 0x777777, c2: lk.belly ?? 0xaaaaaa }; }),
-      log: (ws.log || []).map((e) => logLine(e, names, lang)),
-      tiles: { found: pc(ws.metrics.found), species: pc(ws.metrics.species), weigh: ws.metrics.massRms == null ? '±—' : `±${ws.metrics.massRms.toFixed(1)} g`, hawk: ws.metrics.hawk },
+      clock: clockStr(simT), date: `Day ${day + 1} · ${DAYS[date.getUTCDay()]} ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`, scenario: S.scenario,
+      rise: fh(w.rise), set: fh(w.set), sunElev: w.sunElev, sunT: (h - w.rise) / (w.set - w.rise), speed: speedIndex(S.speed), ff: !!S.ff, jump: ctl.jump || null,
+      wx: { temp: w.temp, wind: w.wind, sky: SKY(w), low: w.tminNext }, seed: { truth: nat.seed, app: snap && snap.seed ? snap.seed.g : 0, cap: nat.capacity },
+      garden: Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([id, n]) => { const sp = names[id] || {}, lk = sp.look || {}; return { name: lang === 'cz' ? sp.cz || sp.en || id : sp.en || id, n, c1: lk.head ?? 0x777777, c2: lk.belly ?? 0xaaaaaa }; }),
+      log: nat.events.filter((e) => e.kind !== 'song' || e.first).slice(-5).reverse().map((e) => logLine(e, names, lang)),
+      tiles: { found: pc(m.found), species: pc(m.species), weigh: m.massRms == null ? '±—' : `±${m.massRms.toFixed(1)} g`, hawk: `${hawks} · ${Math.max(0, alarms - hawks)}` },
       pop: game.pop || 'garden', lang, show: { truth: !!game.truth, xray: !!game.xray, cone: !!game.cone },
-      faultsOpen: !!(doc.console && doc.console.open), faults: ws.faults, press, held,
+      faultsOpen: !!(doc.console && doc.console.open), faults: { v12: !fl.unplug, power: !fl.powercut, batt: bay.soc / 100, frost: false, heat: false }, press, held,
     };
   }
   // a stable text of what the face shows, so that a page redraws it when this changes (the clock's seconds change it at once: that is the 2 Hz)
   const faceKey = (st) => JSON.stringify([st, 0]);
 
-  Object.assign(K, { SPEEDS, stopAngle, speedIndex, detentFor, JUMPS, jumpTarget, FastForward, faults, toggleFault, BATT_STEPS, faceState, faceKey, logLine, clockStr, notchFor, REST });
+  Object.assign(K, { SPEEDS, stopAngle, speedIndex, detentFor, JUMPS, faceState, faceKey, logLine, clockStr, notchFor, REST });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.LK = globalThis.LK || {}));

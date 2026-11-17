@@ -20,6 +20,15 @@
   const BUSH = { base: [2.3, 0, 0.9], branches: [[2.1, 0.9, 0.8], [2.4, 1.05, 1.0], [2.6, 0.85, 0.7], [2.2, 1.1, 1.15], [2.5, 0.7, 1.2], [2.0, 0.75, 1.0]] };
   const EXITS = [[-9, 4, -6], [8, 5, -7], [-7, 3.5, 6], [9, 4, 4], [0, 6, -10]];
   L.GARDEN = { TREE, BUSH, EXITS };
+  // Put the garden somewhere else (an installation with the feeder in a room): { tree: { base, branches }, exits, bush: { base, branches } }, house frame.
+  // Written into the same arrays in place: birds and saved worlds point at them. A bird already flying keeps the copy of its target it was given.
+  L.setGarden = (g) => {
+    const put = (dst, src) => dst.splice(0, dst.length, ...src.map((v) => v.slice()));
+    if (g.tree) { put(TREE.branches, g.tree.branches); TREE.base.splice(0, 3, ...g.tree.base); }
+    if (g.exits) put(EXITS, g.exits);
+    if (g.bush) { put(BUSH.branches, g.bush.branches); BUSH.base.splice(0, 3, ...g.bush.base); }
+    return L.GARDEN;
+  };
 
   class Bird {
     constructor(id, sp, rnd) {

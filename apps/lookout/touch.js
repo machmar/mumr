@@ -1,4 +1,4 @@
-// A finger on the big phone's glass, plain (no THREE, no DOM): when it is a tap, a long press or a drag, and a scroll that goes on by itself after a drag (DESIGN.md 7).
+// A finger on the big phone's glass, plain (no THREE, no DOM): when it is a tap, a long press or a drag (DESIGN.md 7). What the drag does is the app's: phone.js scrolls it.
 //   The finger: p = { u, v (metres on the screen plane, from its top left), d (metres in front of the glass, + towards the person) } or null.
 //   It touches the glass when |d| <= 6 mm. A tap lasts under 350 ms and moves under 8 mm; a press that stays put for 600 ms is a long press (once); more movement is a drag.
 (function (K) {
@@ -32,21 +32,5 @@
       return e;
     }
   }
-  // the Live list and the other tabs scroll in layout px: a drag moves it one to one, a release goes on with the speed it had and slows by 0.92 a frame (at 60 Hz)
-  class Scroller {
-    constructor() { this.pos = 0; this.vel = 0; this.max = 0; this.held = false; }
-    drag(dy) { this.held = true; this.vel = 0; this.pos = Math.max(0, Math.min(this.max, this.pos - dy)); }
-    release(vel) { this.held = false; this.vel = -vel; }
-    step(dt) {
-      if (this.held) return false;
-      if (Math.abs(this.vel) < 5) { this.vel = 0; return false; }
-      this.pos += this.vel * dt; this.vel *= Math.pow(0.92, dt * 60);
-      if (this.pos < 0 || this.pos > this.max) { this.pos = Math.max(0, Math.min(this.max, this.pos)); this.vel = 0; }
-      return true;
-    }
-    set(pos, max) { this.max = Math.max(0, max); this.pos = Math.max(0, Math.min(this.max, pos)); }
-  }
-  // the box a point is in (layout units; boxes in the order they were drawn: the last one drawn is on top), or null
-  const hit = (boxes, x, y) => { for (let i = boxes.length - 1; i >= 0; i--) { const b = boxes[i]; if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b; } return null; };
-  Object.assign(K, { Touch, Scroller, hitBox: hit, TOUCH_MM, TAP_MS, TAP_MM, LONG_MS });
+  Object.assign(K, { Touch, TOUCH_MM, TAP_MS, TAP_MM, LONG_MS });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.LK = globalThis.LK || {}));

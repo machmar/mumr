@@ -1,12 +1,12 @@
 // The Lookout's world as it is drawn: ONE module for the headset page (app.js) and the PC view (view.js), so that they cannot differ (engine rule).
-// Everything here is drawn from shared things only: the Document (where the feeder and the branch stand, what is so at the feeder, the app's snapshot)
-// and the host's flock. Nothing is simulated. `parent` is the common frame as THREE: (x, z, -y), moved by this page's line-up (the PC view: the world itself).
-// No material, light or geometry is made after createLookout(); nothing is allocated per frame (DESIGN.md 14).
+// DESIGN.md 17: the simulator's own scene code draws the house, the animals and the weather (sim/scene.js, loaded unchanged under three r170 with a THREE shim: L.SceneParts), all of it
+// inside ONE THREE.Group, `feeder`, placed at the Document's feeder pose. That group IS the house -> room transform: the simulator's numbers (house frame: the pole at the origin, the
+// front +Z) are used as they are, nothing is mapped by hand. The birds (instanced, for the Quest), the rail, the truth tags and the camera are children of the same group.
+// What it draws comes from shared things only: the Document and the simulator's frames (the page's L.RemoteWorld, sim.js). Nothing is simulated. No material, light or geometry is
+// made after createLookout(); nothing is allocated per frame (DESIGN.md 14).
 import { materials } from '../look/look.js';
 import * as P3 from '../look/props3d.js';
-import { createHouse } from './feeder3d.js';
 import { createBirds } from './birds.js';
-import { createAnimals } from './animals.js';
 import { createRail } from './labels.js';
 import { createLight } from './light.js';
 import { createConsole } from './console3d.js';
@@ -14,26 +14,28 @@ import { createTruth } from './truth.js';
 import { createPhone } from './phone3d.js';
 import { createCamShot } from './camshot.js';
 
-export function createLookout({ THREE, L, LK, parent, scene, renderer, lights = null, life = () => {}, emit = null }) {
+export function createLookout({ THREE, L, LK, parent, scene, renderer, lights = null, life = () => {}, emit = null, sim, phoneApp = null }) {
   const mats = materials(THREE);
   const light = createLight({ THREE, scene, renderer, lights });
+  const SP = L.SceneParts;
 
-  // ---- the feeder: the house on its pole, in its own group (the house frame) placed by the Document's `feeder` pose
+  // ---- the feeder's group: the simulator's house, animals and weather, placed by the Document's `feeder` pose
   const feeder = new THREE.Group(); feeder.name = 'feeder'; parent.add(feeder);
-  const house = createHouse(THREE, L)(feeder);
+  const house = SP.buildHouse(feeder), precip = SP.buildPrecip(feeder);
+  const squirrel = SP.makeSquirrel(), cat = SP.makeCat(), hawk = SP.makeHawk();
+  for (const o of [squirrel, cat, hawk]) { o.visible = false; feeder.add(o); }
   const rail = createRail({ THREE, L, parent: feeder, mats });
+  const birds = createBirds({ THREE, L, parent: feeder });
+  const truth = createTruth({ THREE, L, parent: feeder, house: house.grp, mats });
+  const camshot = emit ? createCamShot({ THREE, L, feeder, scene, renderer, emit, life }) : null;
 
-  // ---- the waiting branch, placed by the Document's `branch` pose; its tips are the core's tree (host.js), so check them against the table the host uses
+  // ---- the waiting branch, placed by the Document's `branch` pose; its tips are the garden the host gives the simulator (host.js), so check them against the table the host uses
   const branch = P3.waitingBranch(THREE, mats, LK.BRANCH.seed); branch.name = 'branch'; parent.add(branch);
   { let worst = 0; const tips = branch.userData.perches; tips.forEach((p, i) => { const t = LK.BRANCH.tips[i]; worst = Math.max(worst, Math.hypot(p.x - t[0], p.y - t[1], p.z - t[2])); });
     life(`lookout: branch tips ${tips.length}, the host's table is off by up to ${(worst * 1000).toFixed(2)} mm`); if (worst > 0.001 || tips.length !== LK.BRANCH.tips.length) life('lookout: THE BRANCH TIPS DISAGREE WITH branch.js (run tools/make-branch-tips.js)'); }
 
-  const birds = createBirds({ THREE, L, parent });
   const con = createConsole({ THREE, L, LK, parent, mats });
-  const phone = createPhone({ THREE, L, LK, parent, mats });
-  const camshot = emit ? createCamShot({ THREE, L, feeder, scene, renderer, emit, life }) : null;
-  const truth = createTruth({ THREE, L, parent, house: house.grp, mats });
-  const animals = createAnimals({ THREE, parent });
+  const phone = createPhone({ THREE, L, LK, parent, mats, app: phoneApp });
 
   // ---- placing things (only when their pose changed)
   const placed = { f: [NaN, NaN, NaN], b: [NaN, NaN, NaN] };
@@ -42,36 +44,38 @@ export function createLookout({ THREE, L, LK, parent, scene, renderer, lights = 
     if (a[0] === p.x && a[1] === p.y && a[2] === p.yaw) return;
     a[0] = p.x; a[1] = p.y; a[2] = p.yaw;
     obj.position.set(p.x, 0, -p.y);
-    // the feeder's core +Z faces the common heading yaw: THREE rotation.y = yaw + pi/2; the branch group is turned by its yaw directly (flight.js branchTips)
+    // the feeder's house frame has its front on +Z, which must face the common heading yaw: THREE rotation.y = yaw + pi/2; the branch group is turned by its yaw directly (flight.js branchTips)
     obj.rotation.y = key === 'f' ? p.yaw + Math.PI / 2 : p.yaw;
+    obj.updateMatrixWorld(true);
   };
-  let wstate = null, asnap = null, railLang = null;
-  const rs = { seed: 0, capacity: 1, snowTray: 0, dirt: 0, baffle: false, bay: { fan: false, heater: 0, phoneOn: false } };
+  const putAnimal = (o, s) => { o.visible = !!s; if (s) { o.position.set(s.pos[0], s.pos[1], s.pos[2]); o.rotation.y = s.yaw; } };   // (the simulator's scene.js update does the same)
+  let railLang = null, railSnap = null, xray = null;
+  const camF = [0, 0, 0], tmp = new THREE.Vector3();
 
-  // doc: the Document (session.doc); flock: net.js's { birds } (blended to now minus the delay) or null; t: the SERVER's clock in seconds (the birds' flourishes
-  // follow it, so that every page shows the same flap and the same head turn at the same moment); cam: the camera's place in `parent`'s frame, [x, y, z] THREE
-  // (for the birds' level of detail and the tags); ctx: { touches, phoneTouches (this page's board touches at the console and the phone), mineScroll (this page's finger
-  // scrolls the phone), rank (0: the PC view, 1 + slot: a player: who makes the camera picture), perfMs, dt }
-  let xray = null;
-  function update(doc, flock, t, cam, ctx) {
+  // doc: the Document (session.doc); t: the SERVER's clock in seconds (the birds' flourishes follow it, so that every page shows the same flap and the same head turn at the same moment);
+  // cam: the camera's place in the world, [x, y, z] THREE; ctx: { touches, phoneTouches (this page's board touches at the console and the phone), rank (0: the PC view, 1 + slot: a
+  // player: who makes the camera picture), perfMs, dt }
+  function update(doc, t, cam, ctx) {
     const fp = doc.feeder || LK.DEFAULT_FEEDER;
     place(feeder, 'f', fp);
     place(branch, 'b', doc.branch || LK.defaultBranch(fp));
-    if (doc.wstate !== wstate) {
-      wstate = doc.wstate;
-      if (wstate) { rs.seed = wstate.seed; rs.capacity = wstate.capacity; rs.snowTray = wstate.snowTray; rs.dirt = wstate.dirt; rs.baffle = wstate.baffle; rs.bay.fan = wstate.fan; rs.bay.heater = wstate.heater; rs.bay.phoneOn = wstate.phoneOn; house.update(rs); }
+    const g = doc.game || {}, lang = g.lang || 'en', w = sim.world;
+    if (w && w.cur) {
+      const rs = w.renderState(), l = w.nature.loads(w.t); rs.cellLoads = [l.tray, ...l.perch];
+      house.update(rs, w.appSnapshot(), rs.t);
+      precip.update(rs.w, ctx.dt);
+      putAnimal(squirrel, rs.squirrel); if (rs.squirrel && rs.squirrel.state === 'climb') { squirrel.rotation.x = -Math.PI / 2; squirrel.position.z = 0.04; } else squirrel.rotation.x = 0;
+      putAnimal(cat, rs.cat); putAnimal(hawk, rs.hawk);
+      tmp.set(cam[0], cam[1], cam[2]); feeder.worldToLocal(tmp); camF[0] = tmp.x; camF[1] = tmp.y; camF[2] = tmp.z;
+      birds.update(rs.birds, t, camF);
+      truth.update(rs.birds, !!g.truth, lang, cam, !!g.cone);
+      const snap = w.appSnapshot();
+      if (snap !== railSnap || lang !== railLang) { railSnap = snap; railLang = lang; rail.update(snap, lang); }
     }
-    const g = doc.game || {}, lang = g.lang || 'en';
-    if (doc.asnap !== asnap || lang !== railLang) { asnap = doc.asnap; railLang = lang; rail.update(asnap, lang); }
     if (!!g.xray !== xray) { xray = !!g.xray; house.setXray(xray); }
-    const list = flock ? flock.birds : EMPTY;
-    birds.update(list, t, cam);
-    animals.update(list);
-    truth.update(list, doc.wstate, !!g.truth, lang, cam, !!g.cone);
-    con.update(doc, t * 1000, ctx.touches, ctx.perfMs, ctx.dt);
-    phone.update(doc, t * 1000, ctx.phoneTouches, ctx.perfMs, ctx.dt, ctx.mineScroll);
-    if (camshot && doc.asnap) camshot.maybe(doc, t * 1000, ctx.perfMs, ctx.rank);
+    con.update(doc, sim, ctx.touches, ctx.perfMs, ctx.dt);
+    phone.update(doc, ctx.phoneTouches, ctx.perfMs, ctx.dt);
+    if (camshot && w && w.cur) camshot.maybe(doc, t * 1000, ctx.perfMs, ctx.rank);
   }
-  const EMPTY = [];
-  return { feeder, house, rail, branch, birds, animals, light, mats, update, console: con, truth, phone, camshot };
+  return { feeder, house, rail, branch, birds, light, mats, update, console: con, truth, phone, camshot, squirrel, cat, hawk, precip };
 }

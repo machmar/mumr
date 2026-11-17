@@ -1,4 +1,4 @@
-// Show > Truth and Show > Camera (DESIGN.md 6): the truth tags (WORLD voice: the bird's name, sex and TRUE mass, 5 cm over every visible bird, keeping their angular size by
+// Show > Truth and Show > Camera (DESIGN.md 6): the truth tags (WORLD voice: the bird's name, sex and TRUE mass from the simulator's frame, 5 cm over every visible bird, keeping their angular size by
 // tags.tagScale) and the camera's frustum (six thin amber lines from the lens down to the tray). A pool of tags made at start; a tag's canvas is redrawn only when its text changes.
 import { materials } from '../look/look.js';
 import { drawTruthTag, tagScale } from '../look/tags.js';
@@ -20,20 +20,19 @@ export function createTruth({ THREE, L, parent, house, mats, n = 12 }) {
   const cone = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xf2b45a, transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false }));
   cone.renderOrder = 12; cone.frustumCulled = false; cone.visible = false; house.add(cone);
 
-  const masses = new Map(); let massesOf = null;
-  // birds: the blended flock's birds; wstate: the Document's (its masses: the TRUE mass of each bird, once a second); on: Show > Truth; lang: 'en' | 'cz'; cam: the camera's place (THREE, this frame)
-  function update(birds, wstate, on, lang, cam, showCone) {
+  // birds: the RemoteWorld's renderState().birds (house frame, with the TRUE mass); on: Show > Truth; lang: 'en' | 'cz'; cam: the camera's place in the WORLD (THREE, this frame); showCone: Show > Camera
+  const wp = new THREE.Vector3();
+  function update(birds, on, lang, cam, showCone) {
     cone.visible = !!showCone;
-    if (wstate !== massesOf) { massesOf = wstate; masses.clear(); if (wstate && wstate.masses) for (const m of wstate.masses) masses.set(m[0], m[1]); }
     let used = 0;
     if (on) for (let i = 0; i < birds.length && used < pool.length; i++) {
       const b = birds[i];
-      if (b.sp >= 250 || b.state === 0 || !masses.has(b.id)) continue;
-      const sp = L.SPECIES[b.sp]; if (!sp) continue;
-      const t = pool[used++], name = lang === 'cz' ? sp.cz || sp.en : sp.en, mass = masses.get(b.id), key = `${name}|${mass}|${b.male}`;
+      if (b.state === 'away') continue;
+      const sp = L.SPECIES_BY_ID[b.sp]; if (!sp) continue;
+      const t = pool[used++], name = lang === 'cz' ? sp.cz || sp.en : sp.en, mass = Math.round(b.mass * 10) / 10, key = `${name}|${mass}|${b.male}`;
       if (key !== t.key) { t.key = key; drawTruthTag(t.g, { name, mass, sex: b.male ? 'm' : 'f' }); t.tex.needsUpdate = true; }
-      t.mesh.visible = true; t.mesh.position.set(b.x, b.z + 0.05, -b.y);
-      if (cam) { t.mesh.lookAt(cam[0], cam[1], cam[2]); const d = Math.hypot(cam[0] - b.x, cam[1] - b.z - 0.05, cam[2] + b.y); t.mesh.scale.setScalar(tagScale(d)); }
+      t.mesh.visible = true; t.mesh.position.set(b.pos[0], b.pos[1] + 0.05, b.pos[2]);
+      if (cam) { t.mesh.lookAt(cam[0], cam[1], cam[2]); t.mesh.getWorldPosition(wp); t.mesh.scale.setScalar(tagScale(Math.hypot(cam[0] - wp.x, cam[1] - wp.y, cam[2] - wp.z))); }
     }
     for (let i = used; i < pool.length; i++) pool[i].mesh.visible = false;
     return used;

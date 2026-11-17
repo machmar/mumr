@@ -190,3 +190,15 @@ test('a save from older code is upgraded: missing fields come from a fresh world
   old.advance(3600, 1e9);
   assert.ok(old.app.visits.length > visits, 'the upgraded world keeps running and recording');
 });
+
+test('setGarden moves the tree, the exits and the bush in place', () => {
+  const G = L.GARDEN, tree0 = G.TREE.branches, old = JSON.stringify(G);
+  try {
+    const tips = tree0.map((p, i) => [5 + i * 0.01, 2, 5]), exits = G.EXITS.map(() => [20, 3, 20]);
+    L.setGarden({ tree: { base: [5, 0, 5], branches: tips }, exits, bush: { base: [6, 0, 6], branches: G.BUSH.branches.map(() => [6, 1, 6]) } });
+    assert.strictEqual(L.GARDEN.TREE.branches, tree0, 'the same array');
+    assert.deepStrictEqual(G.TREE.branches[3], [5.03, 2, 5]); assert.deepStrictEqual(G.EXITS[0], [20, 3, 20]); assert.deepStrictEqual(G.TREE.base, [5, 0, 5]);
+    tips[3][0] = 99; assert.strictEqual(G.TREE.branches[3][0], 5.03, 'copied, not shared');
+    new L.World({ scenario: 'winter', seed: 5, startHour: 7.4 }).advance(600, 1e9);   // and a world still runs on it
+  } finally { L.setGarden(JSON.parse(old)); }
+});
