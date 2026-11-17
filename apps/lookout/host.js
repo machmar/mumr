@@ -27,7 +27,7 @@ function checkOp(o) {
   switch (o.op) {
     case 'act': return ACTS.has(o.kind) && (o.kind === 'phonecmd' ? o.arg && typeof o.arg.type === 'string' && o.arg.type.length < 24 : !['population', 'rate', 'events'].includes(o.kind) || (Number.isFinite(o.arg) && o.arg >= 0 && o.arg <= 2.5)) ? { op: 'act', kind: o.kind, arg: o.arg, from: typeof o.from === 'string' ? o.from.slice(0, 12) : undefined } : null;
     case 'speed': return Number.isFinite(o.s) && o.s >= 0 && o.s <= 4000 ? { op: 'speed', s: o.s } : null;
-    case 'jump': return ['dawn', 'morning', 'noon', 'dusk'].includes(o.v) ? { op: 'jump', v: o.v } : null;
+    case 'jump': return ['dawn', 'morning', 'noon', 'dusk', 'day'].includes(o.v) ? { op: 'jump', v: o.v } : null;
     case 'preset': return typeof o.id === 'string' && o.id.length < 24 ? { op: 'preset', id: o.id } : null;
     case 'scenario': return ['winter', 'spring', 'summer', 'autumn'].includes(o.key) ? { op: 'scenario', key: o.key } : null;
     case 'reset': return { op: 'reset' };

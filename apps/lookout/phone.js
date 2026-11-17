@@ -8,7 +8,7 @@
 import { loadFontCss, createStill } from './still.js';
 
 const W = 360, H = 780, SCALE = 2;
-export function createPhoneApp({ L, K, sim, request, emit, me, serverNow, getDoc, life = () => {}, visible = false }) {
+export function createPhoneApp({ L, K, sim, request, emit, me, serverNow, getDoc, life = () => {}, visible = false, mount = null }) {
   const canvas = Object.assign(document.createElement('canvas'), { width: W * SCALE, height: H * SCALE }), g = canvas.getContext('2d');
   g.fillStyle = '#10201a'; g.fillRect(0, 0, canvas.width, canvas.height);
   const A = { canvas, lay: { w: W, h: H, buttons: [] }, drawn: 0, ready: false, stats: { rasters: 0, ms: 0, worst: 0, scanMs: 0, bytes: 0, errors: 0, taps: 0, scrolls: 0, last: 0 } };
@@ -30,7 +30,7 @@ export function createPhoneApp({ L, K, sim, request, emit, me, serverNow, getDoc
       const html = await (await fetch('appui/ref/app.html')).text();
       frame = document.createElement('iframe'); frame.setAttribute('aria-hidden', 'true'); frame.tabIndex = -1;
       frame.style.cssText = visible ? 'position:fixed;inset:0;width:100%;height:100%;border:0' : `position:fixed;left:-10000px;top:0;width:${W}px;height:${H}px;border:0;pointer-events:none`;
-      document.body.appendChild(frame);
+      if (visible && mount) { frame.style.cssText = 'width:100%;height:100%;border:0'; mount.appendChild(frame); } else document.body.appendChild(frame);
       win = frame.contentWindow; doc = win.document;
       const base = new URL('appui/ref/', location.href).href;
       doc.open(); doc.write(html.replace('<head>', `<head><base href="${base}"><style id="lk-fonts">${fontCss}</style>${SHIM}`)); doc.close();

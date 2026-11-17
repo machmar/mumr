@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lookout: simulator</title>
+<!-- The desktop simulator's page (Project4 simulator/index.html: its markup and style, copied by tools/sync-core.js to sim/index.html and put in here by simpage.js) with its 3D garden replaced
+     by the MUMR PC view (view.js) behind everything. -->
+<style>
+  html, body { margin: 0; height: 100%; background: #0f1714 !important; }
+  #view { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #hud, .pipcap { display: none !important; }
+  #app { position: relative; pointer-events: none; background: none !important; }
+  #app > header, #phonecol, #dock, #viewport .glass, #viewport .actions, #viewport .vtop > *, #worldPanel { pointer-events: auto; }
+  #viewport { background: none !important; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+<script src="/mumr/all.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="core/data.js"></script>
+<script src="core/base.js"></script>
+<script src="core/species.js"></script>
+<script src="core/birds.js"></script>
+<script src="core/sensors.js"></script>
+<script src="core/app.js"></script>
+<script src="core/world.js"></script>
+<script src="core/remote.js"></script>
+<script src="sim/audio.js"></script>
+<script src="sim/panels.js"></script>
+<script src="props.js"></script>
+<script src="doc.js"></script>
+<script src="flight.js"></script>
+<script src="ctl.js"></script>
+<script src="ops.js"></script>
+<script src="touch.js"></script>
+<script src="branch.js"></script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<pre id="hud"></pre>
+<div id="ui"></div>
+<script type="module" src="view.js"></script>
+<script type="module" src="simpage.js"></script>
+</body>
+</html>
