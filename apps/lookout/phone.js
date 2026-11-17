@@ -10,7 +10,8 @@ const FONTS = [['Inter', 'inter-latin-400-normal', 400], ['Inter', 'inter-latin-
 const EXT = 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF';
 const b64 = (buf) => { let s = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
 
-export function createPhoneApp({ L, K, sim, request, emit, me, serverNow, getDoc, life = () => {} }) {
+// visible: a real phone's page (phone.html): the iframe fills the page and is the phone's own (its taps and scrolls are the person's, not shared; nothing is rasterised); its commands go to the world
+export function createPhoneApp({ L, K, sim, request, emit, me, serverNow, getDoc, life = () => {}, visible = false }) {
   const canvas = Object.assign(document.createElement('canvas'), { width: W * SCALE, height: H * SCALE }), g = canvas.getContext('2d');
   g.fillStyle = '#10201a'; g.fillRect(0, 0, canvas.width, canvas.height);
   const A = { canvas, lay: { w: W, h: H, buttons: [] }, drawn: 0, ready: false, stats: { rasters: 0, ms: 0, worst: 0, scanMs: 0, bytes: 0, errors: 0, taps: 0, scrolls: 0, last: 0 } };
@@ -36,7 +37,7 @@ export function createPhoneApp({ L, K, sim, request, emit, me, serverNow, getDoc
       await loadFonts();
       const html = await (await fetch('appui/ref/app.html')).text();
       frame = document.createElement('iframe'); frame.setAttribute('aria-hidden', 'true'); frame.tabIndex = -1;
-      frame.style.cssText = `position:fixed;left:-10000px;top:0;width:${W}px;height:${H}px;border:0;pointer-events:none`;
+      frame.style.cssText = visible ? 'position:fixed;inset:0;width:100%;height:100%;border:0' : `position:fixed;left:-10000px;top:0;width:${W}px;height:${H}px;border:0;pointer-events:none`;
       document.body.appendChild(frame);
       win = frame.contentWindow; doc = win.document;
       const base = new URL('appui/ref/', location.href).href;
@@ -48,7 +49,7 @@ export function createPhoneApp({ L, K, sim, request, emit, me, serverNow, getDoc
     if (!frame || e.source !== win) return;
     const m = e.data || {};
     if (m.type === 'ready') { A.ready = true; lastSnap = null; lastLang = null; dirty = true; }
-    if (m.type === 'cmd' && performance.now() < fwdUntil) request({ op: 'act', kind: 'phonecmd', arg: m.cmd, from: 'embedded' });
+    if (m.type === 'cmd' && (visible || performance.now() < fwdUntil)) request({ op: 'act', kind: 'phonecmd', arg: m.cmd, from: 'embedded' });
   });
 
   // ---- what to draw: the host's snapshot (1 Hz) and the camera's picture, as the simulator's main page posts them to its phone frame
@@ -158,6 +159,7 @@ export function createPhoneApp({ L, K, sim, request, emit, me, serverNow, getDoc
     if (!doc.body || !win.document.getElementById('title')) return;                           // (still loading)
     if (born < 0) born = perfMs;
     feed(d, perfMs);
+    if (visible) return;
     for (const t of d.ptaps || []) {
       if (t.seq <= lastSeq) continue;
       lastSeq = t.seq;

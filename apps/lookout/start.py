@@ -49,10 +49,15 @@ class Routes(dict):
         return super().get(key, default)
 
 
+def lan(h, path):
+    h.send_json({"ips": S.lan_ips()})
+
+
 make = serve.make_server
 def make_server(*a, **k):
     httpd = make(*a, **k)
     httpd.routes = Routes(httpd.routes)
+    httpd.routes["GET /lan.json"] = lan                  # the laptop's addresses, for the phone link and its QR code (the simulator's own lan_ips)
     return httpd
 serve.make_server = make_server
 

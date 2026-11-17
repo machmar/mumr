@@ -98,3 +98,10 @@ const aimPhone = (d = 0.55) => { const sc = lookout.phone.phone.userData.screen,
 window.view = { aimConsole, aimPhone, phoneApp, sim, feed, scene, camera, renderer, orbit: controls, setDelay: (ms) => { DELAY = ms; }, camMarks, world, lookout, frame, grab,
   shot: (name) => grab().then((b) => fetch(`http://localhost:8791/save/${name}.png`, { method: 'POST', body: b }).then((r) => r.text())) };
 setInterval(async () => { try { const i = await (await fetch('/info')).json(); if (i.build && info.build && i.build !== info.build) location.reload(); } catch (e) { /* the server is away */ } }, 3000);
+
+// the link for real phones on the same Wi-Fi (the simulator's phone link and QR code): /phone.html on the laptop's address
+fetch('/lan.json').then((r) => r.json()).then((j) => {
+  const url = `${location.protocol}//${j.ips[0]}:${location.port}/phone.html`;
+  document.getElementById('lan').textContent = location.protocol === 'http:' ? `${url} (plain http serves this PC only: start without --http for phones)` : url;
+  if (window.QRCode) new QRCode(document.getElementById('qr'), { text: url, width: 96, height: 96, colorDark: '#0f1714', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M }); else document.getElementById('qr').remove();
+}).catch(() => document.getElementById('link').remove());

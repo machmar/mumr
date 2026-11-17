@@ -13,6 +13,7 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
 <script src="/mumr/all.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="core/data.js"></script>
 <script src="core/base.js"></script>
 <script src="core/species.js"></script>
@@ -32,6 +33,7 @@
 <body>
 <canvas id="view"></canvas>
 <pre id="hud"></pre>
+<div id="link" style="position:fixed;right:14px;bottom:10px;text-align:right;font:12px/1.4 Inter,system-ui,sans-serif;color:rgba(239,232,216,.7)"><div id="qr" style="display:inline-block;background:#fff;padding:6px;border-radius:6px"></div><div id="lan"></div></div>
 <script type="module" src="view.js"></script>
 </body>
 </html>

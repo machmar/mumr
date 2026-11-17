@@ -3,5 +3,6 @@
   "index": "index.html",
   "host": "host.js",
   "bodies": [],
-  "owned": {}
+  "owned": {},
+  "max_peers": 8
 }
