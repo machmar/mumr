@@ -218,10 +218,12 @@ function nav(s) {
 }
 function snack() {
   const sn = M.snackOf(C.status); if (!sn || !(C.snackU > 0.001)) return;
-  const u = M.ease(C.snackU), o = { px: 13, wt: 500 }, w = Math.min(LW - 32, tw(sn.text, o) + 28 + 16), h = 13 * 1.42 + 18, x = (LW - w) / 2, y = LH - 66 - h + 20 * (1 - u);
+  // position: fixed; left: 50%: it shrinks to fit the half of the screen to its right, so a long text wraps
+  const u = M.ease(C.snackU), o = { px: 13, wt: 500 }, w = Math.min(LW - 32, Math.max(60, Math.min(tw(sn.text, o) + 28 + 16, LW / 2))), ls = lines(sn.text, o, w - 28 - 16), lh = 13 * 1.42, h = ls.length * lh + 18;
+  const x = (LW - w) / 2, y = LH - 66 - h + 20 * (1 - u);
   g.save(); g.globalAlpha = u; rr(x, y, w, h, 12); g.fillStyle = P.ink; g.fill();
   g.fillStyle = sn.ok ? P.green : P.orange; g.beginPath(); g.arc(x + 14 + 4, y + h / 2, 4, 0, 7); g.fill();
-  T(sn.text, x + 14 + 16, y + 9, 13 * 1.42, { px: 13, wt: 500, col: P.card, max: w - 28 - 16 });
+  ls.forEach((l, i) => T(l, x + 14 + 16, y + 9 + i * lh, lh, { px: 13, wt: 500, col: P.card }));
   g.restore();
 }
 
@@ -499,7 +501,7 @@ function birds(s, y) {
     if (!s.firstSong.length) { T('No songs yet today.', x + 15, yy, LH125, { px: 12.5, col: P.mute }); return yy + LH125; }
     for (const f of s.firstSong) {
       const t0 = M.fmtT(f.t), o = { px: 12.5, tn: true };
-      scaled(`sp:${f.sp}`, x + 15, yy, w - 30, LH125, 0.03, () => { T(t0, x + 15, yy, LH125, Object.assign({ col: P.faint }, o)); T(NM.name(f.sp), x + 15 + tw(t0 + ' ', { px: 12.5 }), yy, LH125, { px: 12.5, col: P.mute }); });
+      scaled(`sp:${f.sp}`, x + 15, yy, w - 30, LH125, 0.03, () => { T(t0, x + 15, yy, LH125, Object.assign({ col: P.faint }, o)); T(NM.name(f.sp), x + 15 + tw(t0, o) + tw(' ', { px: 12.5 }), yy, LH125, { px: 12.5, col: P.mute }); });
       hit(`sp:${f.sp}`, x + 15, yy, w - 30, LH125); yy += LH125;
     }
     return yy;
