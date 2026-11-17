@@ -19,7 +19,9 @@ Needs `Project4/simulator/` next to the repo (`LOOKOUT_SIM` names its host.js if
 | Where | What |
 |---|---|
 | `mumr.json`, `host.js` | the host spawns the simulator's host.js (`LOOKOUT_STATE`, `LOOKOUT_GARDEN`) and relays its `f`, `d`, `snap`, `settings` and the init reply unchanged as keyed Document things; `session.request('lookout:simhost', op)` is the one door for ops (checked, then written to the simulator's stdin); it keeps the poses (feeder, branch, console, phone) |
-| `doc.js` | the Document kinds: `simfull simf simd simsnap simset` (relayed), `simhost`, `feeder branch console ctl bigphone ptap pstore camimg` |
+| `doc.js` | the Document kinds: `simfull simf simd simsnap simset` (relayed), `simhost`, `feeder branch console ctl bigphone ptap pstore camimg table layout prop` |
+| `layout.js` | where everything stands (feeder, branch, console, phone, instruments, props table), and the fit into the scanned room the host does once per room (tested: `layout.test.js`) |
+| `props.js` | the four props (seed bag, brush, cloth, baffle): grips, spots on the table and their plates' text, the gesture rules; the rest of the world's events are console buttons (tested: `props.test.js`) |
 | `sim.js` | the page's L.RemoteWorld from those things (as `view/main.js`), and the THREE r170 shim that loads the simulator's `scene.js` unchanged (`L.SceneParts`) |
 | `draw/world3d.js` | ONE module for the headset page and the PC view: one `THREE.Group` at the feeder's pose holds `scene.js`'s house, squirrel, cat, hawk, precipitation, x-ray; the instanced birds, rail, truth tags and camera are its children |
 | `draw/birds.js` | instanced birds (Quest), fed from `RemoteWorld.renderState().birds` |
@@ -33,4 +35,4 @@ Needs `Project4/simulator/` next to the repo (`LOOKOUT_SIM` names its host.js if
 | `core/`, `sim/`, `appui/ref/`, `core.test.js` | the simulator's files, copied by `tools/sync-core.js` |
 | `look/`, `fonts/` | the design package's assets (colours, materials, birds, tags, props, console face), fonts (OFL) |
 
-Not built yet: the props, the room's light (DESIGN.md 13). Known limits: birds follow the core's paths (no wall avoidance); photos are taken only while a page is open and drawing, and at 60x most requests are 20 sim seconds old before a page sees them (as in the simulator); the camera picture is made by one page (the first to ask: the Document's owner rule) and a hidden browser tab makes none.
+Not built yet: the room's light (DESIGN.md 13). Known limits: birds follow the core's paths (no wall avoidance); props have no physics (carried upright, put back on their spot when let go); photos are taken only while a page is open and drawing, and at 60x most requests are 20 sim seconds old before a page sees them (as in the simulator); the camera picture is made by the page whose picture is the newest, and another page takes over when it is 2.5 s late (a hidden tab).

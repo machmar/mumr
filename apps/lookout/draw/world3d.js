@@ -14,7 +14,8 @@ import { createTruth } from './truth.js';
 import { createPhone } from './phone3d.js';
 import { createCamShot } from './camshot.js';
 import { createDock } from './instruments3d.js';
-import { createProps } from './props3d.js';
+import { createProps, plaque } from './props3d.js';
+import { mergeStatic } from './merge.js';
 
 export function createLookout({ THREE, L, LK, parent, scene, renderer, lights = null, life = () => {}, emit = null, sim, phoneApp = null, instruments = null }) {
   const mats = materials(THREE);
@@ -32,7 +33,7 @@ export function createLookout({ THREE, L, LK, parent, scene, renderer, lights = 
   const camshot = emit ? createCamShot({ THREE, L, feeder, scene, renderer, sim, house, emit, life }) : null;
 
   // ---- the waiting branch, placed by the Document's `branch` pose; its tips are the garden the host gives the simulator (host.js), so check them against the table the host uses
-  const branch = P3.waitingBranch(THREE, mats, LK.BRANCH.seed); branch.name = 'branch'; parent.add(branch);
+  const branch = P3.waitingBranch(THREE, mats, LK.BRANCH.seed); branch.name = 'branch'; parent.add(branch); mergeStatic(THREE, branch);
   { let worst = 0; const tips = branch.userData.perches; tips.forEach((p, i) => { const t = LK.BRANCH.tips[i]; worst = Math.max(worst, Math.hypot(p.x - t[0], p.y - t[1], p.z - t[2])); });
     life(`lookout: branch tips ${tips.length}, the host's table is off by up to ${(worst * 1000).toFixed(2)} mm`); if (worst > 0.001 || tips.length !== LK.BRANCH.tips.length) life('lookout: THE BRANCH TIPS DISAGREE WITH branch.js (run tools/make-branch-tips.js)'); }
 
@@ -40,6 +41,10 @@ export function createLookout({ THREE, L, LK, parent, scene, renderer, lights = 
   const dock = createDock({ THREE, parent, mats, app: instruments });
   const props = createProps({ THREE, LK, parent, mats });
   const phone = createPhone({ THREE, L, LK, parent, mats, app: phoneApp });
+  // name plates: what each thing is and how to use it (the props' are on their table)
+  { const p = plaque(THREE, 'World console', 'Runs the world: speed, time, what happens, faults. Press its buttons.', 0.24); p.position.set(0, -0.2, 0.17); p.rotation.x = -0.3; con.rig.add(p); }
+  { const p = plaque(THREE, 'The owner\'s phone', 'The real Lookout app. Tap and drag the screen. Pinch its frame to move it.', 0.2); p.position.set(0, -0.255, 0.215); p.rotation.x = -0.5; phone.rig.add(p); }
+  { const p = plaque(THREE, 'Instruments', 'What the feeder measures, as the simulator shows it. Tap a tab.', 0.2); p.position.set(0, -0.42, -0.045); dock.rig.add(p); }
 
   // ---- placing things (only when their pose changed)
   const placed = { f: [NaN, NaN, NaN], b: [NaN, NaN, NaN] };
@@ -78,7 +83,7 @@ export function createLookout({ THREE, L, LK, parent, scene, renderer, lights = 
     }
     if (!!g.xray !== xray) { xray = !!g.xray; house.setXray(xray); }
     con.update(doc, sim, ctx.touches, ctx.perfMs, ctx.dt);
-    props.update(doc);
+    props.update(doc, sim.flags || {});
     dock.update(doc, ctx.dt); instruments.update(doc, ctx.perfMs);
     phone.update(doc, ctx.phoneTouches, ctx.perfMs, ctx.dt);
     if (camshot && w && w.cur) { camshot.maybe(doc, t * 1000, ctx.perfMs, ctx.rank, !!g.xray); camshot.photos(doc, !!g.xray); }

@@ -16,7 +16,7 @@ import { VOICE, FONT } from './look.js';
 
 const W = 1024, H = 683, C = VOICE.world;
 export const KNOB = { x: 556, y: 150, r: 46, arc: 96, stops: ['pause', '1×', '10×', '1 min/s', '10 min/s', '1 h/s'] };
-export const LEVER = { x0: 432, x1: 680, y: 286, stops: [['dawn', 'Next dawn'], ['0900', '09:00'], ['noon', 'Noon'], ['dusk', 'Dusk']] };
+export const LEVER = { x0: 432, x1: 680, y: 286, stops: [['dawn', 'Dawn'], ['0900', '09:00'], ['noon', 'Noon'], ['dusk', 'Dusk']] };
 
 const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
 const font = (g, px, fam = FONT.ui, wt = 500) => { g.font = `${wt} ${px}px ${fam}`; };
@@ -81,7 +81,7 @@ export function drawConsole(g, st, now = 0) {
 
   // ---- A2: speed knob (the knob itself is 3D; the face draws its well and the detents) and the jump lever
   panel(g, 412, 24, 288, 296);
-  caps(g, 'Speed', 432, 54);
+  caps(g, 'Speed', 432, 40);
   g.fillStyle = C.well; g.beginPath(); g.arc(KNOB.x, KNOB.y, KNOB.r + 8, 0, 7); g.fill();
   g.strokeStyle = C.line; g.lineWidth = 1; g.stroke();
   KNOB.stops.forEach((label, i) => {
@@ -89,16 +89,14 @@ export function drawConsole(g, st, now = 0) {
     const cx = KNOB.x + Math.sin(a) * (KNOB.r + 14), cy = KNOB.y - Math.cos(a) * (KNOB.r + 14);
     g.fillStyle = on ? C.accent : 'rgba(239,232,216,0.35)'; g.beginPath(); g.arc(cx, cy, on ? 4 : 2.5, 0, 7); g.fill();
     const lx = KNOB.x + Math.sin(a) * KNOB.arc, ly = KNOB.y - Math.cos(a) * KNOB.arc;
-    text(g, label, lx, ly, { px: 14, fam: FONT.mono, wt: on ? 600 : 500, col: on ? C.ink : C.faint, al: Math.abs(Math.sin(a)) < 0.3 ? 'center' : Math.sin(a) > 0 ? 'left' : 'right', base: 'middle' });
-    out.push({ id: `speed:${i}`, x: lx - 34, y: ly - 12, w: 68, h: 24 });   // the labels are also buttons (the mouse on the desktop)
+    button(g, out, st, `speed:${i}`, lx - 35, ly - 15, 70, 30, label, on, { px: 13 });
   });
   caps(g, 'Jump', 432, 254);
   rr(g, LEVER.x0 - 10, LEVER.y - 7, LEVER.x1 - LEVER.x0 + 20, 14, 7); g.fillStyle = C.well; g.fill(); g.strokeStyle = C.line; g.stroke();
   LEVER.stops.forEach(([id, label], i) => {
     const x = LEVER.x0 + (i / (LEVER.stops.length - 1)) * (LEVER.x1 - LEVER.x0), on = st.jump === id;
     g.fillStyle = on ? C.accent : 'rgba(239,232,216,0.4)'; g.fillRect(x - 1, LEVER.y - 14, 2, 6);
-    text(g, label, x, LEVER.y + 26, { px: 13, fam: FONT.mono, col: on ? C.ink : C.faint, al: 'center' });
-    out.push({ id: `jump:${id}`, x: x - 30, y: LEVER.y - 16, w: 60, h: 48 });
+    button(g, out, st, `jump:${id}`, x - 31, LEVER.y + 9, 62, 24, label, on, { px: 12 });
   });
 
   // ---- A3: weather and seed (truth against what the app reads)
@@ -130,11 +128,14 @@ export function drawConsole(g, st, now = 0) {
   // ---- B2: what really happened (the World log)
   panel(g, 412, 336, 288, 212);
   caps(g, 'What really happened', 432, 366);
-  st.log.slice(0, 5).forEach((e, i) => {
-    const y = 396 + i * 31, col = e.kind === 'alarm' ? C.bad : e.kind === 'event' ? C.accent : C.ink;
+  st.log.slice(0, 3).forEach((e, i) => {
+    const y = 396 + i * 30, col = e.kind === 'alarm' ? C.bad : e.kind === 'event' ? C.accent : C.ink;
     text(g, e.t, 432, y, { px: 13, fam: FONT.mono, col: C.faint });
     text(g, e.text, 484, y, { px: 15, col: i ? C.mute : col, max: 204 });
   });
+
+  caps(g, 'Make it happen', 432, 488);
+  [['hawk', 'Hawk', 46], ['cat', 'Cat', 40], ['squirrel', 'Squirrel', 66], ['rain', 'Rain', 46], ['snow', 'Snow', 46]].reduce((x, [id, label, w]) => { button(g, out, st, `do:${id}`, x, 498, w, 40, label, false, { px: 12 }); return x + w + 4; }, 428);
 
   // ---- B3: truth against the app
   panel(g, 716, 336, 284, 212);
@@ -182,10 +183,11 @@ export function drawConsole(g, st, now = 0) {
     button(g, out, st, 'f:frost', 860, 574, 64, 36, 'Frost', f.frost, { px: 14 });
     button(g, out, st, 'f:heat', 928, 574, 64, 36, 'Heat', f.heat, { px: 14 });
     text(g, 'Battery', 730, 640, { px: 14, col: C.mute });
-    rr(g, 794, 630, 160, 12, 6); g.fillStyle = C.well; g.fill();
-    rr(g, 794, 630, Math.max(12, 160 * f.batt), 12, 6); g.fillStyle = f.batt > 0.2 ? C.ok : C.bad; g.fill();
-    text(g, `${Math.round(f.batt * 100)}%`, 992, 641, { px: 13, fam: FONT.mono, al: 'right' });
-    out.push({ id: 'f:batt', x: 794, y: 620, w: 160, h: 32 });
+    rr(g, 794, 630, 84, 12, 6); g.fillStyle = C.well; g.fill();
+    rr(g, 794, 630, Math.max(12, 84 * f.batt), 12, 6); g.fillStyle = f.batt > 0.2 ? C.ok : C.bad; g.fill();
+    text(g, `${Math.round(f.batt * 100)}%`, 914, 641, { px: 13, fam: FONT.mono, al: 'right' });
+    out.push({ id: 'f:batt', x: 794, y: 620, w: 84, h: 32 });
+    button(g, out, st, 'faults', 924, 618, 68, 32, 'Close', false, { px: 13 });
   }
   g.restore();
   return { w: W, h: H, buttons: out };

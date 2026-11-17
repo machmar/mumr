@@ -41,7 +41,7 @@ export function createInstruments({ L, sim, life = () => {} }) {
   }
   A.update = (d, perfMs) => {
     if (!doc) { if (!building && sim.world) build(); return; }
-    if (!busy && sim.world && perfMs - at >= 500) { at = perfMs; draw(d); }
+    if (!busy && sim.world && perfMs - at >= 1000) { at = perfMs; draw(d); }
   };
   return A;
 }

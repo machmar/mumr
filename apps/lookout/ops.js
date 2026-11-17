@@ -18,6 +18,7 @@
     if (id === 'reset') return { op: 'reset' };
     if (k === 'n' || k === 'r') { const cur = (k === 'n' ? settings.pop : settings.rate) ?? 1; return { op: 'act', kind: k === 'n' ? 'population' : 'rate', arg: clamp(cur + (v === '+' ? 0.25 : -0.25)) }; }
     if (k === 'ev' && ['0', '1', '2.5'].includes(v)) return { op: 'act', kind: 'events', arg: +v };
+    if (k === 'do' && ['hawk', 'cat', 'squirrel', 'rain', 'snow'].includes(v)) return { op: 'act', kind: v };
     if (k === 'pop') return { op: 'preset', id: v };
     if (k === 'lang' && (v === 'en' || v === 'cz')) return { op: 'set', lang: v };
     return null;

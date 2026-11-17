@@ -4,18 +4,21 @@
 // The face is redrawn at most twice a second (and at once when a fingertip arrives or leaves a button): a canvas upload is expensive.
 import * as P3 from '../look/props3d.js';
 import { drawConsole, KNOB, LEVER } from '../look/console-face.js';
+import { mergeStatic } from './merge.js';
 
 const H = 1.0, PITCH = Math.PI / 3;           // the face centre's height, and how far the face leans back from upright (the top is tilted 30 degrees from flat)
+const REDRAW_MS = 1000;                        // the face is redrawn at most once a second (and at once when a fingertip arrives or leaves a button): a canvas upload is expensive
 const DISABLED = new Set(['f:frost', 'f:heat', 'f:batt']);   // faults the simulator has no op for
 
 export function createConsole({ THREE, L, LK, parent, mats }) {
-  const canvas = Object.assign(document.createElement('canvas'), { width: 2048, height: 1366 }), g = canvas.getContext('2d');
+  const canvas = Object.assign(document.createElement('canvas'), { width: 1536, height: 1024 }), g = canvas.getContext('2d');
   const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const rig = new THREE.Group(); rig.name = 'console'; parent.add(rig);
   const body = P3.consoleBody(THREE, mats, tex); rig.add(body);
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.36, 40), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.18, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.set(0, 0.002 - H, -0.05); shadow.scale.set(1.1, 0.8, 1); rig.add(shadow);
   const U = body.userData;
+  mergeStatic(THREE, U.knob); mergeStatic(THREE, body, [U.knob, U.lever, U.cover, U.face, U.glass]);      // (45 meshes -> about 10 draw calls)
   let lay = { w: 1024, h: 683, buttons: [] }, key = '', drawnAt = -1e9, touchKey = '', st = null, draws = 0;
   const pose = { x: 0, y: 0, yaw: 0 }, eased = { yaw: null, knob: null, lever: null, cover: 0 };
   const press = {};
@@ -41,7 +44,7 @@ export function createConsole({ THREE, L, LK, parent, mats }) {
     const kt = ctl.knob !== null && ctl.knob !== undefined ? ctl.knob : LK.stopAngle(sim && sim.world ? LK.speedIndex(sim.speed) : 1);
     eased.knob = eased.knob === null ? kt : eased.knob + (kt - eased.knob) * k;
     U.knob.rotation.y = -eased.knob * Math.PI / 180;
-    const lt = ctl.lever !== null && ctl.lever !== undefined ? ctl.lever : LK.REST;
+    const lt = leverU(doc);
     eased.lever = eased.lever === null ? lt : eased.lever + (lt - eased.lever) * (ctl.lever !== null && ctl.lever !== undefined ? k : 1 - Math.exp(-dt * 12));
     U.lever.userData.at(eased.lever);
     eased.cover += ((c.open ? 1 : 0) - eased.cover) * (1 - Math.exp(-dt * 14));
@@ -50,7 +53,7 @@ export function createConsole({ THREE, L, LK, parent, mats }) {
     let tk = '';
     for (let i = 0; i < touches.length; i++) tk += `${touches[i].button}${touches[i].held ? '!' : '.'}`;
     const touched = tk !== touchKey;
-    if (!touched && perfMs - drawnAt < 500) return;
+    if (!touched && perfMs - drawnAt < REDRAW_MS) return;
     for (const id of Object.keys(press)) delete press[id];
     let held = null;
     for (let i = 0; i < touches.length; i++) { const t = touches[i]; press[t.button] = t.held ? 1 : 0.35; if (t.held) held = t.button; }
@@ -61,11 +64,16 @@ export function createConsole({ THREE, L, LK, parent, mats }) {
     st = next; key = nk === null ? '' : nk; touchKey = tk; drawnAt = perfMs;
     redraw(perfMs);
   }
+  // where the lever stands (0..1 along its slot): where a hand holds it, else on the notch of the last jump, else at rest
+  function leverU(doc) {
+    const ctl = doc.ctl || {}, j = doc.console && doc.console.jump ? LK.JUMPS.indexOf(doc.console.jump) : -1;
+    return ctl.lever !== null && ctl.lever !== undefined ? ctl.lever : j >= 0 ? j / 3 : LK.REST;
+  }
   // the engine board's pose (common frame; h: the face centre above the floor) and layout (the face's buttons in its own units)
   const boardPose = () => (rig.visible ? { x: pose.x, y: pose.y, h: H, yaw: eased.yaw === null ? pose.yaw : eased.yaw, pitch: PITCH } : null);
   const boardLay = () => lay;
   // faceToLocal for a hand: the face's own frame (u, v in layout units) of a point in this group's parent frame (THREE), for grabbing the knob and the lever
   const _v = new THREE.Vector3();
   function toFace(p) { _v.set(p[0], p[1], p[2]); U.top.worldToLocal(parent.localToWorld(_v)); return _v; }
-  return { rig, body, update, boardPose, boardLay, toFace, KNOB, LEVER, get draws() { return draws; }, get state() { return st; }, top: U.top, knob: U.knob, lever: U.lever, cover: U.cover };
+  return { rig, body, update, boardPose, boardLay, toFace, leverU, KNOB, LEVER, get draws() { return draws; }, get state() { return st; }, top: U.top, knob: U.knob, lever: U.lever, cover: U.cover };
 }

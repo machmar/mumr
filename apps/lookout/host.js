@@ -2,7 +2,7 @@
 // JSON lines on stdin/stdout, as serve.py uses it) and RELAYS what it says to the pages, unchanged, as keyed Document things (doc.js: simfull, simf, simd, simsnap, simset).
 // The pages build the simulator's L.RemoteWorld from them and draw the simulator's own scene (DESIGN.md 17). Nothing is simulated here, and nothing is mapped by hand.
 // What this module adds is what a room needs: the garden (where the branch's tips and the window's exits are, in the feeder's frame: LOOKOUT_GARDEN, then { op: 'garden' } when the
-// feeder or the branch is moved), the Document things it owns (the poses of the feeder, branch, console and phone; the console turns to the people) and the one door the pages
+// feeder or the branch is moved), the Document things it owns (where everything stands, fitted into the room: layout.js) and the one door the pages
 // use to ask the simulator for something: session.request('lookout:simhost', op), an op the simulator's own World panel sends (act, speed, jump, preset, set).
 // Dev knobs (environment): LOOKOUT_SIM (the simulator's host.js), LOOKOUT_SPEED (sim seconds per second at the start), LOOKOUT_JUMP (dawn, morning, noon, dusk at the start).
 const path = require('node:path');
@@ -12,11 +12,9 @@ const { spawn } = require('node:child_process');
 const D = require('./doc.js');
 const Fl = require('./flight.js');
 const P = require('./props.js');
+const Y = require('./layout.js');
 const { BRANCH } = require('./branch.js');
 
-const wrapPi = (a) => { a %= Math.PI * 2; return a > Math.PI ? a - Math.PI * 2 : a < -Math.PI ? a + Math.PI * 2 : a; };
-const CONSOLE_HOUSE = [-0.62, 0, 0.72];    // where the console floats by default, in the house frame: in front of the feeder and to the viewer's left (the look-dev page's place)
-const TURN = 20 * Math.PI / 180;           // it turns towards the people at most this fast (rad/s)
 const SIM_HOST = process.env.LOOKOUT_SIM || path.resolve(__dirname, '..', '..', '..', 'SchoolShit', 'Semestr9', 'KTE', 'Project4', 'simulator', 'host.js');
 const STATE = process.env.LOOKOUT_STATE || path.join(__dirname, 'state');
 
@@ -79,34 +77,41 @@ module.exports = {
     const regarden = () => { const key = JSON.stringify([pose(), branchPose()]); if (key === gardenKey) return; gardenKey = key; sim({ op: 'garden', garden: garden() }); life('lookout host: the garden follows the feeder and the branch'); };
     session.on('feeder', regarden); session.on('branch', regarden);
 
-    // ---- the heads, for turning the console
-    let heads = [];
-    const refreshHeads = (now) => { heads = presence.others(now).map((o) => [o.head[0], o.head[1], o.head[3]]); };
-    // the console floats where the Document says and turns to the people's middle, lazily (at most 20 degrees a second); the host works out the turn so that every page shows the same one
-    let yawNow = null, consoleAt = 0;
-    const steerConsole = (now, gap) => {
-      const c = session.doc.console;
-      if (!c || !session.connected || !heads.length) return;
-      const mx = heads.reduce((a, h) => a + h[0], 0) / heads.length, my = heads.reduce((a, h) => a + h[1], 0) / heads.length;
-      if (Math.hypot(mx - c.x, my - c.y) < 0.3) return;
-      if (yawNow === null) yawNow = c.yaw;
-      const want = Math.atan2(my - c.y, mx - c.x), d = wrapPi(want - yawNow), k = Math.max(-TURN * gap, Math.min(TURN * gap, d));
-      yawNow += k;
-      if (Math.abs(wrapPi(yawNow - c.yaw)) > 0.02 && now - consoleAt > 250) { consoleAt = now; session.emit({ k: 'console', x: c.x, y: c.y, yaw: wrapPi(yawNow), open: !!c.open }); }
+    // ---- where everything stands (layout.js): round the feeder in an empty document, and fitted into the room once a headset has given the server one (once per room);
+    // anybody may move the phone afterwards. The props go to their spots on the table.
+    const place = (feeder, flip) => {
+      const q = Y.poses(feeder, flip), c = session.doc.console || {};
+      session.emit(Object.assign({ k: 'feeder' }, feeder));
+      session.emit(Object.assign({ k: 'branch' }, q.branch));
+      session.emit(Object.assign({ k: 'console', open: !!c.open, more: !!c.more, jump: c.jump || null }, q.console));
+      for (const id of ['bigphone', 'dock', 'table']) session.emit(Object.assign({ k: id }, q[id]));
+      const h = P.homes(q.table); for (const id of P.IDS) session.emit(Object.assign({ k: 'prop', id }, h[id]));
     };
-    // the first things in an empty document: where the feeder, the branch, the console and the phone stand (anybody may move them later)
+    const fitRoom = () => {
+      const r = session.doc.room;
+      if (!session.connected || !r || !r.data) return false;
+      const key = r.at || 1;
+      if (session.doc.layout && session.doc.layout.room === key) return true;
+      const t0 = performance.now(), f = Y.fit(r.data, M.room);
+      session.emit({ k: 'layout', room: key, flip: f ? f.flip : false, clear: f ? f.clear : null });
+      if (!f) { life('lookout host: the room has no floor to fit the set on'); return true; }
+      place(f.feeder, f.flip);
+      life(`lookout host: the set is fitted into the room (${(performance.now() - t0).toFixed(0)} ms): feeder at (${f.feeder.x.toFixed(2)}, ${f.feeder.y.toFixed(2)}) turned ${(f.feeder.yaw * 180 / Math.PI).toFixed(0)} deg${f.flip ? ', mirrored' : ''}, worst gap ${(f.clear * 100).toFixed(0)} cm${f.clear < 0 ? ' (THE ROOM IS TOO SMALL FOR IT)' : ''}`);
+      return true;
+    };
     const defaults = () => {
       if (!session.connected) return;
-      if (!session.doc.feeder) session.emit(Object.assign({ k: 'feeder' }, D.DEFAULT_FEEDER));
-      if (!session.doc.branch) session.emit(Object.assign({ k: 'branch' }, Fl.defaultBranch(pose())));
-      let c = session.doc.console;
-      if (!c) { const p = Fl.makeF(pose()).toCommon(CONSOLE_HOUSE); c = { x: p[0], y: p[1], yaw: pose().yaw, open: false }; session.emit(Object.assign({ k: 'console' }, c)); }
-      if (!session.doc.bigphone) session.emit({ k: 'bigphone', x: c.x + 0.62 * Math.sin(c.yaw), y: c.y - 0.62 * Math.cos(c.yaw), yaw: c.yaw });
-      if (!session.doc.props) { const h = P.homes(Fl.makeF(pose())); for (const id of P.IDS) session.emit(Object.assign({ k: 'prop', id }, h[id])); }
-      if (!session.doc.dock) session.emit({ k: 'dock', x: c.x - 0.72 * Math.sin(c.yaw), y: c.y + 0.72 * Math.cos(c.yaw), yaw: c.yaw });
+      if (!session.doc.layout) { if (!fitRoom()) { place(session.doc.feeder || D.DEFAULT_FEEDER, false); session.emit({ k: 'layout', room: null, flip: false, clear: null }); } }
+      else {
+        fitRoom();
+        const q = Y.poses(pose(), session.doc.layout.flip);
+        for (const id of ['branch', 'console', 'bigphone', 'dock', 'table']) if (!session.doc[id]) session.emit(Object.assign({ k: id }, q[id]));
+        const h = P.homes(session.doc.table || q.table); for (const id of P.IDS) if (!(session.doc.props || {})[id]) session.emit(Object.assign({ k: 'prop', id }, h[id]));
+      }
       session.emit({ k: 'simhost', up: true }); full();
       regarden();
     };
+    session.on('room', () => fitRoom());
     session.on('first', defaults); session.on('synced', defaults);
 
     life(`lookout host: the simulator host runs (${SIM_HOST}), its world is saved in ${STATE}`);
@@ -115,10 +120,9 @@ module.exports = {
       bodies: [],
       stop() { try { child.kill(); } catch (e) { /* gone already */ } },
       step() {
-        const now = performance.now(), gap = Math.min(1, (now - last) / 1000); last = now;
-        refreshHeads(now); steerConsole(now, gap);
+        const now = performance.now(); last = now;
         if (now - fullAt > 60000) { fullAt = now; full(); }               // (a page that opens later builds its mirror from a recent start)
-        if (now - statAt >= 10000) { life(`lookout host: relayed ${counts.f} frames, ${counts.d} docks, ${counts.snap} snapshots in ${((now - statAt) / 1000).toFixed(0)} s, ${heads.length} heads`); counts = { f: 0, d: 0, snap: 0 }; statAt = now; }
+        if (now - statAt >= 10000) { life(`lookout host: relayed ${counts.f} frames, ${counts.d} docks, ${counts.snap} snapshots in ${((now - statAt) / 1000).toFixed(0)} s`); counts = { f: 0, d: 0, snap: 0 }; statAt = now; }
       },
     };
   },

@@ -52,7 +52,7 @@
     const m = world.metricSummary();
     return {
       clock: clockStr(simT), date: `Day ${day + 1} · ${DAYS[date.getUTCDay()]} ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`, scenario: S.scenarioName,
-      rise: fh(w.rise), set: fh(w.set), sunElev: w.sunElev, sunT: (h - w.rise) / (w.set - w.rise), speed: speedIndex(S.speed), ff: !!S.ff, jump: ctl.jump || null,
+      rise: fh(w.rise), set: fh(w.set), sunElev: w.sunElev, sunT: (h - w.rise) / (w.set - w.rise), speed: speedIndex(S.speed), ff: !!S.ff, jump: ctl.jump || (doc.console && doc.console.jump) || null,
       wx: { temp: w.temp, wind: w.wind, sky: SKY(w), low: w.tminNext }, seed: { truth: nat.seed, app: snap && snap.seed ? snap.seed.g : 0, cap: nat.capacity },
       garden: Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([id, n]) => { const sp = names[id] || {}, lk = sp.look || {}; return { name: lang === 'cz' ? sp.cz || sp.en || id : sp.en || id, n, c1: lk.head ?? 0x777777, c2: lk.belly ?? 0xaaaaaa }; }),
       log: nat.events.filter((e) => e.kind !== 'song' || e.first).slice(-5).reverse().map((e) => logLine(e, names, lang)),

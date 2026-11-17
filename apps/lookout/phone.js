@@ -52,7 +52,7 @@ export function createPhoneApp({ L, K, sim, request, emit, me, serverNow, getDoc
     if (lang !== lastLang) { lastLang = lang; win.postMessage({ type: 'lang', lang }, '*'); dirty = true; hot = perfMs + 400; }
     if (ms && (ms !== lastSnap || ci !== lastImg)) {
       lastSnap = ms; lastImg = ci;
-      win.postMessage({ type: 'snap', snap: ms.snap, img: sim.world.app.online && ci ? ci.img : null }, '*'); dirty = true; hot = perfMs + 300;
+      win.postMessage({ type: 'snap', snap: ms.snap, img: sim.world.app.online && ci ? ci.img : null }, '*'); dirty = true;
     }
   }
   // ---- a touch, replayed
@@ -122,7 +122,7 @@ export function createPhoneApp({ L, K, sim, request, emit, me, serverNow, getDoc
       if (perfMs - born < 1500 && serverMs - t.at > 5000) continue;                          // (a touch that was there before this page came is not replayed)
       try { replay(t, perfMs); } catch (e) { life(`lookout phone: a touch failed: ${e.message}`); }
     }
-    if (!busy && (dirty || perfMs < hot) && perfMs - rasterAt >= 250) { dirty = false; raster(perfMs); }
+    if (!busy && (dirty || perfMs < hot) && perfMs - rasterAt >= (perfMs < hot ? 250 : 500)) { dirty = false; raster(perfMs); }
   };
   return A;
 }

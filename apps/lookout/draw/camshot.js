@@ -15,19 +15,19 @@ export function createCamShot({ THREE, L, feeder, scene, renderer, sim, house, e
   // L.Scene.prototype.photo makes its own camera in house-frame numbers: it goes into the feeder's group and aims at house-frame points (Object3D.lookAt takes world ones)
   let pc = null;
   Object.defineProperty(fake, 'photoCam', { get: () => pc, set: (c) => { pc = c; feeder.add(c); const la = c.lookAt.bind(c); c.lookAt = (t) => la(feeder.localToWorld(t.clone())); } });
-  let busy = false, last = -1e9, sent = 0, lastAt = -1, freeSince = null;
-  // doc.camimg: the newest picture; rank: 0 for the PC view, 1 + the slot for a player (a lower rank takes over the moment a higher one is late); xray: Show > X-ray; perfMs: this page's clock
+  let busy = false, last = -1e9, sent = 0, lastAt = -1;
+  // doc.camimg: the newest picture; rank: 0 for the PC view, 1 + the slot for a player (also the key it sends its picture under, so that a reloaded page takes its old key back); xray: Show > X-ray; perfMs: this page's clock
   function maybe(doc, serverMs, perfMs, rank, xray) {
-    const ci = doc.camimg, age = ci ? serverMs - ci.at : 1e9;
-    // the owner of the key sends it; when the owner leaves the key goes (the host's `gone`), and the next page takes it over: the PC view at once, then the players by slot (hand-over within ~2 s)
-    if (ci) freeSince = null; else if (freeSince === null) freeSince = perfMs;
-    if (busy || !sim.world || !sim.world.app.online || perfMs - last < 900 || (ci ? age < 1000 : perfMs - freeSince < 700 * rank)) return false;
+    const ci = doc.camimg, age = ci ? serverMs - ci.at : 1e9, mine = !!ci && ci.at === lastAt;
+    // the page whose picture is the newest sends the next one a second later; when it is late (gone, or a hidden tab that gets one timer a minute) the others step in, the PC view
+    // first, then the players by slot (2.5 s + 0.7 s a rank)
+    if (busy || !sim.world || !sim.world.app.online || perfMs - last < 900 || age < (mine ? 1000 : 2500 + 700 * rank)) return false;
     busy = true; last = perfMs;
     try {
       const xr = renderer.xr.enabled; renderer.xr.enabled = false;              // (a render into a target, also while a headset is presenting)
       fake.xray = !!xray; feeder.updateMatrixWorld(true);
       let img; try { img = L.Scene.prototype.snapshot.call(fake); } finally { renderer.xr.enabled = xr; }
-      emit({ k: 'camimg', img: { url: img.url, boxes: img.boxes, t: img.t, q: img.q }, at: serverMs }); sent++; lastAt = serverMs;
+      emit({ k: 'camimg', src: `r${rank}`, img: { url: img.url, boxes: img.boxes, t: img.t, q: img.q }, at: serverMs }); sent++; lastAt = serverMs;
     } catch (e) { life(`lookout: the camera picture failed: ${e.message}`); }
     busy = false;
     return true;

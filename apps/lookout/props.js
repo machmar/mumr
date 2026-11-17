@@ -1,59 +1,83 @@
-// The props (DESIGN.md 4.1-4.2), smallest version: ten models from look/props3d.js that a hand can pick up (a pinch) and put down; what is done with one fires the simulator's own act
-// (refill, hawk, clean, wipe, baffle, cat, squirrel, rain, snow, unplug, shoo). Plain (no THREE, no DOM), tested in props.test.js. Common frame, metres, z up.
+// The props: the four things a hand does at a real feeder (look/props3d.js models): the seed bag (refill), the brush (clean the tray), the cloth (wipe the camera
+// window) and the baffle (on the pole against squirrels). Everything else the world can do (a hawk, a cat, a squirrel, rain, snow, the 12 V lead) is a console button.
+// Each prop has its place on the props table (the Document's `table`), with its name and how to use it under it. A pinch at its grip picks it up, the hand carries it,
+// and letting go puts it back on the table, except the baffle let go at the pole, which stays on it (the simulator's own baffle is drawn there then).
+// Plain (no THREE, no DOM), tested in props.test.js. Common frame, metres, z up.
 //   Document: `prop` { id, x, y, z, yaw } (one thing per prop; a hand that holds it sends it 10 times a second).
 //   rules: stepRules(st, ctx) -> [{ kind, arg }]: the acts the gestures of this frame make. Each page runs it for ITS OWN hands only, so an act is made once.
-// shortcut: no Jolt body on the host, no gravity (a prop stays where it is put, at hand height), no tilt or pour (a bag HELD over the hopper for 1 s is a refill, a can held over the feeder
-// is rain), no seed stream, no pendulum, no dirt maps; when props must fall, rest on a table and be tipped: a host-held body per prop as apps/jenga has.
+// shortcut: no physics (a prop is carried upright and is put back on its spot when let go), no pour, no seed stream, no dirt maps; when props must fall and tip, a host-held
+// body per prop as apps/jenga has.
 (function (K) {
-  const IDS = ['seedbag', 'hawkrod', 'brush', 'cloth', 'baffle', 'catbowl', 'jar', 'can', 'globe', 'strip'];
-  const MODEL = { seedbag: 'seedBag', hawkrod: 'hawkRod', brush: 'brush', cloth: 'cloth', baffle: 'baffle', catbowl: 'catBowl', jar: 'peanutJar', can: 'wateringCan', globe: 'snowGlobe', strip: 'powerStrip' };
-  const REACH = 0.12;                                       // a pinch within this of a prop's origin picks it up
+  const F = typeof module !== 'undefined' ? require('./flight.js') : K;
+  const IDS = ['seedbag', 'brush', 'cloth', 'baffle'];
+  const MODEL = { seedbag: 'seedBag', brush: 'brush', cloth: 'cloth', baffle: 'baffle' };
+  // in the model's own frame (x, y up, z): where a pinch takes it (the bag's rolled top, the brush's handle, the cloth's middle, the baffle's collar or its rim), and the part that does the work
+  const GRIPS = { seedbag: [[0, 0.3, 0], [0, 0.2, 0]], brush: [[0, 0.05, 0]], cloth: [[0, 0.005, 0]], baffle: [[0, 0.18, 0], [0.21, 0.01, 0], [-0.21, 0.01, 0], [0, 0.01, 0.21], [0, 0.01, -0.21]] };
+  const WORK = { seedbag: [0, 0.3, 0], brush: [0, 0, 0], cloth: [0, 0, 0], baffle: [0, 0.09, 0] };
+  const REACH = 0.09;                                       // a pinch this close to a grip takes the prop
+  // the props table: its top, and the spots on it (x along it, in its own frame); the labels hang on its front edge
+  const TABLE = { h: 0.76, w: 0.92, d: 0.4, spots: { seedbag: -0.33, brush: -0.11, cloth: 0.11, baffle: 0.33 } };
+  const LABEL = {
+    seedbag: ['Seed bag', 'Refill the feeder: hold the bag\'s mouth over its roof for a second.'],
+    brush: ['Brush', 'Clean the tray: scrub across it.'],
+    cloth: ['Cloth', 'Wipe the camera window: rub over the glass.'],
+    baffle: ['Baffle', 'Stops squirrels: put it on the pole. Take it off to let them up.'],
+  };
   const d3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   const d2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-  // where each prop starts: on an arc in front of the feeder, house frame -> common through F (flight.js makeF)
-  function homes(F) {
+  // a point of a prop (model frame) in the common frame, for the prop's pose { x, y, z, yaw } (a model is turned by yaw + pi/2 as a THREE group: makeF's frame)
+  function at(p, off, out = [0, 0, 0]) { F.makeF({ x: p.x, y: p.y, yaw: p.yaw }).toCommon(off, out); out[2] += p.z; return out; }
+  // where each prop stands on the table
+  function homes(table) {
     const out = {};
-    IDS.forEach((id, i) => { const a = (-80 + i * 17.8) * Math.PI / 180, p = F.toCommon([1.9 * Math.sin(a), 0.9, 1.9 * Math.cos(a)]); out[id] = { x: p[0], y: p[1], z: p[2], yaw: F.pose.yaw }; });
+    if (!table) return out;
+    const f = F.makeF(table);
+    for (const id of IDS) { const p = f.toCommon([TABLE.spots[id], TABLE.h, 0]); out[id] = { x: p[0], y: p[1], z: p[2], yaw: table.yaw }; }
     return out;
   }
+  // which prop a pinch at `mid` takes, or null; props: { id: pose }; taken: ids already in a hand
+  function pick(mid, props, taken) {
+    let best = null, bd = REACH;
+    for (const id of IDS) {
+      if (!props[id] || taken.has(id)) continue;
+      for (const g of GRIPS[id]) { const d = d3(mid, at(props[id], g)); if (d < bd) { bd = d; best = id; } }
+    }
+    return best;
+  }
 
-  const makeState = () => ({ p: {}, dwell: {}, path: {}, cool: {}, held: {}, last: {} });
-  // ctx: { now (s), dt, props: { id: [x, y, z] }, held: { id: bool }, vel: { id: m/s }, land: { hopper, tray, lens, pole (base), feeder: [x, y, z] } (common frame), flags: { baffle, unplug },
-  //        hands: [{ pos, speed }], head: [x, y, z] | null }
+  const makeState = () => ({ dwell: {}, path: {}, cool: {}, held: {} });
+  // ctx: { now (s), dt, props: { id: pose }, held: { id: bool }, vel: { id: m/s }, land: { hopper, tray, lens, pole (its foot), feeder, branch: [x, y, z] } (common frame),
+  //        flags: { baffle }, hands: [{ pos, speed }], head: [x, y, z] | null }
   function stepRules(st, c) {
     const acts = [], L = c.land;
     const fire = (id, kind, arg, cool) => { if ((st.cool[id] || 0) > c.now) return; st.cool[id] = c.now + cool; acts.push({ kind, arg }); };
     const dwell = (id, on, need) => { st.dwell[id] = on ? (st.dwell[id] || 0) + c.dt : 0; if (st.dwell[id] >= need) { st.dwell[id] = 0; return true; } return false; };
     for (const id of IDS) {
-      const p = c.props[id], held = !!c.held[id], was = !!st.held[id], v = c.vel[id] || 0;
-      if (!p) continue;
+      const p = c.props[id]; if (!p) continue;
+      const held = !!c.held[id], was = !!st.held[id], v = c.vel[id] || 0, w = at(p, WORK[id]);
       const released = was && !held, picked = held && !was;
       st.held[id] = held;
       st.path[id] = held ? (st.path[id] || 0) + v * c.dt : 0;
       switch (id) {
-        case 'seedbag': if (dwell(id, held && d3(p, L.hopper) < 0.3, 1)) fire(id, 'refill', undefined, 5); break;
-        case 'hawkrod': if (held && v > 1.5 && d2(p, L.feeder) < 1.5) fire(id, 'hawk', undefined, 8); break;
-        case 'brush': if (held && d3(p, L.tray) < 0.2 && st.path[id] > 0.6) { st.path[id] = 0; fire(id, 'clean', undefined, 8); } break;
-        case 'cloth': if (held && d3(p, L.lens) < 0.15 && st.path[id] > 0.3) { st.path[id] = 0; fire(id, 'wipe', undefined, 8); } break;
+        case 'seedbag': if (dwell(id, held && d3(w, L.hopper) < 0.25, 1)) fire(id, 'refill', undefined, 5); break;
+        case 'brush': if (held && d3(w, L.tray) < 0.15 && st.path[id] > 0.5) { st.path[id] = 0; fire(id, 'clean', undefined, 8); } break;
+        case 'cloth': if (held && d3(w, L.lens) < 0.12 && st.path[id] > 0.3) { st.path[id] = 0; fire(id, 'wipe', undefined, 8); } break;
         case 'baffle':
-          if (released && d2(p, L.pole) < 0.25 && !c.flags.baffle) acts.push({ kind: 'baffle', arg: true });
+          if (released && onPole(w, L) && !c.flags.baffle) acts.push({ kind: 'baffle', arg: true });
           if (picked && c.flags.baffle) acts.push({ kind: 'baffle', arg: false });
-          break;
-        case 'catbowl': if (released && d2(p, L.feeder) < 2.5) fire(id, 'cat', undefined, 20); break;
-        case 'jar': if (released && d2(p, L.pole) < 0.6 && p[2] > 0.8) fire(id, 'squirrel', undefined, 20); break;
-        case 'can': if (dwell(id, held && d2(p, L.feeder) < 0.5 && p[2] > L.hopper[2] - 0.1, 1.5)) fire(id, 'rain', undefined, 30); break;
-        case 'globe': if (dwell(id, held && v > 1.5, 1)) fire(id, 'snow', undefined, 30); break;
-        case 'strip':
-          if (held && d3(p, st.home && st.home.strip ? st.home.strip : p) > 0.35 && !c.flags.unplug) acts.push({ kind: 'unplug', arg: true });
-          if (released && d3(p, st.home && st.home.strip ? st.home.strip : p) < 0.12 && c.flags.unplug) acts.push({ kind: 'unplug', arg: false });
           break;
       }
     }
-    // a fast hand within 1 m of the feeder, or a head within 0.6 m of it, scares the birds (the simulator's shoo)
-    for (const h of c.hands) if (h.speed > 2 && d3(h.pos, L.feeder) < 1) { fire('shoo', 'shoo', undefined, 3); break; }
-    if (c.head && d3(c.head, L.feeder) < 0.6) fire('shoo', 'shoo', undefined, 3);
+    // a hand near the feeder or the branch, or a head near the feeder, scares the birds off (the simulator's shoo), as a real hand does
+    for (const h of c.hands) if (d3(h.pos, L.feeder) < 0.45 || (L.branch && d3(h.pos, L.branch) < 0.35)) { fire('shoo', 'shoo', undefined, 2); break; }
+    if (c.head && d3(c.head, L.feeder) < 0.6) fire('shoo', 'shoo', undefined, 2);
     return acts;
   }
-  Object.assign(K, { IDS, MODEL, REACH, homes, makeState, stepRules });
+  // the baffle's middle let go round the pole, below the feeder
+  const onPole = (w, L) => d2(w, L.pole) < 0.25 && w[2] > 0.3 && w[2] < L.feeder[2];
+  // where a let-go prop goes: the baffle at the pole onto the simulator's baffle (bafflePose: its pose there), anything else back to its spot
+  const restFor = (id, p, L, home, bafflePose) => (id === 'baffle' && onPole(at(p, WORK.baffle), L) ? bafflePose : home);
+
+  Object.assign(K, { IDS, MODEL, GRIPS, WORK, REACH, TABLE, LABEL, homes, pick, at, makeState, stepRules, restFor, onPole });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.LK = globalThis.LK || {}));

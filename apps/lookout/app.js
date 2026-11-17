@@ -28,11 +28,13 @@ let armedUntil = 0;
 const simOp = (op) => !!op && app.S.request('lookout:simhost', op);
 
 // the console's buttons: the settings are the shared Document's (doc.js press) and, where the simulator keeps them too, its op as well; the rest is the op the World panel sends (ops.js)
+const conEmit = (patch) => { const c = app.S.doc.console; if (c) app.S.emit(Object.assign({ k: 'console' }, c, patch)); };
 function press(id) {
-  if (id === 'faults') { const c = app.S.doc.console; if (c) app.S.emit({ k: 'console', x: c.x, y: c.y, yaw: c.yaw, open: !c.open, more: c.more }); return; }
+  if (id === 'faults') { conEmit({ open: !(app.S.doc.console || {}).open }); return; }
   if (id.startsWith('d:')) { app.S.emit({ k: 'dtab', tab: id.slice(2) }); return; }
   if (id.startsWith('e:')) { phoneApp.press(id); return; }
-  if (id === 'more') { const c = app.S.doc.console; if (c) app.S.emit({ k: 'console', x: c.x, y: c.y, yaw: c.yaw, open: c.open, more: !c.more }); return; }
+  if (id === 'more') { conEmit({ more: !(app.S.doc.console || {}).more }); return; }
+  if (id.startsWith('jump:')) conEmit({ jump: id.slice(5) });                                // (the lever goes to the notch pressed and stays there)
   if (id === 'snd') { if (sound.on) sound.stop(); else sound.start(); return; }               // (per page: it is the listener's ears)
   if (id === 'reset') { if (Date.now() > armedUntil) { armedUntil = Date.now() + 3000; return; } armedUntil = 0; }      // New world: press twice within 3 s
   simOp(K.opFor(id, sim.flags, sim.settings));
@@ -71,16 +73,16 @@ addEventListener('wheel', (e) => {
   phoneApp.scroll(hit.uv.x * 360, (1 - hit.uv.y) * 780, e.deltaY * 0.6);
 }, { passive: false, capture: true });
 
-// ---- the knob and the lever in a headset: a pinch at the knob turns it with the hand (the thumb-to-index line on the glass is the hand's roll, one to one) and it
-// snaps to a detent on release; a pinch at the lever slides it, and letting go on a notch makes the world jump. What the hand is doing goes to everybody as the Document's
-// `ctl` (10 times a second), so the knob and the lever turn and slide on every page; the simulator is asked (speed, jump) when the hand lets go.
-const grips = new Map();                                      // hand id -> { what: 'knob' | 'lever', ... }
+// ---- the lever in a headset: a pinch at its ball slides it; let go on a notch, the world jumps there and the lever stays on that notch (the console's `jump`), let go
+// between notches, it goes back to the last one. What the hand is doing goes to everybody as the Document's `ctl` (10 times a second). The speed is pressed (the labels
+// round the knob are buttons) and the knob turns itself to it.
+const grips = new Map();                                      // hand id -> { u }
 let ctlAt = 0, ctlKey = '';
 const tmpP = [0, 0, 0];
-function sendCtl(now, knob, lever, jump, force = false) {
-  const key = `${knob === null ? '-' : knob.toFixed(0)}|${lever === null ? '-' : lever.toFixed(2)}|${jump}`;
+function sendCtl(now, lever, jump, force = false) {
+  const key = `${lever === null ? '-' : lever.toFixed(2)}|${jump}`;
   if (!force && (key === ctlKey || now - ctlAt < 100)) return;
-  ctlAt = now; ctlKey = key; app.S.emit({ k: 'ctl', knob, lever, jump, by: app.S.me });
+  ctlAt = now; ctlKey = key; app.S.emit({ k: 'ctl', knob: null, lever, jump, by: app.S.me });
 }
 function consoleGrips(a, now) {
   const con = scene3d.console, sp = a.space;
@@ -94,59 +96,91 @@ function consoleGrips(a, now) {
     seen.add(s.id);
     const T = face([th.x, th.y, th.z]), I = face([ix.x, ix.y, ix.z]), mid = [(T[0] + I[0]) / 2, (T[1] + I[1]) / 2, (T[2] + I[2]) / 2];
     let g = grips.get(s.id);
-    if (!g && s.pinch && Math.abs(mid[2]) < 0.07) {
-      const ctl = a.S.doc.ctl || {};
-      if (Math.hypot(mid[0] - con.KNOB.x, mid[1] - con.KNOB.y) < 80) {
-        const ang = Math.atan2(I[0] - T[0], -(I[1] - T[1])) * 180 / Math.PI, k0 = K.stopAngle(K.speedIndex(sim.speed));
-        grips.set(s.id, g = { what: 'knob', a0: ang, k0, last: K.speedIndex(sim.speed), angle: k0 });
-      } else if (ctl.lever === undefined || ctl.lever === null) {
-        const u = (mid[0] - con.LEVER.x0) / (con.LEVER.x1 - con.LEVER.x0), cur = K.REST;
-        if (Math.abs(mid[0] - (con.LEVER.x0 + (cur) * (con.LEVER.x1 - con.LEVER.x0))) < 70 && Math.abs(mid[1] - con.LEVER.y) < 60) grips.set(s.id, g = { what: 'lever', u });
-      }
+    if (!g && s.pinch && Math.abs(mid[2] - 0.022) < 0.04) {
+      const ctl = a.S.doc.ctl || {}, cur = con.leverU(a.S.doc);
+      if ((ctl.lever === undefined || ctl.lever === null) && Math.abs(mid[0] - (con.LEVER.x0 + cur * (con.LEVER.x1 - con.LEVER.x0))) < 60 && Math.abs(mid[1] - con.LEVER.y) < 50) grips.set(s.id, g = { u: cur });
     }
     if (!g) continue;
-    if (!s.pinch) {                                           // let go: the knob snaps to its detent, the lever's notch (if any) makes the jump, both go home
-      if (g.what === 'knob') { simOp(K.opFor(`speed:${g.last}`)); sendCtl(now, null, null, null, true); }
-      else { const notch = K.notchFor(g.u); if (notch) simOp(K.opFor(`jump:${notch}`)); sendCtl(now, null, null, null, true); }
-      grips.delete(s.id); continue;
+    if (!s.pinch) {
+      const notch = K.notchFor(g.u);
+      if (notch) { simOp(K.opFor(`jump:${notch}`)); conEmit({ jump: notch }); }
+      sendCtl(now, null, null, true); grips.delete(s.id); continue;
     }
-    if (g.what === 'knob') {
-      const ang = Math.atan2(I[0] - T[0], -(I[1] - T[1])) * 180 / Math.PI;
-      let d = ang - g.a0; d = ((d + 540) % 360) - 180;
-      g.angle = Math.max(-150, Math.min(150, g.k0 + d)); g.last = K.detentFor(g.angle, g.last);
-      sendCtl(now, g.angle, null, null);
-    } else {
-      g.u = Math.max(K.REST, Math.min(1.08, (mid[0] - con.LEVER.x0) / (con.LEVER.x1 - con.LEVER.x0)));
-      sendCtl(now, null, g.u, K.notchFor(g.u));
-    }
+    g.u = Math.max(K.REST, Math.min(1.08, (mid[0] - con.LEVER.x0) / (con.LEVER.x1 - con.LEVER.x0)));
+    sendCtl(now, g.u, K.notchFor(g.u));
   }
-  for (const id of [...grips.keys()]) if (!seen.has(id)) { grips.delete(id); sendCtl(now, null, null, null, true); }      // (the hand went away)
+  for (const id of [...grips.keys()]) if (!seen.has(id)) { grips.delete(id); sendCtl(now, null, null, true); }      // (the hand went away)
 }
 
-// ---- the props: a pinch within reach of one picks it up, the hand carries it (sent 10 times a second), letting go puts it down; props.js says which acts that makes (this page runs it for its own hands)
-const grabs = new Map(), held = {}, vel = {}, rulesState = K.makeState(), lastPos = new Map();
-let propAt = 0;
-function propsWork(a, now, dt) {
-  const sp = a.space, doc = a.S.doc, props = doc.props;
-  if (!sp.ok || !props || !doc.feeder) return;
-  const F = K.makeF(doc.feeder), G = L.DATA.geometry, h = (p) => F.toCommon(p), mine = {}, hands = [];
-  for (const id of K.IDS) mine[id] = props[id] ? [props[id].x, props[id].y, props[id].z] : null;
+// what a hand of this page is doing this frame: its pinch point (common frame) and whether the pinch began this frame
+const handNow = new Map(), pinchWas = new Map();
+function hands(a) {
+  handNow.clear();
+  const sp = a.space;
   for (const s of a.everyone || []) {
     if (s.foot || !(s.slot === undefined || s.slot === null)) continue;
     const th = (s.points || []).find((q) => q.name === 'thumb'), ix = (s.points || []).find((q) => q.name === 'index'); if (!th || !ix) continue;
-    const t = sp.toCommon([th.x, th.y, th.z]), i = sp.toCommon([ix.x, ix.y, ix.z]), mid = [(t[0] + i[0]) / 2, (t[1] + i[1]) / 2, (t[2] + i[2]) / 2];
-    const was = lastPos.get(s.id); lastPos.set(s.id, mid);
-    const speed = was ? Math.hypot(mid[0] - was[0], mid[1] - was[1], mid[2] - was[2]) / Math.max(dt, 0.011) : 0; hands.push({ pos: mid, speed });
-    let g = grabs.get(s.id);
-    if (!g && s.pinch) { let best = null, bd = K.REACH; for (const id of K.IDS) { if (!mine[id] || [...grabs.values()].some((x) => x.id === id)) continue; const d = Math.hypot(mid[0] - mine[id][0], mid[1] - mine[id][1], mid[2] - mine[id][2]); if (d < bd) { bd = d; best = id; } } if (best && ![...grabs.values()].some((x) => x.id === best)) grabs.set(s.id, g = { id: best, off: [mine[best][0] - mid[0], mine[best][1] - mid[1], mine[best][2] - mid[2]] }); }
-    if (g && !s.pinch) { grabs.delete(s.id); held[g.id] = false; props[g.id] && a.S.emit(Object.assign({ k: 'prop', id: g.id }, props[g.id])); continue; }
-    if (g) { const pos = [mid[0] + g.off[0], mid[1] + g.off[1], mid[2] + g.off[2]]; held[g.id] = true; vel[g.id] = speed; mine[g.id] = pos; props[g.id] = { x: pos[0], y: pos[1], z: pos[2], yaw: props[g.id].yaw };
+    const t = sp.toCommon([th.x, th.y, th.z]), i = sp.toCommon([ix.x, ix.y, ix.z]);
+    handNow.set(s.id, { mid: [(t[0] + i[0]) / 2, (t[1] + i[1]) / 2, (t[2] + i[2]) / 2], pinch: !!s.pinch, started: !!s.pinch && !pinchWas.get(s.id) });
+    pinchWas.set(s.id, !!s.pinch);
+  }
+  for (const id of [...pinchWas.keys()]) if (!handNow.has(id)) pinchWas.delete(id);
+}
+
+// ---- moving the 15" phone: a pinch on its frame (not the glass) carries it and its table over the floor; let go, it turns to face the one who moved it
+const phoneGrab = new Map(), tmpF = { u: 0, v: 0, d: 0 };
+let phoneAt = 0;
+function phoneMove(a, now) {
+  const ph = scene3d.phone, bp = a.S.doc.bigphone;
+  if (!a.space.ok || !bp || !ph.rig.visible) return;
+  for (const [id, hd] of handNow) {
+    let g = phoneGrab.get(id);
+    if (!g && hd.started) {
+      ph.toScreen([hd.mid[0], hd.mid[2], -hd.mid[1]], tmpF);
+      const onBody = tmpF.u > -0.035 && tmpF.u < 0.1609 + 0.035 && tmpF.v > -0.035 && tmpF.v < 0.3487 + 0.035 && Math.abs(tmpF.d) < 0.04;
+      const onGlass = tmpF.u > 0.012 && tmpF.u < 0.1609 - 0.012 && tmpF.v > 0.012 && tmpF.v < 0.3487 - 0.012;
+      if (onBody && !onGlass) phoneGrab.set(id, g = { off: [bp.x - hd.mid[0], bp.y - hd.mid[1]], x: bp.x, y: bp.y });
+    }
+    if (!g) continue;
+    if (!hd.pinch) {
+      const camL = common.worldToLocal(camW.clone());
+      app.S.emit({ k: 'bigphone', x: g.x, y: g.y, yaw: Math.atan2(-camL.z - g.y, camL.x - g.x) });
+      phoneGrab.delete(id); continue;
+    }
+    g.x = hd.mid[0] + g.off[0]; g.y = hd.mid[1] + g.off[1];
+    if (now - phoneAt >= 100) { phoneAt = now; app.S.emit({ k: 'bigphone', x: g.x, y: g.y, yaw: bp.yaw }); }
+  }
+  for (const id of [...phoneGrab.keys()]) if (!handNow.has(id)) phoneGrab.delete(id);
+}
+
+// ---- the props: a pinch that starts at a prop's grip picks it up (props.js pick), the hand carries it (sent 10 times a second), letting go puts it back on its spot on
+// the table, or the baffle onto the pole; props.js says which acts the gestures make (this page runs it for its own hands)
+const grabs = new Map(), held = {}, vel = {}, rulesState = K.makeState(), lastPos = new Map(), tips = [];
+let propAt = 0;
+function propsWork(a, now, dt) {
+  const doc = a.S.doc, props = doc.props;
+  if (!a.space.ok || !props || !doc.feeder) return;
+  const F = K.makeF(doc.feeder), G = L.DATA.geometry, h = (p) => F.toCommon(p), moving = [];
+  const lens = L.houseToWorld(G.BAY.window_x, G.camera.lens_yz[0], G.camera.lens_yz[1]), pz = -G.POLE.y / 1000;
+  const land = { hopper: h([0, L.POLE_H + 0.2, 0]), tray: h([0, L.POLE_H - 0.02, 0.12]), lens: h([lens[0], lens[1], lens[2]]), pole: h([0, 0, pz]), feeder: h([0, L.POLE_H, 0]) };
+  if (doc.branch) { K.branchTips(doc.branch, K.BRANCH.tips, tips); land.branch = [0, 1, 2].map((k) => tips.reduce((s, q) => s + q[k], 0) / tips.length); }
+  const bf = h([0, 0.86, pz]), baffleRest = { x: bf[0], y: bf[1], z: bf[2], yaw: doc.feeder.yaw }, homes = K.homes(doc.table);
+  if (sim.flags.baffle && !held.baffle && props.baffle) props.baffle = baffleRest;           // (the baffle is on the pole, wherever its prop was left: a pinch there takes it off)
+  const taken = new Set([...grabs.values()].map((g) => g.id));
+  const letGo = (id) => { held[id] = false; const r = K.restFor(id, props[id], land, homes[id], baffleRest); if (r) { props[id] = Object.assign({}, r); a.S.emit(Object.assign({ k: 'prop', id }, r)); } };
+  for (const [hid, hd] of handNow) {
+    const mid = hd.mid, was = lastPos.get(hid); lastPos.set(hid, mid);
+    const speed = was ? Math.hypot(mid[0] - was[0], mid[1] - was[1], mid[2] - was[2]) / Math.max(dt, 0.011) : 0; moving.push({ pos: mid, speed });
+    let g = grabs.get(hid);
+    if (!g && hd.started && !phoneGrab.has(hid)) { const id = K.pick(mid, props, taken); if (id) { const p = props[id]; grabs.set(hid, g = { id, off: [p.x - mid[0], p.y - mid[1], p.z - mid[2]] }); taken.add(id); } }
+    if (g && !hd.pinch) { grabs.delete(hid); letGo(g.id); continue; }
+    if (g) { held[g.id] = true; vel[g.id] = speed; props[g.id] = { x: mid[0] + g.off[0], y: mid[1] + g.off[1], z: mid[2] + g.off[2], yaw: props[g.id].yaw };
       if (now - propAt >= 100) { propAt = now; a.S.emit(Object.assign({ k: 'prop', id: g.id }, props[g.id])); } }
   }
-  const camL = common.worldToLocal(camW.clone()), pole = h([0, 0, -G.POLE.y / 1000]), lens = L.houseToWorld(G.BAY.window_x, G.camera.lens_yz[0], G.camera.lens_yz[1]);
-  rulesState.home = { strip: mine.strip && K.homes(F).strip ? [K.homes(F).strip.x, K.homes(F).strip.y, K.homes(F).strip.z] : null };
-  const acts = K.stepRules(rulesState, { now: now / 1000, dt, props: mine, held, vel, flags: sim.flags, hands, head: [camL.x, -camL.z, camL.y],
-    land: { hopper: h([0, L.POLE_H + 0.2, 0]), tray: h([0, L.POLE_H - 0.02, 0.12]), lens: h([lens[0], lens[1], lens[2]]), pole, feeder: h([0, L.POLE_H, 0]) } });
+  for (const [hid, g] of [...grabs]) if (!handNow.has(hid)) { grabs.delete(hid); letGo(g.id); }       // (the hand went away: the prop goes back)
+  for (const hid of [...lastPos.keys()]) if (!handNow.has(hid)) lastPos.delete(hid);
+  const camL = common.worldToLocal(camW.clone());
+  const acts = K.stepRules(rulesState, { now: now / 1000, dt, props, held, vel, flags: sim.flags, hands: moving, head: [camL.x, -camL.z, camL.y], land });
   for (const x of acts) simOp({ op: 'act', kind: x.kind, arg: x.arg });
 }
 
@@ -163,6 +197,7 @@ function work(a, now, dt) {
   const doc = a.S.doc, sn = a.S.serverNow() / 1000;
   sim.update(doc); sim.sound = sound.on; sim.armed = Date.now() < armedUntil;
   phoneApp.update(doc, sn * 1000, now);
+  if (sp.ok) hands(a); else handNow.clear();
   propsWork(a, now, dt);
   const ct = a.boardTouches('console'), pt = a.boardTouches('phone');
   scene3d.update(doc, sn, camA, { touches: ct.length ? ct : NONE, phoneTouches: pt.length ? pt : NONE, rank: 1 + (a.S.me || 0), perfMs: now, dt });
@@ -198,7 +233,7 @@ app = await createApp({
     if (!aimed && a.controls) { aimed = true; if (!new URLSearchParams(location.search).has('cam')) { a.camera.position.set(1.7, 1.65, 1.2); a.controls.target.set(0, 1.4, 0); a.controls.update(); } }
     work(a, now, dt);
     phoneFingers(a, now);
-    if (a.xr && a.xr()) consoleGrips(a, now);
+    if (a.xr && a.xr()) { consoleGrips(a, now); phoneMove(a, now); }
     perf.frames++; perf.worst = Math.max(perf.worst, now - perf.last); perf.ms += performance.now() - t0; perf.last = now;
     if (now - perf.at >= 5000) {
       const i = a.renderer.info, b = scene3d.birds.info();

@@ -53,7 +53,7 @@ export function consoleBody(T, M, faceTex) {
   top.add(knob);
   // the jump lever: a steel stalk in the slot with a walnut ball; userData.at(0..1) slides it
   const lever = new T.Group(); const l0 = faceToLocal(LEVER.x0, LEVER.y), l1 = faceToLocal(LEVER.x1, LEVER.y);
-  lever.add(at(cyl(T, 0.004, 0.004, 0.05, M.steel, 12), 0, 0.025, 0)); lever.add(at(new T.Mesh(new T.SphereGeometry(0.013, 20, 14), M.walnut), 0, 0.055, 0));
+  lever.add(at(cyl(T, 0.004, 0.004, 0.014, M.steel, 12), 0, 0.007, 0)); lever.add(at(new T.Mesh(new T.SphereGeometry(0.011, 20, 14), M.walnut), 0, 0.022, 0));
   lever.userData.at = (u) => lever.position.lerpVectors(l0, l1, u);
   lever.userData.at(0); top.add(lever);
   // the faults cover: smoked acrylic in an ash edge, hinged at its top edge

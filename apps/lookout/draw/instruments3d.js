@@ -1,6 +1,6 @@
 // The instrument board (DESIGN.md 17): a framed glass on a stand beside the console, its texture the instruments.js picture. Where it stands is the Document's `dock`; which of the six
 // panels it shows is `dtab`. ONE module for the headset page and the PC view.
-const H = 1.0, PITCH = 0.5, SW = 0.6, SH = 0.6 * 560 / 900;
+const H = 1.0, PITCH = Math.atan2(1.68 - H, 1.0), SW = 0.6, SH = 0.6 * 560 / 900;
 
 export function createDock({ THREE, parent, mats, app }) {
   const tex = new THREE.CanvasTexture(app.canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;

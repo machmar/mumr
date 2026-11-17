@@ -2,6 +2,7 @@
 // (app.html + appui/ui.js, in a hidden iframe: phone.js), rasterised onto the screen texture; this module only holds the body, the pose and the board the engine presses.
 // ONE module for the headset page and the PC view. Where it stands is the Document's `bigphone`; what the screen shows is the app's, the same on every page (phone.js replays every touch).
 import * as P3 from '../look/props3d.js';
+import { mergeStatic } from './merge.js';
 
 const H = 0.92, LEAN = 0.22;           // the screen's centre above the floor; how far the phone leans back
 const SW = 0.1609, SH = 0.3487;        // the screen in metres (look/props3d.js)
@@ -17,6 +18,7 @@ export function createPhone({ THREE, L, LK, parent, mats, app = null }) {
   const top = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.03, 40), mats.ash); top.position.set(0, -(H - 0.705), -0.02); table.add(top);
   const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.69, 12), mats.steel); leg.position.set(0, -(H - 0.345), -0.02); table.add(leg);
   const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.16, 0.02, 32), mats.steelDark); foot.position.set(0, -(H - 0.01), -0.02); table.add(foot);
+  mergeStatic(THREE, phone, [phone.userData.screen]); mergeStatic(THREE, table);
   let lay = { w: 360, h: 780, buttons: [] }, shown = -1, draws = 0;
   const pose = { x: 0, y: 0, yaw: 0 }, eased = { yaw: null };
   const _v = new THREE.Vector3();
