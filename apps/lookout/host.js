@@ -11,6 +11,7 @@ const readline = require('node:readline');
 const { spawn } = require('node:child_process');
 const D = require('./doc.js');
 const Fl = require('./flight.js');
+const P = require('./props.js');
 const { BRANCH } = require('./branch.js');
 
 const wrapPi = (a) => { a %= Math.PI * 2; return a > Math.PI ? a - Math.PI * 2 : a < -Math.PI ? a + Math.PI * 2 : a; };
@@ -101,6 +102,7 @@ module.exports = {
       let c = session.doc.console;
       if (!c) { const p = Fl.makeF(pose()).toCommon(CONSOLE_HOUSE); c = { x: p[0], y: p[1], yaw: pose().yaw, open: false }; session.emit(Object.assign({ k: 'console' }, c)); }
       if (!session.doc.bigphone) session.emit({ k: 'bigphone', x: c.x + 0.62 * Math.sin(c.yaw), y: c.y - 0.62 * Math.cos(c.yaw), yaw: c.yaw });
+      if (!session.doc.props) { const h = P.homes(Fl.makeF(pose())); for (const id of P.IDS) session.emit(Object.assign({ k: 'prop', id }, h[id])); }
       if (!session.doc.dock) session.emit({ k: 'dock', x: c.x - 0.72 * Math.sin(c.yaw), y: c.y + 0.72 * Math.cos(c.yaw), yaw: c.yaw });
       session.emit({ k: 'simhost', up: true }); full();
       regarden();

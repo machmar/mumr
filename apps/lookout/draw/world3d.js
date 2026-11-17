@@ -14,6 +14,7 @@ import { createTruth } from './truth.js';
 import { createPhone } from './phone3d.js';
 import { createCamShot } from './camshot.js';
 import { createDock } from './instruments3d.js';
+import { createProps } from './props3d.js';
 
 export function createLookout({ THREE, L, LK, parent, scene, renderer, lights = null, life = () => {}, emit = null, sim, phoneApp = null, instruments = null }) {
   const mats = materials(THREE);
@@ -37,6 +38,7 @@ export function createLookout({ THREE, L, LK, parent, scene, renderer, lights = 
 
   const con = createConsole({ THREE, L, LK, parent, mats });
   const dock = createDock({ THREE, parent, mats, app: instruments });
+  const props = createProps({ THREE, LK, parent, mats });
   const phone = createPhone({ THREE, L, LK, parent, mats, app: phoneApp });
 
   // ---- placing things (only when their pose changed)
@@ -76,9 +78,10 @@ export function createLookout({ THREE, L, LK, parent, scene, renderer, lights = 
     }
     if (!!g.xray !== xray) { xray = !!g.xray; house.setXray(xray); }
     con.update(doc, sim, ctx.touches, ctx.perfMs, ctx.dt);
+    props.update(doc);
     dock.update(doc, ctx.dt); instruments.update(doc, ctx.perfMs);
     phone.update(doc, ctx.phoneTouches, ctx.perfMs, ctx.dt);
     if (camshot && w && w.cur) { camshot.maybe(doc, t * 1000, ctx.perfMs, ctx.rank, !!g.xray); camshot.photos(doc, !!g.xray); }
   }
-  return { feeder, house, rail, branch, birds, light, mats, update, console: con, dock, truth, phone, camshot, squirrel, cat, hawk, precip };
+  return { feeder, house, rail, branch, birds, light, mats, update, console: con, dock, props, truth, phone, camshot, squirrel, cat, hawk, precip };
 }

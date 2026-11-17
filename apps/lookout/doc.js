@@ -6,6 +6,7 @@
 //   ctl      { knob, lever, jump, by }  what a hand is doing at the console's knob (degrees) and lever (0..1), live, or null when let go
 //   bigphone { x, y, yaw }   where the 15" phone stands; its screen is the simulator's own app, in a hidden iframe on every page (phone.js)
 //   dock     { x, y, yaw }   where the instrument board stands;  dtab  which of its six panels it shows
+//   prop     { id, x, y, z, yaw }   one of the ten props (props.js): where it is, sent by the hand that holds it
 //   ptap     { n (the sender's count), kind, x, y, dy, at, by }   the last touch on that screen (a tap, or a scroll by dy px) at x, y in the app's 360 x 780 px: every page replays it into its own iframe; by: the player who touched (only that page forwards the app's command)
 //   pstore   { ... }         what the app keeps in localStorage (language, the cleared notes): one for everybody
 //   camimg   the phone camera's picture, a JPEG, from one page
@@ -13,6 +14,7 @@
 //   simfull  the start (and again every minute)   simf frames, 10 Hz   simd the dock, 2 Hz   simsnap the app's snapshot, 1 Hz   simset the settings   (each is `{ k, m }`, m = the message)
 //   simhost  the host owns it: a page asks it for something with session.request('lookout:simhost', op) and the op goes to the simulator host as it is (host.js)
 (function (K) {
+  const P = typeof module !== 'undefined' ? require('./props.js') : K;
   const num = (v) => typeof v === 'number' && Number.isFinite(v);
   const pose = (e) => (num(e.x) && num(e.y) && num(e.yaw) && Math.abs(e.x) < 1000 && Math.abs(e.y) < 1000 ? { x: e.x, y: e.y, yaw: e.yaw } : null);
 
@@ -42,6 +44,10 @@
     bigphone: { keep: () => ({ key: 'lookout:bigphone' }), apply(S, e) { const p = pose(e); if (p) { S.doc.bigphone = p; S.notify('bigphone', p); } } },
     dock: { keep: () => ({ key: 'lookout:dock' }), apply(S, e) { const p = pose(e); if (p) { S.doc.dock = p; S.notify('dock', p); } } },
     dtab: { keep: () => ({ key: 'lookout:dtab' }), apply(S, e) { if (['scales', 'sound', 'bay', 'seed', 'valid', 'log'].includes(e.tab)) { S.doc.dtab = e.tab; S.notify('dtab', e.tab); } } },
+    prop: {
+      keep: (e) => ({ key: `lookout:prop:${e.id}` }),
+      apply(S, e) { const p = pose(e); if (p && typeof e.id === 'string' && P.IDS.includes(e.id) && num(e.z)) { (S.doc.props = S.doc.props || {})[e.id] = { x: p.x, y: p.y, z: e.z, yaw: p.yaw }; S.notify('prop', e.id); } },
+    },
     ptap: {
       keep: () => ({ key: 'lookout:ptap' }),
       apply(S, e) {

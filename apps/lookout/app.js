@@ -11,6 +11,7 @@ import { createLookout } from './draw/world3d.js';
 import { createSim, loadSimScene } from './sim.js';
 import { createPhoneApp } from './phone.js';
 import { createInstruments } from './instruments.js';
+import * as Fl from './flight.js';
 import { createSound } from './sound3d.js';
 
 const K = window.LK, L = window.Lookout;
@@ -122,6 +123,33 @@ function consoleGrips(a, now) {
   for (const id of [...grips.keys()]) if (!seen.has(id)) { grips.delete(id); sendCtl(now, null, null, null, true); }      // (the hand went away)
 }
 
+// ---- the props: a pinch within reach of one picks it up, the hand carries it (sent 10 times a second), letting go puts it down; props.js says which acts that makes (this page runs it for its own hands)
+const grabs = new Map(), held = {}, vel = {}, rulesState = K.makeState(), lastPos = new Map();
+let propAt = 0;
+function propsWork(a, now, dt) {
+  const sp = a.space, doc = a.S.doc, props = doc.props;
+  if (!sp.ok || !props || !doc.feeder) return;
+  const F = K.makeF(doc.feeder), G = L.DATA.geometry, h = (p) => F.toCommon(p), mine = {}, hands = [];
+  for (const id of K.IDS) mine[id] = props[id] ? [props[id].x, props[id].y, props[id].z] : null;
+  for (const s of a.everyone || []) {
+    if (s.foot || !(s.slot === undefined || s.slot === null)) continue;
+    const th = (s.points || []).find((q) => q.name === 'thumb'), ix = (s.points || []).find((q) => q.name === 'index'); if (!th || !ix) continue;
+    const t = sp.toCommon([th.x, th.y, th.z]), i = sp.toCommon([ix.x, ix.y, ix.z]), mid = [(t[0] + i[0]) / 2, (t[1] + i[1]) / 2, (t[2] + i[2]) / 2];
+    const was = lastPos.get(s.id); lastPos.set(s.id, mid);
+    const speed = was ? Math.hypot(mid[0] - was[0], mid[1] - was[1], mid[2] - was[2]) / Math.max(dt, 0.011) : 0; hands.push({ pos: mid, speed });
+    let g = grabs.get(s.id);
+    if (!g && s.pinch) { let best = null, bd = K.REACH; for (const id of K.IDS) { if (!mine[id] || [...grabs.values()].some((x) => x.id === id)) continue; const d = Math.hypot(mid[0] - mine[id][0], mid[1] - mine[id][1], mid[2] - mine[id][2]); if (d < bd) { bd = d; best = id; } } if (best && ![...grabs.values()].some((x) => x.id === best)) grabs.set(s.id, g = { id: best, off: [mine[best][0] - mid[0], mine[best][1] - mid[1], mine[best][2] - mid[2]] }); }
+    if (g && !s.pinch) { grabs.delete(s.id); held[g.id] = false; props[g.id] && a.S.emit(Object.assign({ k: 'prop', id: g.id }, props[g.id])); continue; }
+    if (g) { const pos = [mid[0] + g.off[0], mid[1] + g.off[1], mid[2] + g.off[2]]; held[g.id] = true; vel[g.id] = speed; mine[g.id] = pos; props[g.id] = { x: pos[0], y: pos[1], z: pos[2], yaw: props[g.id].yaw };
+      if (now - propAt >= 100) { propAt = now; a.S.emit(Object.assign({ k: 'prop', id: g.id }, props[g.id])); } }
+  }
+  const camL = common.worldToLocal(camW.clone()), pole = h([0, 0, -G.POLE.y / 1000]), lens = L.houseToWorld(G.BAY.window_x, G.camera.lens_yz[0], G.camera.lens_yz[1]);
+  rulesState.home = { strip: mine.strip && K.homes(F).strip ? [K.homes(F).strip.x, K.homes(F).strip.y, K.homes(F).strip.z] : null };
+  const acts = K.stepRules(rulesState, { now: now / 1000, dt, props: mine, held, vel, flags: sim.flags, hands, head: [camL.x, -camL.z, camL.y],
+    land: { hopper: h([0, L.POLE_H + 0.2, 0]), tray: h([0, L.POLE_H - 0.02, 0.12]), lens: h([lens[0], lens[1], lens[2]]), pole, feeder: h([0, L.POLE_H, 0]) } });
+  for (const x of acts) simOp({ op: 'act', kind: x.kind, arg: x.arg });
+}
+
 // Everything but the drawing: the mirror of the simulator, the phone's iframe, the camera picture and the photos, the sound. It runs every frame while the page is drawn, and from a timer
 // while it is not (a hidden or minimised tab gets no animation frames and its timers slow to about 1 Hz: enough for the 1 Hz camera, as in the simulator's view/main.js), so that the
 // phone camera, the gallery and the sound never stop. Only the drawing stops.
@@ -135,6 +163,7 @@ function work(a, now, dt) {
   const doc = a.S.doc, sn = a.S.serverNow() / 1000;
   sim.update(doc); sim.sound = sound.on; sim.armed = Date.now() < armedUntil;
   phoneApp.update(doc, sn * 1000, now);
+  propsWork(a, now, dt);
   const ct = a.boardTouches('console'), pt = a.boardTouches('phone');
   scene3d.update(doc, sn, camA, { touches: ct.length ? ct : NONE, phoneTouches: pt.length ? pt : NONE, rank: 1 + (a.S.me || 0), perfMs: now, dt });
   // the sound starts at the first touch of the page (a browser needs one) or when a headset session starts
