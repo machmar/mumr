@@ -101,6 +101,7 @@ module.exports = {
       let c = session.doc.console;
       if (!c) { const p = Fl.makeF(pose()).toCommon(CONSOLE_HOUSE); c = { x: p[0], y: p[1], yaw: pose().yaw, open: false }; session.emit(Object.assign({ k: 'console' }, c)); }
       if (!session.doc.bigphone) session.emit({ k: 'bigphone', x: c.x + 0.62 * Math.sin(c.yaw), y: c.y - 0.62 * Math.cos(c.yaw), yaw: c.yaw });
+      if (!session.doc.dock) session.emit({ k: 'dock', x: c.x - 0.72 * Math.sin(c.yaw), y: c.y + 0.72 * Math.cos(c.yaw), yaw: c.yaw });
       session.emit({ k: 'simhost', up: true }); full();
       regarden();
     };

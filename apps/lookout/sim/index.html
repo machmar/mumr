@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lookout Field Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a field-station console. The garden fills the left; the phone (the real app) stands on the right; instruments dock below. */
+:root {
+  --ink: #0f1714; --chrome: #131d19; --panel: #18241f; --raise: #1f2e28; --line: #2a3a33; --line2: #34473f;
+  --text: #e4ebe5; --mute: #96a69c; --faint: #66776d;
+  --robin: #f08c4d; --tit: #f0d24c; --sky: #6fb7e6; --violet: #b49cf0; --red: #ef6c6c; --leaf: #7fcf9a;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --ui: Inter, "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", Consolas, ui-monospace, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; background: var(--ink); color: var(--text); font: 13px/1.45 var(--ui); overflow: hidden; }
+button { font: inherit; color: inherit; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+#app { display: grid; height: 100vh; height: 100dvh; grid-template-columns: minmax(0, 1fr) 404px; grid-template-rows: 58px minmax(0, 1fr) clamp(190px, 31vh, 286px); }
+header { grid-column: 1 / 3; display: flex; align-items: center; gap: 18px; padding: 0 16px; background: var(--chrome); border-bottom: 1px solid var(--line); min-width: 0; }
+.brand { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.brand b { font: 700 20px/1 var(--display); letter-spacing: -0.01em; }
+.brand span { color: var(--mute); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
+.clock { display: flex; flex-direction: column; line-height: 1.1; min-width: 150px; }
+.clock .t { font: 600 22px/1 var(--mono); letter-spacing: -0.02em; }
+.clock .d { color: var(--mute); font-size: 11.5px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: var(--raise); border: 1px solid var(--line); white-space: nowrap; font-size: 12.5px; }
+.seg { display: inline-flex; border: 1px solid var(--line2); border-radius: 9px; overflow: hidden; }
+.seg button { background: transparent; border: 0; padding: 6px 10px; cursor: pointer; font-size: 12.5px; color: var(--mute); }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: var(--robin); color: #1a120c; font-weight: 600; }
+.seg button:focus-visible, .btn:focus-visible, select:focus-visible { outline: 2px solid var(--tit); outline-offset: 1px; }
+select { background: var(--raise); color: var(--text); border: 1px solid var(--line2); border-radius: 8px; padding: 6px 8px; font: inherit; }
+.grow { flex: 1; }
+.btn { background: var(--raise); border: 1px solid var(--line2); border-radius: 8px; padding: 6px 11px; cursor: pointer; white-space: nowrap; font-size: 12.5px; }
+.btn:hover { border-color: var(--mute); }
+.btn.hot { background: var(--robin); border-color: var(--robin); color: #1a120c; font-weight: 600; }
+.btn.on { border-color: var(--tit); color: var(--tit); }
+
+#viewport { position: relative; min-width: 0; min-height: 0; background: #000; }
+#gl, #ov { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#ov { pointer-events: none; }
+.vtop { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; gap: 10px; align-items: flex-start; pointer-events: none; }
+.vtop > * { pointer-events: auto; }
+.glass { background: rgba(15, 23, 20, 0.72); backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; }
+.toggles { display: flex; gap: 6px; padding: 5px; }
+.toggles .btn { background: transparent; border-color: transparent; }
+.toggles .btn.on { background: rgba(240, 210, 76, 0.12); border-color: rgba(240, 210, 76, 0.4); }
+.pipcap { position: absolute; left: 14px; font: 600 11px var(--ui); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text); padding: 3px 8px; border-radius: 6px; background: rgba(0,0,0,0.55); pointer-events: none; }
+.actions { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; pointer-events: none; }
+.actions .grp { display: flex; gap: 4px; padding: 5px; pointer-events: auto; align-items: center; }
+.actions .grp i { font-style: normal; color: var(--faint); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; padding: 0 6px 0 4px; }
+#toasts { position: absolute; top: 64px; right: 14px; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none; }
+.toast { max-width: 340px; padding: 9px 12px; border-left: 3px solid var(--leaf); animation: tin .25s ease; font-size: 12.5px; }
+.toast b { display: block; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--mute); margin-bottom: 2px; }
+.toast.truth { border-left-color: var(--tit); }
+.toast.alarm { border-left-color: var(--red); } .toast.food { border-left-color: var(--robin); } .toast.sound { border-left-color: var(--violet); } .toast.device { border-left-color: var(--sky); }
+@keyframes tin { from { transform: translateX(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+
+#phonecol { grid-row: 2 / 4; grid-column: 2; background: var(--chrome); border-left: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; padding: 12px 16px; gap: 10px; min-height: 0; overflow: auto; }
+@media (max-height: 820px) { .link { grid-template-columns: 76px 1fr; padding: 8px; } #qr { width: 76px; height: 76px; padding: 4px; } #qr img, #qr canvas { width: 68px !important; height: 68px !important; } .link p { display: none; } }
+#worldPanel { position: absolute; top: 64px; right: 418px; width: 320px; z-index: 6; padding: 14px; display: none; }
+#worldPanel.on { display: block; }
+#worldPanel h4 { margin: 0 0 10px; font: 700 15px var(--display); }
+#worldPanel label { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; font-size: 12.5px; color: var(--mute); margin: 10px 0 2px; }
+#worldPanel label b { color: var(--text); font: 600 12.5px var(--mono); }
+#worldPanel input[type=range] { grid-column: 1 / 3; width: 100%; accent-color: var(--robin); }
+#worldPanel .seg { width: 100%; } #worldPanel .seg button { flex: 1; }
+#worldPanel p { color: var(--faint); font-size: 11.5px; margin: 8px 0 0; }
+.phonecap { align-self: stretch; display: flex; justify-content: space-between; align-items: baseline; }
+.phonecap b { font: 700 15px var(--display); }
+.phonecap span { color: var(--mute); font-size: 11.5px; }
+header { overflow-x: auto; scrollbar-width: none; } header > * { flex: none; }
+@media (max-width: 1600px) { #sunchip { display: none; } .brand span { display: none; } }
+@media (max-width: 1380px) { #wx { font-size: 11.5px; padding: 4px 8px; } .clock { min-width: 120px; } header { gap: 10px; } }
+.bezel { width: 352px; height: clamp(430px, calc(100dvh - 264px), 720px); border-radius: 42px; padding: 11px; background: linear-gradient(160deg, #2a2f33, #0c0e10); box-shadow: 0 20px 50px rgba(0,0,0,0.5), inset 0 0 0 1.5px #3a4045; position: relative; flex: none; }
+.bezel iframe { width: 100%; height: 100%; border: 0; border-radius: 32px; background: #f3f5f2; display: block; }
+.notch { position: absolute; top: 15px; left: 50%; width: 92px; height: 22px; margin-left: -46px; border-radius: 12px; background: #050607; z-index: 2; }
+.link { align-self: stretch; display: grid; grid-template-columns: 112px 1fr; gap: 12px; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+#qr { width: 112px; height: 112px; background: #fff; border-radius: 8px; padding: 6px; display: grid; place-items: center; color: #333; font-size: 10.5px; text-align: center; }
+#qr img, #qr canvas { width: 100px !important; height: 100px !important; }
+.link h4 { margin: 0 0 4px; font: 700 13.5px var(--display); }
+.link p { margin: 0 0 6px; color: var(--mute); font-size: 12px; }
+.link code { font: 11.5px var(--mono); color: var(--tit); word-break: break-all; }
+
+#dock { grid-column: 1; grid-row: 3; display: grid; grid-template-rows: 36px minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); background: var(--panel); border-top: 1px solid var(--line); min-width: 0; min-height: 0; overflow: hidden; }
+.tabs { display: flex; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--line); align-items: stretch; }
+.tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 0 12px; color: var(--mute); cursor: pointer; font-weight: 500; }
+.tabs button.on { color: var(--text); border-bottom-color: var(--robin); }
+.tabs .note { margin-left: auto; align-self: center; color: var(--faint); font-size: 11.5px; }
+/* Panes are positioned, not sized by content: a canvas's own pixel size must never feed back into the layout
+   (in a grid it did, and the chart grew past the dock's bottom edge). */
+.pane { display: none; min-height: 0; min-width: 0; position: relative; overflow: hidden; grid-row: 2; grid-column: 1; }
+.pane.on { display: block; }
+.split { position: absolute; inset: 0; }
+.split > canvas { position: absolute; left: 0; top: 0; bottom: 0; right: 260px; width: calc(100% - 260px); height: 100%; display: block; }
+.side { position: absolute; top: 0; right: 0; bottom: 0; width: 260px; box-sizing: border-box; border-left: 1px solid var(--line); padding: 12px 14px; overflow: auto; }
+.pane > .scroll { position: absolute; inset: 0; height: auto; }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: 5px 10px; font-size: 12.5px; }
+.kv span:nth-child(odd) { color: var(--mute); }
+.kv span:nth-child(even) { font-family: var(--mono); text-align: right; }
+.side h5 { margin: 0 0 8px; font: 600 11px var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; padding: 12px 14px; }
+.tile { background: var(--raise); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.tile .v { font: 600 22px var(--mono); }
+.tile .l { color: var(--mute); font-size: 11.5px; }
+.tile .s { color: var(--faint); font-size: 11px; margin-top: 2px; }
+.scroll { overflow: auto; height: 100%; }
+table.t { width: 100%; border-collapse: collapse; font-size: 12px; }
+table.t th, table.t td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.t th { color: var(--faint); font-weight: 500; position: sticky; top: 0; background: var(--panel); }
+.ok { color: var(--leaf); } .bad { color: var(--red); }
+#loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--mute); font-size: 14px; background: var(--ink); z-index: 5; }
+@media (max-width: 1100px) { #app { grid-template-columns: 1fr; grid-template-rows: 58px 60vh 300px auto; overflow: auto; } html, body { overflow: auto; } #phonecol { grid-row: 4; grid-column: 1; border-left: 0; } #dock { grid-row: 3; } header { overflow-x: auto; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M3 12 L13 4 L23 12" fill="none" stroke="#f08c4d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="6" y="11" width="14" height="11" rx="1.5" fill="none" stroke="#e4ebe5" stroke-width="1.8"/><circle cx="13" cy="16" r="2.6" fill="#f0d24c"/></svg>
+      <b>Lookout</b><span>field simulator</span>
+    </div>
+    <select id="scenario" aria-label="Scenario"></select>
+    <div class="clock"><div class="t" id="clock">06:15:00</div><div class="d" id="date">Mon 11 Jan 2027</div></div>
+    <span class="chip" id="wx">−3 °C</span>
+    <span class="chip" id="sunchip">☀ 07:58 – 16:21</span>
+    <div class="grow"></div>
+    <div class="seg" id="speed" role="group" aria-label="Simulation speed">
+      <button data-s="0" title="Pause (space)">❚❚</button><button data-s="1" class="on">1×</button><button data-s="10">10×</button><button data-s="60">1 min/s</button><button data-s="600">10 min/s</button><button data-s="3600">1 h/s</button>
+    </div>
+    <select id="jump" aria-label="Jump to"><option value="">Jump to…</option><option value="dawn">Next dawn</option><option value="morning">Next 09:00</option><option value="noon">Next noon</option><option value="dusk">Next dusk</option><option value="day">+1 day</option></select>
+    <button class="btn" id="worldBtn" aria-expanded="false">World</button>
+    <button class="btn" id="phoneBtn">Phone link</button>
+  </header>
+
+  <section id="viewport">
+    <canvas id="gl"></canvas><canvas id="ov"></canvas>
+    <div class="vtop">
+      <div class="seg glass" id="views" role="group" aria-label="View">
+        <button data-v="garden">Garden</button><button data-v="close" class="on">Close-up</button><button data-v="tree">Tree</button><button data-v="phone">Phone camera</button>
+      </div>
+      <div class="grow"></div>
+      <div class="glass toggles">
+        <button class="btn" id="tXray" title="See inside the house">X-ray</button>
+        <button class="btn on" id="tTruth" title="Species and true mass over each bird">Truth labels</button>
+        <button class="btn on" id="tPip" title="What the phone camera sees">Camera inset</button>
+        <button class="btn" id="tSound" title="Synthesised calls from where each bird is">Sound off</button>
+      </div>
+    </div>
+    <div class="pipcap" id="pipcap">Phone camera · what the app sees</div>
+    <div id="toasts" aria-live="polite"></div>
+    <div class="actions">
+      <div class="grp glass"><i>You</i><button class="btn" data-a="refill">Refill</button><button class="btn" data-a="clean">Clean tray</button><button class="btn" data-a="wipe">Wipe window</button></div>
+      <div class="grp glass"><i>Garden</i><button class="btn" data-a="hawk">Sparrowhawk</button><button class="btn" data-a="cat">Cat</button><button class="btn" data-a="squirrel">Squirrel</button><button class="btn" data-a="shoo">Shoo</button><button class="btn" data-a="baffle" id="baffleBtn">Baffle</button></div>
+      <div class="grp glass"><i>Weather</i><button class="btn" data-a="rain">Rain 20 min</button><button class="btn" data-a="snow">Snow 30 min</button></div>
+      <div class="grp glass"><i>Faults</i><button class="btn" data-a="unplug" id="unplugBtn">Unplug 12 V</button><button class="btn" data-a="powercut" id="cutBtn">Power cut</button></div>
+    </div>
+    <div id="loading">Building the garden…</div>
+    <div class="glass" id="worldPanel" role="dialog" aria-label="World settings">
+      <h4>The garden</h4>
+      <div class="seg" id="presets" role="group" aria-label="Presets"></div>
+      <label for="rPop">Birds living round the garden <b id="vPop">42</b><input type="range" id="rPop" min="0.2" max="2.5" step="0.05" value="1"></label>
+      <label for="rRate">How often they come <b id="vRate">×1.0</b><input type="range" id="rRate" min="0.2" max="2.5" step="0.05" value="1"></label>
+      <label>Hawk, cat and squirrel</label>
+      <div class="seg" id="evSeg" role="group" aria-label="Predators"><button data-e="0">Never</button><button data-e="1" class="on">Normal</button><button data-e="2.5">Often</button></div>
+      <label>Bird names</label>
+      <div class="seg" id="langSeg" role="group" aria-label="Bird names"><button data-l="en" class="on">English</button><button data-l="cz">Česky</button></div>
+      <p>A busy garden feeder in a Czech winter has some 30–50 birds of 8–11 species round it, and the tits alone make hundreds of short trips a day. Counts are estimates (EST).</p>
+      <label>This world</label>
+      <p id="worldWhere" style="margin-top:2px">…</p>
+      <button class="btn" id="resetBtn" style="margin-top:8px;width:100%">New world (forget this scenario's history)</button>
+    </div>
+  </section>
+
+  <aside id="phonecol">
+    <div class="phonecap"><b>The app</b><span id="phoneState">running on the phone in the bay</span></div>
+    <div class="bezel"><div class="notch"></div><iframe id="phone" title="Lookout app" src="app.html?embed=1"></iframe></div>
+    <div class="link" id="linkCard">
+      <div id="qr">no server</div>
+      <div><h4>Open it on your phone</h4><p id="linkText">Start <code>start-simulator.bat</code>, then scan the code with a phone on the same Wi-Fi. It shows the same app, live, as a family member's phone would.</p><code id="lanUrl"></code></div>
+    </div>
+  </aside>
+
+  <section id="dock">
+    <nav class="tabs" role="tablist">
+      <button data-p="scales" class="on">Scales</button><button data-p="sound">Sound</button><button data-p="bay">Bay & power</button><button data-p="seed">Seed</button><button data-p="valid">Truth vs app</button><button data-p="log">World log</button>
+      <span class="note" id="dockNote"></span>
+    </nav>
+    <div class="pane on" id="p-scales"><div class="split"><canvas id="cScales"></canvas><div class="side" id="sScales"></div></div></div>
+    <div class="pane" id="p-sound"><div class="split"><canvas id="cSound"></canvas><div class="side" id="sSound"></div></div></div>
+    <div class="pane" id="p-bay"><div class="split"><canvas id="cBay"></canvas><div class="side" id="sBay"></div></div></div>
+    <div class="pane" id="p-seed"><div class="split"><canvas id="cSeed"></canvas><div class="side" id="sSeed"></div></div></div>
+    <div class="pane" id="p-valid"><div class="scroll" id="vValid"></div></div>
+    <div class="pane" id="p-log"><div class="scroll" id="vLog"></div></div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="core/data.js"></script>
+<script src="core/base.js"></script>
+<script src="core/species.js"></script>
+<script src="core/birds.js"></script>
+<script src="core/sensors.js"></script>
+<script src="core/app.js"></script>
+<script src="core/world.js"></script>
+<script src="core/remote.js"></script>
+<script src="view/scene.js"></script>
+<script src="view/panels.js"></script>
+<script src="view/audio.js"></script>
+<script src="view/main.js"></script>
+</body>
+</html>

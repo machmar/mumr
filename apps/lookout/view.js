@@ -10,6 +10,7 @@ import { loadFonts } from './fonts.js';
 import { createLookout } from './draw/world3d.js';
 import { createSim, loadSimScene } from './sim.js';
 import { createPhoneApp } from './phone.js';
+import { createInstruments } from './instruments.js';
 
 const M = window.MUMR, K = window.LK, L = window.Lookout, q = new URLSearchParams(location.search);
 let DELAY = Math.max(0, Math.min(1000, Number(q.get('delay') ?? 100)));      // (presence is drawn this far in the past; the simulator's own frames are interpolated by its RemoteWorld)
@@ -36,7 +37,8 @@ await loadSimScene(THREE, OrbitControls);                    // (the simulator's
 let feed = null;
 const sim = createSim(L);
 const phoneApp = createPhoneApp({ L, K, sim, request: () => false, emit: (e) => feed && feed.announce(e), me: () => null, serverNow: () => (feed && feed.serverNow()) || Date.now(), getDoc: () => (feed ? feed.session.doc : {}), life });   // (the PC view only looks: it never sends a tap or a command)
-const lookout = createLookout({ THREE, L, LK: K, parent: world, scene, renderer, life, emit: (e) => feed && feed.announce(e), sim, phoneApp });
+const instruments = createInstruments({ L, sim, life });
+const lookout = createLookout({ THREE, L, LK: K, parent: world, scene, renderer, life, emit: (e) => feed && feed.announce(e), sim, phoneApp, instruments });
 feed = M.worldfeed.WorldFeed.connect(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, { build: info.build, name: 'PC view', session: { game: K.GAME, player: K.PLAYER, kinds: K.KINDS } });
 
 // each player: a cone for the head and a dot for every joint (the cube's view draws them the same way)

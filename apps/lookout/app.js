@@ -10,6 +10,7 @@ import { loadFonts } from './fonts.js';
 import { createLookout } from './draw/world3d.js';
 import { createSim, loadSimScene } from './sim.js';
 import { createPhoneApp } from './phone.js';
+import { createInstruments } from './instruments.js';
 import { createSound } from './sound3d.js';
 
 const K = window.LK, L = window.Lookout;
@@ -19,7 +20,7 @@ const hostHere = () => !!app && !!app.S.doc.simhost;
 await loadFonts();                                           // (nothing is drawn on a canvas before the fonts are in)
 await loadSimScene(THREE, OrbitControls);                    // (the simulator's scene.js, unchanged, under r170: L.SceneParts)
 const sim = createSim(L), sound = createSound(L, THREE);
-let phoneApp = null;
+let phoneApp = null, instruments = null;
 
 // the simulator's ops: a page asks the host (it owns `lookout:simhost`), which writes the op to the simulator's stdin
 let armedUntil = 0;
@@ -28,6 +29,7 @@ const simOp = (op) => !!op && app.S.request('lookout:simhost', op);
 // the console's buttons: the settings are the shared Document's (doc.js press) and, where the simulator keeps them too, its op as well; the rest is the op the World panel sends (ops.js)
 function press(id) {
   if (id === 'faults') { const c = app.S.doc.console; if (c) app.S.emit({ k: 'console', x: c.x, y: c.y, yaw: c.yaw, open: !c.open, more: c.more }); return; }
+  if (id.startsWith('d:')) { app.S.emit({ k: 'dtab', tab: id.slice(2) }); return; }
   if (id.startsWith('e:')) { phoneApp.press(id); return; }
   if (id === 'more') { const c = app.S.doc.console; if (c) app.S.emit({ k: 'console', x: c.x, y: c.y, yaw: c.yaw, open: c.open, more: !c.more }); return; }
   if (id === 'snd') { if (sound.on) sound.stop(); else sound.start(); return; }               // (per page: it is the listener's ears)
@@ -151,12 +153,14 @@ app = await createApp({
   handMask: true,
   bodies: () => [],                                          // (nothing moves by itself here: the simulator's world is the Document's simf)
   boards: [{ id: 'phone', w: 0.1609, panel: false, pose: () => (scene3d ? scene3d.phone.boardPose() : null), lay: () => (scene3d ? scene3d.phone.boardLay() : { w: 360, h: 780, buttons: [] }), press },
+    { id: 'dock', w: 0.6, panel: false, pose: () => (scene3d ? scene3d.dock.boardPose() : null), lay: () => (scene3d ? scene3d.dock.boardLay() : { w: 900, h: 560, buttons: [] }), press },
     { id: 'console', w: 0.6, panel: false, pose: () => (scene3d ? scene3d.console.boardPose() : null), lay: () => (scene3d ? scene3d.console.boardLay() : { w: 1024, h: 683, buttons: [] }), press }],
   setup: ({ world, scene, renderer, lights, life }) => {
     common = new THREE.Group(); world.add(common);           // the common frame: moved by this page's line-up every frame
     const say = life || ((m) => console.log(m));
     phoneApp = createPhoneApp({ L, K, sim, request: simOp, emit: (e) => app && app.S.emit(e), me: () => (app ? app.S.me : null), serverNow: () => (app ? app.S.serverNow() : 0), getDoc: () => (app ? app.S.doc : {}), life: say });
-    scene3d = createLookout({ THREE, L, LK: K, parent: common, scene, renderer, lights, life: say, emit: (e) => app && app.S.emit(e), sim, phoneApp });
+    instruments = createInstruments({ L, sim, life: say });
+    scene3d = createLookout({ THREE, L, LK: K, parent: common, scene, renderer, lights, life: say, emit: (e) => app && app.S.emit(e), sim, phoneApp, instruments });
     scene.userData.lookout = scene3d;
   },
   draw: (a, now) => {
