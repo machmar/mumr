@@ -105,19 +105,33 @@ export function createPhoneApp({ L, K, sim, request, emit, me, serverNow, getDoc
   }
 
   // ---- the picture: the iframe's document serialised into an SVG foreignObject, with what a copy of the DOM loses put back (canvases, scroll offsets)
+  const imgs = new Map();                                                                      // url -> data: URL, or null while it is on its way
+  function inlineImg(url, b) {
+    b.removeAttribute('loading');                                                              // (a lazy image in a still picture never loads)
+    const d = imgs.get(url);
+    if (d) { b.setAttribute('src', d); return; }
+    b.removeAttribute('src');
+    if (d === undefined && url) {
+      imgs.set(url, null);
+      fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(r.status)))).then((bl) => new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(bl); }))
+        .then((u) => { imgs.set(url, u); dirty = true; }).catch(() => imgs.delete(url));
+    }
+  }
   function serialise() {
     const root = doc.documentElement, copy = root.cloneNode(true);
     const live = root.querySelectorAll('*'), cl = copy.querySelectorAll('*');                // (the same order: a clone of a tree)
     for (let i = 0; i < live.length; i++) {
       const a = live[i], b = cl[i];
       if (a.tagName === 'CANVAS') { const im = doc.createElement('img'); try { im.setAttribute('src', a.toDataURL()); } catch (e) { /* tainted */ } im.setAttribute('style', `${a.getAttribute('style') || ''};width:${a.clientWidth}px;height:${a.clientHeight}px;display:${win.getComputedStyle(a).display}`); b.replaceWith(im); continue; }
-      if (a.tagName === 'IMG' && !/^data:/.test(a.getAttribute('src') || '')) b.removeAttribute('src');          // (nothing external inside an image that is drawn on a canvas)
+      if (a.tagName === 'IMG' && !/^data:/.test(a.getAttribute('src') || '')) inlineImg(a.src, b);                // (nothing external inside an image that is drawn on a canvas: the gallery's photos come in as data: URLs)
       if (a.scrollTop || a.scrollLeft) {                                                    // a scrolled box: its children move by the offset, the box clips
         b.style.overflow = 'hidden';
         for (const c of b.children) c.style.transform = `translate(${-a.scrollLeft}px,${-a.scrollTop}px) ${c.style.transform || ''}`;
       }
     }
     for (const n of copy.querySelectorAll('script,link,base,meta,#lk-fonts')) n.remove();
+    const still = doc.createElement('style'); still.textContent = '*{animation:none!important;transition:none!important}';      // (a still picture restarts every animation at its first frame: the pop-in of a photo is then invisible)
+    copy.querySelector('head').appendChild(still);
     copy.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
     copy.setAttribute('style', `width:${W}px;height:${H}px;overflow:hidden`);
     return new XMLSerializer().serializeToString(copy);

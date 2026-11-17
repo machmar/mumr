@@ -75,7 +75,7 @@ export function createLookout({ THREE, L, LK, parent, scene, renderer, lights = 
     if (!!g.xray !== xray) { xray = !!g.xray; house.setXray(xray); }
     con.update(doc, sim, ctx.touches, ctx.perfMs, ctx.dt);
     phone.update(doc, ctx.phoneTouches, ctx.perfMs, ctx.dt);
-    if (camshot && w && w.cur) camshot.maybe(doc, t * 1000, ctx.perfMs, ctx.rank, !!g.xray);
+    if (camshot && w && w.cur) { camshot.maybe(doc, t * 1000, ctx.perfMs, ctx.rank, !!g.xray); camshot.photos(doc, !!g.xray); }
   }
   return { feeder, house, rail, branch, birds, light, mats, update, console: con, truth, phone, camshot, squirrel, cat, hawk, precip };
 }

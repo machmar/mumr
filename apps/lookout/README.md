@@ -6,7 +6,7 @@ room needs: the line-up, the common frame, hands, the console, the garden (where
 Rule 1 holds: pages draw, the simulator's host simulates.
 
 ```bash
-node tools/run.js lookout --http          # tabs: /?name=A&frame=0,0,0   /?name=B&frame=1,0.5,40   and the PC view: /view.html
+node tools/run.js lookout --http          # (runs start.py: the engine's server plus the simulator's gallery) tabs: /?name=A&frame=0,0,0   /?name=B&frame=1,0.5,40   and the PC view: /view.html
 node --test "apps/lookout/*.test.js"      # the host with a stand-in simulator, ctl, ops, flight, touch, and the product core's own tests (core.test.js, about a minute)
 node apps/lookout/tools/sync-core.js      # copy Project4's simulator core/, view/scene.js, view/audio.js, app.html, appui/ui.js and the core test here (never edit those copies)
 node apps/lookout/tools/make-branch-tips.js   # branch.js from look/props3d.js waitingBranch (only if that asset changes)
@@ -26,10 +26,10 @@ Needs `Project4/simulator/` next to the repo (`LOOKOUT_SIM` names its host.js if
 | `draw/camshot.js` | the phone camera's picture: the simulator's own `L.Scene.prototype.snapshot`, from one page, once a second |
 | `phone.js`, `draw/phone3d.js` | the phone: the simulator's app in a hidden 360 x 780 iframe on every page, rasterised (SVG foreignObject, 20-30 ms) onto the screen at <= 4 Hz and after a touch; touches are shared `ptap` events replayed into every iframe; `phone3d.js` is the body, the pose and the board |
 | `ops.js`, `ctl.js`, `draw/console3d.js`, `look/console-face.js` | the console: each button is the op the World panel sends; the face is worked out from the RemoteWorld |
+| `start.py` | the start script (tools/run.js uses it): the engine's `serve` with the gallery routes (`api/photos`, `api/photo`, also under `/appui/ref/`) answered by Project4's `simulator/serve.py` imported as a module (its `save_photo`, `photo_index` and handler branches; STATE = `state/`); photos are rendered by the page that makes the camera picture, with the simulator's own `L.Scene.prototype.photo` (`draw/camshot.js`) |
 | `sound3d.js` | `sim/audio.js` unchanged, each call through an HRTF panner at the bird's room position |
 | `flight.js`, `branch.js` | house frame <-> common frame, and the garden (branch tips, window exits, bush) given to the simulator |
 | `core/`, `sim/`, `appui/ref/`, `core.test.js` | the simulator's files, copied by `tools/sync-core.js` |
 | `look/`, `fonts/` | the design package's assets (colours, materials, birds, tags, props, console face), fonts (OFL) |
 
-Not built yet: the props, the room's light (DESIGN.md 13). Known limits: birds follow the core's paths (no wall avoidance); the bird sheet's gallery in the phone is empty (its `api/photos`
-fetch gets a 404 here and the app takes that quietly); the camera picture is made by one page (the first to ask: the Document's owner rule) and a hidden browser tab makes none.
+Not built yet: the props, the room's light (DESIGN.md 13). Known limits: birds follow the core's paths (no wall avoidance); photos are taken only while a page is open and drawing, and at 60x most requests are 20 sim seconds old before a page sees them (as in the simulator); the camera picture is made by one page (the first to ask: the Document's owner rule) and a hidden browser tab makes none.

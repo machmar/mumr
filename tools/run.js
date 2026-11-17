@@ -19,7 +19,9 @@ function main(argv) {
   if (!apps().includes(name)) { console.error(`No app "${name}" in apps/. The apps: ${apps().join(', ')}`); process.exit(2); }
   if (rest.includes('--http') && !rest.some((a) => /^\d+$/.test(a))) rest.unshift('8766');
   const [cmd, pre] = process.platform === 'win32' ? ['py', ['-3']] : ['python3', []];
-  const child = spawn(cmd, [...pre, path.join(ROOT, 'engine', 'server', 'serve.py'), path.join(APPS, name), ...rest], { stdio: 'inherit' });
+  // an app with its own start script (it calls the engine's serve with routes of its own, as apps/lookout/start.py) is started by that
+  const own = path.join(APPS, name, 'start.py');
+  const child = spawn(cmd, [...pre, ...(fs.existsSync(own) ? [own, ...rest] : [path.join(ROOT, 'engine', 'server', 'serve.py'), path.join(APPS, name), ...rest])], { stdio: 'inherit' });
   child.on('exit', (code) => process.exit(code === null ? 1 : code));
   process.on('SIGINT', () => child.kill('SIGINT'));
 }

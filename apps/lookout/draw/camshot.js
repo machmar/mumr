@@ -12,7 +12,10 @@ export function createCamShot({ THREE, L, feeder, scene, renderer, sim, house, e
   // the parts of L.Scene that snapshot() reads; project() gets house-frame points (the slots' places) and the camera is in the room, so they go through the feeder's matrix
   const fake = { renderer, scene, pcam, house, xray: false, get world() { return sim.world; },
     project(p, cam, rect) { v.set(p[0], p[1], p[2]); feeder.localToWorld(v); v.project(cam); return { x: rect.x + (v.x + 1) / 2 * rect.w, y: rect.y + (1 - v.y) / 2 * rect.h, in: v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 }; } };
-  let busy = false, last = -1e9, sent = 0;
+  // L.Scene.prototype.photo makes its own camera in house-frame numbers: it goes into the feeder's group and aims at house-frame points (Object3D.lookAt takes world ones)
+  let pc = null;
+  Object.defineProperty(fake, 'photoCam', { get: () => pc, set: (c) => { pc = c; feeder.add(c); const la = c.lookAt.bind(c); c.lookAt = (t) => la(feeder.localToWorld(t.clone())); } });
+  let busy = false, last = -1e9, sent = 0, lastAt = -1;
   // doc.camimg: the newest picture; rank: 0 for the PC view, 1 + the slot for a player (a lower rank takes over the moment a higher one is late); xray: Show > X-ray; perfMs: this page's clock
   function maybe(doc, serverMs, perfMs, rank, xray) {
     const ci = doc.camimg, age = ci ? serverMs - ci.at : 1e9;
@@ -22,10 +25,27 @@ export function createCamShot({ THREE, L, feeder, scene, renderer, sim, house, e
       const xr = renderer.xr.enabled; renderer.xr.enabled = false;              // (a render into a target, also while a headset is presenting)
       fake.xray = !!xray; feeder.updateMatrixWorld(true);
       let img; try { img = L.Scene.prototype.snapshot.call(fake); } finally { renderer.xr.enabled = xr; }
-      emit({ k: 'camimg', img: { url: img.url, boxes: img.boxes, t: img.t, q: img.q }, at: serverMs }); sent++;
+      emit({ k: 'camimg', img: { url: img.url, boxes: img.boxes, t: img.t, q: img.q }, at: serverMs }); sent++; lastAt = serverMs;
     } catch (e) { life(`lookout: the camera picture failed: ${e.message}`); }
     busy = false;
     return true;
   }
-  return { maybe, cam: pcam, get sent() { return sent; } };
+  // Gallery photos, as the simulator's view/main.js photos() does them: the feeder phone's software asks (frame.photoReq), the page that makes the camera picture renders the close-up with the
+  // simulator's own L.Scene.prototype.photo and posts it to api/photo (the simulator's serve.py code keeps it: start.py). A request is dropped when it is 20 s old or the bird has left the slot.
+  const shot = new Set();
+  function photos(doc, xray) {
+    const w = sim.world, ci = doc.camimg;
+    if (!w || !w.cur || !ci || ci.at !== lastAt) return 0;                          // (only the page whose camera picture is the Document's)
+    let n = 0;
+    for (const r of w.cur.photoReq || []) {
+      if (shot.has(r.id)) continue; shot.add(r.id);
+      if (w.t - r.t > 20) continue;
+      const b = w.nature.slots[r.slot]; if (!b || (r.bid !== undefined && b.id !== r.bid)) continue;
+      let jpeg; try { fake.xray = !!xray; feeder.updateMatrixWorld(true); jpeg = L.Scene.prototype.photo.call(fake, b.pos); } catch (e) { life(`lookout: a photo failed: ${e.message}`); continue; }
+      fetch('api/photo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: r.id, sp: r.sp, t: r.t, slot: r.slot, conf: r.conf, scenario: sim.scenario, local: null, img: jpeg }) }).catch(() => {});
+      n++;
+    }
+    return n;
+  }
+  return { maybe, photos, cam: pcam, get sent() { return sent; } };
 }
