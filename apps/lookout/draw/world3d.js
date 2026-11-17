@@ -27,7 +27,7 @@ export function createLookout({ THREE, L, LK, parent, scene, renderer, lights = 
   const rail = createRail({ THREE, L, parent: feeder, mats });
   const birds = createBirds({ THREE, L, parent: feeder });
   const truth = createTruth({ THREE, L, parent: feeder, house: house.grp, mats });
-  const camshot = emit ? createCamShot({ THREE, L, feeder, scene, renderer, emit, life }) : null;
+  const camshot = emit ? createCamShot({ THREE, L, feeder, scene, renderer, sim, house, emit, life }) : null;
 
   // ---- the waiting branch, placed by the Document's `branch` pose; its tips are the garden the host gives the simulator (host.js), so check them against the table the host uses
   const branch = P3.waitingBranch(THREE, mats, LK.BRANCH.seed); branch.name = 'branch'; parent.add(branch);
@@ -75,7 +75,7 @@ export function createLookout({ THREE, L, LK, parent, scene, renderer, lights = 
     if (!!g.xray !== xray) { xray = !!g.xray; house.setXray(xray); }
     con.update(doc, sim, ctx.touches, ctx.perfMs, ctx.dt);
     phone.update(doc, ctx.phoneTouches, ctx.perfMs, ctx.dt);
-    if (camshot && w && w.cur) camshot.maybe(doc, t * 1000, ctx.perfMs, ctx.rank);
+    if (camshot && w && w.cur) camshot.maybe(doc, t * 1000, ctx.perfMs, ctx.rank, !!g.xray);
   }
   return { feeder, house, rail, branch, birds, light, mats, update, console: con, truth, phone, camshot, squirrel, cat, hawk, precip };
 }

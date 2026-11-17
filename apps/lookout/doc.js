@@ -5,7 +5,7 @@
 //   console  { x, y, yaw, open }   where the world console floats (its face turned to the people by the host), and whether the faults cover is open
 //   ctl      { knob, lever, jump, by }  what a hand is doing at the console's knob (degrees) and lever (0..1), live, or null when let go
 //   bigphone { x, y, yaw }   where the 15" phone stands; its screen is the simulator's own app, in a hidden iframe on every page (phone.js)
-//   ptap     { n, kind, x, y, dy, at }   the last touch on that screen (a tap, or a scroll by dy px) at x, y in the app's 360 x 780 px: every page replays it into its own iframe
+//   ptap     { n (the sender's count), kind, x, y, dy, at, by }   the last touch on that screen (a tap, or a scroll by dy px) at x, y in the app's 360 x 780 px: every page replays it into its own iframe; by: the player who touched (only that page forwards the app's command)
 //   pstore   { ... }         what the app keeps in localStorage (language, the cleared notes): one for everybody
 //   camimg   the phone camera's picture, a JPEG, from one page
 //   The simulator host's own messages, relayed unchanged by host.js (the page builds an L.RemoteWorld from them, as the simulator's view/main.js does):
@@ -43,15 +43,19 @@
       keep: () => ({ key: 'lookout:ptap' }),
       apply(S, e) {
         if (!Number.isInteger(e.n) || !['tap', 'scroll'].includes(e.kind) || !num(e.x) || !num(e.y)) return;
-        S.doc.ptap = { n: e.n, kind: e.kind, x: Math.max(0, Math.min(360, e.x)), y: Math.max(0, Math.min(780, e.y)), dy: num(e.dy) ? Math.max(-2000, Math.min(2000, e.dy)) : 0, at: num(e.at) ? e.at : 0 };
-        S.notify('ptap', S.doc.ptap);
+        const t = S.doc.ptap = { n: e.n, seq: (S.doc.ptapSeq = (S.doc.ptapSeq || 0) + 1), kind: e.kind, x: Math.max(0, Math.min(360, e.x)), y: Math.max(0, Math.min(780, e.y)), dy: num(e.dy) ? Math.max(-2000, Math.min(2000, e.dy)) : 0, at: num(e.at) ? e.at : 0, by: Number.isInteger(e.by) ? e.by : null };
+        (S.doc.ptaps = S.doc.ptaps || []).push(t); if (S.doc.ptaps.length > 16) S.doc.ptaps.shift();       // (every touch that arrives, in order: a page that draws late replays them all)
+        S.notify('ptap', t);
       },
     },
     pstore: { keep: () => ({ key: 'lookout:pstore' }), apply(S, e) { if (e.kv && typeof e.kv === 'object' && JSON.stringify(e.kv).length < 20000) { S.doc.pstore = e.kv; S.notify('pstore', e.kv); } } },
-    // the phone camera's picture (a JPEG data URL, 640 x 480, under 40 KB), made once a second by one page: the PC view if one is open, else the lowest player (it is that page's, so a viewer may send it)
+    // the phone camera's picture, the simulator's own snapshot() { url (a 320 x 240 JPEG data URL), boxes, t, q }, once a second from one page: the PC view if one is open, else the lowest player (it is that page's, so a viewer may send it)
     camimg: {
-      keep: () => ({ key: 'lookout:camimg', own: true, gone: { k: 'camimg', jpg: null, at: 0 } }),
-      apply(S, e) { const ok = typeof e.jpg === 'string' && e.jpg.startsWith('data:image/jpeg;base64,') && e.jpg.length < 60000; S.doc.camimg = ok ? { jpg: e.jpg, at: num(e.at) ? e.at : 0 } : null; S.notify('camimg', S.doc.camimg); },
+      keep: () => ({ key: 'lookout:camimg', own: true, gone: { k: 'camimg', img: null, at: 0 } }),
+      apply(S, e) {
+        const i = e.img, ok = i && typeof i.url === 'string' && i.url.startsWith('data:image/jpeg;base64,') && i.url.length < 120000 && Array.isArray(i.boxes) && num(i.t) && num(i.q);
+        S.doc.camimg = ok ? { img: { url: i.url, boxes: i.boxes.filter((b) => num(b.x) && num(b.y) && num(b.s) && typeof b.sp === 'string' && num(b.conf)).slice(0, 8), t: i.t, q: i.q }, at: num(e.at) ? e.at : 0 } : null; S.notify('camimg', S.doc.camimg);
+      },
     },
     simhost: { keep: () => ({ key: 'lookout:simhost', own: true, gone: { k: 'simhost', up: false } }), apply(S, e) { S.doc.simhost = !!e.up; S.notify('simhost', S.doc.simhost); } },
   };

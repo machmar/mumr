@@ -93,6 +93,6 @@ const grab = () => new Promise((ok) => { frame(); renderer.domElement.toBlob(ok,
 // aim the camera at the console's face from its normal (the face leans back 60 degrees from upright), d metres away
 const aimConsole = (d = 0.7) => { const r = lookout.console.rig, p = new THREE.Vector3(); r.updateMatrixWorld(true); lookout.console.top.localToWorld(p.set(0, 0, 0)); const n = new THREE.Vector3(0, 1, 0).transformDirection(lookout.console.top.matrixWorld); camera.position.copy(p).addScaledVector(n, d); controls.target.copy(p); controls.update(); };
 const aimPhone = (d = 0.55) => { const sc = lookout.phone.phone.userData.screen, p = new THREE.Vector3(); lookout.phone.rig.updateMatrixWorld(true); sc.localToWorld(p.set(0, 0, 0)); const n = new THREE.Vector3(0, 0, 1).transformDirection(sc.matrixWorld); camera.position.copy(p).addScaledVector(n, d); controls.target.copy(p); controls.update(); };
-window.view = { aimConsole, aimPhone, feed, scene, camera, renderer, orbit: controls, setDelay: (ms) => { DELAY = ms; }, camMarks, world, lookout, frame, grab,
+window.view = { aimConsole, aimPhone, phoneApp, sim, feed, scene, camera, renderer, orbit: controls, setDelay: (ms) => { DELAY = ms; }, camMarks, world, lookout, frame, grab,
   shot: (name) => grab().then((b) => fetch(`http://localhost:8791/save/${name}.png`, { method: 'POST', body: b }).then((r) => r.text())) };
 setInterval(async () => { try { const i = await (await fetch('/info')).json(); if (i.build && info.build && i.build !== info.build) location.reload(); } catch (e) { /* the server is away */ } }, 3000);
