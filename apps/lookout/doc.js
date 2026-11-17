@@ -3,6 +3,8 @@
 //   feeder   { x, y, yaw }   where the feeder stands on the floor (common frame; yaw: the way its front faces, radians)       anybody asks, the host keeps
 //   branch   { x, y, yaw }   where the waiting branch (the birds' waiting tree) stands                                          (the host puts it behind-left of the feeder)
 //   clock    { t, at, speed } the sim's time: t sim seconds at the server time `at` (ms), running at `speed` x since then       the host's
+//   console  { x, y, yaw, open }   where the world console floats (its face turned to the people by the host), and whether the faults cover is open
+//   ctl      { knob, lever, jump, by }  what a hand is doing at the console's knob (degrees) and lever (0..1), live, or null when let go
 //   asnap    the app's snapshot (core/app.js snapshot()), once a second: what the product knows (the readout rail, later the phone)  the host's
 //   wstate   what is really so at the feeder: seed, capacity, dirt, snow, baffle, the bay's fan and heater (the house draws it)  the host's
 (function (K) {
@@ -12,7 +14,15 @@
   const GAME = { pop: 'garden', lang: 'en', truth: false, xray: false, cone: false, volume: 0.7 };      // one set for everybody
   const PLAYER = { quality: null };                                                                      // each player's own: null = automatic
   const ACTIONS = [];
-  const press = () => null;                                                                              // no settings button yet (phase 3: the console)
+  const POPS = ['balcony', 'garden', 'village'], LANGS = ['en', 'cz'], SHOWS = ['truth', 'xray', 'cone'];
+// the console's settings buttons: the state after the press, or null when it is not one (its other buttons ask the host: app.js)
+const press = (id, st) => {
+  const [k, v] = String(id).split(':');
+  if (k === 'pop' && POPS.includes(v)) return Object.assign({}, st, { pop: v });
+  if (k === 'lang' && LANGS.includes(v)) return Object.assign({}, st, { lang: v });
+  if (k === 'show' && SHOWS.includes(v)) return Object.assign({}, st, { [v]: !st[v] });
+  return null;
+};
 
   const DEFAULT_FEEDER = { x: 0, y: 0, yaw: 0 };
 
@@ -21,7 +31,12 @@
     branch: { keep: () => ({ key: 'lookout:branch' }), apply(S, e) { const p = pose(e); if (p) { S.doc.branch = p; S.notify('branch', p); } } },
     clock: {
       keep: () => ({ key: 'lookout:clock' }),
-      apply(S, e) { if (num(e.t) && num(e.at) && num(e.speed) && e.speed >= 0 && e.speed <= 4000) { S.doc.clock = { t: e.t, at: e.at, speed: e.speed }; S.notify('clock', S.doc.clock); } },
+      apply(S, e) { if (num(e.t) && num(e.at) && num(e.speed) && e.speed >= 0 && e.speed <= 4000) { S.doc.clock = { t: e.t, at: e.at, speed: e.speed, ff: !!e.ff }; S.notify('clock', S.doc.clock); } },
+    },
+    console: { keep: () => ({ key: 'lookout:console' }), apply(S, e) { const p = pose(e); if (p) { S.doc.console = { x: p.x, y: p.y, yaw: p.yaw, open: !!e.open }; S.notify('console', S.doc.console); } } },
+    ctl: {
+      keep: () => ({ key: 'lookout:ctl' }),
+      apply(S, e) { S.doc.ctl = { knob: num(e.knob) ? e.knob : null, lever: num(e.lever) ? e.lever : null, jump: typeof e.jump === 'string' ? e.jump : null, by: Number.isInteger(e.by) ? e.by : null }; S.notify('ctl', S.doc.ctl); },
     },
     asnap: { keep: () => ({ key: 'lookout:asnap' }), apply(S, e) { if (e.s && typeof e.s === 'object' && e.s.live) { S.doc.asnap = e.s; S.notify('asnap', e.s); } } },
     wstate: { keep: () => ({ key: 'lookout:wstate' }), apply(S, e) { if (e.s && typeof e.s === 'object' && num(e.s.seed)) { S.doc.wstate = e.s; S.notify('wstate', e.s); } } },

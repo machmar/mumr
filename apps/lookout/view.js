@@ -44,13 +44,15 @@ function playerObj(slot) {
   world.add(headM, dots); o = { headM, dots }; drawn.set(slot, o);
   return o;
 }
-const camL = [0, 0, 0], perf = { t0: performance.now(), frames: 0, p0: 0 };
+const NOTOUCH = [], camL = [0, 0, 0]; let lastNow = performance.now();
+const perf0 = null,  perf = { t0: performance.now(), frames: 0, p0: 0 };
 function frame() {
   const sn = feed.serverNow(), at = sn === null ? undefined : sn - DELAY, S = feed.session, now = performance.now();
   room3d.set(S.doc.room ? S.doc.room.data : null);
   const smp = feed.sample('flock', null, at);
   camL[0] = camera.position.x; camL[1] = camera.position.y; camL[2] = camera.position.z;
-  lookout.update(S.doc, smp ? smp.data : null, now / 1000, camL);
+  lookout.update(S.doc, smp ? smp.data : null, (sn === null ? Date.now() : sn) / 1000, camL, { touches: NOTOUCH, perfMs: now, dt: Math.min(0.1, (now - lastNow) / 1000) });
+  lastNow = now;
   const here = new Set();
   for (const p of feed.players()) {
     here.add(p.slot);
@@ -81,6 +83,8 @@ addEventListener('resize', resize); resize();
 renderer.setAnimationLoop(frame);
 // what the webcam page (phase 9) and the review screenshots need of this view (shot: tools/save-server.js, a dev helper, saves the PNG into review/)
 const grab = () => new Promise((ok) => { frame(); renderer.domElement.toBlob(ok, 'image/png'); });          // (frame() updates and renders: the pane may not run the animation loop)
-window.view = { feed, scene, camera, renderer, orbit: controls, setDelay: (ms) => { DELAY = ms; }, camMarks, world, lookout, frame, grab,
+// aim the camera at the console's face from its normal (the face leans back 60 degrees from upright), d metres away
+const aimConsole = (d = 0.7) => { const r = lookout.console.rig, p = new THREE.Vector3(); r.updateMatrixWorld(true); lookout.console.top.localToWorld(p.set(0, 0, 0)); const n = new THREE.Vector3(0, 1, 0).transformDirection(lookout.console.top.matrixWorld); camera.position.copy(p).addScaledVector(n, d); controls.target.copy(p); controls.update(); };
+window.view = { aimConsole, feed, scene, camera, renderer, orbit: controls, setDelay: (ms) => { DELAY = ms; }, camMarks, world, lookout, frame, grab,
   shot: (name) => grab().then((b) => fetch(`http://localhost:8791/save/${name}.png`, { method: 'POST', body: b }).then((r) => r.text())) };
 setInterval(async () => { try { const i = await (await fetch('/info')).json(); if (i.build && info.build && i.build !== info.build) location.reload(); } catch (e) { /* the server is away */ } }, 3000);

@@ -13,12 +13,12 @@ export function createRail({ THREE, L, parent, mats }) {
   parent.add(mesh);
   // the four slots in order of their x (left to right as seen from the front: the house's X goes to the viewer's right)
   const order = [0, 1, 2, 3].sort((a, b) => L.DATA.geometry.perch_x[a] - L.DATA.geometry.perch_x[b]);
-  const nameOf = (sp) => (L.SPECIES_BY_ID[sp] || {}).en || sp || '';
+  const nameOf = (sp, lang) => { const s = L.SPECIES_BY_ID[sp]; return s ? (lang === 'cz' && s.cz ? s.cz : s.en) : sp || ''; };
   let key = null, redraws = 0;
   // snap: the app's snapshot (core/app.js snapshot(): live.perch[i] is null or { mass, sp })
-  function update(snap) {
+  function update(snap, lang = 'en') {
     const perch = snap && snap.live ? snap.live.perch : null;
-    const cells = order.map((i) => { const p = perch ? perch[i] : null; return p ? { mass: Math.round((p.mass || 0) * 10) / 10, name: p.sp ? nameOf(p.sp) : '', state: p.mass ? 'still' : 'weighing' } : null; });
+    const cells = order.map((i) => { const p = perch ? perch[i] : null; return p ? { mass: Math.round((p.mass || 0) * 10) / 10, name: p.sp ? nameOf(p.sp, lang) : '', state: p.mass ? 'still' : 'weighing' } : null; });
     const k = JSON.stringify(cells);
     if (k === key) return false;
     key = k; redraws++;
