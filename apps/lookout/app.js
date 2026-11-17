@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createApp } from '/mumr/xr/app.js';
 import { loadFonts } from './fonts.js';
+import { press as phoneTap, wikiUrl } from './appui/press.js';
+import { VIEW_H } from './appui/layout.js';
 import { createLookout } from './draw/world3d.js';
 
 const K = window.LK, L = window.Lookout;
@@ -14,7 +16,7 @@ let scene3d = null, common = null, app = null;
 const camW = new THREE.Vector3(), camA = [0, 0, 0], NONE = [];
 const hostHere = () => !!app && (app.S.hostHere || app.S.isHost);
 const hostBody = () => app.bodies[0];
-const PHONE_IDS = /^(tab|note|filter|feed|fat|cmd|sp):/;
+const PHONE_IDS = /^(tab|filter|feed|fat|cmd|sp|sheet):/;
 await loadFonts();                                           // (nothing is drawn on a canvas before the fonts are in)
 
 // the console's buttons: the settings are the shared Document's (doc.js press); the rest is the host's to do (the pages only ask)
@@ -29,27 +31,22 @@ function press(id) {
 
 // ---- the 15" phone: its taps (the engine's board press: a fingertip at the glass, or the mouse) change the shared `bigphone` or ask the host; the host answers in `pstatus`
 const setPhone = (patch) => { const b = app.S.doc.bigphone; if (b) app.S.emit(Object.assign({ k: 'bigphone' }, b, patch, { by: app.S.me })); };
-const CMDS = { 'cmd:limit80:on': { type: 'limit80', on: true }, 'cmd:limit80:off': { type: 'limit80', on: false }, 'cmd:cleaned': { type: 'cleaned' } };
-function phonePress(id) {
-  const b = app.S.doc.bigphone, [k, v, w] = id.split(':');
-  if (!b) return;
-  if (k === 'tab') setPhone({ tab: v, scroll: 0, open: null });
-  else if (k === 'note') setPhone({ open: b.open === Number(v) ? null : Number(v) });
-  else if (k === 'filter') setPhone({ filter: v, scroll: 0 });
-  else if (k === 'feed') { const n = app.S.doc.asnap && app.S.doc.asnap.notes[0]; setPhone({ cleared: n ? n.id : b.cleared, scroll: 0 }); }
-  else if (k === 'fat') setPhone({ fat: v });
-  else if (k === 'cmd') {
-    const cmd = CMDS[id] || (v === 'fan' ? { type: 'fan', v: Number(w) } : v === 'tare' ? { type: 'tare', ch: Number(w) } : null);
-    if (!cmd) return;
-    if (cmd.type === 'fan') setPhone({ fan: w });
-    hostBody().ask('phonecmd', { cmd });
-  }
+function phonePress(id) {                                      // what the simulator app's own handlers do (appui/press.js), on the shared state
+  const b = app.S.doc.bigphone, snap = app.S.doc.asnap;
+  if (!b || !snap) return;
+  const r = phoneTap(id, b, snap);
+  if (Object.keys(r.patch).length) setPhone(r.patch);
+  if (id.startsWith('feed:clear') || id === 'feed:undo' || id.startsWith('lang:')) scene3d.phone.tapped(id, performance.now());
+  if (r.cmd) hostBody().ask('phonecmd', { cmd: r.cmd });
+  if (r.wiki && !(app.renderer && app.renderer.xr && app.renderer.xr.isPresenting)) window.open(wikiUrl(L, r.wiki, (app.S.doc.game || {}).lang), '_blank', 'noopener');      // (a headset cannot open a page: the link is for the PC view)
 }
 // scrolling: a drag of the finger on the glass (a headset) or the mouse wheel over it (the desktop); the page that scrolls sends the position 10 times a second
 const touches = new Map(), tmpS = { u: 0, v: 0, d: 0 };
-let scrollAt = 0, scrollSent = -1, scrolling = false;
+let scrollAt = 0, scrollSent = -1, scrolling = false, rowScroll = null, rowEnd = false;
+const inFilterRow = (y) => ph0().boardLay().buttons.some((b) => b.id.startsWith('filter:') && y >= b.y - 4 && y <= b.y + b.h + 4);
+const ph0 = () => scene3d.phone;
 function phoneScroll(a, now, dt) {
-  const ph = scene3d.phone, sc = ph.scroller, view = 780 - 72 - 58;
+  const ph = scene3d.phone, sc = ph.scroller, view = VIEW_H;
   if (a.xr && a.xr() && a.space.ok) {
     const sp = a.space, seen = new Set();
     for (const s of a.everyone || []) {
@@ -61,10 +58,13 @@ function phoneScroll(a, now, dt) {
       const onGlass = tmpS.u > 0 && tmpS.u < 0.1609 && tmpS.v > 0 && tmpS.v < 0.3487;
       const e = t.update(now, onGlass ? tmpS : null);
       if (!e || !e.type) continue;
-      if (e.type === 'down') { sc.set(ph.shown, ph.height - view); }
-      else if (e.type === 'drag') { sc.drag(e.dv * ph.PX); scrolling = true; }
-      else if (e.type === 'long') { const b = K.hitBox(ph.boardLay().buttons, e.u * ph.PX, e.v * ph.PX); if (b && b.id.startsWith('note:')) phonePress(b.id); }
-      else if (e.type === 'up') sc.release(e.vv * ph.PX);
+      if (e.type === 'down') { sc.set(ph.shown, ph.height - view); t.mode = null; t.inRow = inFilterRow(e.v * ph.PX); }
+      else if (e.type === 'drag') {                                       // a drag that starts on the Feed's filter row and goes sideways scrolls the row (as in the app); any other scrolls the page
+        if (!t.mode) t.mode = t.inRow && Math.abs(e.du) > Math.abs(e.dv) ? 'row' : 'page';
+        if (t.mode === 'row') { const b = app.S.doc.bigphone, max = Math.max(0, (ph.view.ctx.fullW || 336) - 336); if (b) { rowScroll = Math.max(0, Math.min(max, (rowScroll === null ? b.fscroll : rowScroll) - e.du * ph.PX)); scrolling = true; } }
+        else { sc.drag(e.dv * ph.PX); scrolling = true; }
+      }
+      else if (e.type === 'up') { if (t.mode !== 'row') sc.release(e.vv * ph.PX); else rowEnd = true; }
     }
     for (const id of [...touches.keys()]) if (!seen.has(id)) { touches.get(id).update(now, null); touches.delete(id); }
   }
@@ -72,8 +72,9 @@ function phoneScroll(a, now, dt) {
   if (sc.held || moving) scrolling = true;
   if (scrolling && now - scrollAt >= 100) {
     scrollAt = now;
+    if (rowScroll !== null) { setPhone({ fscroll: rowScroll }); if (rowEnd) { rowScroll = null; rowEnd = false; } }
     if (Math.abs(sc.pos - scrollSent) > 0.5) { scrollSent = sc.pos; setPhone({ scroll: sc.pos }); }
-    if (!sc.held && !moving) { scrolling = false; setPhone({ scroll: sc.pos }); }
+    if (!sc.held && !moving && rowScroll === null) { scrolling = false; setPhone({ scroll: sc.pos }); }
   }
 }
 addEventListener('wheel', (e) => {
@@ -82,7 +83,9 @@ addEventListener('wheel', (e) => {
   const r = e.target.getBoundingClientRect(); ray.setFromCamera({ x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -((e.clientY - r.top) / r.height) * 2 + 1 }, app.camera);
   if (!ray.intersectObject(ph.phone.userData.screen, false).length) return;
   e.preventDefault(); e.stopImmediatePropagation();
-  ph.scroller.set(scrolling ? ph.scroller.pos : ph.shown, ph.height - (780 - 72 - 58)); ph.scroller.drag(-e.deltaY * 0.6); ph.scroller.vel = 0; scrolling = true;
+  const dx = e.deltaX || (e.shiftKey ? e.deltaY : 0);                    // a sideways wheel scrolls the Feed's filter row (the app's overflow-x), a plain one the page
+  if (dx) { const b = app.S.doc.bigphone; if (b && b.tab === 'feed' && ph.view.ctx.fullW) { setPhone({ fscroll: Math.max(0, Math.min(Math.max(0, ph.view.ctx.fullW - 336), b.fscroll + dx * 0.6)) }); return; } }
+  ph.scroller.set(scrolling ? ph.scroller.pos : ph.shown, ph.height - VIEW_H); ph.scroller.drag(-e.deltaY * 0.6); ph.scroller.vel = 0; scrolling = true;
 }, { passive: false, capture: true });
 const ray = new THREE.Raycaster();
 

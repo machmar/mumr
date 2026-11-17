@@ -1,0 +1,29 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Lookout phone: simulator app (left) and MR canvas (right)</title>
+<style>
+body { margin: 0; background: #1c1f1d; color: #cfd6d1; font: 12px system-ui, sans-serif; padding: 8px; }
+#bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; align-items: center; }
+#bar button, #bar select { font: inherit; padding: 3px 8px; }
+#cols { display: flex; gap: 16px; align-items: flex-start; }
+.col h4 { margin: 0 0 4px; font-weight: 600; }
+iframe, canvas { width: 360px; height: 780px; border: 0; display: block; background: #fff; }
+#cols.diff { position: relative; } #cols.diff .col:nth-child(2) { position: absolute; left: 0; top: 0; } #cols.diff canvas { mix-blend-mode: difference; } #cols.diff .col:nth-child(2) h4 { visibility: hidden; }
+#log { white-space: pre; font: 11px monospace; color: #9fb0a5; }
+</style>
+<script src="../core/data.js"></script><script src="../core/base.js"></script><script src="../core/species.js"></script><script src="../core/birds.js"></script>
+<script src="../core/sensors.js"></script><script src="../core/app.js"></script><script src="../core/world.js"></script><script src="../core/remote.js"></script>
+</head><body>
+<div id="bar">
+  <button data-step="60">+1 min</button><button data-step="600">+10 min</button><button data-step="3600">+1 h</button><button data-step="10800">+3 h</button><button data-step="43200">+12 h</button><button data-step="86400">+1 day</button>
+  <label><input type="checkbox" id="run"> run live 60x</label> <label><input type="checkbox" id="diff"> overlay diff</label>
+  <select id="state"><option value="">state: normal</option><option value="offline">phone off (offline)</option><option value="dark">dark outside</option><option value="heavy">heavy visitor</option><option value="unplugged">unplugged</option><option value="empty">empty seed</option></select>
+  <select id="lang"><option>en</option><option>cz</option></select>
+  <button id="shot">save PNG</button><span id="info"></span>
+</div>
+<div id="cols">
+  <div class="col"><h4>simulator app (ref/app.html)</h4><iframe id="ref" src="ref/app.html?embed=1"></iframe></div>
+  <div class="col"><h4>MR canvas (appui/canvas.js)</h4><canvas id="cv" width="1080" height="2340"></canvas></div>
+</div>
+<div id="log"></div>
+<script type="module" src="compare.js"></script>
+</body></html>

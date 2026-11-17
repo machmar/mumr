@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2d5a43">
+<title>Lookout</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Phone app: one column, tab bar at the bottom, cards on a soft ground. Green = the house, orange = food, violet = sound. */
+:root {
+  --bg: #eef1ec; --card: #ffffff; --ink: #18211c; --mute: #5f6c64; --faint: #8d9891; --line: #e1e6df;
+  --green: #2d5a43; --green2: #e2efe6; --orange: #d9692b; --orange2: #fbe9dd; --violet: #6d52b3; --violet2: #ece7f8;
+  --red: #c13d3d; --red2: #f8e1e1; --blue: #2f73a8; --blue2: #e0edf7; --yellow: #c79a12; --yellow2: #fbf2d4;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif; --ui: Inter, "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #0f1613; --card: #18221d; --ink: #e5ece7; --mute: #9fb0a5; --faint: #6f8076; --line: #26332c;
+    --green: #77c79a; --green2: #1d3428; --orange: #f0935a; --orange2: #3a2618; --violet: #b49cf0; --violet2: #2a2340; --red: #ef7c7c; --red2: #3a1f1f; --blue: #7bb9e8; --blue2: #1a2c3a; --yellow: #eccf5c; --yellow2: #352d14; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --bg: #0f1613; --card: #18221d; --ink: #e5ece7; --mute: #9fb0a5; --faint: #6f8076; --line: #26332c;
+  --green: #77c79a; --green2: #1d3428; --orange: #f0935a; --orange2: #3a2618; --violet: #b49cf0; --violet2: #2a2340; --red: #ef7c7c; --red2: #3a1f1f; --blue: #7bb9e8; --blue2: #1a2c3a; --yellow: #eccf5c; --yellow2: #352d14; color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.42 var(--ui); -webkit-font-smoothing: antialiased; display: flex; flex-direction: column; overflow: hidden; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.top { background: var(--green); color: #fff; padding: calc(env(safe-area-inset-top, 0px) + 12px) max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px)); flex: none; }
+:root:not([data-theme="light"]) .top { color: #fff; }
+.embed .top { padding-top: 34px; }
+.top .row { display: flex; align-items: center; gap: 10px; }
+.top h1 { margin: 0; font: 700 19px/1.1 var(--display); flex: 1; letter-spacing: -0.01em; color: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .top { background: #1d3a2b; } }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #9ef0b8; box-shadow: 0 0 0 3px rgba(158,240,184,.25); }
+.dot.off { background: #ff9b9b; box-shadow: 0 0 0 3px rgba(255,155,155,.25); }
+.top .sub { font-size: 12px; opacity: .88; margin-top: 3px; display: flex; gap: 10px; white-space: nowrap; overflow: hidden; min-width: 0; font-variant-numeric: tabular-nums; }
+.top .sub span { flex: none; } .top .sub span:last-child { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.top h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+main { flex: 1; overflow-y: auto; padding: 12px max(12px, env(safe-area-inset-right, 0px)) 18px max(12px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 12px; }
+.tab { display: none; flex-direction: column; gap: 12px; }
+.tab.on { display: flex; }
+nav { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
+nav button { background: none; border: 0; padding: 7px 0 8px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10.5px; color: var(--faint); font-weight: 500; }
+nav button svg { width: 22px; height: 22px; }
+nav button.on { color: var(--green); }
+nav button .badge { position: absolute; margin-left: 16px; margin-top: -2px; min-width: 16px; height: 16px; border-radius: 8px; background: var(--orange); color: #fff; font-size: 10px; display: none; place-items: center; padding: 0 4px; }
+.card { background: var(--card); border-radius: 16px; padding: 14px; border: 1px solid var(--line); }
+.card h3 { margin: 0 0 8px; font: 600 15px var(--display); letter-spacing: -0.005em; }
+.eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--faint); }
+.cam { position: relative; border-radius: 16px; overflow: hidden; background: #1b2420; aspect-ratio: 4 / 3; }
+.cam img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cam img[hidden] { display: none; }
+.cam .live { position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; display: flex; gap: 6px; align-items: center; }
+.cam .live i { width: 7px; height: 7px; border-radius: 50%; background: #ff5c5c; display: inline-block; }
+.cam .box { position: absolute; border: 2px solid #ffd84a; border-radius: 6px; }
+.cam .box span { position: absolute; left: -2px; top: -20px; background: #ffd84a; color: #1a1608; font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 5px 5px 5px 0; white-space: nowrap; }
+.cam .empty { position: absolute; inset: 0; display: grid; place-items: center; color: #b9c4bd; font-size: 13px; text-align: center; padding: 20px; }
+.perches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.perch { background: var(--bg); border-radius: 12px; padding: 8px 6px; text-align: center; min-height: 84px; display: flex; flex-direction: column; align-items: center; gap: 3px; border: 1px solid var(--line); }
+.perch .m { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 14px; }
+.perch .n { font-size: 10.5px; color: var(--mute); line-height: 1.2; }
+.perch.free { color: var(--faint); justify-content: center; font-size: 11px; }
+.gauge { height: 12px; border-radius: 6px; background: var(--bg); overflow: hidden; border: 1px solid var(--line); }
+.gauge i { display: block; height: 100%; background: linear-gradient(90deg, var(--orange), var(--yellow)); border-radius: 6px; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+.stat b { display: block; font: 700 22px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.stat span { font-size: 11.5px; color: var(--mute); }
+.note { display: grid; grid-template-columns: 34px 1fr; gap: 10px; padding: 12px; background: var(--card); border-radius: 14px; border: 1px solid var(--line); animation: pop .3s ease; }
+.note .ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; }
+.note .ic svg { width: 18px; height: 18px; }
+.note.food .ic { background: var(--orange2); color: var(--orange); } .note.alarm .ic { background: var(--red2); color: var(--red); } .note.sound .ic { background: var(--violet2); color: var(--violet); }
+.note.device .ic { background: var(--blue2); color: var(--blue); } .note.info .ic { background: var(--green2); color: var(--green); }
+.note h4 { margin: 0; font-size: 14px; font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
+.note h4 time { color: var(--faint); font-weight: 500; font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.note p { margin: 2px 0 0; color: var(--mute); font-size: 13px; }
+@keyframes pop { from { transform: translateY(-4px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .note { animation: none; } }
+.sp { display: grid; grid-template-columns: 48px 1fr auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.sp:last-child { border-bottom: 0; }
+.sp .nm b { display: block; font-size: 14px; } .sp .nm span { font-size: 12px; color: var(--mute); }
+.sp .ct { text-align: right; font-variant-numeric: tabular-nums; } .sp .ct b { font-size: 16px; display: block; } .sp .ct span { font-size: 11px; color: var(--faint); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 12px; padding: 4px 9px; border-radius: 999px; background: var(--violet2); color: var(--violet); font-weight: 500; }
+.chip.song { background: var(--green2); color: var(--green); } .chip.alarm { background: var(--red2); color: var(--red); } .chip.call { background: var(--blue2); color: var(--blue); }
+/* Singing now: rows slide when they change places, open when added, fold when the bird goes quiet */
+.singlist { display: flex; flex-direction: column; }
+.sing { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto 52px; align-items: center; gap: 8px; height: 36px; box-sizing: border-box; padding: 0 2px; overflow: hidden;
+  transition: transform .32s cubic-bezier(.2,.8,.2,1), opacity .3s ease, height .3s ease; }
+.sing + .sing { border-top: 1px solid var(--line); }
+.sing b { font-weight: 600; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sing time { font-size: 11.5px; color: var(--mute); text-align: right; font-variant-numeric: tabular-nums; }
+.sing.in { animation: singIn .32s ease; }
+.sing.out { opacity: 0; }
+@keyframes singIn { from { height: 0; opacity: 0; transform: translateY(-8px); } to { height: 36px; opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .sing { transition: none; } .sing.in { animation: none; } }
+canvas { width: 100%; display: block; }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; font-size: 13.5px; }
+.kv span:nth-child(odd) { color: var(--mute); } .kv span:nth-child(even) { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.row2 { display: flex; gap: 8px; flex-wrap: wrap; }
+.pill { border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 8px 12px; font-size: 13px; font-weight: 500; }
+.pill.on { background: var(--green); color: #fff; border-color: var(--green); }
+.pill:focus-visible, nav button:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.pill, .seg button, nav button { transition: transform .08s ease, background-color .2s ease, box-shadow .2s ease; -webkit-tap-highlight-color: transparent; }
+.pill:active, .seg button:active, nav button:active { transform: scale(.94); }
+.pill.sent { animation: sent .9s ease; }
+@keyframes sent { 0% { box-shadow: 0 0 0 0 var(--orange); background: var(--orange2); } 60% { box-shadow: 0 0 0 7px transparent; background: var(--orange2); } 100% { box-shadow: 0 0 0 0 transparent; } }
+.pill.busy { position: relative; overflow: hidden; }
+.pill.busy::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 40%; background: var(--orange); animation: bar 1s linear infinite; }
+@keyframes bar { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+#snack { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 66px); transform: translate(-50%, 20px); opacity: 0; transition: transform .25s ease, opacity .25s ease; background: var(--ink); color: var(--card); padding: 9px 14px; border-radius: 12px; font-size: 13px; font-weight: 500; max-width: calc(100% - 32px); z-index: 8; pointer-events: none; display: flex; gap: 8px; align-items: center; }
+#snack.on { transform: translate(-50%, 0); opacity: 1; }
+#snack i { width: 8px; height: 8px; border-radius: 50%; background: var(--orange); flex: none; }
+#snack.ok i { background: var(--green); }
+@media (prefers-reduced-motion: reduce) { .pill.sent, .pill.busy::after { animation: none; } #snack { transition: none; } }
+.cardhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; } .cardhead h3 { margin: 0; }
+.banner { background: var(--red2); color: var(--red); border-radius: 12px; padding: 10px 12px; font-size: 13px; font-weight: 500; display: none; }
+/* Birds you can tap (species rows, perches, singing, chips, camera boxes) */
+[data-sp] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.sp[data-sp], .perch[data-sp], .chip[data-sp], .chorus-row[data-sp] { transition: transform .08s ease, background-color .2s ease; }
+.sp[data-sp]:active, .perch[data-sp]:active, .chip[data-sp]:active, .chorus-row[data-sp]:active { transform: scale(.97); }
+.sing:active { background: var(--bg); border-radius: 8px; }
+.sp .ct .ph { color: var(--faint); font-size: 11px; display: inline-flex; gap: 3px; align-items: center; }
+/* the bird sheet: slides up over the app */
+.sheet { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
+.sheet .scrim { position: absolute; inset: 0; background: rgba(0,0,0,.42); opacity: 0; transition: opacity .25s ease; }
+.sheet .panel { position: absolute; left: 0; right: 0; bottom: 0; max-height: 90%; overflow: auto; overscroll-behavior: contain; background: var(--bg); border-radius: 22px 22px 0 0; padding: 6px 16px calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateY(102%); transition: transform .32s cubic-bezier(.2,.8,.2,1); box-shadow: 0 -8px 30px rgba(0,0,0,.18); }
+.sheet.on { pointer-events: auto; } .sheet.on .scrim { opacity: 1; } .sheet.on .panel { transform: none; }
+.grab { width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 4px auto 12px; }
+.bshead { display: grid; grid-template-columns: 64px minmax(0, 1fr) 36px; gap: 12px; align-items: center; }
+.bsnm b { display: block; font: 700 19px/1.2 var(--display); } .bsnm span { display: block; color: var(--mute); font-size: 13px; } .bsnm i { color: var(--faint); font-size: 12.5px; }
+.xbtn { width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--card); font-size: 20px; line-height: 1; color: var(--mute); transition: transform .08s ease; -webkit-tap-highlight-color: transparent; }
+.xbtn:active { transform: scale(.9); }
+.bsfacts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 10px; }
+.bsfacts .stat b { font-size: 19px; }
+.gal { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.gal button { position: relative; aspect-ratio: 1; border: 0; padding: 0; border-radius: 10px; overflow: hidden; background: var(--card); transition: transform .08s ease; -webkit-tap-highlight-color: transparent; }
+.gal button:active { transform: scale(.95); }
+.gal img { width: 100%; height: 100%; object-fit: cover; display: block; animation: pop .3s ease; }
+.gal span { position: absolute; left: 4px; bottom: 4px; font-size: 10.5px; color: #fff; background: rgba(0,0,0,.5); padding: 1px 5px; border-radius: 6px; font-variant-numeric: tabular-nums; }
+.galempty { grid-column: 1 / -1; background: var(--card); border-radius: 12px; padding: 18px 14px; text-align: center; color: var(--mute); font-size: 13px; }
+.wiki { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; text-decoration: none; color: var(--ink); background: var(--card); padding: 11px 12px; }
+.viewer { position: fixed; inset: 0; z-index: 30; background: rgba(5,8,7,.94); display: none; place-items: center; touch-action: pan-y; }
+.viewer.on { display: grid; animation: pop .2s ease; }
+.viewer img { max-width: 100%; max-height: 78%; border-radius: 6px; }
+.vcap { position: absolute; left: 16px; right: 16px; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); text-align: center; color: #dfe6e1; font-size: 13px; line-height: 1.45; }
+.vnav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255,255,255,.14); color: #fff; font-size: 26px; line-height: 1; }
+.vnav:disabled { opacity: .25; } .vnav.prev { left: 10px; } .vnav.next { right: 10px; }
+.viewer .xbtn { position: absolute; top: 14px; right: 14px; background: rgba(255,255,255,.14); color: #fff; }
+/* Feed: a bar with the count, Clear and filters; notifications grouped by day */
+.feedbar { position: sticky; top: -1px; z-index: 3; background: var(--bg); padding: 2px 0 8px; display: flex; flex-direction: column; gap: 8px; }
+.fbtop { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .fbtop h3 { margin: 0; white-space: nowrap; }
+.fbtop h3 span { color: var(--faint); font-weight: 500; font-size: 13px; margin-left: 4px; font-variant-numeric: tabular-nums; }
+.filters { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.filters button { flex: none; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 5px 11px; font-size: 12.5px; font-weight: 500; color: var(--mute); transition: transform .08s ease, background-color .2s ease; -webkit-tap-highlight-color: transparent; }
+.filters button:active { transform: scale(.94); }
+.filters button.on { background: var(--ink); color: var(--card); border-color: var(--ink); }
+.filters button i { font-style: normal; opacity: .65; margin-left: 4px; font-variant-numeric: tabular-nums; }
+.dayg { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.dayg > h5 { margin: 2px 2px 0; font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); font-weight: 600; }
+.dayg > div { display: flex; flex-direction: column; gap: 8px; }
+.empty-feed { text-align: center; padding: 28px 16px; } .empty-feed b { display: block; font-size: 15px; margin-bottom: 4px; }
+/* Bird talk: each chain is a small timeline, call -> what followed */
+.typebar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--bg); gap: 2px; }
+.typebar i { display: block; min-width: 3px; transition: flex-grow .6s ease; } .typebar .song { background: var(--green); } .typebar .call { background: var(--blue); } .typebar .alarm { background: var(--red); }
+.typeleg { display: flex; gap: 12px; font-size: 12px; color: var(--mute); margin: 6px 0 10px; font-variant-numeric: tabular-nums; }
+.typeleg span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; background: var(--c); }
+.talk { display: flex; flex-direction: column; gap: 8px; }
+.chain { border-radius: 12px; background: var(--bg); padding: 9px 11px 7px; border-left: 3px solid var(--c, var(--line)); }
+.chain.food { --c: var(--orange); --c2: var(--orange2); } .chain.alarm { --c: var(--red); --c2: var(--red2); } .chain.scold { --c: var(--violet); --c2: var(--violet2); }
+.chain h4 { margin: 0 0 4px; display: flex; justify-content: space-between; font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--c); }
+.chain h4 time { color: var(--faint); letter-spacing: 0; font-variant-numeric: tabular-nums; font-weight: 500; }
+.step { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 9px; align-items: center; min-height: 34px; position: relative; }
+.step + .step::before { content: ""; position: absolute; left: 11px; top: -9px; height: 12px; border-left: 2px dotted var(--c); opacity: .55; }
+.step .nd { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--c2); color: var(--c); }
+.step .nd svg { width: 14px; height: 14px; }
+.step .tx { font-size: 13px; line-height: 1.3; min-width: 0; } .step .tx b { font-weight: 600; } .step .tx span { color: var(--mute); font-size: 12px; display: block; }
+.stack { display: flex; } .stack svg { margin-left: -9px; border-radius: 50%; box-shadow: 0 0 0 2px var(--bg); } .stack svg:first-child { margin-left: 0; }
+.stack em { font-style: normal; font-size: 11.5px; color: var(--mute); align-self: center; margin-left: 4px; font-variant-numeric: tabular-nums; }
+.muted { color: var(--mute); font-size: 12.5px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button { border: 0; background: var(--bg); padding: 6px 10px; font-size: 12.5px; }
+.seg button.on { background: var(--green); color: #fff; }
+.splash { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); color: var(--mute); z-index: 9; text-align: center; padding: 30px; }
+</style>
+</head>
+<body>
+<div class="splash" id="splash"><div><svg width="52" height="52" viewBox="0 0 26 26"><path d="M3 12 L13 4 L23 12" fill="none" stroke="#d9692b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="6" y="11" width="14" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="13" cy="16" r="2.6" fill="#c79a12"/></svg><p><b>Lookout</b><br>Connecting to the feeder…</p></div></div>
+<header class="top">
+  <div class="row"><h1 id="title">Garden feeder</h1><span class="dot" id="dot" title="online"></span></div>
+  <div class="sub"><span id="hClock">–</span><span id="hWx">–</span><span id="hSun">–</span></div>
+</header>
+<main>
+  <div class="banner" id="banner"></div>
+
+  <section class="tab on" id="t-live">
+    <div class="cam" id="cam"><div class="empty" id="camEmpty">Waiting for the first picture…</div><img id="camImg" alt="What the camera in the feeder sees" hidden><div class="live"><i></i><span id="camAge">LIVE</span></div></div>
+    <div class="card"><div class="eyebrow" style="margin-bottom:8px">On the perches now</div><div class="perches" id="perches"></div><div class="muted" id="trayNow" style="margin-top:8px"></div></div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><h3 style="margin:0">Seed</h3><b id="seedG" style="font-variant-numeric:tabular-nums">–</b></div>
+      <div class="gauge" style="margin:8px 0"><i id="seedBar" style="width:0%"></i></div>
+      <div class="muted" id="seedFc">–</div>
+    </div>
+    <div class="stats"><div class="stat"><b id="sVisits">0</b><span>visits today</span></div><div class="stat"><b id="sSeen">0</b><span>species seen</span></div><div class="stat"><b id="sHeard">0</b><span>more heard</span></div></div>
+    <div class="card"><h3>Singing now</h3><div class="singlist" id="singing"><span class="muted">Listening…</span></div></div>
+    <div id="liveNotes" style="display:flex;flex-direction:column;gap:8px"></div>
+  </section>
+
+  <section class="tab" id="t-feed">
+    <div class="feedbar">
+      <div class="fbtop"><h3>Notifications <span id="feedCount"></span></h3><button class="pill" id="clearBtn">Clear all</button></div>
+      <div class="filters" id="filters" role="group" aria-label="Show">
+        <button data-f="all" class="on">All</button><button data-f="food">Food</button><button data-f="alarm">Alarms</button><button data-f="sound">Sounds</button><button data-f="device">Device</button>
+      </div>
+    </div>
+    <div id="feed"></div>
+  </section>
+
+  <section class="tab" id="t-birds">
+    <div class="card"><h3>At the feeder</h3><div id="spList"></div></div>
+    <div class="card"><div class="cardhead"><h3>Bird talk</h3><span class="muted" id="talkSum"></span></div>
+      <div class="typebar" id="typeBar" aria-hidden="true"></div><div class="typeleg" id="typeLeg"></div>
+      <div class="talk" id="talk"></div>
+      <div class="muted" style="margin-top:8px">Calls the microphone heard, linked to what the scales and the camera saw next. Song is told apart well; contact and alarm calls are often confused, so an alarm only counts when the scales agree.</div></div>
+    <div class="card"><h3>Heard, not seen</h3><div class="chips" id="heardOnly"></div></div>
+    <div class="card"><h3>Dawn chorus today</h3><div id="chorus" class="muted">No songs yet today.</div></div>
+  </section>
+
+  <section class="tab" id="t-insights">
+    <div class="card"><h3>Visits by hour</h3><canvas id="cHours" data-h="150"></canvas><div class="muted">Bars: today. Line: yesterday.</div></div>
+    <div class="card"><h3>Seed over 3 days</h3><canvas id="cSeed" data-h="140"></canvas></div>
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">Winter fattening</h3><div class="seg" id="fatSp"></div></div>
+      <canvas id="cFat" data-h="190" style="margin-top:8px"></canvas><div class="muted">Median weight on the perches: ○ first 2 h after sunrise, ● last 2 h before sunset. Bars: the night's low.</div></div>
+  </section>
+
+  <section class="tab" id="t-device">
+    <div class="card"><h3>Feeder</h3><div class="kv" id="devKv"></div></div>
+    <div class="card"><h3>Battery care</h3><p class="muted" style="margin-top:0">Keeps the phone between 40 and 80 % so its battery lasts longer in the warm bay.</p><div class="row2"><button class="pill" id="bcOn">On</button><button class="pill" id="bcOff">Off</button></div></div>
+    <div class="card"><h3>Bird names</h3><div class="row2"><button class="pill" data-lang="en">English</button><button class="pill" data-lang="cz">Česky</button></div></div>
+    <div class="card"><h3>Fan</h3><div class="row2"><button class="pill" data-fan="-1">Auto</button><button class="pill" data-fan="1">On</button><button class="pill" data-fan="0">Off</button></div></div>
+    <div class="card"><h3>Scales</h3><div class="kv" id="scKv"></div><div class="row2" style="margin-top:10px" id="tares"></div></div>
+    <div class="card"><h3>Cleaning</h3><p class="muted" style="margin-top:0" id="cleanTxt">–</p><button class="pill" id="cleaned">I cleaned the tray</button></div>
+    <p class="muted" style="text-align:center">Lookout L1 · school project (KTE). Everything stays on your Wi-Fi: no account, no cloud.</p>
+  </section>
+</main>
+<nav>
+  <button data-t="live" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11 12 4l9 7"/><path d="M6 10v10h12V10"/><circle cx="12" cy="15" r="2.2"/></svg>Live</button>
+  <button data-t="feed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>Feed<span class="badge" id="badge"></span></button>
+  <button data-t="birds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 15c3 0 4-5 9-5 3 0 5 2 7 1-1 4-4 7-9 7-3 0-5-1-7-3z"/><circle cx="16" cy="11" r=".8" fill="currentColor"/><path d="M9 18l-1 3M12 18l1 3"/></svg>Birds</button>
+  <button data-t="insights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Insights</button>
+  <button data-t="device"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>Device</button>
+</nav>
+<div id="snack" role="status" aria-live="polite"><i></i><span></span></div>
+<!-- a bird: its photos from the feeder (kept on the phone in the bay) and a link to Wikipedia -->
+<div class="sheet" id="sheet" aria-hidden="true">
+  <div class="scrim" data-close></div>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="bsName">
+    <div class="grab"></div>
+    <div class="bshead"><div id="bsAv"></div><div class="bsnm"><b id="bsName"></b><span id="bsOther"></span><i id="bsLa"></i></div><button class="xbtn" data-close aria-label="Close">×</button></div>
+    <div class="bsfacts" id="bsFacts"></div>
+    <div class="cardhead" style="margin-top:6px"><h3>Photos from the feeder</h3><span class="muted" id="bsCount"></span></div>
+    <div class="gal" id="bsGal"></div>
+    <a class="pill wiki" id="bsWiki" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg><span id="bsWikiT">Open on Wikipedia</span></a>
+    <p class="muted" style="text-align:center;margin:10px 0 0">The photos are kept on the phone in the feeder (the newest 30 of each bird) and come to this phone over your Wi-Fi. Wikipedia opens in your browser.</p>
+  </div>
+</div>
+<div class="viewer" id="viewer" aria-hidden="true">
+  <img id="vImg" alt="">
+  <div class="vcap" id="vCap"></div>
+  <button class="vnav prev" id="vPrev" aria-label="Newer photo">‹</button><button class="vnav next" id="vNext" aria-label="Older photo">›</button>
+  <button class="xbtn" id="vClose" aria-label="Close">×</button>
+</div>
+<script src="core/species.js"></script>
+<script src="appui/ui.js"></script>
+</body>
+</html>
