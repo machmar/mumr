@@ -34,7 +34,6 @@ function press(id) {
   if (id.startsWith('d:')) { app.S.emit({ k: 'dtab', tab: id.slice(2) }); return; }
   if (id.startsWith('e:')) { phoneApp.press(id); return; }
   if (id === 'more') { conEmit({ more: !(app.S.doc.console || {}).more }); return; }
-  if (id.startsWith('jump:')) conEmit({ jump: id.slice(5) });                                // (the lever goes to the notch pressed and stays there)
   if (id === 'snd') { if (sound.on) sound.stop(); else sound.start(); return; }               // (per page: it is the listener's ears)
   if (id === 'reset') { if (Date.now() > armedUntil) { armedUntil = Date.now() + 3000; return; } armedUntil = 0; }      // New world: press twice within 3 s
   simOp(K.opFor(id, sim.flags, sim.settings));
@@ -42,17 +41,18 @@ function press(id) {
 }
 
 // ---- the 15" phone: a finger's drag on the glass (a headset) or the mouse wheel over it (the desktop) scrolls the app: a shared event that every page replays into its own copy
+const toC = (sp, p) => (sp.ok ? sp.toCommon(p) : [p[0], p[1], p[2]]);        // (not lined up: the common frame is this headset's own, as work() draws it)
 const touches = new Map(), tmpS = { u: 0, v: 0, d: 0 };
 let scrollAt = 0, scrollDy = 0, scrollXY = [0, 0];
 function phoneFingers(a, now) {
   const ph = scene3d.phone;
-  if (a.xr && a.xr() && a.space.ok) {
+  if (a.xr && a.xr()) {
     const sp = a.space, seen = new Set();
     for (const s of a.everyone || []) {
       if (s.foot || !(s.slot === undefined || s.slot === null)) continue;
       const ix = (s.points || []).find((q) => q.name === 'index'); if (!ix) continue;
       seen.add(s.id);
-      const c = sp.toCommon([ix.x, ix.y, ix.z]); ph.toScreen([c[0], c[2], -c[1]], tmpS);
+      const c = toC(sp, [ix.x, ix.y, ix.z]); ph.toScreen([c[0], c[2], -c[1]], tmpS);
       let t = touches.get(s.id); if (!t) touches.set(s.id, t = new K.Touch());
       const onGlass = tmpS.u > 0 && tmpS.u < 0.1609 && tmpS.v > 0 && tmpS.v < 0.3487;
       const e = t.update(now, onGlass ? tmpS : null);
@@ -73,45 +73,6 @@ addEventListener('wheel', (e) => {
   phoneApp.scroll(hit.uv.x * 360, (1 - hit.uv.y) * 780, e.deltaY * 0.6);
 }, { passive: false, capture: true });
 
-// ---- the lever in a headset: a pinch at its ball slides it; let go on a notch, the world jumps there and the lever stays on that notch (the console's `jump`), let go
-// between notches, it goes back to the last one. What the hand is doing goes to everybody as the Document's `ctl` (10 times a second). The speed is pressed (the labels
-// round the knob are buttons) and the knob turns itself to it.
-const grips = new Map();                                      // hand id -> { u }
-let ctlAt = 0, ctlKey = '';
-const tmpP = [0, 0, 0];
-function sendCtl(now, lever, jump, force = false) {
-  const key = `${lever === null ? '-' : lever.toFixed(2)}|${jump}`;
-  if (!force && (key === ctlKey || now - ctlAt < 100)) return;
-  ctlAt = now; ctlKey = key; app.S.emit({ k: 'ctl', knob: null, lever, jump, by: app.S.me });
-}
-function consoleGrips(a, now) {
-  const con = scene3d.console, sp = a.space;
-  if (!sp.ok || !con.rig.visible) return;
-  const face = (p) => { sp.toCommon(p).forEach((v, i) => { tmpP[i] = v; }); const c = [tmpP[0], tmpP[2], -tmpP[1]], f = con.toFace(c); return [(f.x / 0.6 + 0.5) * 1024, (f.z / 0.4 + 0.5) * 683, f.y]; };
-  const seen = new Set();
-  for (const s of a.everyone || []) {
-    if (s.foot || !(s.slot === undefined || s.slot === null)) continue;
-    const th = (s.points || []).find((q) => q.name === 'thumb'), ix = (s.points || []).find((q) => q.name === 'index');
-    if (!th || !ix) continue;
-    seen.add(s.id);
-    const T = face([th.x, th.y, th.z]), I = face([ix.x, ix.y, ix.z]), mid = [(T[0] + I[0]) / 2, (T[1] + I[1]) / 2, (T[2] + I[2]) / 2];
-    let g = grips.get(s.id);
-    if (!g && s.pinch && Math.abs(mid[2] - 0.022) < 0.04) {
-      const ctl = a.S.doc.ctl || {}, cur = con.leverU(a.S.doc);
-      if ((ctl.lever === undefined || ctl.lever === null) && Math.abs(mid[0] - (con.LEVER.x0 + cur * (con.LEVER.x1 - con.LEVER.x0))) < 60 && Math.abs(mid[1] - con.LEVER.y) < 50) grips.set(s.id, g = { u: cur });
-    }
-    if (!g) continue;
-    if (!s.pinch) {
-      const notch = K.notchFor(g.u);
-      if (notch) { simOp(K.opFor(`jump:${notch}`)); conEmit({ jump: notch }); }
-      sendCtl(now, null, null, true); grips.delete(s.id); continue;
-    }
-    g.u = Math.max(K.REST, Math.min(1.08, (mid[0] - con.LEVER.x0) / (con.LEVER.x1 - con.LEVER.x0)));
-    sendCtl(now, g.u, K.notchFor(g.u));
-  }
-  for (const id of [...grips.keys()]) if (!seen.has(id)) { grips.delete(id); sendCtl(now, null, null, true); }      // (the hand went away)
-}
-
 // what a hand of this page is doing this frame: its pinch point (common frame) and whether the pinch began this frame
 const handNow = new Map(), pinchWas = new Map();
 function hands(a) {
@@ -120,37 +81,47 @@ function hands(a) {
   for (const s of a.everyone || []) {
     if (s.foot || !(s.slot === undefined || s.slot === null)) continue;
     const th = (s.points || []).find((q) => q.name === 'thumb'), ix = (s.points || []).find((q) => q.name === 'index'); if (!th || !ix) continue;
-    const t = sp.toCommon([th.x, th.y, th.z]), i = sp.toCommon([ix.x, ix.y, ix.z]);
+    const t = toC(sp, [th.x, th.y, th.z]), i = toC(sp, [ix.x, ix.y, ix.z]);
     handNow.set(s.id, { mid: [(t[0] + i[0]) / 2, (t[1] + i[1]) / 2, (t[2] + i[2]) / 2], pinch: !!s.pinch, started: !!s.pinch && !pinchWas.get(s.id) });
     pinchWas.set(s.id, !!s.pinch);
   }
   for (const id of [...pinchWas.keys()]) if (!handNow.has(id)) pinchWas.delete(id);
 }
 
-// ---- moving the 15" phone: a pinch on its frame (not the glass) carries it and its table over the floor; let go, it turns to face the one who moved it
-const phoneGrab = new Map(), tmpF = { u: 0, v: 0, d: 0 };
-let phoneAt = 0;
-function phoneMove(a, now) {
-  const ph = scene3d.phone, bp = a.S.doc.bigphone;
-  if (!a.space.ok || !bp || !ph.rig.visible) return;
-  for (const [id, hd] of handNow) {
-    let g = phoneGrab.get(id);
-    if (!g && hd.started) {
-      ph.toScreen([hd.mid[0], hd.mid[2], -hd.mid[1]], tmpF);
-      const onBody = tmpF.u > -0.035 && tmpF.u < 0.1609 + 0.035 && tmpF.v > -0.035 && tmpF.v < 0.3487 + 0.035 && Math.abs(tmpF.d) < 0.04;
-      const onGlass = tmpF.u > 0.012 && tmpF.u < 0.1609 - 0.012 && tmpF.v > 0.012 && tmpF.v < 0.3487 - 0.012;
-      if (onBody && !onGlass) phoneGrab.set(id, g = { off: [bp.x - hd.mid[0], bp.y - hd.mid[1]], x: bp.x, y: bp.y });
+// ---- moving the 15" phone, the console, the instrument board and the props table: a pinch on the thing (not on its glass) carries it over the floor; let go, it turns to
+// face the one who moved it. The props on the table go with it. Sent 10 times a second; every page draws it where the Document says.
+const carried = new Map(), _cw = new THREE.Vector3(), _cb = new THREE.Box3();
+let carryAt = 0;
+const CARRY = () => [['bigphone', scene3d.phone.rig, scene3d.phone.phone.userData.screen], ['console', scene3d.console.rig, scene3d.console.face], ['dock', scene3d.dock.rig, scene3d.dock.glass], ['table', scene3d.props.table, null]];
+function onGlass(mesh, w) {                                    // w (world) on a flat screen, or just in front of or behind it: that is a press, not a carry
+  if (!mesh) return false;
+  const geo = mesh.geometry; if (!geo.boundingBox) geo.computeBoundingBox();
+  const p = mesh.worldToLocal(_cw.copy(w)), b = geo.boundingBox;
+  return p.x > b.min.x - 0.01 && p.x < b.max.x + 0.01 && p.y > b.min.y - 0.01 && p.y < b.max.y + 0.01 && Math.abs(p.z) < 0.05;
+}
+function sendPlace(doc, g) {
+  const e = Object.assign({}, doc[g.k], { k: g.k, x: g.x, y: g.y, yaw: g.yaw });
+  app.S.emit(e);
+  if (g.k === 'table' && doc.props) { const h = K.homes(e); for (const id of K.IDS) if (!held[id] && !(id === 'baffle' && sim.flags.baffle)) app.S.emit(Object.assign({ k: 'prop', id }, h[id])); }
+}
+function carry(a, now) {
+  const doc = a.S.doc;
+  for (const [hid, hd] of handNow) {
+    let g = carried.get(hid);
+    if (!g && hd.started && !grabs.has(hid)) {
+      const w = common.localToWorld(new THREE.Vector3(hd.mid[0], hd.mid[2], -hd.mid[1]));
+      for (const [k, rig, glass] of CARRY()) {
+        const p = doc[k];
+        if (!p || !rig.visible || onGlass(glass, w) || !_cb.setFromObject(rig).expandByScalar(0.03).containsPoint(w)) continue;
+        carried.set(hid, g = { k, off: [p.x - hd.mid[0], p.y - hd.mid[1]], x: p.x, y: p.y, yaw: p.yaw }); break;
+      }
     }
     if (!g) continue;
-    if (!hd.pinch) {
-      const camL = common.worldToLocal(camW.clone());
-      app.S.emit({ k: 'bigphone', x: g.x, y: g.y, yaw: Math.atan2(-camL.z - g.y, camL.x - g.x) });
-      phoneGrab.delete(id); continue;
-    }
     g.x = hd.mid[0] + g.off[0]; g.y = hd.mid[1] + g.off[1];
-    if (now - phoneAt >= 100) { phoneAt = now; app.S.emit({ k: 'bigphone', x: g.x, y: g.y, yaw: bp.yaw }); }
+    if (!hd.pinch) { const c = common.worldToLocal(camW.clone()); g.yaw = Math.atan2(-c.z - g.y, c.x - g.x); carried.delete(hid); sendPlace(doc, g); continue; }
+    if (now - carryAt >= 100) { carryAt = now; sendPlace(doc, g); }
   }
-  for (const id of [...phoneGrab.keys()]) if (!handNow.has(id)) phoneGrab.delete(id);
+  for (const hid of [...carried.keys()]) if (!handNow.has(hid)) carried.delete(hid);
 }
 
 // ---- the props: a pinch that starts at a prop's grip picks it up (props.js pick), the hand carries it (sent 10 times a second), letting go puts it back on its spot on
@@ -159,7 +130,7 @@ const grabs = new Map(), held = {}, vel = {}, rulesState = K.makeState(), lastPo
 let propAt = 0;
 function propsWork(a, now, dt) {
   const doc = a.S.doc, props = doc.props;
-  if (!a.space.ok || !props || !doc.feeder) return;
+  if (!props || !doc.feeder) return;
   const F = K.makeF(doc.feeder), G = L.DATA.geometry, h = (p) => F.toCommon(p), moving = [];
   const lens = L.houseToWorld(G.BAY.window_x, G.camera.lens_yz[0], G.camera.lens_yz[1]), pz = -G.POLE.y / 1000;
   const land = { hopper: h([0, L.POLE_H + 0.2, 0]), tray: h([0, L.POLE_H - 0.02, 0.12]), lens: h([lens[0], lens[1], lens[2]]), pole: h([0, 0, pz]), feeder: h([0, L.POLE_H, 0]) };
@@ -172,7 +143,7 @@ function propsWork(a, now, dt) {
     const mid = hd.mid, was = lastPos.get(hid); lastPos.set(hid, mid);
     const speed = was ? Math.hypot(mid[0] - was[0], mid[1] - was[1], mid[2] - was[2]) / Math.max(dt, 0.011) : 0; moving.push({ pos: mid, speed });
     let g = grabs.get(hid);
-    if (!g && hd.started && !phoneGrab.has(hid)) { const id = K.pick(mid, props, taken); if (id) { const p = props[id]; grabs.set(hid, g = { id, off: [p.x - mid[0], p.y - mid[1], p.z - mid[2]] }); taken.add(id); } }
+    if (!g && hd.started && !carried.has(hid)) { const id = K.pick(mid, props, taken); if (id) { const p = props[id]; grabs.set(hid, g = { id, off: [p.x - mid[0], p.y - mid[1], p.z - mid[2]] }); taken.add(id); } }
     if (g && !hd.pinch) { grabs.delete(hid); letGo(g.id); continue; }
     if (g) { held[g.id] = true; vel[g.id] = speed; props[g.id] = { x: mid[0] + g.off[0], y: mid[1] + g.off[1], z: mid[2] + g.off[2], yaw: props[g.id].yaw };
       if (now - propAt >= 100) { propAt = now; a.S.emit(Object.assign({ k: 'prop', id: g.id }, props[g.id])); } }
@@ -187,6 +158,10 @@ function propsWork(a, now, dt) {
 // Everything but the drawing: the mirror of the simulator, the phone's iframe, the camera picture and the photos, the sound. It runs every frame while the page is drawn, and from a timer
 // while it is not (a hidden or minimised tab gets no animation frames and its timers slow to about 1 Hz: enough for the 1 Hz camera, as in the simulator's view/main.js), so that the
 // phone camera, the gallery and the sound never stop. Only the drawing stops.
+// in front of this page's camera (within about 70 degrees of where it looks) and nearer than 4 m: a screen out of sight is not redrawn (a raster of the phone's page is the
+// headset's longest frame)
+const _sv = new THREE.Vector3(), _sd = new THREE.Vector3();
+function inView(a, o) { if (!o.visible) return false; o.getWorldPosition(_sv).sub(camW); const d = _sv.length(); a.camera.getWorldDirection(_sd); return d < 4 && _sv.dot(_sd) > 0.35 * d; }
 let workAt = 0;
 function work(a, now, dt) {
   workAt = now;
@@ -195,12 +170,14 @@ function work(a, now, dt) {
   common.updateMatrixWorld(true);
   a.camera.getWorldPosition(camW); camA[0] = camW.x; camA[1] = camW.y; camA[2] = camW.z;
   const doc = a.S.doc, sn = a.S.serverNow() / 1000;
+  const seen = { phone: inView(a, scene3d.phone.rig), dock: inView(a, scene3d.dock.rig), console: inView(a, scene3d.console.rig) };
+  phoneApp.paused = !seen.phone;
   sim.update(doc); sim.sound = sound.on; sim.armed = Date.now() < armedUntil;
   phoneApp.update(doc, sn * 1000, now);
-  if (sp.ok) hands(a); else handNow.clear();
+  hands(a);
   propsWork(a, now, dt);
   const ct = a.boardTouches('console'), pt = a.boardTouches('phone');
-  scene3d.update(doc, sn, camA, { touches: ct.length ? ct : NONE, phoneTouches: pt.length ? pt : NONE, rank: 1 + (a.S.me || 0), perfMs: now, dt });
+  scene3d.update(doc, sn, camA, { touches: ct.length ? ct : NONE, phoneTouches: pt.length ? pt : NONE, rank: 1 + (a.S.me || 0), seen, synced: !!(a.S.link && a.S.link.serverNow && a.S.link.serverNow() !== null), perfMs: now, dt });
   // the sound starts at the first touch of the page (a browser needs one) or when a headset session starts
   if (!soundTried && ((a.xr && a.xr()) || navigator.userActivation.hasBeenActive)) { soundTried = true; sound.start(); }
   sound.listen(a.camera);
@@ -233,14 +210,16 @@ app = await createApp({
     if (!aimed && a.controls) { aimed = true; if (!new URLSearchParams(location.search).has('cam')) { a.camera.position.set(1.7, 1.65, 1.2); a.controls.target.set(0, 1.4, 0); a.controls.update(); } }
     work(a, now, dt);
     phoneFingers(a, now);
-    if (a.xr && a.xr()) { consoleGrips(a, now); phoneMove(a, now); }
+    if (a.xr && a.xr()) carry(a, now);
     perf.frames++; perf.worst = Math.max(perf.worst, now - perf.last); perf.ms += performance.now() - t0; perf.last = now;
     if (now - perf.at >= 5000) {
       const i = a.renderer.info, b = scene3d.birds.info();
-      a.life(`lookout perf: ${(perf.frames * 1000 / (now - perf.at)).toFixed(0)} fps, worst frame ${perf.worst.toFixed(0)} ms, scene ${(perf.ms / Math.max(1, perf.frames)).toFixed(2)} ms, ${i.render.calls} draw calls (birds ${b.draws}), ${i.render.triangles} triangles, ${i.memory.textures} textures, ${i.programs ? i.programs.length : 0} programs, frames ${sim.frames}, ${b.birds} birds, rail redraws ${scene3d.rail.redraws}, console redraws ${scene3d.console.draws}, phone redraws ${scene3d.phone.draws}, camera pictures ${scene3d.camshot ? scene3d.camshot.sent : 0}, sound ${sound.on ? 'on' : 'off'}`);
+      a.life(`lookout perf: ${(perf.frames * 1000 / (now - perf.at)).toFixed(0)} fps, worst frame ${perf.worst.toFixed(0)} ms, scene ${(perf.ms / Math.max(1, perf.frames)).toFixed(2)} ms, ${i.render.calls} draw calls (birds ${b.draws}), ${i.render.triangles} triangles, ${i.memory.textures} textures, ${i.programs ? i.programs.length : 0} programs, frames ${sim.frames}, ${b.birds} birds, rail redraws ${scene3d.rail.redraws}, console redraws ${scene3d.console.draws}, phone redraws ${scene3d.phone.draws}, camera pictures ${scene3d.camshot ? scene3d.camshot.sent : 0}, phone raster last ${phoneApp.stats.last.toFixed(0)} ms worst ${phoneApp.stats.worst.toFixed(0)} ms${phoneApp.paused ? " (out of sight)" : ""}, sound ${sound.on ? "on" : "off"}`); phoneApp.stats.worst = 0;
       perf.at = now; perf.frames = 0; perf.worst = 0; perf.ms = 0;
     }
   },
   status: () => (hostHere() ? (sim.world ? `simulator ${sim.frames} frames, ${sim.speed}x` : 'waiting for the simulator') : 'NO HOST: the world is not here'),
 });
-window.__lookout = Object.assign(app, { sim, scene3d, common, press, phoneApp, sound });
+// the other pages of this app, from the base one (the engine's header)
+document.querySelector('header')?.insertAdjacentHTML('beforeend', `<nav style="margin-left:auto;display:flex;gap:14px;font-size:13px">${[['sim.html', 'Simulator page'], ['view.html', 'PC view'], ['phone.html', 'Phone app']].map(([h, t]) => `<a href="${h}" style="color:#9fd3b8">${t}</a>`).join('')}</nav>`);
+window.__lookout = Object.assign(app, { sim, scene3d, common, press, phoneApp, sound, carry, handNow });        // (carry, handNow: for a desktop check of the headset-only carry)

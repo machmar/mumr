@@ -1,4 +1,4 @@
-// The world console's logic, plain (no THREE, no DOM): the speed detents and the knob's snapping, the lever's notches, and the face's state worked out from the simulator's
+// The world console's logic, plain (no THREE, no DOM): the speed detents and the knob's snapping, and the face's state worked out from the simulator's
 // RemoteWorld (what the page mirrors of the simulator host's frames) and the Document (every page draws the same face from the same things). Tested in ctl.test.js.
 // What a button does is the simulator's own op (host.js asks them: ops.js).
 (function (K) {
@@ -15,10 +15,6 @@
     if (last !== null && Math.abs(a - stopAngle(last)) < SPRING) return last;
     return Math.max(0, Math.min(5, Math.round((a - FIRST) / STEP)));
   }
-  // the lever: u along the slot (0..1; rest at -0.12); four notches (dawn, 09:00, noon, dusk) at 0, 1/3, 2/3, 1. The notch it is let go on, or null
-  const JUMPS = ['dawn', '0900', 'noon', 'dusk'];
-  const REST = -0.12;                                  // the lever's rest, a little left of the first notch (dawn): u < 0 is not a notch
-  const notchFor = (u) => { const k = Math.round(u * 3); return k >= 0 && k <= 3 && Math.abs(u - k / 3) < 0.08 ? JUMPS[k] : null; };
 
   // ---- the face
   const SKY = (w) => (w.precip ? (w.precip === 'snow' || w.precip.kind === 'snow' ? 'snow' : 'rain') : w.cloud > 0.6 ? 'overcast' : w.cloud > 0.25 ? 'partly cloudy' : 'clear');
@@ -65,5 +61,5 @@
   // a stable text of what the face shows, so that a page redraws it when this changes (the clock's seconds change it at once: that is the 2 Hz)
   const faceKey = (st) => JSON.stringify([st, 0]);
 
-  Object.assign(K, { SPEEDS, stopAngle, speedIndex, detentFor, JUMPS, faceState, faceKey, logLine, clockStr, notchFor, REST });
+  Object.assign(K, { SPEEDS, stopAngle, speedIndex, detentFor, faceState, faceKey, logLine, clockStr });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.LK = globalThis.LK || {}));

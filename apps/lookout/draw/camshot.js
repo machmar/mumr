@@ -18,7 +18,7 @@ export function createCamShot({ THREE, L, feeder, scene, renderer, sim, house, e
   let busy = false, last = -1e9, sent = 0, lastAt = -1;
   // doc.camimg: the newest picture; rank: 0 for the PC view, 1 + the slot for a player (also the key it sends its picture under, so that a reloaded page takes its old key back); xray: Show > X-ray; perfMs: this page's clock
   function maybe(doc, serverMs, perfMs, rank, xray) {
-    const ci = doc.camimg, age = ci ? serverMs - ci.at : 1e9, mine = !!ci && ci.at === lastAt;
+    const ci = doc.camimg, age = ci && ci.at <= serverMs ? serverMs - ci.at : 1e9, mine = !!ci && ci.at === lastAt;
     // the page whose picture is the newest sends the next one a second later; when it is late (gone, or a hidden tab that gets one timer a minute) the others step in, the PC view
     // first, then the players by slot (2.5 s + 0.7 s a rank)
     if (busy || !sim.world || !sim.world.app.online || perfMs - last < 900 || age < (mine ? 1000 : 2500 + 700 * rank)) return false;

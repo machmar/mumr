@@ -59,7 +59,7 @@ function frame() {
   room3d.set(S.doc.room ? S.doc.room.data : null);
   camL[0] = camera.position.x; camL[1] = camera.position.y; camL[2] = camera.position.z;
   sim.update(S.doc); phoneApp.update(S.doc, sn === null ? Date.now() : sn, now);
-  lookout.update(S.doc, (sn === null ? Date.now() : sn) / 1000, camL, { touches: NOTOUCH, phoneTouches: NOTOUCH, rank: 0, perfMs: now, dt: Math.min(0.1, (now - lastNow) / 1000) });
+  lookout.update(S.doc, (sn === null ? Date.now() : sn) / 1000, camL, { touches: NOTOUCH, phoneTouches: NOTOUCH, rank: 0, synced: sn !== null, perfMs: now, dt: Math.min(0.1, (now - lastNow) / 1000) });
   lastNow = now;
   const here = new Set();
   for (const p of feed.players()) {

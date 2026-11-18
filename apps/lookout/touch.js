@@ -1,14 +1,14 @@
 // A finger on the big phone's glass, plain (no THREE, no DOM): when it is a tap, a long press or a drag (DESIGN.md 7). What the drag does is the app's: phone.js scrolls it.
 //   The finger: p = { u, v (metres on the screen plane, from its top left), d (metres in front of the glass, + towards the person) } or null.
-//   It touches the glass when |d| <= 6 mm. A tap lasts under 350 ms and moves under 8 mm; a press that stays put for 600 ms is a long press (once); more movement is a drag.
+//   It touches the glass from 6 mm in front of it to 40 mm behind (a finger that meets no glass goes on through it). A tap lasts under 350 ms and moves under 8 mm; a press that stays put for 600 ms is a long press (once); more movement is a drag.
 (function (K) {
-  const TOUCH_MM = 6, TAP_MS = 350, TAP_MM = 8, LONG_MS = 600;
+  const TOUCH_MM = 6, BEHIND_MM = 40, TAP_MS = 350, TAP_MM = 8, LONG_MS = 600;
   class Touch {
     constructor() { this.s = null; this.ev = { type: null, u: 0, v: 0, du: 0, dv: 0, vu: 0, vv: 0 }; this.hist = []; }
     get down() { return !!this.s; }
     // -> the one event of this call (the same object every time: read it at once) or null: down, drag (du, dv since the last), long, tap, up (vu, vv: the speed on release, m/s)
     update(now, p) {
-      const e = this.ev, touching = !!p && Math.abs(p.d) <= TOUCH_MM / 1000;
+      const e = this.ev, touching = !!p && p.d <= TOUCH_MM / 1000 && p.d >= -BEHIND_MM / 1000;
       e.type = null; e.du = e.dv = e.vu = e.vv = 0;
       if (touching && !this.s) { this.s = { t: now, u: p.u, v: p.v, lu: p.u, lv: p.v, moved: false, long: false }; this.hist.length = 0; this.hist.push(now, p.u, p.v); e.type = 'down'; e.u = p.u; e.v = p.v; return e; }
       const s = this.s;
@@ -32,5 +32,5 @@
       return e;
     }
   }
-  Object.assign(K, { Touch, TOUCH_MM, TAP_MS, TAP_MM, LONG_MS });
+  Object.assign(K, { Touch, TOUCH_MM, BEHIND_MM, TAP_MS, TAP_MM, LONG_MS });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.LK = globalThis.LK || {}));

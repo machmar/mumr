@@ -72,7 +72,8 @@
         const all = S.doc.camimgs = S.doc.camimgs || {};
         if (ok) all[tag(e.src)] = { img: { url: i.url, boxes: i.boxes.filter((b) => num(b.x) && num(b.y) && num(b.s) && typeof b.sp === 'string' && num(b.conf)).slice(0, 8), t: i.t, q: i.q }, at: num(e.at) ? e.at : 0 };
         else delete all[tag(e.src)];
-        S.doc.camimg = Object.values(all).reduce((a, b) => (!a || b.at > a.at ? b : a), null); S.notify('camimg', S.doc.camimg);
+        // the one that came in last is shown (the hub keeps them in that order, also for a page that joins): a wrong stamp cannot hold the screen
+        S.doc.camimg = ok ? all[tag(e.src)] : Object.values(all).reduce((a, b) => (!a || b.at > a.at ? b : a), null); S.notify('camimg', S.doc.camimg);
       },
     },
     simhost: { keep: () => ({ key: 'lookout:simhost', own: true, gone: { k: 'simhost', up: false } }), apply(S, e) { S.doc.simhost = !!e.up; S.notify('simhost', S.doc.simhost); } },

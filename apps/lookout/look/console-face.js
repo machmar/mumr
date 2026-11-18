@@ -3,7 +3,7 @@
 //
 //   drawConsole(g, st, now)  draws the whole face into a 2048 x 1366 canvas (layout units are 1024 x 683, drawn at 2x)
 //                            and returns { w: 1024, h: 683, buttons: [{ id, x, y, w, h }] } for the engine's board hit test.
-//   KNOB, LEVER              where the physical knob and lever sit on the face (layout units), for props3d and the hit test
+//   KNOB, LEVER              where the physical knob and the row of jump buttons sit on the face (layout units)
 //
 // st (all plain data, worked out from the Document and the host's snapshot; every page draws the same face from it):
 //   { clock: '07:42:15', date: 'Day 3 · Wed 13 Jan 2027', scenario, rise: '07:52', set: '16:21', sunElev, sunT (0..1 along the day),
@@ -16,7 +16,7 @@ import { VOICE, FONT } from './look.js';
 
 const W = 1024, H = 683, C = VOICE.world;
 export const KNOB = { x: 556, y: 150, r: 46, arc: 96, stops: ['pause', '1×', '10×', '1 min/s', '10 min/s', '1 h/s'] };
-export const LEVER = { x0: 432, x1: 680, y: 286, stops: [['dawn', 'Dawn'], ['0900', '09:00'], ['noon', 'Noon'], ['dusk', 'Dusk']] };
+export const LEVER = { y: 286, stops: [['dawn', 'Dawn'], ['0900', '09:00'], ['noon', 'Noon'], ['dusk', 'Dusk']] };
 
 const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
 const font = (g, px, fam = FONT.ui, wt = 500) => { g.font = `${wt} ${px}px ${fam}`; };
@@ -79,7 +79,7 @@ export function drawConsole(g, st, now = 0) {
   text(g, `↑ ${st.rise}`, dx - 8, dy + 26, { px: 15, fam: FONT.mono, col: C.mute });
   text(g, `${st.set} ↓`, dx + dw + 8, dy + 26, { px: 15, fam: FONT.mono, col: C.mute, al: 'right' });
 
-  // ---- A2: speed knob (the knob itself is 3D; the face draws its well and the detents) and the jump lever
+  // ---- A2: speed knob (the knob itself is 3D; the face draws its well and the detents) and the jump buttons
   panel(g, 412, 24, 288, 296);
   caps(g, 'Speed', 432, 40);
   g.fillStyle = C.well; g.beginPath(); g.arc(KNOB.x, KNOB.y, KNOB.r + 8, 0, 7); g.fill();
@@ -91,13 +91,8 @@ export function drawConsole(g, st, now = 0) {
     const lx = KNOB.x + Math.sin(a) * KNOB.arc, ly = KNOB.y - Math.cos(a) * KNOB.arc;
     button(g, out, st, `speed:${i}`, lx - 35, ly - 15, 70, 30, label, on, { px: 13 });
   });
-  caps(g, 'Jump', 432, 254);
-  rr(g, LEVER.x0 - 10, LEVER.y - 7, LEVER.x1 - LEVER.x0 + 20, 14, 7); g.fillStyle = C.well; g.fill(); g.strokeStyle = C.line; g.stroke();
-  LEVER.stops.forEach(([id, label], i) => {
-    const x = LEVER.x0 + (i / (LEVER.stops.length - 1)) * (LEVER.x1 - LEVER.x0), on = st.jump === id;
-    g.fillStyle = on ? C.accent : 'rgba(239,232,216,0.4)'; g.fillRect(x - 1, LEVER.y - 14, 2, 6);
-    button(g, out, st, `jump:${id}`, x - 31, LEVER.y + 9, 62, 24, label, on, { px: 12 });
-  });
+  caps(g, 'Jump to', 432, 254);
+  LEVER.stops.forEach(([id, label], i) => button(g, out, st, `jump:${id}`, 424 + i * 68, LEVER.y - 12, 60, 34, label, false, { px: 13 }));   // (a press jumps once: nothing stays lit)
 
   // ---- A3: weather and seed (truth against what the app reads)
   panel(g, 716, 24, 284, 296);

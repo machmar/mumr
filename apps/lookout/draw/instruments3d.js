@@ -20,5 +20,5 @@ export function createDock({ THREE, parent, mats, app }) {
     rig.position.set(d.x, H, -d.y); rig.rotation.set(0, eased + Math.PI / 2, 0);
     if (app.drawn !== shown) { shown = app.drawn; tex.needsUpdate = true; }
   }
-  return { rig, update, boardPose: () => (rig.visible ? { x: pose.x, y: pose.y, h: H, yaw: eased === null ? pose.yaw : eased, pitch: PITCH } : null), boardLay: () => app.lay };
+  return { rig, glass, update, boardPose: () => (rig.visible ? { x: pose.x, y: pose.y, h: H, yaw: eased === null ? pose.yaw : eased, pitch: PITCH } : null), boardLay: () => app.lay };
 }

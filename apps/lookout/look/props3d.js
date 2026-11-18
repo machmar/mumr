@@ -4,7 +4,7 @@
 //   grip: where a pinch holds it (local), size: the Body's box [x, y, z] for physics, and any moving parts by name.
 // Sizes are real (DESIGN.md 4.1 has the table). Triangle counts are kept low on purpose: about 200-1500 each.
 import { PAL } from './look.js';
-import { KNOB, LEVER } from './console-face.js';
+import { KNOB } from './console-face.js';
 
 const box = (T, w, h, d, m) => new T.Mesh(new T.BoxGeometry(w, h, d), m);
 const cyl = (T, r0, r1, h, m, seg = 20, open = false) => new T.Mesh(new T.CylinderGeometry(r0, r1, h, seg, 1, open), m);
@@ -21,7 +21,7 @@ function canvasTex(T, w, h, draw) { const c = document.createElement('canvas'); 
 
 // ---------------------------------------------------------------- the world console (DESIGN.md 5)
 // Centred on its glass; the group's origin is the face centre, the face tilted 30 deg towards +z (the players).
-// userData: face (the lit plane: its material.map is the drawConsole canvas), knob, lever, cover (hinge at its top edge),
+// userData: face (the lit plane: its material.map is the drawConsole canvas), knob, cover (hinge at its top edge),
 // faceToLocal(u, v): layout units (1024 x 683) to the group's local point on the glass (for fingertips and the 3D knob).
 export function consoleBody(T, M, faceTex) {
   const g = new T.Group(), top = new T.Group(); g.add(top);
@@ -51,11 +51,6 @@ export function consoleBody(T, M, faceTex) {
   const ptr = at(box(T, 0.004, 0.004, kr * 0.8, M.cream), 0, 0.03, -kr * 0.45); knob.add(ptr);
   for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, r = at(box(T, 0.002, 0.022, 0.004, M.walnut), Math.sin(a) * kr * 1.02, 0.013, Math.cos(a) * kr * 1.02); r.rotation.y = a; knob.add(r); }
   top.add(knob);
-  // the jump lever: a steel stalk in the slot with a walnut ball; userData.at(0..1) slides it
-  const lever = new T.Group(); const l0 = faceToLocal(LEVER.x0, LEVER.y), l1 = faceToLocal(LEVER.x1, LEVER.y);
-  lever.add(at(cyl(T, 0.004, 0.004, 0.014, M.steel, 12), 0, 0.007, 0)); lever.add(at(new T.Mesh(new T.SphereGeometry(0.011, 20, 14), M.walnut), 0, 0.022, 0));
-  lever.userData.at = (u) => lever.position.lerpVectors(l0, l1, u);
-  lever.userData.at(0); top.add(lever);
   // the faults cover: smoked acrylic in an ash edge, hinged at its top edge
   const c0 = faceToLocal(716, 564), c1 = faceToLocal(1000, 659);
   const cover = new T.Group(); cover.position.set((c0.x + c1.x) / 2, 0.006, c0.z);
@@ -64,7 +59,7 @@ export function consoleBody(T, M, faceTex) {
   cover.add(at(box(T, cw, 0.006, 0.008, M.ash), 0, 0.003, cd - 0.004));
   cover.add(at(box(T, 0.03, 0.008, 0.012, M.brass), 0, 0.006, cd + 0.002));   // the finger tab
   top.add(cover);
-  g.userData = { face, glass, knob, lever, cover, top, faceToLocal, shelf: new T.Vector3(0, shelfY, shelfZ), size: [fw + 2 * rim, 0.12, fh + 2 * rim] };
+  g.userData = { face, glass, knob, cover, top, faceToLocal, shelf: new T.Vector3(0, shelfY, shelfZ), size: [fw + 2 * rim, 0.12, fh + 2 * rim] };
   return shadowAll(g);
 }
 

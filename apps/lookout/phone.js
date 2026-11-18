@@ -7,7 +7,7 @@
 //   its fetches (api/photos for the bird sheet's gallery) are answered 404 by the server and the app takes that quietly: the gallery stays empty (the simulator's server keeps those photos).
 import { loadFontCss, createStill } from './still.js';
 
-const W = 360, H = 780, SCALE = 2;
+const W = 360, H = 780, SCALE = 1.5;                  // (a 15" phone 1 m away is about 200 headset pixels wide: 540 px is plenty, and a quarter less to raster and upload than 720)
 export function createPhoneApp({ L, K, sim, request, emit, me, serverNow, getDoc, life = () => {}, visible = false, mount = null }) {
   const canvas = Object.assign(document.createElement('canvas'), { width: W * SCALE, height: H * SCALE }), g = canvas.getContext('2d');
   g.fillStyle = '#10201a'; g.fillRect(0, 0, canvas.width, canvas.height);
@@ -122,7 +122,7 @@ export function createPhoneApp({ L, K, sim, request, emit, me, serverNow, getDoc
       if (perfMs - born < 1500 && serverMs - t.at > 5000) continue;                          // (a touch that was there before this page came is not replayed)
       try { replay(t, perfMs); } catch (e) { life(`lookout phone: a touch failed: ${e.message}`); }
     }
-    if (!busy && (dirty || perfMs < hot) && perfMs - rasterAt >= (perfMs < hot ? 250 : 500)) { dirty = false; raster(perfMs); }
+    if (!A.paused && !busy && (dirty || perfMs < hot) && perfMs - rasterAt >= (perfMs < hot ? 250 : 500)) { dirty = false; raster(perfMs); }
   };
   return A;
 }

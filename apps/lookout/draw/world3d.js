@@ -42,9 +42,9 @@ export function createLookout({ THREE, L, LK, parent, scene, renderer, lights = 
   const props = createProps({ THREE, LK, parent, mats });
   const phone = createPhone({ THREE, L, LK, parent, mats, app: phoneApp });
   // name plates: what each thing is and how to use it (the props' are on their table)
-  { const p = plaque(THREE, 'World console', 'Runs the world: speed, time, what happens, faults. Press its buttons.', 0.24); p.position.set(0, -0.2, 0.17); p.rotation.x = -0.3; con.rig.add(p); }
+  { const p = plaque(THREE, 'World console', 'Runs the world: speed, time, events, faults. Press its buttons. Pinch its rim to move it.', 0.24); p.position.set(0, -0.2, 0.17); p.rotation.x = -0.3; con.rig.add(p); }
   { const p = plaque(THREE, 'The owner\'s phone', 'The real Lookout app. Tap and drag the screen. Pinch its frame to move it.', 0.2); p.position.set(0, -0.255, 0.215); p.rotation.x = -0.5; phone.rig.add(p); }
-  { const p = plaque(THREE, 'Instruments', 'What the feeder measures, as the simulator shows it. Tap a tab.', 0.2); p.position.set(0, -0.42, -0.045); dock.rig.add(p); }
+  { const p = plaque(THREE, 'Instruments', 'What the feeder measures. Tap a tab. Pinch its frame or stand to move it.', 0.2); p.position.set(0, -0.42, -0.045); dock.rig.add(p); }
 
   // ---- placing things (only when their pose changed)
   const placed = { f: [NaN, NaN, NaN], b: [NaN, NaN, NaN] };
@@ -82,11 +82,13 @@ export function createLookout({ THREE, L, LK, parent, scene, renderer, lights = 
       if (snap !== railSnap || lang !== railLang) { railSnap = snap; railLang = lang; rail.update(snap, lang); }
     }
     if (!!g.xray !== xray) { xray = !!g.xray; house.setXray(xray); }
-    con.update(doc, sim, ctx.touches, ctx.perfMs, ctx.dt);
+    const seen = ctx.seen || { console: true, dock: true };                                 // (what this page can see: the rest is not redrawn)
+    con.update(doc, sim, ctx.touches, ctx.perfMs, ctx.dt, seen.console);
     props.update(doc, sim.flags || {});
-    dock.update(doc, ctx.dt); instruments.update(doc, ctx.perfMs);
+    dock.update(doc, ctx.dt); if (seen.dock) instruments.update(doc, ctx.perfMs);
     phone.update(doc, ctx.phoneTouches, ctx.perfMs, ctx.dt);
-    if (camshot && w && w.cur) { camshot.maybe(doc, t * 1000, ctx.perfMs, ctx.rank, !!g.xray); camshot.photos(doc, !!g.xray); }
+    if (camshot && w && w.cur && ctx.synced) {          // (before the server's clock is known a page's own clock would stamp the picture, and it would win for ever)
+      camshot.maybe(doc, t * 1000, ctx.perfMs, ctx.rank, !!g.xray); camshot.photos(doc, !!g.xray); }
   }
   return { feeder, house, rail, branch, birds, light, mats, update, console: con, dock, props, truth, phone, camshot, squirrel, cat, hawk, precip };
 }

@@ -28,7 +28,7 @@ export function createProps({ THREE, LK, parent, mats }) {
   const legGeo = new THREE.CylinderGeometry(0.012, 0.012, T.h - 0.03, 10);
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const l = new THREE.Mesh(legGeo, mats.steel); l.position.set(x * (T.w / 2 - 0.04), (T.h - 0.03) / 2, z * (T.d / 2 - 0.04)); table.add(l); }
   for (const id of LK.IDS) {
-    const p = plaque(THREE, ...LK.LABEL[id], 0.2); p.position.set(T.spots[id], T.h - 0.05, T.d / 2 + 0.004); p.rotation.x = -0.35; table.add(p);
+    const p = plaque(THREE, ...LK.LABEL[id], 0.2); p.position.set(T.spots[id], T.h - 0.085, T.d / 2 + 0.025); p.rotation.x = -0.35; table.add(p);      // (its top edge 2 cm below the top and in front of its edge: leaning back, it would cut into it)
   }
   mergeStatic(THREE, table);
   let placed = '';
