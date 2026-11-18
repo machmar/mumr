@@ -73,22 +73,24 @@ addEventListener('wheel', (e) => {
   phoneApp.scroll(hit.uv.x * 360, (1 - hit.uv.y) * 780, e.deltaY * 0.6);
 }, { passive: false, capture: true });
 
-// what a hand of this page is doing this frame: its pinch point (common frame) and whether the pinch began this frame
+// what a hand of this page is doing this frame: where it holds (common frame), whether it holds (a pinch, or a fist: the engine's grab.js), whether that began this frame.
+// A fist holds at the middle of the fist; a hand whose fist the engine took (its menu, a window, the room model: noHold) holds nothing here.
 const handNow = new Map(), pinchWas = new Map();
 function hands(a) {
   handNow.clear();
-  const sp = a.space;
+  const sp = a.space, gs = new Map((a.gestures || []).map((g) => [g.id, g]));
   for (const s of a.everyone || []) {
     if (s.foot || !(s.slot === undefined || s.slot === null)) continue;
     const th = (s.points || []).find((q) => q.name === 'thumb'), ix = (s.points || []).find((q) => q.name === 'index'); if (!th || !ix) continue;
+    const g = gs.get(s.id), fist = !s.noHold && !!g && g.kind === 'fist' && !!g.at, hold = fist || (!!s.pinch && !s.noHold);
     const t = toC(sp, [th.x, th.y, th.z]), i = toC(sp, [ix.x, ix.y, ix.z]);
-    handNow.set(s.id, { mid: [(t[0] + i[0]) / 2, (t[1] + i[1]) / 2, (t[2] + i[2]) / 2], pinch: !!s.pinch, started: !!s.pinch && !pinchWas.get(s.id) });
-    pinchWas.set(s.id, !!s.pinch);
+    handNow.set(s.id, { mid: fist ? toC(sp, g.at) : [(t[0] + i[0]) / 2, (t[1] + i[1]) / 2, (t[2] + i[2]) / 2], pinch: hold, fist, started: hold && !pinchWas.get(s.id) });
+    pinchWas.set(s.id, hold);
   }
   for (const id of [...pinchWas.keys()]) if (!handNow.has(id)) pinchWas.delete(id);
 }
 
-// ---- moving the 15" phone, the console, the instrument board and the props table: a pinch on the thing (not on its glass) carries it over the floor; let go, it turns to
+// ---- moving the 15" phone, the console, the instrument board and the props table: a pinch on the thing (not on its glass) or a fist anywhere on it carries it over the floor; let go, it turns to
 // face the one who moved it. The props on the table go with it. Sent 10 times a second; every page draws it where the Document says.
 const carried = new Map(), _cw = new THREE.Vector3(), _cb = new THREE.Box3();
 let carryAt = 0;
@@ -112,7 +114,7 @@ function carry(a, now) {
       const w = common.localToWorld(new THREE.Vector3(hd.mid[0], hd.mid[2], -hd.mid[1]));
       for (const [k, rig, glass] of CARRY()) {
         const p = doc[k];
-        if (!p || !rig.visible || onGlass(glass, w) || !_cb.setFromObject(rig).expandByScalar(0.03).containsPoint(w)) continue;
+        if (!p || !rig.visible || (!hd.fist && onGlass(glass, w)) || !_cb.setFromObject(rig).expandByScalar(0.03).containsPoint(w)) continue;
         carried.set(hid, g = { k, off: [p.x - hd.mid[0], p.y - hd.mid[1]], x: p.x, y: p.y, yaw: p.yaw }); break;
       }
     }
@@ -124,7 +126,7 @@ function carry(a, now) {
   for (const hid of [...carried.keys()]) if (!handNow.has(hid)) carried.delete(hid);
 }
 
-// ---- the props: a pinch that starts at a prop's grip picks it up (props.js pick), the hand carries it (sent 10 times a second), letting go puts it back on its spot on
+// ---- the props: a pinch or a fist that starts at a prop's grip picks it up (props.js pick), the hand carries it (sent 10 times a second), letting go puts it back on its spot on
 // the table, or the baffle onto the pole; props.js says which acts the gestures make (this page runs it for its own hands)
 const grabs = new Map(), held = {}, vel = {}, rulesState = K.makeState(), lastPos = new Map(), tips = [];
 let propAt = 0;
@@ -210,7 +212,7 @@ app = await createApp({
     if (!aimed && a.controls) { aimed = true; if (!new URLSearchParams(location.search).has('cam')) { a.camera.position.set(1.7, 1.65, 1.2); a.controls.target.set(0, 1.4, 0); a.controls.update(); } }
     work(a, now, dt);
     phoneFingers(a, now);
-    if (a.xr && a.xr()) carry(a, now);
+    carry(a, now);                                                            // (also in the desktop rehearsal: the mouse with Shift is a pinch, with Ctrl a fist)
     perf.frames++; perf.worst = Math.max(perf.worst, now - perf.last); perf.ms += performance.now() - t0; perf.last = now;
     if (now - perf.at >= 5000) {
       const i = a.renderer.info, b = scene3d.birds.info();
