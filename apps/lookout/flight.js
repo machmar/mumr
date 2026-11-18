@@ -8,11 +8,11 @@
   const TAU = Math.PI * 2;
 
   function makeF(pose) {
-    const p = { x: +pose.x || 0, y: +pose.y || 0, yaw: +pose.yaw || 0 }, c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+    const p = { x: +pose.x || 0, y: +pose.y || 0, yaw: +pose.yaw || 0, z: +pose.z || 0 }, c = Math.cos(p.yaw), s = Math.sin(p.yaw);      // (z: lifted off the floor)
     return {
       pose: p,
-      toCommon: (h, out = [0, 0, 0]) => { const X = h[0], Y = h[1], Z = h[2]; out[0] = p.x + Z * c - X * s; out[1] = p.y + Z * s + X * c; out[2] = Y; return out; },
-      toHouse: (w, out = [0, 0, 0]) => { const dx = w[0] - p.x, dy = w[1] - p.y; out[0] = -dx * s + dy * c; out[1] = w[2]; out[2] = dx * c + dy * s; return out; },
+      toCommon: (h, out = [0, 0, 0]) => { const X = h[0], Y = h[1], Z = h[2]; out[0] = p.x + Z * c - X * s; out[1] = p.y + Z * s + X * c; out[2] = Y + p.z; return out; },
+      toHouse: (w, out = [0, 0, 0]) => { const dx = w[0] - p.x, dy = w[1] - p.y; out[0] = -dx * s + dy * c; out[1] = w[2] - p.z; out[2] = dx * c + dy * s; return out; },
     };
   }
 
@@ -20,12 +20,12 @@
   // The branch is a THREE group in the common group: position (x, 0, -y), rotation.y = yaw. Its tips are points in the group's own frame
   // (x, y up, z): branch.js has the 16 of waitingBranch(seed 11).
   function branchTips(pose, local, out = []) {
-    const c = Math.cos(pose.yaw || 0), s = Math.sin(pose.yaw || 0);
+    const c = Math.cos(pose.yaw || 0), s = Math.sin(pose.yaw || 0), z = pose.z || 0;
     for (let i = 0; i < local.length; i++) {
       const [lx, ly, lz] = local[i];
       const X = lx * c + lz * s + pose.x, Z = -lx * s + lz * c - pose.y;          // THREE world (X, ly, Z)
       const o = out[i] || (out[i] = [0, 0, 0]);
-      o[0] = X; o[1] = -Z; o[2] = ly;                                              // common (x, y, z up)
+      o[0] = X; o[1] = -Z; o[2] = ly + z;                                            // common (x, y, z up)
     }
     out.length = local.length;
     return out;
@@ -36,7 +36,7 @@
   // the vase's mouth is at 0.45 m: six points round its rim where birds drop to pick up spilt seed (the core's BUSH)
   function bushPoints(pose, n = 6) {
     const out = [];
-    for (let i = 0; i < n; i++) { const a = pose.yaw + i * TAU / n; out.push([pose.x + 0.17 * Math.cos(a), pose.y + 0.17 * Math.sin(a), 0.5 + 0.07 * (i % 3)]); }
+    for (let i = 0; i < n; i++) { const a = pose.yaw + i * TAU / n; out.push([pose.x + 0.17 * Math.cos(a), pose.y + 0.17 * Math.sin(a), (pose.z || 0) + 0.5 + 0.07 * (i % 3)]); }
     return out;
   }
   // five points 3 m outside the window (or the portal), spread +-40 degrees, round a little in height.
@@ -55,7 +55,8 @@
     const F = makeF(o.feeder), h = (p) => F.toHouse(p);
     const win = o.win || defaultWindow(o.feeder);
     const tips = branchTips(o.branch, o.tips).map(h);
-    return { tree: { base: h([o.branch.x, o.branch.y, 0]), branches: tips }, exits: exitsFor(win).map(h), bush: { base: h([o.branch.x, o.branch.y, 0]), branches: bushPoints(o.branch).map(h) } };
+    const base = h([o.branch.x, o.branch.y, o.branch.z || 0]);
+    return { tree: { base, branches: tips }, exits: exitsFor(win).map(h), bush: { base, branches: bushPoints(o.branch).map(h) } };
   }
   Object.assign(K, { makeF, branchTips, defaultBranch, bushPoints, exitsFor, defaultWindow, garden, BRANCH_BEHIND_LEFT });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.LK = globalThis.LK || {}));

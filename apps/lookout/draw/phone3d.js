@@ -20,20 +20,20 @@ export function createPhone({ THREE, L, LK, parent, mats, app = null }) {
   const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.16, 0.02, 32), mats.steelDark); foot.position.set(0, -(H - 0.01), -0.02); table.add(foot);
   mergeStatic(THREE, phone, [phone.userData.screen]); mergeStatic(THREE, table);
   let lay = { w: 360, h: 780, buttons: [] }, shown = -1, draws = 0;
-  const pose = { x: 0, y: 0, yaw: 0 }, eased = { yaw: null };
+  const pose = { x: 0, y: 0, yaw: 0, z: 0 }, eased = { yaw: null };
   const _v = new THREE.Vector3();
 
   // doc: the Document; touches: this frame's fingertips at the phone's board (unused: the app shows its own press)
   function update(doc, touches, perfMs, dt) {
     const bp = doc.bigphone;
     if (!bp) { rig.visible = false; return; }
-    rig.visible = true; pose.x = bp.x; pose.y = bp.y; pose.yaw = bp.yaw;
+    rig.visible = true; pose.x = bp.x; pose.y = bp.y; pose.yaw = bp.yaw; pose.z = bp.z || 0;
     if (eased.yaw === null) eased.yaw = bp.yaw;
     eased.yaw += Math.atan2(Math.sin(bp.yaw - eased.yaw), Math.cos(bp.yaw - eased.yaw)) * (1 - Math.exp(-dt * 10));
-    rig.position.set(bp.x, H, -bp.y); rig.rotation.set(0, eased.yaw + Math.PI / 2, 0);
+    rig.position.set(bp.x, H + pose.z, -bp.y); rig.rotation.set(0, eased.yaw + Math.PI / 2, 0);
     if (app) { lay = app.lay; if (app.drawn !== shown) { shown = app.drawn; tex.needsUpdate = true; draws++; } }
   }
-  const boardPose = () => (rig.visible ? { x: pose.x, y: pose.y, h: H, yaw: eased.yaw === null ? pose.yaw : eased.yaw, pitch: LEAN } : null);
+  const boardPose = () => (rig.visible ? { x: pose.x, y: pose.y, h: H + pose.z, yaw: eased.yaw === null ? pose.yaw : eased.yaw, pitch: LEAN } : null);
   const boardLay = () => lay;
   // a point in `parent`'s frame (THREE) on the glass: { u, v (m from the top left), d (m in front of it) } into `out`
   function toScreen(p, out) {

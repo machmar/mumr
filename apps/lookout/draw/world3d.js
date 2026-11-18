@@ -50,9 +50,9 @@ export function createLookout({ THREE, L, LK, parent, scene, renderer, lights = 
   const placed = { f: [NaN, NaN, NaN], b: [NaN, NaN, NaN] };
   const place = (obj, key, p) => {
     const a = placed[key];
-    if (a[0] === p.x && a[1] === p.y && a[2] === p.yaw) return;
-    a[0] = p.x; a[1] = p.y; a[2] = p.yaw;
-    obj.position.set(p.x, 0, -p.y);
+    if (a[0] === p.x && a[1] === p.y && a[2] === p.yaw && a[3] === (p.z || 0)) return;
+    a[0] = p.x; a[1] = p.y; a[2] = p.yaw; a[3] = p.z || 0;
+    obj.position.set(p.x, p.z || 0, -p.y);
     // the feeder's house frame has its front on +Z, which must face the common heading yaw: THREE rotation.y = yaw + pi/2; the branch group is turned by its yaw directly (flight.js branchTips)
     obj.rotation.y = key === 'f' ? p.yaw + Math.PI / 2 : p.yaw;
     obj.updateMatrixWorld(true);

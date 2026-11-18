@@ -31,3 +31,14 @@ test('poses: the things face the people in front of the feeder, mirrored on flip
   for (const id of ['console', 'bigphone', 'dock', 'table']) { const q = a[id], dx = 1.55 - q.x, dy = -0.2 - q.y; assert.ok(Math.abs(Math.atan2(dy, dx) - q.yaw) < 1e-9, `${id} faces the people`); }
   assert.strictEqual(Y.fit(null, M.room), null);
 });
+
+test('fit round a person: the set moves to them (its viewing spot nearer than without them) and the feeder is ahead of where they look', () => {
+  const view = (r) => { const s = r.flip ? -1 : 1, c = Math.cos(r.feeder.yaw), n = Math.sin(r.feeder.yaw); return [r.feeder.x + Y.VIEW[1] * c - s * Y.VIEW[0] * n, r.feeder.y + Y.VIEW[1] * n + s * Y.VIEW[0] * c]; };
+  const free = view(Y.fit(room, M.room));
+  for (const at of [{ x: 0.2, y: 0.3, yaw: 0 }, { x: 1.9, y: 0.2, yaw: Math.PI / 2 }]) {
+    const r = Y.fit(room, M.room, at), v = view(r), d = Math.hypot(v[0] - at.x, v[1] - at.y);
+    assert.ok(r.clear > 0, `it fits (worst gap ${r.clear})`);
+    assert.ok(d < Math.hypot(free[0] - at.x, free[1] - at.y) || d < 0.15, `the viewing spot ${v[0].toFixed(2)}, ${v[1].toFixed(2)} nearer the person at ${at.x}, ${at.y}`);
+    assert.ok(Math.cos(Math.atan2(r.feeder.y - v[1], r.feeder.x - v[0]) - at.yaw) > 0, 'the feeder ahead of them');
+  }
+});

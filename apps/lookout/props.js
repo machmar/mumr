@@ -27,7 +27,14 @@
   const d2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
   // a point of a prop (model frame) in the common frame, for the prop's pose { x, y, z, yaw } (a model is turned by yaw + pi/2 as a THREE group: makeF's frame)
-  function at(p, off, out = [0, 0, 0]) { F.makeF({ x: p.x, y: p.y, yaw: p.yaw }).toCommon(off, out); out[2] += p.z; return out; }
+  // a point of a prop (off: its own frame, X sideways, Y up, Z its front) in the common frame; held turned (p.q, THREE frame of the common group), the quaternion turns it
+  function at(p, off, out = [0, 0, 0]) {
+    if (!p.q) { F.makeF({ x: p.x, y: p.y, yaw: p.yaw }).toCommon(off, out); out[2] += p.z; return out; }
+    const [qx, qy, qz, qw] = p.q, [vx, vy, vz] = off;                                       // v' = q v q*
+    const tx = 2 * (qy * vz - qz * vy), ty = 2 * (qz * vx - qx * vz), tz = 2 * (qx * vy - qy * vx);
+    const rx = vx + qw * tx + qy * tz - qz * ty, ry = vy + qw * ty + qz * tx - qx * tz, rz = vz + qw * tz + qx * ty - qy * tx;
+    out[0] = p.x + rx; out[1] = p.y - rz; out[2] = p.z + ry; return out;                    // (THREE x, y up, z -> common x, -z, y)
+  }
   // where each prop stands on the table
   function homes(table) {
     const out = {};

@@ -34,9 +34,9 @@ export function createProps({ THREE, LK, parent, mats }) {
   let placed = '';
   function update(doc, flags = {}) {
     const t = doc.table;
-    if (t) { const k = `${t.x}|${t.y}|${t.yaw}`; if (k !== placed) { placed = k; table.visible = true; table.position.set(t.x, 0, -t.y); table.rotation.y = t.yaw + Math.PI / 2; } }
+    if (t) { const k = `${t.x}|${t.y}|${t.yaw}|${t.z || 0}`; if (k !== placed) { placed = k; table.visible = true; table.position.set(t.x, t.z || 0, -t.y); table.rotation.y = t.yaw + Math.PI / 2; } }
     const ps = doc.props; if (!ps) return;
-    for (const id of LK.IDS) { const p = ps[id], o = objs[id]; if (!p) continue; o.visible = !(id === 'baffle' && flags.baffle); o.position.set(p.x, p.z, -p.y); o.rotation.y = p.yaw + Math.PI / 2; }
+    for (const id of LK.IDS) { const p = ps[id], o = objs[id]; if (!p) continue; o.visible = !(id === 'baffle' && flags.baffle); o.position.set(p.x, p.z, -p.y); if (p.q) o.quaternion.set(p.q[0], p.q[1], p.q[2], p.q[3]); else o.rotation.set(0, p.yaw + Math.PI / 2, 0); }      // (q: turned as the hand holds it)
   }
   return { objs, table, update };
 }

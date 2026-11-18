@@ -19,7 +19,10 @@
   const P = typeof module !== 'undefined' ? require('./props.js') : K;
   const num = (v) => typeof v === 'number' && Number.isFinite(v);
   const tag = (s) => (typeof s === 'string' && /^[a-z0-9]{1,12}$/.test(s) ? s : 'x');
-  const pose = (e) => (num(e.x) && num(e.y) && num(e.yaw) && Math.abs(e.x) < 1000 && Math.abs(e.y) < 1000 ? { x: e.x, y: e.y, yaw: e.yaw } : null);
+  // a thing's pose on the floor plan, and its height above the floor when a hand lifted it (z, metres, at most 2; absent on the floor)
+  const pose = (e) => (num(e.x) && num(e.y) && num(e.yaw) && Math.abs(e.x) < 1000 && Math.abs(e.y) < 1000 ? Object.assign({ x: e.x, y: e.y, yaw: e.yaw }, num(e.z) && e.z > 0.001 ? { z: Math.min(2, e.z) } : {}) : null);
+  // a held prop's turn as the hand holds it: a unit quaternion [x, y, z, w] in the common group's THREE frame (x, z up, -y), or null (upright, turned by yaw)
+  const quat = (q) => (Array.isArray(q) && q.length === 4 && q.every(num) && Math.abs(Math.hypot(...q) - 1) < 0.01 ? q.slice() : null);
 
   const GAME = { pop: 'garden', lang: 'en', truth: false, xray: false, cone: false, volume: 0.7 };      // one set for everybody
   const PLAYER = { quality: null };                                                                      // each player's own: null = automatic
@@ -39,19 +42,21 @@
   const KINDS = {
     feeder: { keep: () => ({ key: 'lookout:feeder' }), apply(S, e) { const p = pose(e); if (p) { S.doc.feeder = p; S.notify('feeder', p); } } },
     branch: { keep: () => ({ key: 'lookout:branch' }), apply(S, e) { const p = pose(e); if (p) { S.doc.branch = p; S.notify('branch', p); } } },
-    console: { keep: () => ({ key: 'lookout:console' }), apply(S, e) { const p = pose(e); if (p) { S.doc.console = { x: p.x, y: p.y, yaw: p.yaw, open: !!e.open, more: !!e.more, jump: ['dawn', '0900', 'noon', 'dusk'].includes(e.jump) ? e.jump : null }; S.notify('console', S.doc.console); } } },
+    console: { keep: () => ({ key: 'lookout:console' }), apply(S, e) { const p = pose(e); if (p) { S.doc.console = { x: p.x, y: p.y, yaw: p.yaw, z: p.z, open: !!e.open, more: !!e.more, jump: ['dawn', '0900', 'noon', 'dusk'].includes(e.jump) ? e.jump : null }; S.notify('console', S.doc.console); } } },
     ctl: {
       keep: () => ({ key: 'lookout:ctl' }),
       apply(S, e) { S.doc.ctl = { knob: num(e.knob) ? e.knob : null, lever: num(e.lever) ? e.lever : null, jump: typeof e.jump === 'string' ? e.jump : null, by: Number.isInteger(e.by) ? e.by : null }; S.notify('ctl', S.doc.ctl); },
     },
     bigphone: { keep: () => ({ key: 'lookout:bigphone' }), apply(S, e) { const p = pose(e); if (p) { S.doc.bigphone = p; S.notify('bigphone', p); } } },
+    // where the person who uploaded the room stood and looked (common frame), for the host's fit round them
+    fitat: { keep: () => ({ key: 'lookout:fitat' }), apply(S, e) { if (num(e.room) && num(e.x) && num(e.y) && Math.abs(e.x) < 1000 && Math.abs(e.y) < 1000) { S.doc.fitat = { room: e.room, x: e.x, y: e.y, yaw: num(e.yaw) ? e.yaw : null }; S.notify('fitat', S.doc.fitat); } } },
     table: { keep: () => ({ key: 'lookout:table' }), apply(S, e) { const p = pose(e); if (p) { S.doc.table = p; S.notify('table', p); } } },
     layout: { keep: () => ({ key: 'lookout:layout' }), apply(S, e) { S.doc.layout = { room: num(e.room) ? e.room : null, flip: !!e.flip, clear: num(e.clear) ? e.clear : null }; S.notify('layout', S.doc.layout); } },
     dock: { keep: () => ({ key: 'lookout:dock' }), apply(S, e) { const p = pose(e); if (p) { S.doc.dock = p; S.notify('dock', p); } } },
     dtab: { keep: () => ({ key: 'lookout:dtab' }), apply(S, e) { if (['scales', 'sound', 'bay', 'seed', 'valid', 'log'].includes(e.tab)) { S.doc.dtab = e.tab; S.notify('dtab', e.tab); } } },
     prop: {
       keep: (e) => ({ key: `lookout:prop:${e.id}` }),
-      apply(S, e) { const p = pose(e); if (p && typeof e.id === 'string' && P.IDS.includes(e.id) && num(e.z)) { (S.doc.props = S.doc.props || {})[e.id] = { x: p.x, y: p.y, z: e.z, yaw: p.yaw }; S.notify('prop', e.id); } },
+      apply(S, e) { const p = pose(e); if (p && typeof e.id === 'string' && P.IDS.includes(e.id) && num(e.z)) { (S.doc.props = S.doc.props || {})[e.id] = Object.assign({ x: p.x, y: p.y, z: e.z, yaw: p.yaw }, quat(e.q) ? { q: quat(e.q) } : {}); S.notify('prop', e.id); } },
     },
     ptap: {
       keep: () => ({ key: 'lookout:ptap' }),

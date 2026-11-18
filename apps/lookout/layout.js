@@ -2,7 +2,8 @@
 // feeder in its house frame (flight.js makeF: X sideways, Z the feeder's front, metres), and fitted into the room the headsets scanned (the server's
 // `room`, common frame) so that nothing stands outside the walls or inside the furniture. No THREE and no DOM; tested in layout.test.js.
 //   poses(feeder, flip) -> { branch, console, bigphone, dock, table }   every thing's { x, y, yaw } (common frame) for a feeder pose; flip mirrors the set
-//   fit(roomData, R) -> { feeder, flip, clear } | null                  R: the engine's M.room; clear: the worst gap to a wall or furniture (m, < 0: it does not fit)
+//   fit(roomData, R, at) -> { feeder, flip, clear } | null              R: the engine's M.room; clear: the worst gap to a wall or furniture (m, < 0: it does not fit);
+//                                                                       at: { x, y, yaw | null } where a person stands: the set is built round them (VIEW on them, the feeder ahead)
 (function (K) {
   const F = typeof module !== 'undefined' ? require('./flight.js') : K;
   // [X, Z] in the feeder's house frame, and the room each needs round it (m). The people stand at VIEW, in front of the feeder; the things face them.
@@ -52,8 +53,9 @@
   }
 
   // the room's floor (the largest one of the scan) and what stands on it below hand height (walls and furniture); a grid of feeder places 10 cm apart,
-  // 24 headings and both mirrorings; the one with the widest gap wins, up to 25 cm (more is not better: then the nearest to the floor's middle)
-  function fit(room, R) {
+  // 24 headings and both mirrorings; the one with the widest gap wins, up to 25 cm (more is not better: then the nearest to the floor's middle, or, given
+  // `at`, the one whose viewing spot is nearest to that person, 50 cm of distance weighing as much as 25 cm of gap, with the feeder ahead of where they look)
+  function fit(room, R, at = null) {
     if (!room || !Array.isArray(room.planes) || !R) return null;
     const rooms = R.splitRooms(room).filter((r) => r.floor && r.floor.length >= 2).sort((a, b) => b.w * b.d - a.w * a.d);
     if (!rooms.length) return null;
@@ -69,7 +71,14 @@
         for (let k = 0; k < 24; k++) {
           const yaw = (k / 24) * Math.PI * 2 - Math.PI;
           for (const flip of [false, true]) {
-            const clear = clearance(floor, solids, { x, y, yaw }, flip), score = Math.min(clear, 0.25) - 0.01 * Math.hypot(x - mx, y - my);
+            const clear = clearance(floor, solids, { x, y, yaw }, flip);
+            let score = Math.min(clear, 0.25) + 5 * Math.min(clear, 0);                        // (standing in a wall or the sofa costs far more than any distance)
+            if (!at) score -= 0.01 * Math.hypot(x - mx, y - my);
+            else {
+              const c = Math.cos(yaw), s = Math.sin(yaw), X = (flip ? -1 : 1) * VIEW[0], vx = x + VIEW[1] * c - X * s, vy = y + VIEW[1] * s + X * c;
+              score -= 0.5 * Math.hypot(vx - at.x, vy - at.y);
+              if (typeof at.yaw === 'number') score -= 0.05 * (1 - Math.cos(Math.atan2(y - vy, x - vx) - at.yaw));
+            }
             if (!best || score > best.score) best = { feeder: { x, y, yaw }, flip, clear, score };
           }
         }

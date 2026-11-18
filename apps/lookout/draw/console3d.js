@@ -19,7 +19,7 @@ export function createConsole({ THREE, L, LK, parent, mats }) {
   const U = body.userData;
   mergeStatic(THREE, U.knob); mergeStatic(THREE, body, [U.knob, U.cover, U.face, U.glass]);      // (45 meshes -> about 10 draw calls)
   let lay = { w: 1024, h: 683, buttons: [] }, key = '', drawnAt = -1e9, touchKey = '', st = null, draws = 0;
-  const pose = { x: 0, y: 0, yaw: 0 }, eased = { yaw: null, knob: null, cover: 0 };
+  const pose = { x: 0, y: 0, yaw: 0, z: 0 }, eased = { yaw: null, knob: null, cover: 0 };
   const press = {};
 
   function redraw(now) {
@@ -33,11 +33,11 @@ export function createConsole({ THREE, L, LK, parent, mats }) {
     const c = doc.console;
     if (!c) { rig.visible = false; return; }
     rig.visible = true;
-    pose.x = c.x; pose.y = c.y; pose.yaw = c.yaw;
+    pose.x = c.x; pose.y = c.y; pose.yaw = c.yaw; pose.z = c.z || 0;
     // turning: the host sends the turn in small steps; this page eases between them
     if (eased.yaw === null) eased.yaw = c.yaw;
     const dy = Math.atan2(Math.sin(c.yaw - eased.yaw), Math.cos(c.yaw - eased.yaw)); eased.yaw += dy * (1 - Math.exp(-dt * 10));
-    rig.position.set(c.x, H, -c.y); rig.rotation.set(0, eased.yaw + Math.PI / 2, 0);
+    rig.position.set(c.x, H + pose.z, -c.y); rig.rotation.set(0, eased.yaw + Math.PI / 2, 0);
     // the knob and the cover: from the Document
     const ctl = doc.ctl || {}, k = 1 - Math.exp(-dt * 18);
     const kt = ctl.knob !== null && ctl.knob !== undefined ? ctl.knob : LK.stopAngle(sim && sim.world ? LK.speedIndex(sim.speed) : 1);
@@ -61,7 +61,7 @@ export function createConsole({ THREE, L, LK, parent, mats }) {
     redraw(perfMs);
   }
   // the engine board's pose (common frame; h: the face centre above the floor) and layout (the face's buttons in its own units)
-  const boardPose = () => (rig.visible ? { x: pose.x, y: pose.y, h: H, yaw: eased.yaw === null ? pose.yaw : eased.yaw, pitch: PITCH } : null);
+  const boardPose = () => (rig.visible ? { x: pose.x, y: pose.y, h: H + pose.z, yaw: eased.yaw === null ? pose.yaw : eased.yaw, pitch: PITCH } : null);
   const boardLay = () => lay;
   // the face's own frame of a point in this group's parent frame (THREE)
   const _v = new THREE.Vector3();

@@ -10,15 +10,15 @@ export function createDock({ THREE, parent, mats, app }) {
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); lean.add(glass);
   const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, H - 0.1, 12), mats.steel); leg.position.set(0, -(H - 0.1) / 2 - 0.05, -0.06); rig.add(leg);
   const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.17, 0.02, 32), mats.steelDark); foot.position.set(0, -H + 0.01, -0.06); rig.add(foot);
-  const pose = { x: 0, y: 0, yaw: 0 }; let shown = -1, eased = null;
+  const pose = { x: 0, y: 0, yaw: 0, z: 0 }; let shown = -1, eased = null;
   function update(doc, dt) {
     const d = doc.dock;
     if (!d) { rig.visible = false; return; }
-    rig.visible = true; pose.x = d.x; pose.y = d.y; pose.yaw = d.yaw;
+    rig.visible = true; pose.x = d.x; pose.y = d.y; pose.yaw = d.yaw; pose.z = d.z || 0;
     if (eased === null) eased = d.yaw;
     eased += Math.atan2(Math.sin(d.yaw - eased), Math.cos(d.yaw - eased)) * (1 - Math.exp(-dt * 10));
-    rig.position.set(d.x, H, -d.y); rig.rotation.set(0, eased + Math.PI / 2, 0);
+    rig.position.set(d.x, H + pose.z, -d.y); rig.rotation.set(0, eased + Math.PI / 2, 0);
     if (app.drawn !== shown) { shown = app.drawn; tex.needsUpdate = true; }
   }
-  return { rig, glass, update, boardPose: () => (rig.visible ? { x: pose.x, y: pose.y, h: H, yaw: eased === null ? pose.yaw : eased, pitch: PITCH } : null), boardLay: () => app.lay };
+  return { rig, glass, update, boardPose: () => (rig.visible ? { x: pose.x, y: pose.y, h: H + pose.z, yaw: eased === null ? pose.yaw : eased, pitch: PITCH } : null), boardLay: () => app.lay };
 }

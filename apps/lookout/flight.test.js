@@ -61,3 +61,11 @@ test('the garden goes into the core by L.setGarden (the simulator host does it):
     assert.ok(b && G.EXITS.some((e) => e[1] === b.path.from[1]), 'a bird flies in at the height of one of the new exits');
   } finally { L.setGarden(JSON.parse(old)); }
 });
+
+test('F and the branch lifted off the floor: heights go up by z, toHouse takes it off again', () => {
+  const F = Fl.makeF({ x: 1, y: 2, yaw: 0.7, z: 0.4 });
+  nearV(F.toCommon([0, 1.45, 0]), [1, 2, 1.85], 1e-12, 'the house centre, 40 cm higher');
+  for (const p of [[0.3, 1.2, -0.7], [0, 0, 0]]) nearV(F.toHouse(F.toCommon(p)), p, 1e-12, 'round trip');
+  const a = Fl.branchTips({ x: 0, y: 0, yaw: 0 }, [[1, 0.5, 0]]), b = Fl.branchTips({ x: 0, y: 0, yaw: 0, z: 0.3 }, [[1, 0.5, 0]]);
+  near(b[0][2] - a[0][2], 0.3, 1e-12, 'a tip 30 cm higher');
+});

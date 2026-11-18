@@ -45,3 +45,11 @@ test('a hand near the feeder or the branch, or a head near the feeder, is a shoo
   assert.deepStrictEqual(run([{ now: 0, props: {}, held: {}, head: [0.3, 0, 1.5] }]).map((x) => x.kind), ['shoo']);
   assert.deepStrictEqual(run([{ now: 0, props: {}, held: {}, head: [2, 0, 1.5], hands: [{ pos: [2, 0, 1.4], speed: 3 }] }]), []);
 });
+
+test('at: a prop held turned (q) puts its grips where the turn puts them; q of its plain heading is the same as yaw', () => {
+  const yaw = 0.6, th = yaw + Math.PI / 2, p = { x: 1, y: 2, z: 0.9, yaw }, q = { x: 1, y: 2, z: 0.9, yaw, q: [0, Math.sin(th / 2), 0, Math.cos(th / 2)] };
+  for (const off of [[0, 0.3, 0], [0.1, 0.05, 0.2]]) P.at(p, off).forEach((v, i) => assert.ok(Math.abs(v - P.at(q, off)[i]) < 1e-9, `the same point (${off})`));
+  const flat = { x: 0, y: 0, z: 1, yaw: 0, q: [Math.sin(Math.PI / 4), 0, 0, Math.cos(Math.PI / 4)] };       // tipped 90 degrees about THREE x: its up goes to THREE +z, common -y
+  const t = P.at(flat, [0, 0.3, 0]);
+  assert.ok(Math.abs(t[0]) < 1e-9 && Math.abs(t[1] + 0.3) < 1e-9 && Math.abs(t[2] - 1) < 1e-9, `the bag's top tipped over: ${t}`);
+});

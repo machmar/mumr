@@ -92,11 +92,12 @@ module.exports = {
       if (!session.connected || !r || !r.data) return false;
       const key = r.at || 1;
       if (session.doc.layout && session.doc.layout.room === key) return true;
-      const t0 = performance.now(), f = Y.fit(r.data, M.room);
+      const fa = session.doc.fitat, at = fa && fa.room === r.at ? fa : null;                  // (round the person who uploaded it: their page says where they stand)
+      const t0 = performance.now(), f = Y.fit(r.data, M.room, at);
       session.emit({ k: 'layout', room: key, flip: f ? f.flip : false, clear: f ? f.clear : null });
       if (!f) { life('lookout host: the room has no floor to fit the set on'); return true; }
       place(f.feeder, f.flip);
-      life(`lookout host: the set is fitted into the room (${(performance.now() - t0).toFixed(0)} ms): feeder at (${f.feeder.x.toFixed(2)}, ${f.feeder.y.toFixed(2)}) turned ${(f.feeder.yaw * 180 / Math.PI).toFixed(0)} deg${f.flip ? ', mirrored' : ''}, worst gap ${(f.clear * 100).toFixed(0)} cm${f.clear < 0 ? ' (THE ROOM IS TOO SMALL FOR IT)' : ''}`);
+      life(`lookout host: the set is fitted into the room ${at ? `round the uploader at (${at.x.toFixed(2)}, ${at.y.toFixed(2)})` : '(nobody said where they stand)'} (${(performance.now() - t0).toFixed(0)} ms): feeder at (${f.feeder.x.toFixed(2)}, ${f.feeder.y.toFixed(2)}) turned ${(f.feeder.yaw * 180 / Math.PI).toFixed(0)} deg${f.flip ? ', mirrored' : ''}, worst gap ${(f.clear * 100).toFixed(0)} cm${f.clear < 0 ? ' (THE ROOM IS TOO SMALL FOR IT)' : ''}`);
       return true;
     };
     const defaults = () => {
@@ -111,7 +112,10 @@ module.exports = {
       session.emit({ k: 'simhost', up: true }); full();
       regarden();
     };
-    session.on('room', () => fitRoom());
+    // a new room: fitted when its uploader's page says where they stand, or after 2 s without that (a page of another app, or one that left)
+    let fitTimer = null;
+    session.on('room', () => { clearTimeout(fitTimer); fitTimer = setTimeout(fitRoom, 2000); });
+    session.on('fitat', () => { clearTimeout(fitTimer); fitRoom(); });
     session.on('first', defaults); session.on('synced', defaults);
 
     life(`lookout host: the simulator host runs (${SIM_HOST}), its world is saved in ${STATE}`);

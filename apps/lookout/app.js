@@ -76,6 +76,16 @@ addEventListener('wheel', (e) => {
 // what a hand of this page is doing this frame: where it holds (common frame), whether it holds (a pinch, or a fist: the engine's grab.js), whether that began this frame.
 // A fist holds at the middle of the fist; a hand whose fist the engine took (its menu, a window, the room model: noHold) holds nothing here.
 const handNow = new Map(), pinchWas = new Map();
+// the hand's turn in the common group's THREE frame, from the wrist and the index and little knuckles (common points): x across the knuckles, z from the wrist to them
+const _hx = new THREE.Vector3(), _hy = new THREE.Vector3(), _hz = new THREE.Vector3(), _hm = new THREE.Matrix4();
+function handQuat(W, A, B) {
+  const t = (p, v) => v.set(p[0], p[2], -p[1]);
+  t(B, _hx).sub(t(A, _hy)); if (_hx.lengthSq() < 1e-4) return null; _hx.normalize();
+  t(A, _hz).add(t(B, _hy)).multiplyScalar(0.5).sub(t(W, _hy));
+  _hz.addScaledVector(_hx, -_hz.dot(_hx)); if (_hz.lengthSq() < 1e-4) return null; _hz.normalize();
+  _hy.crossVectors(_hz, _hx);
+  return new THREE.Quaternion().setFromRotationMatrix(_hm.makeBasis(_hx, _hy, _hz));
+}
 function hands(a) {
   handNow.clear();
   const sp = a.space, gs = new Map((a.gestures || []).map((g) => [g.id, g]));
@@ -84,17 +94,27 @@ function hands(a) {
     const th = (s.points || []).find((q) => q.name === 'thumb'), ix = (s.points || []).find((q) => q.name === 'index'); if (!th || !ix) continue;
     const g = gs.get(s.id), fist = !s.noHold && !!g && g.kind === 'fist' && !!g.at, hold = fist || (!!s.pinch && !s.noHold);
     const t = toC(sp, [th.x, th.y, th.z]), i = toC(sp, [ix.x, ix.y, ix.z]);
-    handNow.set(s.id, { mid: fist ? toC(sp, g.at) : [(t[0] + i[0]) / 2, (t[1] + i[1]) / 2, (t[2] + i[2]) / 2], pinch: hold, fist, started: hold && !pinchWas.get(s.id) });
+    // its heading on the floor: the line across the knuckles (index to little finger), which a pinch and a fist both keep; null without joints (the desktop mouse)
+    let yaw = null; const j = s.joints;
+    if (j && j[6] && j[21]) { const A = toC(sp, j[6]), B = toC(sp, j[21]); if (Math.hypot(B[0] - A[0], B[1] - A[1]) > 0.03) yaw = Math.atan2(B[1] - A[1], B[0] - A[0]); }
+    const quat = j && j[0] && j[6] && j[21] ? handQuat(toC(sp, j[0]), toC(sp, j[6]), toC(sp, j[21])) : null;
+    handNow.set(s.id, { mid: fist ? toC(sp, g.at) : [(t[0] + i[0]) / 2, (t[1] + i[1]) / 2, (t[2] + i[2]) / 2], pinch: hold, fist, yaw, quat, started: hold && !pinchWas.get(s.id) });
     pinchWas.set(s.id, hold);
   }
   for (const id of [...pinchWas.keys()]) if (!handNow.has(id)) pinchWas.delete(id);
 }
 
-// ---- moving the 15" phone, the console, the instrument board and the props table: a pinch on the thing (not on its glass) or a fist anywhere on it carries it over the floor; let go, it turns to
-// face the one who moved it. The props on the table go with it. Sent 10 times a second; every page draws it where the Document says.
+// ---- moving the feeder, the waiting branch, the 15" phone, the console, the instrument board and the props table: a pinch on the thing (not on its glass) or a fist anywhere
+// on it carries it over the floor, and it turns with the hand (about the hand, as much as the hand turns: twist()). The props on the table go with it. Sent 10 times a
+// second; every page draws it where the Document says (the host gives the simulator the moved garden: host.js regarden).
 const carried = new Map(), _cw = new THREE.Vector3(), _cb = new THREE.Box3();
 let carryAt = 0;
-const CARRY = () => [['bigphone', scene3d.phone.rig, scene3d.phone.phone.userData.screen], ['console', scene3d.console.rig, scene3d.console.face], ['dock', scene3d.dock.rig, scene3d.dock.glass], ['table', scene3d.props.table, null]];
+const CARRY = () => [['bigphone', scene3d.phone.rig, scene3d.phone.phone.userData.screen], ['console', scene3d.console.rig, scene3d.console.face], ['dock', scene3d.dock.rig, scene3d.dock.glass], ['table', scene3d.props.table, null],
+  ['feeder', scene3d.house.grp, null], ['branch', scene3d.branch, null]];
+// how far the hand has turned since the grip began (rad); a hand whose heading was unknown at the start counts from when it is first known
+const wrapPi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+function twist(g, hd) { if (hd.yaw === null) return g.turn || 0; if (g.hy0 === null) g.hy0 = hd.yaw - (g.turn || 0); return (g.turn = wrapPi(hd.yaw - g.hy0)); }
+const turned = (off, d) => { const c = Math.cos(d), s = Math.sin(d); return [off[0] * c - off[1] * s, off[0] * s + off[1] * c]; };
 function onGlass(mesh, w) {                                    // w (world) on a flat screen, or just in front of or behind it: that is a press, not a carry
   if (!mesh) return false;
   const geo = mesh.geometry; if (!geo.boundingBox) geo.computeBoundingBox();
@@ -102,7 +122,7 @@ function onGlass(mesh, w) {                                    // w (world) on a
   return p.x > b.min.x - 0.01 && p.x < b.max.x + 0.01 && p.y > b.min.y - 0.01 && p.y < b.max.y + 0.01 && Math.abs(p.z) < 0.05;
 }
 function sendPlace(doc, g) {
-  const e = Object.assign({}, doc[g.k], { k: g.k, x: g.x, y: g.y, yaw: g.yaw });
+  const e = Object.assign({}, doc[g.k], { k: g.k, x: g.x, y: g.y, yaw: g.yaw, z: g.z });
   app.S.emit(e);
   if (g.k === 'table' && doc.props) { const h = K.homes(e); for (const id of K.IDS) if (!held[id] && !(id === 'baffle' && sim.flags.baffle)) app.S.emit(Object.assign({ k: 'prop', id }, h[id])); }
 }
@@ -115,12 +135,13 @@ function carry(a, now) {
       for (const [k, rig, glass] of CARRY()) {
         const p = doc[k];
         if (!p || !rig.visible || (!hd.fist && onGlass(glass, w)) || !_cb.setFromObject(rig).expandByScalar(0.03).containsPoint(w)) continue;
-        carried.set(hid, g = { k, off: [p.x - hd.mid[0], p.y - hd.mid[1]], x: p.x, y: p.y, yaw: p.yaw }); break;
+        carried.set(hid, g = { k, off: [p.x - hd.mid[0], p.y - hd.mid[1]], x: p.x, y: p.y, yaw: p.yaw, yaw0: p.yaw, hy0: hd.yaw, turn: 0, z0: p.z || 0, hz0: hd.mid[2], z: p.z || 0 }); break;
       }
     }
     if (!g) continue;
-    g.x = hd.mid[0] + g.off[0]; g.y = hd.mid[1] + g.off[1];
-    if (!hd.pinch) { const c = common.worldToLocal(camW.clone()); g.yaw = Math.atan2(-c.z - g.y, c.x - g.x); carried.delete(hid); sendPlace(doc, g); continue; }
+    const d = twist(g, hd), o = turned(g.off, d);
+    g.x = hd.mid[0] + o[0]; g.y = hd.mid[1] + o[1]; g.yaw = wrapPi(g.yaw0 + d); g.z = Math.max(0, Math.min(2, g.z0 + hd.mid[2] - g.hz0));      // (lifted with the hand; never below the floor)
+    if (!hd.pinch) { carried.delete(hid); sendPlace(doc, g); continue; }
     if (now - carryAt >= 100) { carryAt = now; sendPlace(doc, g); }
   }
   for (const hid of [...carried.keys()]) if (!handNow.has(hid)) carried.delete(hid);
@@ -145,9 +166,15 @@ function propsWork(a, now, dt) {
     const mid = hd.mid, was = lastPos.get(hid); lastPos.set(hid, mid);
     const speed = was ? Math.hypot(mid[0] - was[0], mid[1] - was[1], mid[2] - was[2]) / Math.max(dt, 0.011) : 0; moving.push({ pos: mid, speed });
     let g = grabs.get(hid);
-    if (!g && hd.started && !carried.has(hid)) { const id = K.pick(mid, props, taken); if (id) { const p = props[id]; grabs.set(hid, g = { id, off: [p.x - mid[0], p.y - mid[1], p.z - mid[2]] }); taken.add(id); } }
+    if (!g && hd.started && !carried.has(hid)) { const id = K.pick(mid, props, taken); if (id) { const p = props[id]; grabs.set(hid, g = { id, off: [p.x - mid[0], p.y - mid[1], p.z - mid[2]], yaw0: p.yaw, hy0: hd.yaw, turn: 0, qh0: hd.quat ? hd.quat.clone().invert() : null, qo0: p.q ? new THREE.Quaternion(...p.q) : new THREE.Quaternion().setFromEuler(new THREE.Euler(0, p.yaw + Math.PI / 2, 0)) }); taken.add(id); } }
     if (g && !hd.pinch) { grabs.delete(hid); letGo(g.id); continue; }
-    if (g) { held[g.id] = true; vel[g.id] = speed; props[g.id] = { x: mid[0] + g.off[0], y: mid[1] + g.off[1], z: mid[2] + g.off[2], yaw: props[g.id].yaw };
+    if (g) {
+      held[g.id] = true; vel[g.id] = speed;
+      if (g.qh0 && hd.quat) {                                                                 // the hand's whole turn since the grip: the prop turns with it, about the hand
+        const dq = hd.quat.clone().multiply(g.qh0), qo = dq.clone().multiply(g.qo0), v = new THREE.Vector3(g.off[0], g.off[2], -g.off[1]).applyQuaternion(dq);
+        const f = new THREE.Vector3(0, 0, 1).applyQuaternion(qo);
+        props[g.id] = { x: mid[0] + v.x, y: mid[1] - v.z, z: mid[2] + v.y, yaw: Math.atan2(-f.z, f.x), q: [qo.x, qo.y, qo.z, qo.w] };
+      } else { const d = twist(g, hd), o = turned(g.off, d); props[g.id] = { x: mid[0] + o[0], y: mid[1] + o[1], z: mid[2] + g.off[2], yaw: wrapPi(g.yaw0 + d) }; }      // (no joints: its heading only)
       if (now - propAt >= 100) { propAt = now; a.S.emit(Object.assign({ k: 'prop', id: g.id }, props[g.id])); } }
   }
   for (const [hid, g] of [...grabs]) if (!handNow.has(hid)) { grabs.delete(hid); letGo(g.id); }       // (the hand went away: the prop goes back)
@@ -164,7 +191,7 @@ function propsWork(a, now, dt) {
 // headset's longest frame)
 const _sv = new THREE.Vector3(), _sd = new THREE.Vector3();
 function inView(a, o) { if (!o.visible) return false; o.getWorldPosition(_sv).sub(camW); const d = _sv.length(); a.camera.getWorldDirection(_sd); return d < 4 && _sv.dot(_sd) > 0.35 * d; }
-let workAt = 0;
+let workAt = 0, fitAsked = null;
 function work(a, now, dt) {
   workAt = now;
   const sp = a.space;
@@ -172,6 +199,13 @@ function work(a, now, dt) {
   common.updateMatrixWorld(true);
   a.camera.getWorldPosition(camW); camA[0] = camW.x; camA[1] = camW.y; camA[2] = camW.z;
   const doc = a.S.doc, sn = a.S.serverNow() / 1000;
+  // this page uploaded the room: where its person stands and looks goes with it, so that the host builds the set round them (host.js fitRoom)
+  const rm = doc.room;
+  if (rm && rm.at && rm.by === a.S.me && a.S.me !== null && rm.at !== fitAsked) {
+    fitAsked = rm.at;
+    const c = common.worldToLocal(camW.clone()), f = common.worldToLocal(a.camera.getWorldDirection(new THREE.Vector3()).add(camW));
+    a.S.emit({ k: 'fitat', room: rm.at, x: c.x, y: -c.z, yaw: Math.atan2(-(f.z - c.z), f.x - c.x) });
+  }
   const seen = { phone: inView(a, scene3d.phone.rig), dock: inView(a, scene3d.dock.rig), console: inView(a, scene3d.console.rig) };
   phoneApp.paused = !seen.phone;
   sim.update(doc); sim.sound = sound.on; sim.armed = Date.now() < armedUntil;
