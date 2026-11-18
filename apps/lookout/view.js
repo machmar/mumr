@@ -105,5 +105,19 @@ setInterval(async () => { try { const i = await (await fetch('/info')).json(); i
 if (document.getElementById('link')) fetch('/lan.json').then((r) => r.json()).then((j) => {
   const url = `${location.protocol}//${j.ips[0]}:${location.port}/phone.html`;
   document.getElementById('lan').textContent = location.protocol === 'http:' ? `${url} (plain http serves this PC only: start without --http for phones)` : url;
-  if (window.QRCode) new QRCode(document.getElementById('qr'), { text: url, width: 96, height: 96, colorDark: '#0f1714', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M }); else document.getElementById('qr').remove();
+  if (!window.QRCode) { document.getElementById('qr').remove(); return; }
+  const qr = document.getElementById('qr');
+  new QRCode(qr, { text: url, width: 512, height: 512, colorDark: '#0f1714', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });      // (drawn large, shown at the box's size)
+  // its size: drag its top-left corner (it sits in the bottom-right one); remembered in this browser
+  const KEY = 'lookout:qrSize', grip = document.createElement('div'); grip.className = 'grip'; grip.title = 'Drag to resize'; qr.appendChild(grip);
+  let size = 96; try { size = +localStorage.getItem(KEY) || 96; } catch (e) { /* no storage: the default */ }
+  const setSize = (v) => { size = Math.max(64, Math.min(Math.min(innerWidth, innerHeight) - 80, v)); qr.style.width = qr.style.height = `${size}px`; };
+  setSize(size);
+  grip.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation(); grip.setPointerCapture(e.pointerId);
+    const x0 = e.clientX, y0 = e.clientY, s0 = size;
+    const move = (m) => setSize(s0 + Math.max(x0 - m.clientX, y0 - m.clientY));
+    const up = () => { grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); try { localStorage.setItem(KEY, String(Math.round(size))); } catch (err) { /* not kept */ } };
+    grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up);
+  });
 }).catch(() => document.getElementById('link').remove());
