@@ -3,6 +3,7 @@
 // (still.js) at most twice a second. Which tab is shown is the Document's `dtab` (the board's tab buttons are the dock's own, pressed with the engine's board).
 // shortcut: no scrolling inside a pane (the log and the table show their newest rows), when the board needs it: a shared scroll event as phone.js has.
 import { loadFontCss, createStill } from './still.js';
+import { heavy } from './heavy.js';
 
 const W = 900, H = 560, SCALE = 1.5, TABS = ['scales', 'sound', 'bay', 'seed', 'valid', 'log'];
 export function createInstruments({ L, sim, life = () => {} }) {
@@ -33,7 +34,7 @@ export function createInstruments({ L, sim, life = () => {} }) {
       if (tab === 'scales') L.drawScales($('cScales'), $('sScales'), w); else if (tab === 'sound') L.drawSound($('cSound'), $('sSound'), w, truth);
       else if (tab === 'bay') L.drawBay($('cBay'), $('sBay'), w); else if (tab === 'seed') L.drawSeed($('cSeed'), $('sSeed'), w);
       else if (tab === 'valid') L.drawValid($('vValid'), w); else L.drawLog($('vLog'), w);
-      await still.draw();
+      await still.draw((d.game || {}).lang || 'en');
       A.lay = { w: W, h: H, buttons: [...doc.querySelectorAll('.tabs button')].map((b) => { const r = b.getBoundingClientRect(); return { id: `d:${b.dataset.p}`, x: r.left, y: r.top, w: r.width, h: r.height }; }) };
       A.drawn++;
     } catch (e) { life(`lookout instruments: ${e.message}`); }
@@ -41,7 +42,7 @@ export function createInstruments({ L, sim, life = () => {} }) {
   }
   A.update = (d, perfMs) => {
     if (!doc) { if (!building && sim.world) build(); return; }
-    if (!busy && sim.world && perfMs - at >= 1000) { at = perfMs; draw(d); }
+    if (!busy && sim.world && perfMs - at >= 2000 && heavy.ok(perfMs)) { at = perfMs; heavy.mark(perfMs); draw(d); }      // (its traces move slowly: every 2 s)
   };
   return A;
 }

@@ -6,6 +6,7 @@
 // module with a <base>, a ?embed query (history.replaceState), a localStorage that is the Document's `pstore` (language, the cleared notes) and the bundled fonts inlined.
 //   its fetches (api/photos for the bird sheet's gallery) are answered 404 by the server and the app takes that quietly: the gallery stays empty (the simulator's server keeps those photos).
 import { loadFontCss, createStill } from './still.js';
+import { heavy } from './heavy.js';
 
 const W = 360, H = 780, SCALE = 1.5;                  // (a 15" phone 1 m away is about 200 headset pixels wide: 540 px is plenty, and a quarter less to raster and upload than 720)
 export function createPhoneApp({ L, K, sim, request, emit, me, serverNow, getDoc, life = () => {}, visible = false, mount = null }) {
@@ -73,9 +74,12 @@ export function createPhoneApp({ L, K, sim, request, emit, me, serverNow, getDoc
     dirty = true; hot = perfMs + 700;
   }
   // a tap or a scroll of this page's player: the event goes to everybody (this page replays it with the rest)
-  A.tap = (x, y) => emit && emit({ k: 'ptap', n: ++nEmit, kind: 'tap', x, y, dy: 0, at: serverNow(), by: me() });
+  // (this page replays its own touch at once, not when the server sends it back, and leaves that copy out: the finger's page answers without the round trip)
+  const doneHere = new Set();
+  const send = (e) => { if (!emit) return; emit(e); doneHere.add(e.n); if (doneHere.size > 64) doneHere.delete(doneHere.values().next().value); try { replay(e, performance.now()); } catch (err) { life(`lookout phone: a touch failed: ${err.message}`); } };
+  A.tap = (x, y) => send({ k: 'ptap', n: ++nEmit, kind: 'tap', x, y, dy: 0, at: serverNow(), by: me() });
   A.press = (id) => { const t = targets.get(id); if (t) A.tap(t[0], t[1]); };
-  A.scroll = (x, y, dy) => emit && emit({ k: 'ptap', n: ++nEmit, kind: 'scroll', x, y, dy, at: serverNow(), by: me() });
+  A.scroll = (x, y, dy) => send({ k: 'ptap', n: ++nEmit, kind: 'scroll', x, y, dy, at: serverNow(), by: me() });
 
   // ---- the buttons the engine presses: every clickable element of the app that is on the screen and not covered (cursor-agnostic: a handler set by the app, or a button or a link)
   const TAGS = new Set(['BUTTON', 'A', 'SELECT', 'INPUT', 'SUMMARY', 'LABEL']);
@@ -102,7 +106,7 @@ export function createPhoneApp({ L, K, sim, request, emit, me, serverNow, getDoc
     busy = true; rasterAt = perfMs; const t0 = performance.now();
     try {
       scan();
-      A.stats.bytes = await still.draw();
+      A.stats.bytes = await still.draw(lastLang || 'en');
       A.drawn++;
       const ms = performance.now() - t0; A.stats.rasters++; A.stats.ms += ms; A.stats.worst = Math.max(A.stats.worst, ms); A.stats.last = ms;
     } catch (e) { A.stats.errors++; if (A.stats.errors < 4) life(`lookout phone: rasterising failed: ${e.message}`); }
@@ -119,10 +123,11 @@ export function createPhoneApp({ L, K, sim, request, emit, me, serverNow, getDoc
     for (const t of d.ptaps || []) {
       if (t.seq <= lastSeq) continue;
       lastSeq = t.seq;
+      if (t.by !== null && t.by === me() && doneHere.has(t.n)) continue;                          // (replayed when it was made)
       if (perfMs - born < 1500 && serverMs - t.at > 5000) continue;                          // (a touch that was there before this page came is not replayed)
       try { replay(t, perfMs); } catch (e) { life(`lookout phone: a touch failed: ${e.message}`); }
     }
-    if (!A.paused && !busy && (dirty || perfMs < hot) && perfMs - rasterAt >= (perfMs < hot ? 250 : 500)) { dirty = false; raster(perfMs); }
+    if (!A.paused && !busy && (dirty || perfMs < hot) && perfMs - rasterAt >= (perfMs < hot ? 250 : 1000) && (perfMs < hot || heavy.ok(perfMs))) { dirty = false; heavy.mark(perfMs); raster(perfMs); }      // (1 Hz is the app's own pace: its snapshot and the camera)
   };
   return A;
 }

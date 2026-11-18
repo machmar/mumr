@@ -14,7 +14,7 @@ export async function loadFontCss() {
 // win, doc: the iframe's; W, H: its size in px; canvas: drawn at its own size; fontCss: loadFontCss(); onImg: called when a late image has come in (draw again)
 export function createStill({ win, doc, W, H, canvas, fontCss, onImg = () => {} }) {
   const g = canvas.getContext('2d');
-  let fontsEnc = '';
+  const latin = fontCss.split('@font-face').filter((x) => x && !x.includes('unicode-range')).map((x) => `@font-face${x}`).join(''), fontsEnc = {};
   // ---- the picture: the iframe's document serialised into an SVG foreignObject, with what a copy of the DOM loses put back (canvases, scroll offsets)
   const imgs = new Map();                                                                      // url -> data: URL, or null while it is on its way
   function inlineImg(url, b) {
@@ -47,13 +47,14 @@ export function createStill({ win, doc, W, H, canvas, fontCss, onImg = () => {} 
     copy.setAttribute('style', `width:${W}px;height:${H}px;overflow:hidden`);
     return new XMLSerializer().serializeToString(copy);
   }
-  // -> the size of the svg text (a draw)
-  async function draw() {
+  // lang: the app's language (Czech needs the extended-Latin fonts, English does not) -> the size of the svg text (a draw)
+  async function draw(lang = 'en') {
     const xml = serialise();
     // (a data: URL: Chrome taints the canvas of a blob: URL's SVG, and a tainted canvas cannot be a texture. The fonts are encoded once.)
-    if (!fontsEnc) fontsEnc = encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject x="0" y="0" width="${W}" height="${H}"><style xmlns="http://www.w3.org/1999/xhtml">${fontCss}</style>`);
+    const fk = lang === 'cz' ? 'all' : 'latin';
+    if (!fontsEnc[fk]) fontsEnc[fk] = encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject x="0" y="0" width="${W}" height="${H}"><style xmlns="http://www.w3.org/1999/xhtml">${fk === 'all' ? fontCss : latin}</style>`);
     const rest = xml + '</foreignObject></svg>', im = new Image();
-    im.src = 'data:image/svg+xml;charset=utf-8,' + fontsEnc + encodeURIComponent(rest); await im.decode();
+    im.src = 'data:image/svg+xml;charset=utf-8,' + fontsEnc[fk] + encodeURIComponent(rest); await im.decode();
     g.clearRect(0, 0, canvas.width, canvas.height); g.drawImage(im, 0, 0, canvas.width, canvas.height);
     return rest.length;
   }

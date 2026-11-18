@@ -121,10 +121,12 @@ function onGlass(mesh, w) {                                    // w (world) on a
   const p = mesh.worldToLocal(_cw.copy(w)), b = geo.boundingBox;
   return p.x > b.min.x - 0.01 && p.x < b.max.x + 0.01 && p.y > b.min.y - 0.01 && p.y < b.max.y + 0.01 && Math.abs(p.z) < 0.05;
 }
-function sendPlace(doc, g) {
+// here every frame (this page draws it at once), to everybody 10 times a second and when let go
+function sendPlace(doc, g, send = true) {
   const e = Object.assign({}, doc[g.k], { k: g.k, x: g.x, y: g.y, yaw: g.yaw, z: g.z });
-  app.S.emit(e);
-  if (g.k === 'table' && doc.props) { const h = K.homes(e); for (const id of K.IDS) if (!held[id] && !(id === 'baffle' && sim.flags.baffle)) app.S.emit(Object.assign({ k: 'prop', id }, h[id])); }
+  doc[g.k] = Object.assign({}, e); delete doc[g.k].k;
+  if (send) app.S.emit(e);
+  if (g.k === 'table' && doc.props) { const h = K.homes(e); for (const id of K.IDS) if (!held[id] && !(id === 'baffle' && sim.flags.baffle)) { doc.props[id] = h[id]; if (send) app.S.emit(Object.assign({ k: 'prop', id }, h[id])); } }
 }
 function carry(a, now) {
   const doc = a.S.doc;
@@ -142,7 +144,8 @@ function carry(a, now) {
     const d = twist(g, hd), o = turned(g.off, d);
     g.x = hd.mid[0] + o[0]; g.y = hd.mid[1] + o[1]; g.yaw = wrapPi(g.yaw0 + d); g.z = Math.max(0, Math.min(2, g.z0 + hd.mid[2] - g.hz0));      // (lifted with the hand; never below the floor)
     if (!hd.pinch) { carried.delete(hid); sendPlace(doc, g); continue; }
-    if (now - carryAt >= 100) { carryAt = now; sendPlace(doc, g); }
+    const send = now - carryAt >= 100; if (send) carryAt = now;
+    sendPlace(doc, g, send);
   }
   for (const hid of [...carried.keys()]) if (!handNow.has(hid)) carried.delete(hid);
 }
@@ -212,6 +215,7 @@ function work(a, now, dt) {
   phoneApp.update(doc, sn * 1000, now);
   hands(a);
   propsWork(a, now, dt);
+  carry(a, now);                                                              // (before the drawing: a carried thing is drawn where the hand is this frame)
   const ct = a.boardTouches('console'), pt = a.boardTouches('phone');
   scene3d.update(doc, sn, camA, { touches: ct.length ? ct : NONE, phoneTouches: pt.length ? pt : NONE, rank: 1 + (a.S.me || 0), seen, synced: !!(a.S.link && a.S.link.serverNow && a.S.link.serverNow() !== null), perfMs: now, dt });
   // the sound starts at the first touch of the page (a browser needs one) or when a headset session starts
@@ -246,7 +250,6 @@ app = await createApp({
     if (!aimed && a.controls) { aimed = true; if (!new URLSearchParams(location.search).has('cam')) { a.camera.position.set(1.7, 1.65, 1.2); a.controls.target.set(0, 1.4, 0); a.controls.update(); } }
     work(a, now, dt);
     phoneFingers(a, now);
-    carry(a, now);                                                            // (also in the desktop rehearsal: the mouse with Shift is a pinch, with Ctrl a fist)
     perf.frames++; perf.worst = Math.max(perf.worst, now - perf.last); perf.ms += performance.now() - t0; perf.last = now;
     if (now - perf.at >= 5000) {
       const i = a.renderer.info, b = scene3d.birds.info();

@@ -4,13 +4,14 @@
 import * as P3 from '../look/props3d.js';
 import { drawConsole, KNOB } from '../look/console-face.js';
 import { mergeStatic } from './merge.js';
+import { heavy } from '../heavy.js';
 
 const H = 1.0, PITCH = Math.PI / 3;           // the face centre's height, and how far the face leans back from upright (the top is tilted 30 degrees from flat)
 const REDRAW_MS = 1000;                        // the face is redrawn at most once a second (and at once when a fingertip arrives or leaves a button): a canvas upload is expensive
 const DISABLED = new Set(['f:frost', 'f:heat', 'f:batt']);   // faults the simulator has no op for
 
 export function createConsole({ THREE, L, LK, parent, mats }) {
-  const canvas = Object.assign(document.createElement('canvas'), { width: 1536, height: 1024 }), g = canvas.getContext('2d');
+  const canvas = Object.assign(document.createElement('canvas'), { width: 1280, height: 854 }), g = canvas.getContext('2d');      // (1.25 px per layout unit: a 60 cm face 1 m away is about 700 headset pixels)
   const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const rig = new THREE.Group(); rig.name = 'console'; parent.add(rig);
   const body = P3.consoleBody(THREE, mats, tex); rig.add(body);
@@ -18,7 +19,7 @@ export function createConsole({ THREE, L, LK, parent, mats }) {
   shadow.rotation.x = -Math.PI / 2; shadow.position.set(0, 0.002 - H, -0.05); shadow.scale.set(1.1, 0.8, 1); rig.add(shadow);
   const U = body.userData;
   mergeStatic(THREE, U.knob); mergeStatic(THREE, body, [U.knob, U.cover, U.face, U.glass]);      // (45 meshes -> about 10 draw calls)
-  let lay = { w: 1024, h: 683, buttons: [] }, key = '', drawnAt = -1e9, touchKey = '', st = null, draws = 0;
+  let lay = { w: 1024, h: 683, buttons: [] }, key = '', fastKey = '', drawnAt = -1e9, checkAt = -1e9, touchKey = '', st = null, draws = 0;
   const pose = { x: 0, y: 0, yaw: 0, z: 0 }, eased = { yaw: null, knob: null, cover: 0 };
   const press = {};
 
@@ -49,15 +50,19 @@ export function createConsole({ THREE, L, LK, parent, mats }) {
     let tk = '';
     for (let i = 0; i < touches.length; i++) tk += `${touches[i].button}${touches[i].held ? '!' : '.'}`;
     const touched = tk !== touchKey;
-    if (!touched && (!seen || perfMs - drawnAt < REDRAW_MS)) return;
+    if (!touched && (!seen || perfMs - checkAt < 100)) return;                               // (what it shows is looked at 10 times a second)
+    checkAt = perfMs;
     for (const id of Object.keys(press)) delete press[id];
     let held = null;
     for (let i = 0; i < touches.length; i++) { const t = touches[i]; press[t.button] = t.held ? 1 : 0.35; if (t.held) held = t.button; }
     const next = LK.faceState(doc, sim, L.SPECIES_BY_ID, press, held);
     if (!next) return;
+    // what a press changes is drawn at once; the clock, the weather and the log once a second
+    const fk = JSON.stringify([next.speed, next.ff, next.more, next.faultsOpen, next.faults.v12, next.faults.power, next.pop, next.lang, next.show, next.sound, next.armed, next.scn, next.rate, next.events]);
+    if (!touched && fk === fastKey && (perfMs - drawnAt < REDRAW_MS || !heavy.ok(perfMs))) return;
     const nk = touched ? null : JSON.stringify(next);
     if (!touched && nk === key) { drawnAt = perfMs; return; }
-    st = next; key = nk === null ? '' : nk; touchKey = tk; drawnAt = perfMs;
+    st = next; key = nk === null ? '' : nk; fastKey = fk; touchKey = tk; drawnAt = perfMs; heavy.mark(perfMs);
     redraw(perfMs);
   }
   // the engine board's pose (common frame; h: the face centre above the floor) and layout (the face's buttons in its own units)
