@@ -17,8 +17,8 @@ const room = { planes: [
 test('fit: everything stands inside the floor and off the sofa', () => {
   const r = Y.fit(room, M.room);
   assert.ok(r && r.clear > 0, `it fits (worst gap ${r && r.clear})`);
-  const p = Y.poses(r.feeder, r.flip), floor = room.planes[0].p.map((q) => [q[0], q[1]]);
-  for (const [id, q] of Object.entries(Object.assign({ feeder: r.feeder }, p))) {
+  const floor = room.planes[0].p.map((q) => [q[0], q[1]]);
+  for (const [id, q] of Object.entries(r.poses)) {
     assert.ok(Y.edgeGap(floor, q.x, q.y) > 0.15, `${id} inside the walls`);
     assert.ok(!(q.x > -1 && q.x < 1.2 && q.y > 1.4), `${id} not on the sofa`);
   }
@@ -32,13 +32,21 @@ test('poses: the things face the people in front of the feeder, mirrored on flip
   assert.strictEqual(Y.fit(null, M.room), null);
 });
 
-test('fit round a person: the set moves to them (its viewing spot nearer than without them) and the feeder is ahead of where they look', () => {
-  const view = (r) => { const s = r.flip ? -1 : 1, c = Math.cos(r.feeder.yaw), n = Math.sin(r.feeder.yaw); return [r.feeder.x + Y.VIEW[1] * c - s * Y.VIEW[0] * n, r.feeder.y + Y.VIEW[1] * n + s * Y.VIEW[0] * c]; };
-  const free = view(Y.fit(room, M.room));
-  for (const at of [{ x: 0.2, y: 0.3, yaw: 0 }, { x: 1.9, y: 0.2, yaw: Math.PI / 2 }]) {
-    const r = Y.fit(room, M.room, at), v = view(r), d = Math.hypot(v[0] - at.x, v[1] - at.y);
-    assert.ok(r.clear > 0, `it fits (worst gap ${r.clear})`);
-    assert.ok(d < Math.hypot(free[0] - at.x, free[1] - at.y) || d < 0.15, `the viewing spot ${v[0].toFixed(2)}, ${v[1].toFixed(2)} nearer the person at ${at.x}, ${at.y}`);
-    assert.ok(Math.cos(Math.atan2(r.feeder.y - v[1], r.feeder.x - v[0]) - at.yaw) > 0, 'the feeder ahead of them');
+test('fit round a person: everything near them, inside their room, off the sofa, facing them, and nothing behind a wall', () => {
+  const floor = room.planes[0].p.map((q) => [q[0], q[1]]);
+  for (const at of [{ x: 0.2, y: 0.3, yaw: 0 }, { x: 1.9, y: 0.2, yaw: Math.PI / 2 }, { x: 2.2, y: -0.6, yaw: Math.PI }]) {
+    const r = Y.fit(room, M.room, at);
+    for (const [id, q] of Object.entries(r.poses)) {
+      assert.ok(Y.edgeGap(floor, q.x, q.y) > 0.1, `${id} inside the walls (person at ${at.x}, ${at.y})`);
+      assert.ok(!(q.x > -1 && q.x < 1.2 && q.y > 1.4), `${id} not on the sofa`);
+      assert.ok(Math.hypot(q.x - at.x, q.y - at.y) < 2.6, `${id} near the person: ${q.x.toFixed(2)}, ${q.y.toFixed(2)}`);
+      if (id !== 'branch') assert.ok(Math.abs(Math.atan2(Math.sin(Math.atan2(at.y - q.y, at.x - q.x) - q.yaw), Math.cos(Math.atan2(at.y - q.y, at.x - q.x) - q.yaw))) < 1e-9, `${id} faces them`);
+    }
+    const f = r.poses.feeder;
+    assert.ok(Math.cos(Math.atan2(f.y - at.y, f.x - at.x) - at.yaw) > 0.3, 'the feeder ahead of where they look');
   }
+  // two rooms: the person stands in the small one, the other is bigger and 5 m away behind a wall: nothing goes there
+  const two = { planes: room.planes.concat([{ l: 'floor', v: false, p: rect(5, -2, 10, 4, 0) }, { l: 'wall', v: true, p: [[4, -2, 0], [4, 4, 0], [4, 4, 2.5], [4, -2, 2.5]] }]) };
+  const r = Y.fit(two, M.room, { x: 0.5, y: 0.3, yaw: 0 });
+  for (const [id, q] of Object.entries(r.poses)) assert.ok(q.x < 2.6, `${id} in the person's room, not the big one (${q.x.toFixed(2)})`);
 });

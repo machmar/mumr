@@ -19,6 +19,7 @@ export function createPhone({ THREE, L, LK, parent, mats, app = null }) {
   const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.69, 12), mats.steel); leg.position.set(0, -(H - 0.345), -0.02); table.add(leg);
   const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.16, 0.02, 32), mats.steelDark); foot.position.set(0, -(H - 0.01), -0.02); table.add(foot);
   mergeStatic(THREE, phone, [phone.userData.screen]); mergeStatic(THREE, table);
+  const legM = table.children.find((c) => c.material === mats.steel), footM = table.children.find((c) => c.material === mats.steelDark), LT = -(H - 0.69);      // (the leg's top in the rig's frame; its foot at -H)
   let lay = { w: 360, h: 780, buttons: [] }, shown = -1, draws = 0;
   const pose = { x: 0, y: 0, yaw: 0, z: 0 }, eased = { yaw: null };
   const _v = new THREE.Vector3();
@@ -30,7 +31,8 @@ export function createPhone({ THREE, L, LK, parent, mats, app = null }) {
     rig.visible = true; pose.x = bp.x; pose.y = bp.y; pose.yaw = bp.yaw; pose.z = bp.z || 0;
     if (eased.yaw === null) eased.yaw = bp.yaw;
     eased.yaw += Math.atan2(Math.sin(bp.yaw - eased.yaw), Math.cos(bp.yaw - eased.yaw)) * (1 - Math.exp(-dt * 10));
-    rig.position.set(bp.x, H + pose.z, -bp.y); rig.rotation.set(0, eased.yaw + Math.PI / 2, 0);
+    rig.position.set(bp.x, H + pose.z, -bp.y);
+    { const s = (0.69 + pose.z) / 0.69; legM.scale.y = s; legM.position.y = LT * (1 - s); footM.position.y = -pose.z; } rig.rotation.set(0, eased.yaw + Math.PI / 2, 0);      // (lifted: the table's leg grows down to the floor, its foot stays on it)
     if (app) { lay = app.lay; if (app.drawn !== shown) { shown = app.drawn; tex.needsUpdate = true; draws++; } }
   }
   const boardPose = () => (rig.visible ? { x: pose.x, y: pose.y, h: H + pose.z, yaw: eased.yaw === null ? pose.yaw : eased.yaw, pitch: LEAN } : null);

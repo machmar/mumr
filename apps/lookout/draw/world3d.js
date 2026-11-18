@@ -25,6 +25,7 @@ export function createLookout({ THREE, L, LK, parent, scene, renderer, lights = 
   // ---- the feeder's group: the simulator's house, animals and weather, placed by the Document's `feeder` pose
   const feeder = new THREE.Group(); feeder.name = 'feeder'; parent.add(feeder);
   const house = SP.buildHouse(feeder), precip = SP.buildPrecip(feeder);
+  const POLE = L.POLE_H - 0.01, pole = house.grp.children.find((c) => c.geometry && c.geometry.parameters && c.geometry.parameters.radiusTop === 0.02 && Math.abs(c.geometry.parameters.height - POLE) < 1e-9);   // (scene.js's pole: 0 to POLE)
   const squirrel = SP.makeSquirrel(), cat = SP.makeCat(), hawk = SP.makeHawk();
   for (const o of [squirrel, cat, hawk]) { o.visible = false; feeder.add(o); }
   const rail = createRail({ THREE, L, parent: feeder, mats });
@@ -53,6 +54,7 @@ export function createLookout({ THREE, L, LK, parent, scene, renderer, lights = 
     if (a[0] === p.x && a[1] === p.y && a[2] === p.yaw && a[3] === (p.z || 0)) return;
     a[0] = p.x; a[1] = p.y; a[2] = p.yaw; a[3] = p.z || 0;
     obj.position.set(p.x, p.z || 0, -p.y);
+    if (key === 'f' && pole) { const z = p.z || 0; pole.scale.y = (POLE + z) / POLE; pole.position.y = POLE / 2 - z / 2; }      // (a lifted feeder: its pole grows down to the floor)
     // the feeder's house frame has its front on +Z, which must face the common heading yaw: THREE rotation.y = yaw + pi/2; the branch group is turned by its yaw directly (flight.js branchTips)
     obj.rotation.y = key === 'f' ? p.yaw + Math.PI / 2 : p.yaw;
     obj.updateMatrixWorld(true);

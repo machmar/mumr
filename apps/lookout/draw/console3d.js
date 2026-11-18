@@ -37,7 +37,7 @@ export function createConsole({ THREE, L, LK, parent, mats }) {
     // turning: the host sends the turn in small steps; this page eases between them
     if (eased.yaw === null) eased.yaw = c.yaw;
     const dy = Math.atan2(Math.sin(c.yaw - eased.yaw), Math.cos(c.yaw - eased.yaw)); eased.yaw += dy * (1 - Math.exp(-dt * 10));
-    rig.position.set(c.x, H + pose.z, -c.y); rig.rotation.set(0, eased.yaw + Math.PI / 2, 0);
+    rig.position.set(c.x, H + pose.z, -c.y); shadow.position.y = 0.002 - H - pose.z; rig.rotation.set(0, eased.yaw + Math.PI / 2, 0);      // (lifted: its shadow stays on the floor)
     // the knob and the cover: from the Document
     const ctl = doc.ctl || {}, k = 1 - Math.exp(-dt * 18);
     const kt = ctl.knob !== null && ctl.knob !== undefined ? ctl.knob : LK.stopAngle(sim && sim.world ? LK.speedIndex(sim.speed) : 1);

@@ -79,8 +79,8 @@ module.exports = {
 
     // ---- where everything stands (layout.js): round the feeder in an empty document, and fitted into the room once a headset has given the server one (once per room);
     // anybody may move the phone afterwards. The props go to their spots on the table.
-    const place = (feeder, flip) => {
-      const q = Y.poses(feeder, flip), c = session.doc.console || {};
+    const place = (feeder, flip, given = null) => {                                     // given: every thing's pose (layout.js fit); else the set round the feeder
+      const q = given || Y.poses(feeder, flip), c = session.doc.console || {};
       session.emit(Object.assign({ k: 'feeder' }, feeder));
       session.emit(Object.assign({ k: 'branch' }, q.branch));
       session.emit(Object.assign({ k: 'console', open: !!c.open, more: !!c.more, jump: c.jump || null }, q.console));
@@ -96,8 +96,8 @@ module.exports = {
       const t0 = performance.now(), f = Y.fit(r.data, M.room, at);
       session.emit({ k: 'layout', room: key, flip: f ? f.flip : false, clear: f ? f.clear : null });
       if (!f) { life('lookout host: the room has no floor to fit the set on'); return true; }
-      place(f.feeder, f.flip);
-      life(`lookout host: the set is fitted into the room ${at ? `round the uploader at (${at.x.toFixed(2)}, ${at.y.toFixed(2)})` : '(nobody said where they stand)'} (${(performance.now() - t0).toFixed(0)} ms): feeder at (${f.feeder.x.toFixed(2)}, ${f.feeder.y.toFixed(2)}) turned ${(f.feeder.yaw * 180 / Math.PI).toFixed(0)} deg${f.flip ? ', mirrored' : ''}, worst gap ${(f.clear * 100).toFixed(0)} cm${f.clear < 0 ? ' (THE ROOM IS TOO SMALL FOR IT)' : ''}`);
+      place(f.feeder, f.flip, f.poses);
+      life(`lookout host: the set is fitted into the room ${at ? `round the uploader at (${at.x.toFixed(2)}, ${at.y.toFixed(2)})` : '(nobody said where they stand)'} (${(performance.now() - t0).toFixed(0)} ms): feeder at (${f.feeder.x.toFixed(2)}, ${f.feeder.y.toFixed(2)}) turned ${(f.feeder.yaw * 180 / Math.PI).toFixed(0)} deg${f.flip ? ', mirrored' : ''}, things moved ${f.moved.toFixed(2)} m from their places in the set, worst gap ${(f.clear * 100).toFixed(0)} cm${f.clear < 0 ? ' (NO FREE PLACE FOR SOMETHING: IT OVERLAPS A WALL, FURNITURE OR ANOTHER THING)' : ''}`);
       return true;
     };
     const defaults = () => {

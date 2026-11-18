@@ -17,7 +17,8 @@ export function createDock({ THREE, parent, mats, app }) {
     rig.visible = true; pose.x = d.x; pose.y = d.y; pose.yaw = d.yaw; pose.z = d.z || 0;
     if (eased === null) eased = d.yaw;
     eased += Math.atan2(Math.sin(d.yaw - eased), Math.cos(d.yaw - eased)) * (1 - Math.exp(-dt * 10));
-    rig.position.set(d.x, H + pose.z, -d.y); rig.rotation.set(0, eased + Math.PI / 2, 0);
+    rig.position.set(d.x, H + pose.z, -d.y);
+    leg.scale.y = (H - 0.1 + pose.z) / (H - 0.1); leg.position.y = -(H - 0.1) / 2 - 0.05 - pose.z / 2; foot.position.y = -H + 0.01 - pose.z; rig.rotation.set(0, eased + Math.PI / 2, 0);      // (lifted: the stand grows down to the floor)
     if (app.drawn !== shown) { shown = app.drawn; tex.needsUpdate = true; }
   }
   return { rig, glass, update, boardPose: () => (rig.visible ? { x: pose.x, y: pose.y, h: H + pose.z, yaw: eased === null ? pose.yaw : eased, pitch: PITCH } : null), boardLay: () => app.lay };

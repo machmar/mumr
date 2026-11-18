@@ -31,10 +31,11 @@ export function createProps({ THREE, LK, parent, mats }) {
     const p = plaque(THREE, ...LK.LABEL[id], 0.2); p.position.set(T.spots[id], T.h - 0.085, T.d / 2 + 0.025); p.rotation.x = -0.35; table.add(p);      // (its top edge 2 cm below the top and in front of its edge: leaning back, it would cut into it)
   }
   mergeStatic(THREE, table);
+  const legs = table.children.find((c) => c.material === mats.steel), LEG = T.h - 0.03;      // (the four legs, merged: 0 to LEG in the table's frame)
   let placed = '';
   function update(doc, flags = {}) {
     const t = doc.table;
-    if (t) { const k = `${t.x}|${t.y}|${t.yaw}|${t.z || 0}`; if (k !== placed) { placed = k; table.visible = true; table.position.set(t.x, t.z || 0, -t.y); table.rotation.y = t.yaw + Math.PI / 2; } }
+    if (t) { const k = `${t.x}|${t.y}|${t.yaw}|${t.z || 0}`; if (k !== placed) { placed = k; table.visible = true; table.position.set(t.x, t.z || 0, -t.y); const z = t.z || 0; legs.scale.y = (LEG + z) / LEG; legs.position.y = -z; table.rotation.y = t.yaw + Math.PI / 2; } }      // (lifted: the legs grow down to the floor)
     const ps = doc.props; if (!ps) return;
     for (const id of LK.IDS) { const p = ps[id], o = objs[id]; if (!p) continue; o.visible = !(id === 'baffle' && flags.baffle); o.position.set(p.x, p.z, -p.y); if (p.q) o.quaternion.set(p.q[0], p.q[1], p.q[2], p.q[3]); else o.rotation.set(0, p.yaw + Math.PI / 2, 0); }      // (q: turned as the hand holds it)
   }
