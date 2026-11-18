@@ -227,7 +227,7 @@
  "supply": {
   "v": 12.0,
   "phone_v": 5.0,
-  "phone_i_max": 3.0
+  "phone_i_max": 1.5
  },
  "calltype": {
   "types": [

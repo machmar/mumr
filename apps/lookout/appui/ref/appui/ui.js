@@ -7,6 +7,8 @@
   const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
   const embed = new URLSearchParams(location.search).has('embed') && window.parent !== window;
   if (embed) document.body.classList.add('embed');
+  const viewer = new URLSearchParams(location.search).has('view');   // phone.html: copies the presenting phone, sends nothing
+  if (viewer) document.body.classList.add('mirror');   // not 'viewer': that class is the photo viewer
   const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch (_) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} } };
   let lang = store.get('lookout.lang', 'en');
   const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
@@ -390,6 +392,7 @@
     fetch('api/photos?sp=' + encodeURIComponent(id)).then((r) => (r.ok ? r.json() : null)).then((j) => {
       if (!j || bird !== id) return;
       gallery = j.photos || []; gallery.keep = j.keep; renderGallery();
+      if (want) follow(want);
     }).catch(() => {});
   }
   function renderGallery(loading = false) {
@@ -550,8 +553,58 @@
     if (first) seenNote = Math.max(0, (snap.notes[0]?.id || 0) - 2);
     confirmPending();
     render();
+    if (want) follow(want);   // the phone may have opened a tab or a bird before the first snapshot came
   }
   window.addEventListener('resize', () => { lastCharts = 0; render(); });
+
+  /* ---------- phone view: a phone on the Wi-Fi sends what it shows, phone.html (this page with ?view) copies it ----------
+     The phone posts its state whenever it changes, one request at a time (so the rate follows the Wi-Fi, up to the
+     screen's frame rate). The copy gets the same snapshots from the server, so only the UI state has to travel.
+     Only the presenting phone sends: the hidden dot at the bottom of the Device tab claims it (and cuts off the phone
+     that had it), a second tap gives it up. */
+  let touch = null, want = null, mirrorSize = '';
+  const finger = (e) => { const p = e.touches ? e.touches[0] : e; touch = p ? [Math.round(p.clientX), Math.round(p.clientY)] : null; };
+  const uiState = () => ({ tab, filter: feedFilter, fatSp, bird, photo: $('#viewer').classList.contains('on') ? vIdx : -1, lang,
+    dark: matchMedia('(prefers-color-scheme: dark)').matches, w: innerWidth, h: innerHeight,
+    main: Math.round($('main').scrollTop), sheet: Math.round($('#sheet .panel').scrollTop), touch });
+  if (!embed && !viewer && served) {
+    for (const k of ['touchstart', 'touchmove', 'mousedown']) addEventListener(k, finger, { passive: true, capture: true });
+    addEventListener('mousemove', (e) => { if (e.buttons) finger(e); }, { passive: true, capture: true });
+    for (const k of ['touchend', 'touchcancel', 'mouseup']) addEventListener(k, (e) => finger(e.touches && e.touches.length ? e : { touches: [] }), { passive: true, capture: true });
+    const pvId = store.get('lookout.pvid', '') || Math.random().toString(36).slice(2, 10); store.set('lookout.pvid', pvId);
+    let presenting = false, sent = '', busy = false;
+    const present = (on) => { presenting = on; sent = ''; store.set('lookout.presenting', on ? '1' : ''); $('#pv').classList.toggle('on', on); };
+    const pv = (body) => fetch('api/view', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: pvId, ...body }) });
+    $('#pv').onclick = () => {
+      const on = !presenting;
+      pv(on ? { claim: true } : { release: true }).then((r) => { if (r.ok) { present(on); snack(on ? 'Phone view: this phone is shown' : 'Phone view: off', true); } }).catch(() => {});
+    };
+    present(store.get('lookout.presenting', '') === '1');   // after a reload; the server says no if another phone took over
+    const tick = () => {
+      requestAnimationFrame(tick);
+      if (busy || !presenting) return;
+      const st = uiState(), s = JSON.stringify(st); if (s === sent) return;
+      sent = s; busy = true;
+      pv({ s: st }).then((r) => { if (r.status === 403) present(false); }).catch(() => {}).finally(() => (busy = false));
+    };
+    tick();
+  }
+  function follow(s) {
+    want = s; if (!s || !snap) return;
+    if (s.lang !== lang) setLang(s.lang);
+    document.documentElement.dataset.theme = s.dark ? 'dark' : 'light';
+    const size = s.w + 'x' + s.h; if (size !== mirrorSize) { mirrorSize = size; parent.postMessage({ type: 'mirrorSize', w: s.w, h: s.h }, '*'); }
+    if (s.tab !== tab) $(`nav button[data-t="${s.tab}"]`)?.click();
+    if (s.filter !== feedFilter) $(`#filters [data-f="${s.filter}"]`)?.click();
+    if (s.fatSp && s.fatSp !== fatSp) { fatSp = s.fatSp; $('#fatSp')._h = null; if (tab === 'insights') insights(); }
+    if (s.bird !== bird) { if (s.bird) openBird(s.bird); else hideBird(); }
+    const vOn = $('#viewer').classList.contains('on');
+    if (s.photo < 0) { if (vOn) hidePhoto(); } else if (s.photo < gallery.length && (!vOn || vIdx !== s.photo)) showPhoto(s.photo);   // else: after the gallery loads
+    $('main').scrollTop = s.main; $('#sheet .panel').scrollTop = s.sheet;
+    const f = $('#finger'); f.style.display = s.touch ? 'block' : 'none';
+    if (s.touch) { f.style.left = s.touch[0] + 'px'; f.style.top = s.touch[1] + 'px'; }
+  }
+  if (viewer && served) { const vs = new EventSource('api/view'); vs.onmessage = (e) => { try { follow(JSON.parse(e.data)); } catch (_) {} }; }
 
   /* ---------- data in ---------- */
   if (embed) {

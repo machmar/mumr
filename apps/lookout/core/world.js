@@ -107,6 +107,7 @@
       switch (kind) {
         case 'hawk': case 'cat': case 'squirrel': n.trigger(kind, t); break;
         case 'shoo': n.shoo(t); break;
+        case 'spook': n.spook(t, arg && arg.p, arg && Number.isFinite(arg.r) ? Math.min(1, Math.max(0.05, arg.r)) : 0.3); break;
         case 'refill': n.refill(t, arg); break;
         case 'clean': n.clean(t); break;
         case 'wipe': n.wipeWindow(t); break;

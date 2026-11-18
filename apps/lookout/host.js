@@ -19,11 +19,11 @@ const SIM_HOST = process.env.LOOKOUT_SIM || path.resolve(__dirname, '..', '..', 
 const STATE = process.env.LOOKOUT_STATE || path.join(__dirname, 'state');
 
 // what the pages may ask the simulator host for: the ops of its World panel (view/main.js ctl), checked here because the page is not trusted
-const ACTS = new Set(['refill', 'clean', 'wipe', 'baffle', 'hawk', 'cat', 'squirrel', 'rain', 'snow', 'unplug', 'powercut', 'shoo', 'phonecmd', 'population', 'rate', 'events']);
+const ACTS = new Set(['refill', 'clean', 'wipe', 'baffle', 'hawk', 'cat', 'squirrel', 'rain', 'snow', 'unplug', 'powercut', 'shoo', 'spook', 'phonecmd', 'population', 'rate', 'events']);
 function checkOp(o) {
   if (!o || typeof o !== 'object') return null;
   switch (o.op) {
-    case 'act': return ACTS.has(o.kind) && (o.kind === 'phonecmd' ? o.arg && typeof o.arg.type === 'string' && o.arg.type.length < 24 : !['population', 'rate', 'events'].includes(o.kind) || (Number.isFinite(o.arg) && o.arg >= 0 && o.arg <= 2.5)) ? { op: 'act', kind: o.kind, arg: o.arg, from: typeof o.from === 'string' ? o.from.slice(0, 12) : undefined } : null;
+    case 'act': return ACTS.has(o.kind) && (o.kind === 'phonecmd' ? o.arg && typeof o.arg.type === 'string' && o.arg.type.length < 24 : o.kind === 'spook' ? !!o.arg && Array.isArray(o.arg.p) && o.arg.p.length === 3 && o.arg.p.every((v) => Number.isFinite(v) && Math.abs(v) < 50) && Number.isFinite(o.arg.r) && o.arg.r > 0 && o.arg.r <= 1 : !['population', 'rate', 'events'].includes(o.kind) || (Number.isFinite(o.arg) && o.arg >= 0 && o.arg <= 2.5)) ? { op: 'act', kind: o.kind, arg: o.arg, from: typeof o.from === 'string' ? o.from.slice(0, 12) : undefined } : null;
     case 'speed': return Number.isFinite(o.s) && o.s >= 0 && o.s <= 4000 ? { op: 'speed', s: o.s } : null;
     case 'jump': return ['dawn', 'morning', 'noon', 'dusk', 'day'].includes(o.v) ? { op: 'jump', v: o.v } : null;
     case 'preset': return typeof o.id === 'string' && o.id.length < 24 ? { op: 'preset', id: o.id } : null;

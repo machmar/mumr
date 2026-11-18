@@ -202,3 +202,13 @@ test('setGarden moves the tree, the exits and the bush in place', () => {
     new L.World({ scenario: 'winter', seed: 5, startHour: 7.4 }).advance(600, 1e9);   // and a world still runs on it
   } finally { L.setGarden(JSON.parse(old)); }
 });
+
+test('spook: a hand near a bird on the feeder or the tree sends it off; one far from it does not', () => {
+  const w = new L.World({ scenario: 'winter', seed: 3, startHour: 10 });
+  let b = null;
+  for (let i = 0; i < 4000 && !b; i++) { w.advance(5, 1e9); b = w.nature.birds.find((q) => q.state === 'feed' || q.state === 'wait'); }
+  assert.ok(b, 'a bird sits somewhere');
+  assert.strictEqual(w.nature.spook(w.t, [b.pos[0] + 2, b.pos[1], b.pos[2]], 0.3), 0, 'a hand 2 m away');
+  assert.strictEqual(w.nature.spook(w.t, b.pos.slice(), 0.3) >= 1, true, 'a hand at it');
+  assert.strictEqual(b.state, 'fly');
+});

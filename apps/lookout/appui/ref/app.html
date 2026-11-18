@@ -181,6 +181,10 @@ canvas { width: 100%; display: block; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .seg button { border: 0; background: var(--bg); padding: 6px 10px; font-size: 12.5px; }
 .seg button.on { background: var(--green); color: #fff; }
+/* the hidden phone-view dot: a tap makes this the phone the laptop shows */
+#pv { width: 22px; height: 22px; padding: 7px; margin-left: 2px; border: 0; border-radius: 50%; background: var(--line); background-clip: content-box; vertical-align: middle; opacity: .6; }
+#pv.on { background-color: var(--green); opacity: 1; } .embed #pv, .mirror #pv { display: none; }
+#finger { position: fixed; z-index: 99; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; background: rgba(255,255,255,.4); border: 2px solid rgba(0,0,0,.35); box-shadow: 0 0 0 4px rgba(255,255,255,.25); pointer-events: none; display: none; }
 .splash { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); color: var(--mute); z-index: 9; text-align: center; padding: 30px; }
 </style>
 </head>
@@ -240,7 +244,7 @@ canvas { width: 100%; display: block; }
     <div class="card"><h3>Fan</h3><div class="row2"><button class="pill" data-fan="-1">Auto</button><button class="pill" data-fan="1">On</button><button class="pill" data-fan="0">Off</button></div></div>
     <div class="card"><h3>Scales</h3><div class="kv" id="scKv"></div><div class="row2" style="margin-top:10px" id="tares"></div></div>
     <div class="card"><h3>Cleaning</h3><p class="muted" style="margin-top:0" id="cleanTxt">–</p><button class="pill" id="cleaned">I cleaned the tray</button></div>
-    <p class="muted" style="text-align:center">Lookout L1 · school project (KTE). Everything stays on your Wi-Fi: no account, no cloud.</p>
+    <p class="muted" style="text-align:center">Lookout L1 · school project (KTE). Everything stays on your Wi-Fi: no account, no cloud.<button id="pv" aria-label="Phone view: show this phone on the laptop"></button></p>
   </section>
 </main>
 <nav>
@@ -270,6 +274,7 @@ canvas { width: 100%; display: block; }
   <button class="vnav prev" id="vPrev" aria-label="Newer photo">‹</button><button class="vnav next" id="vNext" aria-label="Older photo">›</button>
   <button class="xbtn" id="vClose" aria-label="Close">×</button>
 </div>
+<div id="finger" aria-hidden="true"></div><!-- phone view: where the finger is on the phone -->
 <script src="core/species.js"></script>
 <script src="appui/ui.js"></script>
 </body>

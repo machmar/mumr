@@ -153,7 +153,8 @@ function carry(a, now) {
 // ---- the props: a pinch or a fist that starts at a prop's grip picks it up (props.js pick), the hand carries it (sent 10 times a second), letting go puts it back on its spot on
 // the table, or the baffle onto the pole; props.js says which acts the gestures make (this page runs it for its own hands)
 const grabs = new Map(), held = {}, vel = {}, rulesState = K.makeState(), lastPos = new Map(), tips = [];
-let propAt = 0;
+let propAt = 0, spookAt = 0;
+const SPOOK = 0.3;                                             // m: how near a hand comes before a bird flies
 function propsWork(a, now, dt) {
   const doc = a.S.doc, props = doc.props;
   if (!props || !doc.feeder) return;
@@ -185,6 +186,14 @@ function propsWork(a, now, dt) {
   const camL = common.worldToLocal(camW.clone());
   const acts = K.stepRules(rulesState, { now: now / 1000, dt, props, held, vel, flags: sim.flags, hands: moving, head: [camL.x, -camL.z, camL.y], land });
   for (const x of acts) simOp({ op: 'act', kind: x.kind, arg: x.arg });
+  // a hand that reaches near a bird sitting on the feeder or the tree spooks it: it flies off (the simulator's spook, house frame)
+  if (now - spookAt > 250 && sim.world && sim.world.cur && moving.length) {
+    const bs = sim.world.renderState().birds;
+    for (const m of moving) {
+      const hp = F.toHouse(m.pos);
+      if (bs.some((b) => (b.state === 'feed' || b.state === 'wait') && Math.hypot(b.pos[0] - hp[0], b.pos[1] - hp[1], b.pos[2] - hp[2]) < SPOOK)) { spookAt = now; simOp({ op: 'act', kind: 'spook', arg: { p: hp.map((v) => +v.toFixed(3)), r: SPOOK } }); break; }
+    }
+  }
 }
 
 // Everything but the drawing: the mirror of the simulator, the phone's iframe, the camera picture and the photos, the sound. It runs every frame while the page is drawn, and from a timer

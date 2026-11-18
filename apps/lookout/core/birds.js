@@ -435,6 +435,19 @@
       if (this.cat) { this.cat.until = t; }
     }
 
+    /* a hand that reaches near a bird (the MR app): every bird within r m of p (house frame) flies off, from the feeder to the tree, from the tree out of the garden */
+    spook(t, p, r = 0.3) {
+      if (!Array.isArray(p) || p.length !== 3 || !p.every(Number.isFinite)) return 0;
+      let n = 0;
+      for (const b of this.birds) {
+        if ((b.state !== 'feed' && b.state !== 'wait') || Math.hypot(b.pos[0] - p[0], b.pos[1] - p[1], b.pos[2] - p[2]) > r) continue;
+        if (b.state === 'feed') this.leave(b, t, true);
+        else { b.fleeing = true; this.fly(b, b.pos, this.rnd.pick(EXITS), 10, 0.3, 'gone'); }
+        n++;
+      }
+      return n;
+    }
+
     refill(t, grams) {
       const add = Math.min(grams ?? this.capacity, this.capacity - this.seed);
       this.seed += add; this.human = 45; this.fear = Math.max(this.fear, 0.5);
