@@ -22,6 +22,7 @@ import { buildPage } from './page.js';
 import { createPeopleCut } from './peoplecut.js';
 import { createSegmenter } from './segmenter.js';
 import { createRecorder } from './recorder.js';
+import { createMixer } from './mixer.js';
 
 export async function startMixedView(V) {
   const M = window.MUMR, CAL = M.webcamcal, $ = (id) => document.getElementById(id);
@@ -217,7 +218,8 @@ export async function startMixedView(V) {
   };
 
   // ---- the recorder (recorder.js): the canvas only (the picture and the world over it), at the camera's own resolution; the frame rate is kept in this browser
-  const rec = createRecorder({ renderer, scene, getSize: () => (WCV.running && video.videoWidth ? [video.videoWidth, video.videoHeight] : null) });
+  const mix = createMixer({ button: $('wcSound'), LS, getDelay: () => DELAY.ms });
+  const rec = createRecorder({ renderer, scene, audio: mix, getSize: () => (WCV.running && video.videoWidth ? [video.videoWidth, video.videoHeight] : null) });
   const recFps = $('wcRecFps'), recBtn = $('wcRec');
   recFps.value = String(LS.get('mumr.webcam.recFps', 30));
   recFps.addEventListener('change', () => LS.set('mumr.webcam.recFps', +recFps.value));
@@ -228,6 +230,6 @@ export async function startMixedView(V) {
     $('wcRecInfo').textContent = rec.text;
   }, 250);
 
-  window.mixed = { WCV, calib, rec, feed, get DELAY() { return DELAY; }, show, myCam, ADJ, KEEP, occ, lensPass, dim, people, get seg() { return seg; } };
+  window.mixed = { WCV, calib, rec, mix, feed, get DELAY() { return DELAY; }, show, myCam, ADJ, KEEP, occ, lensPass, dim, people, get seg() { return seg; } };
   return window.mixed;
 }
