@@ -8,6 +8,7 @@
 //   const rec = createRecorder({ renderer, scene, getSize })   getSize: () => [W, H] of the camera's picture, or null when no camera runs
 //   await rec.start(fps)   rec.stop()   rec.on   rec.text (what it is doing, for the panel)
 import * as THREE from 'three';
+import { avccFromKeyframe } from './avcc.js';
 
 const MUXER = 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.1/+esm';
 const HEVC = ['hvc1.1.6.L153.B0', 'hvc1.1.6.L150.B0', 'hvc1.1.6.L123.B0', 'hvc1.1.6.L120.B0'];      // (Main profile; the level is only a ceiling)
@@ -49,7 +50,7 @@ export function createRecorder({ renderer, scene, getSize }) {
     const target = file ? new MP4.FileSystemWritableFileStreamTarget(file) : new MP4.ArrayBufferTarget();
     const muxer = new MP4.Muxer({ target, video: { codec: pick.kind, width: w, height: h, frameRate: fps }, fastStart: file ? false : 'in-memory', firstTimestampBehavior: 'offset' });
     const r = { fps, w, h, name, file, target, muxer, kind: pick.name, t0: performance.now(), slot: -1, frames: 0, dropped: 0, error: null };
-    r.enc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: (e) => { r.error = e.message; stop(); } });
+    r.enc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, pick.kind === 'avc' ? fixAvcc(chunk, meta) : meta), error: (e) => { r.error = e.message; stop(); } });
     r.enc.configure(pick.config);
     R = r;
     // the camera's own resolution, whatever the window: the view's resizes are held until the end
@@ -103,6 +104,14 @@ export function createRecorder({ renderer, scene, getSize }) {
       text = `Could not save: ${r.error || e.message}`;
       if (r.file) { try { await r.file.abort(); } catch (e2) { /* gone */ } }
     }
+  }
+
+  // the encoder's avcC swapped for one built from the keyframe's SPS/PPS (see avcc.js); kept as it is when the keyframe has none
+  function fixAvcc(chunk, meta) {
+    if (!meta?.decoderConfig || chunk.type !== 'key') return meta;
+    const b = new Uint8Array(chunk.byteLength); chunk.copyTo(b);
+    const description = avccFromKeyframe(b);
+    return description ? { ...meta, decoderConfig: { ...meta.decoderConfig, description } } : meta;
   }
 
   const fmt = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
