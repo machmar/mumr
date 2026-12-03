@@ -68,7 +68,9 @@
         return;
       }
       if (!S.sharing()) { S.setBusy(this.token, false); return; }
-      if (!S.holds(this.token) && this.a.reach(own)) { if (S.claim(this.token, nowMs)) this.stats.claims++; }
+      // a holder that is not lined up sends its state in a frame that means nothing to the others: a lined-up page takes the token from it
+      const h = S.holder(this.token), unlined = h !== null && h !== undefined && h !== S.me && !S.lined(h);
+      if (!S.holds(this.token) && (unlined || this.a.reach(own))) { if (S.claim(this.token, nowMs)) this.stats.claims++; }
       const touching = S.holds(this.token) && !!this.a.touching(own);
       S.setBusy(this.token, touching);
       // With a host here, a body that nobody of ours touches and that has come to rest goes back to it (the host keeps it while nobody
@@ -117,7 +119,9 @@
     ask(what, args) {
       const S = this.session;
       this.stats.requests++;
-      if (S.connected && !S.holds(this.token)) { S.emit({ k: 'do', token: this.token, what, args: args || {} }); return 'sent'; }
+      // (to the holder only when there is a world to share, or a host runs it: a page lined up with nobody sees only its own simulation, so a
+      // request sent to a holder that is not lined up (a game tab left open on the PC) would happen where nobody sees it: Nudgy, 2026-12-04)
+      if (S.connected && !S.holds(this.token) && (S.sharing() || this.hosted())) { S.emit({ k: 'do', token: this.token, what, args: args || {} }); return 'sent'; }
       this.a.do(what, args || {}, S.me);
       return 'local';
     }

@@ -160,3 +160,24 @@ test('presence: another player\'s hand speed comes from its own clock, smoothed,
   assert.ok(r.length === 1 && r[0].gap >= 43, `the gap of the dropped one is seen (${r[0].gap} ms)`);
   assert.deepStrictEqual(r2, [], 'and it starts again');
 });
+
+test('a page that is not lined up never runs the world for the ones who are: a lone headset does its own requests, and lined-up pages take the token from it', () => {
+  // a game tab on the PC joins first and gets the token, and never lines up (Marek's run, 2026-12-04: Loco here and Ball went to it)
+  const hub = new Hub({ bodies: ['puck'], owned: { 16: 'puck' } });
+  const pc = headset(hub, 'PC', { x: 0, y: 0, yaw: 0, z: 0 }); hub.flush();
+  const a = headset(hub, 'A', { x: 0, y: 0, yaw: 0, z: 0 }); hub.flush();
+  a.S.setLined({ dist: 3 }); hub.flush();
+  assert.deepStrictEqual([pc.body.mine, a.body.mine], [true, false]);
+  assert.strictEqual(a.body.ask('place', { x: 1, y: 1 }), 'local', 'nobody to share the world with: it is done here');
+  assert.deepStrictEqual(a.done, [['place', { x: 1, y: 1 }, a.S.me]]);
+  assert.deepStrictEqual(pc.done, []);
+  a.body.frame(1000, []); hub.flush();
+  assert.strictEqual(pc.body.mine, true, 'alone, A does not need it');
+  // a second headset lines up: now they share, and the one that is not lined up gives the token to one that is
+  const b = headset(hub, 'B', { x: 1, y: 0.5, yaw: 0.7, z: 0 }); hub.flush();
+  b.S.setLined({ dist: 3 }); hub.flush();
+  a.body.frame(2000, []); b.body.frame(2000, []); hub.flush();
+  assert.strictEqual(pc.body.mine, false, 'taken from the page that is not lined up');
+  assert.ok(a.body.mine || b.body.mine);
+  assert.strictEqual(b.body.ask('place', { x: 0, y: 0 }) === 'sent' || b.body.mine, true);
+});
