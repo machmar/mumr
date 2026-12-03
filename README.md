@@ -1,4 +1,4 @@
-﻿<p align="center"><img src="docs/brand/mumr-logo.svg" width="140" alt="MUMR logo"></p>
+<p align="center"><img src="docs/brand/mumr-logo.svg" width="140" alt="MUMR logo"></p>
 
 # MUMR: multi-user mixed reality
 
@@ -7,7 +7,7 @@ nothing installed), see the same virtual things in the same real places, and tou
 the pages and keeps the shared state; PC pages can watch the whole world live.
 
 Extracted from **Nudgy** (KTE Project2, a toy loco tried out in mixed reality), where it ran on two headsets from 2026-10-13 to 2026-10-22.
-**Status 2026-12-03:** the engine and six apps (template, cube, lab, jenga, lookout, nudgy) are built; 752 Node tests (the engine's and the
+**Status 2026-12-03:** the engine and six apps (template, cube, lab, jenga, lookout, nudgy) are built; 757 Node tests (the engine's and the
 apps') and 49 Python tests, all passing but one (the lab's 30-cube pile, which fails on `main` too). The cube and Lookout have run on two
 headsets; Nudgy on MUMR (PLAN phase 7) is rehearsed in a browser and waits for its two-headset run ([apps/nudgy/README.md](apps/nudgy/README.md)).
 See [docs/PLAN.md](docs/PLAN.md).
