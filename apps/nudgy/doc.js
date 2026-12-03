@@ -8,11 +8,14 @@
 //   scope  { pts, status }             the panel's scope and status, from whoever runs the loco, 4 times a second (the PC view has no Sim)
 (function (D) {
   const num = (v) => typeof v === 'number' && Number.isFinite(v);
-  const okBox = (b) => !!b && typeof b === 'object' && num(b.cx) && num(b.cy);
-  const okRug = (r) => !!r && typeof r === 'object' && Array.isArray(r.pts) && r.pts.length >= 3;
+  const okBox = (b) => !!b && typeof b === 'object' && ['cx', 'cy', 'hx', 'hy'].every((k) => num(b[k])) && (b.ang === undefined || num(b.ang)) && (b.hz === undefined || num(b.hz));
+  const okRug = (r) => !!r && typeof r === 'object' && Array.isArray(r.pts) && r.pts.length >= 3 && r.pts.length <= 400 && r.pts.every((p) => Array.isArray(p) ? num(p[0]) && num(p[1]) : !!p && num(p.x) && num(p.y));
   const okId = (id) => typeof id === 'string' && id.length > 0 && id.length <= 64;
+  const strs = (a) => Array.isArray(a) && a.length <= 12 && a.every((t) => typeof t === 'string' && t.length <= 200);
+  const okStatus = (s) => !!s && typeof s === 'object' && typeof s.text === 'string' && strs(s.lines || []) && strs(s.log || []);
+  const okPts = (p) => Array.isArray(p) && p.length <= 600 && p.every((q) => !!q && num(q.x0) && num(q.x1) && num(q.x2) && num(q.y));
 
-  function init(doc) { doc.marks = new Map(); doc.net = null; doc.board = null; doc.scope = null; }
+  function init(doc) { doc.marks = new Map(); doc.net = null; doc.board = null; doc.scope = null; doc.say = null; }
 
   const KINDS = {
     'mark+': { keep: (e) => ({ key: `mark:${e.id}` }), apply(S, e) {
@@ -29,10 +32,30 @@
       S.doc.board = { x: e.x, y: e.y, h: e.h, yaw: e.yaw }; S.notify('board', S.doc.board);
     } },
     scope: { keep: () => ({ key: 'scope' }), apply(S, e) {
-      if (!Array.isArray(e.pts) || e.pts.length > 600) return;
-      S.doc.scope = { pts: e.pts, status: e.status && typeof e.status === 'object' ? e.status : null }; S.notify('scope');
+      if (!okPts(e.pts) || !okStatus(e.status)) return;
+      S.doc.scope = { pts: e.pts, status: e.status }; S.notify('scope');
+    } },
+    // what the panel's banner says (a press, Loco here, a ball), for everybody: at is the server's clock when it was said
+    say: { keep: () => ({ key: 'say' }), apply(S, e) {
+      if (typeof e.text !== 'string' || e.text.length > 120 || !num(e.at)) return;
+      S.doc.say = { text: e.text, at: e.at }; S.notify('say');
     } },
   };
+  const SAY_MS = 1800;
+  // the banner to show at serverNow (ms), or null when nothing was said lately
+  const saying = (doc, serverNow) => (doc.say && num(serverNow) && serverNow - doc.say.at >= -500 && serverNow - doc.say.at < SAY_MS ? doc.say : null);
+
+  // the marks in this headset's floor plan, and a key that changes when they or the frame change (a new line-up moves them)
+  const C = () => (typeof module !== 'undefined' ? require('./mr/index.js') : globalThis.NUDGY).mr.capture;
+  function marksKey(doc, frame) {
+    const f = frame ? [frame.x, frame.y, frame.yaw, frame.z || 0].map((v) => +(+v || 0).toFixed(5)).join(',') : 'none';
+    return `${f}|${JSON.stringify([...doc.marks.values()])}`;
+  }
+  function marksLocal(doc, frame) {
+    const boxes = [], rugs = [];
+    for (const m of doc.marks.values()) (m.box ? boxes : rugs).push(Object.assign(C().shapeFromCommon(frame || null, m.box || m.rug), { id: m.id }));
+    return { boxes, rugs };
+  }
 
   // the event that changes a rug's type: its mark+ again, whole (null: no such rug)
   function retype(doc, id, type) {
@@ -80,5 +103,5 @@
     }
   }
 
-  Object.assign(D, { KINDS, init, retype, boardPose, Carry });
+  Object.assign(D, { KINDS, init, retype, boardPose, Carry, saying, SAY_MS, marksKey, marksLocal });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.NUDGY_APP = globalThis.NUDGY_APP || {}));

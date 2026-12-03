@@ -19,8 +19,8 @@ const sim = new N.mr.Sim(), replica = new N.mr.replica.Replica(sim), marker = ne
 marker.setFrame({ x: 0, y: 0, yaw: 0 });               // (the marks are kept in the Document: this page's floor plan is the marker's frame)
 let holo = null, graph = null, graphFor = null, world3d = null, viewer3d = null, roomFor, marksFor = null, applied = {}, boardInit = false;
 let APP = null, S = null, space = null;      // (from setup(): the callbacks below may run before createApp's promise settles)
-let markDown = false, markAt = [0, 0, 0];
-let toast = null, boardAt = 0, scopeAt = 0, drawn = null, lastFrame = performance.now(), nMark = 0;
+let markDown = false, markAt = [0, 0, 0], carried = null;
+let boardAt = 0, scopeAt = 0, drawn = null, lastFrame = performance.now(), nMark = 0;
 const BOARD = 'nudgy', CTRL_TEXT = { int8: 'the int8 network, as on the MCU', float: 'the same network in floating point', teacher: 'the teacher' };
 
 A.loco.register(); A.viewer.register();
@@ -71,11 +71,10 @@ marker.onOp = (op) => {
 };
 marker.onChange = () => sim.room.setMarks(marker.boxes, marker.patches);
 function marksIn() {
-  const key = `${[...S.doc.marks.keys()].join(',')}|${JSON.stringify([...S.doc.marks.values()].map((m) => m.rug && m.rug.type))}|${space.ok}`;
+  const f = space.ok ? space.frame : null, key = A.marksKey(S.doc, f);       // (a new line-up moves them: the frame is in the key)
   if (key === marksFor) return;
   marksFor = key;
-  const f = space.ok ? space.frame : null, C = N.mr.capture, boxes = [], rugs = [];
-  for (const m of S.doc.marks.values()) (m.box ? boxes : rugs).push(Object.assign(C.shapeFromCommon(f, m.box || m.rug), { id: m.id }));
+  const { boxes, rugs } = A.marksLocal(S.doc, f);
   marker.setAll(boxes, rugs);
   sim.room.setMarks(marker.boxes, marker.patches);
 }
@@ -115,13 +114,21 @@ function boardPose() {
     const p = A.boardPose({}, headCommon());
     S.emit({ k: 'board', x: +p.x.toFixed(3), y: +p.y.toFixed(3), h: p.h, yaw: +p.yaw.toFixed(4) });
   }
-  return A.boardPose(S.doc, null);
+  return carried || A.boardPose(S.doc, null);            // (while this page's hand carries it: where the hand has it now, not the last echo)
 }
-function boardLay() { return A.board.layout(S.stateOf(null), {}, {}); }
+// every player here, each with their own Mode and Rug type: the one panel shows them all, the same on every page (rule 1)
+function owners() {
+  const me = S.me === null ? 0 : S.me, list = [{ slot: me, st: S.stateOf(null) }];
+  for (const k of Object.keys(S.doc.players)) { const slot = +k; if (slot !== me && S.peers.has(slot)) list.push({ slot, st: S.stateOf(slot) }); }
+  return list.sort((a, b) => a.slot - b.slot);
+}
+function boardLay() { return A.board.layout(S.stateOf(null), owners(), {}); }
+// the panel's banner, for everybody (a kept 'say' event, shown for SAY_MS by the server's clock)
+const say = (text) => S.emit({ k: 'say', text: String(text).slice(0, 120), at: Math.round(S.serverNow ? S.serverNow() ?? performance.now() : performance.now()) });
 function boardPress(id) {
-  sfx.unlock(); sfx.click();
+  sfx.unlock();                                          // (the engine plays the press's click)
   S.press(null, id);                                     // (it acts for the player who pressed it: a game key for everybody, Mode and Rug type for them)
-  if (!A.ACTIONS.includes(id)) setTimeout(() => { toast = { text: A.board.describe(id, S.stateOf(null), {}), t: performance.now() }; }, 30);
+  if (!A.ACTIONS.includes(id)) say(A.board.describe(id, S.stateOf(null), {}));
 }
 // what the panel says about the loco: Project2 panel.js's status block
 function statusOf() {
@@ -149,7 +156,8 @@ function carryBoard(now, own) {
     const s = own.find((q) => q.id === g.id), j = s && s.joints, at = g.at ? (space.ok ? space.toCommon(g.at) : g.at) : null;
     return at ? { id: g.id, kind: g.kind, start: !!g.start, end: !!g.end, at, yaw: j ? Math.atan2(j[5][1] - j[20][1], j[5][0] - j[20][0]) : null } : null;
   }).filter(Boolean);
-  const r = carry.update(grips, A.boardPose(S.doc, null), onBoard, now);
+  const r = carry.update(grips, carried || A.boardPose(S.doc, null), onBoard, now);
+  carried = r && carry.g ? r.pose : null;                  // (drawn where the hand is every frame; the others get it ten times a second)
   if (r && r.send) S.emit({ k: 'board', x: +r.pose.x.toFixed(3), y: +r.pose.y.toFixed(3), h: +r.pose.h.toFixed(3), yaw: +r.pose.yaw.toFixed(4) });
   return !!r;
 }
@@ -160,11 +168,11 @@ function action(id) {
   if (id === 'reset') {
     const x = h[0] + 0.6 * Math.cos(h[2]), y = h[1] + 0.6 * Math.sin(h[2]), c = space.ok ? space.toCommon([x, y]) : [x, y];
     APP.bodies[0].ask('place', { x: c[0], y: c[1], th: space.ok ? space.yawToCommon(h[2]) : h[2] });
-    toast = { text: 'Loco placed in front of you', t: performance.now() };
+    say('Loco placed in front of you');
   }
   if (id === 'ball') {
     const n = sim.things.balls.length;
-    if (n >= N.mr.things.BALL.max) { APP.bodies[0].ask('clearBalls', {}); S.setGame('balls', 0); sfx.off(); toast = { text: 'Balls: all taken away', t: performance.now() }; return; }
+    if (n >= N.mr.things.BALL.max) { APP.bodies[0].ask('clearBalls', {}); S.setGame('balls', 0); sfx.off(); say('Balls: all taken away'); return; }
     // 45 cm in front of you from chest height (not onto the loco: then beside it, to your right)
     let x = h[0] + 0.45 * Math.cos(h[2]), y = h[1] + 0.45 * Math.sin(h[2]);
     const pl = sim.plant;
@@ -172,7 +180,7 @@ function action(id) {
     const c = space.ok ? space.toCommon([x, y]) : [x, y];
     APP.bodies[0].ask('ball', { x: c[0], y: c[1], z: Math.max(0.25, Math.min(1.4, h[3] - 0.35)) });
     S.setGame('balls', n + 1); sfx.on();
-    toast = { text: n === 0 ? 'A basketball: push it, or let the loco run into it' : `Balls: ${n + 1}`, t: performance.now() };
+    say(n === 0 ? 'A basketball: push it, or let the loco run into it' : `Balls: ${n + 1}`);
   }
 }
 
@@ -245,8 +253,11 @@ function draw() {
   const touches = APP.boardTouches(BOARD), held = touches.find((t) => t.held);
   if (now - boardAt > 250 || held) {
     boardAt = now;
-    world3d.board.draw(boardLay(), { pressed: held ? held.button : null, hover: touches.length ? touches[0].button : null, scope: { pts: sim.hist }, status: statusOf(),
-      toast: toast ? { text: toast.text, age: (now - toast.t) / 1000 } : null, note: marker.hint && st.mode !== 'play' ? marker.hint : '' });
+    // (one panel, the same on every page: the holder's status (this page's own Sim's counts drift from the game's), the banner from the
+    // Document; the marking hint is the marking player's own, so it is not on it)
+    const said = A.saying(S.doc, S.serverNow ? S.serverNow() : null), status = APP.bodies[0].mine || !S.doc.scope ? statusOf() : S.doc.scope.status;
+    world3d.board.draw(boardLay(), { pressed: held ? held.button : null, hover: touches.length ? touches[0].button : null, scope: { pts: sim.hist, n: 600 }, status,
+      toast: said ? { text: said.text, age: (S.serverNow() - said.at) / 1000 } : null });
   }
   // the viewer
   viewer3d.show(!!holo || (!!S.game('netView') && graph && !graph.ok));

@@ -44,3 +44,5 @@ Left out on purpose (spec 6.1, 6.2): each player's own floating menu (one shared
 out of the panel and split, the wrist graphs card, Panel hidden and the Ghost fingers switch; the PC remote (`/relay/*`: the PC view only
 watches); Nudgy's mesh obstacles (the server's room has planes only); Project2's experiments (WebRTC probe, relay bench, nvcost, tune).
 Marking aims at the floor under the pinching fingers (Project2 aimed with a ray). Not on a headset yet (docs/PLAN.md section 4).
+
+Open: the outline of a mark being drawn is seen only by the player drawing it (as in Project2); the finished mark is everybody's (spec 10).

@@ -158,7 +158,17 @@ Each phase ends runnable with two desktop tabs (`?name=A&frame=0,0,0`, `?name=B&
 - The host (6.3) is a separate last phase, so phases 1-7 change nothing about who simulates.
 - The experiments in section 5's last row stay in Project2.
 
-## 10. Left to the builder
+## 10. Changes after approval (2026-12-03, while building)
+
+- Mode and Rug type on the shared panel show **every player's** value ("P1 play · P2 mark a box"), the same on every page (rule 1), not
+  the presser's value while the fingertip is there (the engine's board touches do not say whose finger it is).
+- The panel's banner is a kept `say` event, its status is the loco holder's (the `scope` event): every page and the PC show the same panel.
+- Marking aims at the floor under the pinching fingers (Project2 aimed with a ray from the hand).
+- No `mark~` kind: a rug's new type is its whole `mark+` again (the server keeps the newest event per key).
+- **Open:** the outline of a mark being drawn (the preview) is seen only by the player drawing it, as in Project2; everybody sees the mark
+  once it is finished. Sharing it needs a streamed event of its own (a later change).
+
+## 11. Left to the builder
 
 - Module boundaries inside `apps/nudgy` beyond the table in section 5.
 - Whether `Replica` becomes an engine helper (only if a second app needs it).

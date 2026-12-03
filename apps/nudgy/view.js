@@ -76,13 +76,14 @@ function frame() {
   room3d.set(S.doc.room ? S.doc.room.data : null);
   // the loco and the balls, from the holder's newest state
   const s = feed.sample('sim', null, at), snap = s && s.data ? N.mr.capture.decode(s.data) : null;
-  if (snap) N.mr.capture.restore(sim, snap);
+  if (snap) { if (snap.ctrl === undefined) snap.ctrl = sim.opts.ctrl; N.mr.capture.restore(sim, snap); }       // (the fast state names no controller: it is the game's, as capture.setFast does; then the network's hidden state is taken too)
   w3.setLoco({ x: sim.plant.x, y: sim.plant.y, th: sim.plant.th, height: sim.height, baseZ: sim.baseZ, plant: sim.plant, inAir: false }, dt);
   w3.setBalls(sim.things.balls.map((b) => [b.x, b.y, b.z, b.q[0], b.q[1], b.q[2], b.q[3], b.sup]));
   w3.setRoom(sim.room, S.stateOf(null).showObstacles);
   // the shared panel, where the Document has it, with the holder's scope and status
   const p = A.boardPose(S.doc, null); w3.board.pose(p);
-  if (now - boardAt > 250) { boardAt = now; const sc = S.doc.scope; w3.board.draw(A.board.layout(S.stateOf(null), {}, {}), { scope: sc ? { pts: sc.pts } : null, status: sc ? sc.status : null }); }
+  if (now - boardAt > 250) { boardAt = now; const sc = S.doc.scope; const owns = feed.players().map((q) => ({ slot: q.slot, st: S.stateOf(q.slot) })).sort((a, b) => a.slot - b.slot), said = A.saying(S.doc, feed.serverNow());
+    w3.board.draw(A.board.layout(S.stateOf(null), owns, {}), { scope: sc ? { pts: sc.pts, n: 120 } : null, status: sc ? sc.status : null, toast: said ? { text: said.text, age: (feed.serverNow() - said.at) / 1000 } : null }); }
   // the viewer: the holder's picture (common frame = this page's XR: x, height, -y)
   const hp = feed.sample('holo', null, at);
   if (S.game('netView') && graphFor !== sim.ctrl) { graphFor = sim.ctrl; graph = N.mr.netgraph.build(sim.ctrl); holo = graph.ok ? new N.mr.holo.Holo(graph) : null; v3.build(graph, holo); }

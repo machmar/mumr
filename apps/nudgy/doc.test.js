@@ -46,6 +46,34 @@ test('bad events are not kept', () => {
   assert.strictEqual(sa.doc.marks.size, 0); assert.strictEqual(sa.doc.board, null); assert.strictEqual(sa.doc.net, null);
 });
 
+test('the marks are placed again when this headset\'s frame changes', () => {
+  const hub = new Hub(), sa = mk(hub.link('A')); hub.flush();
+  sa.emit({ k: 'mark+', id: 'a1', box: BOX }); hub.flush();
+  const f1 = { x: 0, y: 0, yaw: 0, z: 0 }, f2 = { x: 0.5, y: 0, yaw: 0, z: 0 };
+  assert.notStrictEqual(D.marksKey(sa.doc, f1), D.marksKey(sa.doc, f2), 'a new frame is a new key');
+  const a = D.marksLocal(sa.doc, f1).boxes[0], b = D.marksLocal(sa.doc, f2).boxes[0];
+  assert.ok(Math.abs(Math.hypot(a.cx - b.cx, a.cy - b.cy) - 0.5) < 1e-9, 'the same mark, half a metre over in the moved frame');
+});
+
+test('what was said goes to everybody, and a stale saying is not shown', () => {
+  const hub = new Hub(), sa = mk(hub.link('A')), sb = mk(hub.link('B')); hub.flush();
+  sa.emit({ k: 'say', text: 'Battery: half 1.3 V', at: 1000 }); hub.flush();
+  assert.strictEqual(D.saying(sb.doc, 1500).text, 'Battery: half 1.3 V');
+  assert.strictEqual(D.saying(sb.doc, 3000), null);
+});
+
+test('malformed scope and marks are not kept', () => {
+  const hub = new Hub(), sa = mk(hub.link('A')); hub.flush();
+  sa.emit({ k: 'scope', pts: [{ x0: 1, x1: 0, x2: 0, y: 0 }], status: { text: 'x', lines: 'not a list' } });
+  sa.emit({ k: 'scope', pts: [{ x0: 'a' }], status: null });
+  sa.emit({ k: 'mark+', id: 'b', box: { cx: 1, cy: 1, hx: NaN, hy: 0.2, ang: 0 } });
+  sa.emit({ k: 'mark+', id: 'r', rug: { pts: [[0, 0], [1, 'x'], [1, 1]], type: 'rug' } });
+  hub.flush();
+  assert.strictEqual(sa.doc.scope, null); assert.strictEqual(sa.doc.marks.size, 0);
+  sa.emit({ k: 'scope', pts: [{ x0: 1, x1: 0, x2: 0, y: 0 }], status: { text: 'ok', color: '#fff', lines: ['a'], log: [] } }); hub.flush();
+  assert.deepStrictEqual(sa.doc.scope.status.lines, ['a']);
+});
+
 test('boardPose falls back to the default', () => {
   assert.deepStrictEqual(D.boardPose({}, null), { x: 0.8, y: 0, h: 1.25, yaw: Math.PI, pitch: 0 });
   const p = D.boardPose({ board: { x: NaN } }, [0, 0, 0]);

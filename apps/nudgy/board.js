@@ -1,9 +1,9 @@
 // The shared Nudgy panel (spec 6.1): ONE board in the room for everybody, in the Nudgy demo's look (Project2 mr/panel.js): a dark card,
 // the live scope of the network's three inputs and its output, the status, and the buttons. Its layout and hit test have no DOM, so Node
 // tests them (logic.test.js); draw() paints a 2D canvas (a texture in the headset and on the PC view).
-//   layout(game, own, info)    own: the player whose values the per-player buttons show (the one touching it, or this page's)
+//   layout(game, owns, info)   owns: every player's own state [{ slot, st }]: the per-player buttons show each player's value
 //   hit(lay, u, v)             a button id, 'title' (where a pinch carries it) or null; u, v in 0..1 from the top left
-//   draw(g, lay, look)         look: { pressed, hover, note, scope: { pts: [{ x0, x1, x2, y }] } (the last 6 s), status: { text, color,
+//   draw(g, lay, look)         look: { pressed, hover, note, scope: { pts: [{ x0, x1, x2, y }], n (samples in 6 s, 600) } (the last 6 s), status: { text, color,
 //                              lines: [], log: [] }, toast: { text, age (s) } }
 //   describe(id, game, own)    what a press did, for the banner
 (function (B) {
@@ -16,14 +16,18 @@
     feet: { off: 'not used', show: 'ghost shoes', kick: 'they kick' },
   };
 
-  function layout(game, own, info) {
-    const s = Object.assign({}, game, own);
+  // owns: every player's own state [{ slot, st }] (one panel for everybody shows each player's Mode and Rug type: rule 1), or one state
+  function layout(game, owns, info) {
+    const list = Array.isArray(owns) ? owns : [{ slot: null, st: owns || {} }];
+    const s = Object.assign({}, game, list[0] ? list[0].st : {});
+    const each = (key, text) => (list.length > 1 ? list.map((o) => `P${o.slot + 1} ${text(o.st[key])}`).join(' · ') : text(s[key]));
+    const any = (fn) => list.some((o) => fn(o.st));
     const defs = [
       ['ctrl', 'Controller', s.ctrl === 'loaded' ? (s.netName || 'loaded network') : TEXT.ctrl[s.ctrl], false],
       ['battery', 'Battery', TEXT.battery[s.battery], false],
       ['floor', 'Floor', s.floor, false],
-      ['mode', 'Mode', TEXT.mode[s.mode], s.mode !== 'play'],
-      ['rugType', 'Rug type', TEXT.rugType[s.rugType] || s.rugType, s.mode === 'rug'],
+      ['mode', 'Mode', each('mode', (v) => TEXT.mode[v] || v || 'play'), any((q) => q.mode && q.mode !== 'play')],
+      ['rugType', 'Rug type', each('rugType', (v) => TEXT.rugType[v] || v || 'rug'), any((q) => q.mode === 'rug')],
       ['reset', 'Loco here', 'in front of me', false],
       ['showObstacles', 'Obstacles', s.showObstacles ? 'shown' : 'hidden', s.showObstacles],
       ['tablesSolid', 'Tables', s.tablesSolid ? 'solid' : 'drive under', s.tablesSolid],
@@ -76,7 +80,7 @@
     g.strokeStyle = COL.line; g.lineWidth = 1;
     for (const v of [-1, -0.5, 0, 0.5, 1]) { g.setLineDash(v === 0 ? [] : [4, 6]); g.beginPath(); g.moveTo(S.x + 8, yOf(v)); g.lineTo(S.x + S.w - 8, yOf(v)); g.stroke(); }
     g.setLineDash([]);
-    const hist = (look.scope && look.scope.pts) || [], n = 600;
+    const hist = (look.scope && look.scope.pts) || [], n = Math.max(2, (look.scope && look.scope.n) || 600);     // (n: samples in 6 s; the PC view gets every 5th)
     const trace = (key, col, width) => {
       g.strokeStyle = col; g.lineWidth = width; g.beginPath();
       for (let k = 0; k < hist.length; k++) { const x = S.x + 8 + (S.w - 16) * (n - hist.length + k) / (n - 1), y = yOf(hist[k][key]); if (k) g.lineTo(x, y); else g.moveTo(x, y); }
