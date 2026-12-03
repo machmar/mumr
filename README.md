@@ -7,9 +7,9 @@ nothing installed), see the same virtual things in the same real places, and tou
 the pages and keeps the shared state; PC pages can watch the whole world live.
 
 Extracted from **Nudgy** (KTE Project2, a toy loco tried out in mixed reality), where it ran on two headsets from 2026-10-13 to 2026-10-22.
-**Status 2026-10-22:** the core, everyone's menus, the XR parts (hands, line-up, anchor keeper, ghost hands, panels) and the cube demo
-are built and tested (70 Node tests, 39 Python tests); the template app and the cube were rehearsed in browser tabs with the PC view. **Nothing
-of MUMR has run on a headset yet**: the cube is ready for that ([apps/cube/README.md](apps/cube/README.md)).
+**Status 2026-12-03:** the engine and six apps (template, cube, lab, jenga, lookout, nudgy) are built; 752 Node tests (the engine's and the
+apps') and 49 Python tests, all passing but one (the lab's 30-cube pile, which fails on `main` too). The cube and Lookout have run on two
+headsets; Nudgy on MUMR (PLAN phase 7) is rehearsed in a browser and waits for its two-headset run ([apps/nudgy/README.md](apps/nudgy/README.md)).
 See [docs/PLAN.md](docs/PLAN.md).
 
 ## The idea
@@ -45,7 +45,7 @@ engine/client/    util link align wire session presence body worldfeed life hand
 engine/client/xr/ session input ghost players3d panel3d   ES modules for WebXR, THREE handed in
 engine/test/      Node tests (hubfake.js: a pretend server for several pretend headsets in one process)
 engine/server/tests/   Python tests
-apps/      _template (the smallest app; tools/new-app.js copies it), cube (the XR demo, with a PC view), lab (experiments: a pile of any number of cubes, a stack, drift), jenga (a game: a shared tower, one shared menu, scoring, a replay, a soundtrack)
+apps/      _template (the smallest app; tools/new-app.js copies it), cube (the XR demo, with a PC view), lab (experiments: a pile of any number of cubes, a stack, drift), jenga (a game: a shared tower, one shared menu, scoring, a replay, a soundtrack), lookout (KTE Project4's bird feeder life-size), nudgy (KTE Project2's loco and its trained networks)
 tools/     new-app.js (make an app), run.js (run one by name)
 docs/      ARCHITECTURE.md  HOWTO-NEW-APP.md  PLAN.md  NOTES.md (what was learnt, and what was streamlined)
 ```
