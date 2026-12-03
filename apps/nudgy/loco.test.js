@@ -71,6 +71,17 @@ test('joiner takes the holder\'s keyframe', () => {
   assert.ok(ha.h.length > 0 && ha.h.length === hc.h.length && ha.h.every((v, i) => Math.abs(v - hc.h[i]) < 1e-6), 'the network\'s hidden state came too');
 });
 
+test('a keyframe that comes before the line-up is taken once this page is lined up', () => {
+  const w = world(), [a] = w.pages;
+  a.body.ask('place', { x: -0.4, y: 0.6, th: 1 });
+  w.step(30);
+  const c = page(w.hub, 'C', null); c.t = w.t;
+  w.hub.flush(); w.hub.flush();                           // (C has the keyframe, but no frame yet)
+  c.space.set(FC, 0); c.S.setLined({ dist: 3 }); w.hub.flush();
+  c.body.frame(w.t, []);                                  // (one frame of C's: what came early is put in its place)
+  assert.ok(dist(common(a), common(c)) < 1e-4, `C's loco is A's: ${common(a)} ${common(c)}`);
+});
+
 test('holder leaves: the other carries on from the last packet', () => {
   const w = world(), [a, b] = w.pages;
   a.body.ask('place', { x: 0.9, y: -0.2, th: 0 });

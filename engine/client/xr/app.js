@@ -18,7 +18,7 @@
 //     ghostColour(id, own, grip) -> colour | 'grips',    (optional) this page's ghost fingers' colour for hand `id` (grip: its grab.js
 //                                                        state); 'grips' colours a pinch and a fist (GHOST_COLOURS); default: never changes
 //     status() -> text,                                  (optional) the app's part of the status line
-//     feet: 'off' | 'show' | 'kick',                     (optional) the feet from body tracking as shoes: off (default), shown to
+//     feet: 'off' | 'show' | 'kick',                     (optional; app.feet changes it later) the feet from body tracking as shoes: off (default), shown to
 //                                                        everybody, or also given to the app's simulation as sources that may push
 //     handMask: true,                                    (optional) the hand cutouts: real hands in front of everything (default on;
 //                                                        app.handMask.enabled switches them while the page runs)
@@ -112,7 +112,8 @@ export async function createApp(o) {
   const players = createPlayers({ THREE, world, scene, GhostHand });
   const { Panel } = makePanels(THREE, renderer);
   const room3d = createRoom3d({ THREE, parent: world });
-  const FEET = o.feet || 'off', ownShoes = makeShoes(THREE, world);
+  let FEET = o.feet || 'off';                  // (app.feet changes it while the page runs: Nudgy's Feet setting)
+  const ownShoes = makeShoes(THREE, world);
   const handMask = createHandMask({ THREE, renderer, scene });
   handMask.enabled = o.handMask !== false;
   const dim = createDim3d({ THREE, scene });                     // the room's dim (dim.js): after the cutouts, before everything else
@@ -304,7 +305,7 @@ export async function createApp(o) {
     camera.getWorldDirection(v3);
     return [camera.position.x, -camera.position.z, Math.atan2(-v3.z, v3.x), camera.position.y, Math.asin(v3.y)];
   }
-  const app = { THREE, scene, world, camera, renderer, S, space, presence, menus, lineup, sys, room, grips, handMask, feet: FEET, life, say, bodies, ownerText,
+  const app = { THREE, scene, world, camera, renderer, S, space, presence, menus, lineup, sys, room, grips, handMask, get feet() { return FEET; }, set feet(v) { FEET = ['off', 'show', 'kick'].includes(v) ? v : 'off'; }, life, say, bodies, ownerText,
     head: () => head, xr: () => xr, gestures: [], everyone: [],
     dim: (want) => S.dim(want), dimLevel: () => M.dim.level(S.doc.dim, S.serverNow()),
     boardTouches: (id) => boardTouching.get(`board:${id}`) || [], lights: { hemi, sun }, relight: (list) => dim.lights(list), relightQuality: (o) => dim.quality(o) };

@@ -63,6 +63,27 @@ test('the other page sees the pushed node within 2 mm', () => {
   assert.ok(d3(inCommon(b, [inc.anchor.x, inc.anchor.y, inc.anchor.z]), [1, 0, 1.2]) < 0.002, 'and so is the viewer');
 });
 
+test('with no viewer shown nothing is sent and nothing throws', () => {
+  const hub = new Hub({ bodies: ['sim', 'holo'], owned: { 1: 'sim', 3: 'holo' } });
+  const S = new M.session.Session(hub.link('A'), { game: {}, player: {}, actions: [], press: () => null }), space = new M.align.Space(FA, 0);
+  const body = new M.body.Body(S, Object.assign({ token: 'holo', type: 'holo', adapter: V.adapter(() => null, space) }, V.BODY));
+  const other = new M.session.Session(hub.link('B'), { game: {}, player: {}, actions: [], press: () => null });
+  hub.flush(); S.setLined({ dist: 3 }); other.setLined({ dist: 3 }); hub.flush();
+  for (let t = 0; t < 2000; t += 16) { body.frame(t, []); assert.strictEqual(body.send(t), false); }
+});
+
+test('a joiner whose keyframe comes before its line-up still sees the viewer', () => {
+  const w = world(), [a] = w.pages;
+  a.holo.place(a.space.commonToXr([0.4, -0.7, 1.0]), 0.3);
+  w.step(5);
+  const c = page(w.hub, 'C', null, 0.1); c.t = w.t;
+  w.hub.flush(); w.hub.flush();
+  c.space.set(FC, 0.1); c.S.setLined({ dist: 3 }); w.hub.flush();
+  c.body.frame(w.t, []);
+  const inc = c.adapter.incoming(w.t);
+  assert.ok(inc && d3(inCommon(c, [inc.anchor.x, inc.anchor.y, inc.anchor.z]), [0.4, -0.7, 1.0]) < 0.002);
+});
+
 test('a joiner sees the viewer where it stands', () => {
   const w = world(), [a] = w.pages;
   a.holo.place(a.space.commonToXr([0.4, -0.7, 1.0]), 0.3);

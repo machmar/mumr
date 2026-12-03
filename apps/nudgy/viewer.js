@@ -24,8 +24,11 @@
     });
   }
 
-  function adapter(holo, space) {
+  // holo: the Holo, or a function that gives the one there is now (it is built again when the controller changes; null: no viewer)
+  function adapter(holoNow, space) {
     let inc = null;
+    const H = typeof holoNow === 'function' ? holoNow : () => holoNow;
+    let holo = H();
     // the points a hand reaches for, on this page's floor plan: every node, the bar and the reset node
     const targets = () => {
       const C = holo.cfg, pts = holo.nodes.map((n) => n.p).concat([holo.toWorld([0, C.drop, 0]), holo.toWorld([C.side, C.drop, 0])]);
@@ -55,13 +58,19 @@
         nodes: p.nodes.map((c) => space.commonToXr(c)), pushed: p.pushed.map((q) => [q[0]].concat(space.commonToXr(q.slice(1)))) };
       return true;
     };
+    const now = () => (holo = H());
+    // a joiner's keyframe can come before this page is lined up: it waits until the common frame means something here
+    let early = null;
+    const late = () => { if (early && space.ok && now()) { apply(early, { now: performanceNow() }); early = null; } };
     return {
-      reach: (hands) => near(hands, REACH),
-      touching: (hands) => near(hands, TOUCH),
-      pack, apply,
+      reach: (hands) => (late(), !!now() && near(hands, REACH)),
+      touching: (hands) => !!now() && near(hands, TOUCH),
+      pack: () => (now(), pack()),
+      apply: (p, info) => !!now() && apply(p, info),
       settle: () => { inc = null; },          // (the one that sends now sends its own picture)
-      keyframe: () => (space.ok ? pack() : undefined),
-      takeKeyframe: (d) => apply(d, { now: performanceNow() }),
+      keyframe: () => (now() && space.ok ? pack() : undefined),
+      takeKeyframe: (d) => { if (space.ok && now()) return apply(d, { now: performanceNow() }); early = d; return false; },
+      moving: () => !!now(),                  // (no viewer: nothing to send; Body's slowEvery 0 keeps it quiet)
       do: () => false,
       incoming: (nowMs) => (inc && nowMs - inc.at < FRESH ? inc : null),
     };
@@ -69,6 +78,9 @@
   // the joiner's keyframe has no packet clock: it is stamped with this page's clock when it comes (as a packet would be)
   const performanceNow = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
-  A.viewer = { register, adapter, FRESH };
+  // the Body's options for it: 30 packets a second while there is a viewer, none while there is not (slowEvery 0: a body that is not
+  // moving, here one that is not there, is not sent at all)
+  const BODY = { every: 33, slowEvery: 0 };
+  A.viewer = { register, adapter, FRESH, BODY };
   if (typeof module !== 'undefined') module.exports = A.viewer;
 })(typeof module !== 'undefined' ? {} : (globalThis.NUDGY_APP = globalThis.NUDGY_APP || {}));

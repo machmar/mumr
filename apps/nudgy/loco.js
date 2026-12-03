@@ -30,17 +30,21 @@
   function adapter(sim, replica, space) {
     const f = () => (space.ok ? space.frame : null);
     const withPlat = (A.sources || (typeof module !== 'undefined' ? require('./sources.js') : null)).withPlat;
+    // a joiner's keyframe can come before this page is lined up: the common frame means nothing here yet, so it waits until it does
+    let early = null;
+    const late = () => { if (early && space.ok) { N.mr.capture.setFull(sim, early, f()); early = null; } };
     return {
-      reach: (hands) => replica.reaching((hands || []).map(withPlat)),
+      reach: (hands) => (late(), replica.reaching((hands || []).map(withPlat))),
       touching: (hands) => replica.busy((hands || []).map(withPlat)),
       pack: () => N.mr.capture.fast(sim, f()),
       apply: (data, info) => {
+        late();
         if (info.first) replica.newSender();
         return replica.apply(data, info.clock / 1000, info.now / 1000, f());
       },
       settle: (mine) => { replica.newSender(); if (mine) replica.markInStep(); },
       keyframe: () => N.mr.capture.full(sim, f()),
-      takeKeyframe: (d) => N.mr.capture.setFull(sim, d, f()),
+      takeKeyframe: (d) => { if (space.ok) return N.mr.capture.setFull(sim, d, f()); early = d; return false; },
       moving: () => true,                       // (Project2 sent it 45 times a second, still or not)
       // something done to the loco or the balls for a player: args in the common frame (alone and not lined up: this page's)
       do: (what, a) => {
