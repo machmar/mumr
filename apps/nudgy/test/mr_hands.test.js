@@ -175,14 +175,15 @@ test('a hold that was tightened lets go when the fingers open again; fingers lef
   const P0 = N.params.nominal('wood');
   const S = make((t) => {
     if (t < 0.2) return [];
-    // touch the sides, squeeze to 30 mm between the tips, open to 60 mm (still inside the loco: nothing to stop them)
-    const half = t < 0.5 ? P0.W / 2 + closing(t, 0.2) : t < 1.0 ? 0.015 : 0.030;
+    // touch the sides, squeeze to 30 mm between the tips, open to 90 mm: wider than the loco (70 mm), as a hand opens to let go of it
+    const half = t < 0.5 ? P0.W / 2 + closing(t, 0.2) : t < 1.0 ? 0.015 : 0.045;
     return [two(0, half, 0.04, 0, -half, 0.04)];
   });
   run(S, 0.9);
   assert.strictEqual(S.hands.info.mode, 'hold');
   run(S, 0.4);
   assert.strictEqual(S.hands.info.mode, 'none');
+  assert.strictEqual(S.hands.dropped && S.hands.dropped.why, 'opened', 'the let-go says why (for the log)');
   run(S, 0.5);
   assert.ok(modes(S, 50).every((m) => m === 'none'), 'no re-grab, and no shove, while the hand stays there');
 });
@@ -207,6 +208,7 @@ test('tracking drop-outs: a short one keeps the hold, a long one lets go', () =>
   run(S, 0.10); assert.strictEqual(S.hands.info.mode, 'hold', 'still held 50 ms into the drop-out');
   run(S, 0.30); assert.strictEqual(S.hands.info.mode, 'hold', 'and when the hand is back');
   run(S, 0.60); assert.strictEqual(S.hands.info.mode, 'none', 'gone for good after 0.25 s without the hand');
+  assert.strictEqual(S.hands.dropped.why, 'lost');
 });
 
 test('a hand lying on the roof is a push, never a hold, even when its fingers hang over both sides', () => {
@@ -234,4 +236,17 @@ test('moving the height reference (the loco is over a table now) does not jerk a
   run(S, 0.5, () => { worst = Math.max(worst, Math.abs(S.pl.z - 0.16), Math.abs(S.pl.vz)); });
   assert.strictEqual(S.hands.info.mode, 'lift');
   assert.ok(worst < 0.05, `height or speed jumped by ${worst}`);
+});
+
+test('fingers that close through it and open back to its width keep holding it (nothing real stops them: Marek, 2026-12-04)', () => {
+  const P0 = N.params.nominal('wood');
+  // his log: tightest 7 mm, then 44 mm, and it fell. Touch the sides, close through to 7 mm, open to 44 mm and on to the loco's 70 mm
+  const S = make((t) => {
+    if (t < 0.2) return [];
+    const half = t < 0.5 ? P0.W / 2 + closing(t, 0.2) : t < 0.8 ? 0.0035 : t < 1.1 ? 0.022 : P0.W / 2;
+    return [two(0, half, 0.04, 0, -half, 0.04)];
+  });
+  run(S, 0.7); assert.strictEqual(S.hands.info.mode, 'hold');
+  run(S, 0.6); assert.strictEqual(S.hands.info.mode, 'hold', 'open to 44 mm: still held');
+  run(S, 0.4); assert.strictEqual(S.hands.info.mode, 'hold', 'open to its width: still held');
 });

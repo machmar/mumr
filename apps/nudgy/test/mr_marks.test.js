@@ -237,3 +237,19 @@ test('shared: an op that is not taken (onOp says false, or no onOp) is done here
   drawBox(mk, [0, 0], [0.3, 0], [0.1, 0.2], 0.25);
   assert.strictEqual(mk.boxes.length, 1);
 });
+
+test('a box started on a top (a table, another box) stands on it: its bottom there, its height as the hand rose', () => {
+  const mk = new M.Marker(); mk.setMode('box');
+  const at = (x, y, h) => [x, y, h, 0.74];          // (the 4th number: how high the aimed point is, the top under it)
+  mk.pinch(false, at(0, 0, 1.0)); mk.pinch(true, at(0, 0, 1.0)); mk.pinch(true, at(0.3, 0, 1.0)); mk.pinch(false, at(0.3, 0, 1.0));
+  mk.pinch(false, at(0.1, 0.2, 1.0));
+  mk.pinch(true, at(0.1, 0.2, 1.0)); mk.pinch(true, at(0.1, 0.2, 1.2));
+  assert.ok(Math.abs(mk.preview.z0 - 0.74) < 1e-9 && Math.abs(mk.preview.hz - (0.74 + 0.23)) < 1e-9, `preview ${mk.preview.z0} .. ${mk.preview.hz}`);
+  mk.pinch(false, at(0.1, 0.2, 1.2));
+  const b = mk.boxes[0];
+  assert.ok(Math.abs(b.z0 - 0.74) < 1e-9, `bottom ${b.z0}`);
+  assert.ok(Math.abs(b.hz - 0.97) < 1e-9, `top ${b.hz}: 74 cm, the 3 cm it starts at and the 20 cm the hand rose`);
+  assert.strictEqual(b.look, M.lookFor({ hx: b.hx, hy: b.hy, hz: 0.23 }), 'it looks like what its own height says');
+  drawBox(mk, [1, 0], [1.3, 0], [1.1, 0.2], 0.1);
+  assert.strictEqual(mk.boxes[1].z0 || 0, 0, 'without a top under it: on the floor');
+});

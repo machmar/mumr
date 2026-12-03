@@ -86,7 +86,7 @@
       for (let k = 0; k < hist.length; k++) { const x = S.x + 8 + (S.w - 16) * (n - hist.length + k) / (n - 1), y = yOf(hist[k][key]); if (k) g.lineTo(x, y); else g.moveTo(x, y); }
       g.stroke();
     };
-    trace('x2', COL.setp, 2); trace('x1', COL.current, 2); trace('x0', COL.speed, 2.5); trace('y', COL.nn, 2.5);
+    if (look.traces !== false) { trace('x2', COL.setp, 2); trace('x1', COL.current, 2); trace('x0', COL.speed, 2.5); trace('y', COL.nn, 2.5); }     // (traces: false: the page draws them itself, every frame)
     g.font = '16px system-ui, sans-serif'; g.textAlign = 'left';
     let lx = S.x + 14;
     for (const [name, col] of [['speed', COL.speed], ['current', COL.current], ['set-point', COL.setp], ['network', COL.nn]]) {

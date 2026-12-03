@@ -161,3 +161,14 @@ test('which ball is over a floor point, and taking it away', () => {
   assert.strictEqual(sim.things.removeAt(1.5, 0), false); assert.strictEqual(sim.things.removeAt(1, 0), true);
   assert.deepStrictEqual(sim.things.balls.map((q) => q.id), [b.id]); assert.ok(a.id !== b.id);
 });
+
+test('bounces are reported with how hard they hit, for the sound; a ball at rest makes none', () => {
+  const sim = new N.mr.Sim(), b = sim.things.add(-1, -1, 1 + BALL.r), got = [];
+  run(sim, 6, () => { got.push(...sim.things.bumps.splice(0)); });
+  const floor = got.filter((q) => q.kind === 'floor');
+  assert.ok(floor.length >= 3, `bounced ${floor.length} times`);
+  near(floor[0].v, Math.sqrt(2 * 9.81 * 1), 0.15, 'the first one at the speed of a 1 m drop');
+  assert.ok(floor.every((q, i) => i === 0 || q.v < floor[i - 1].v), 'each softer than the one before');
+  assert.ok(got.every((q) => q.v > BALL.rest && q.id === b.id && Number.isFinite(q.x + q.y + q.z)));
+  run(sim, 2, () => { assert.strictEqual(sim.things.bumps.length, 0, 'lying still, it makes no sound'); });
+});

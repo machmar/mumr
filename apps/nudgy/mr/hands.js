@@ -79,7 +79,7 @@
     }
     reset() {
       this.pts = new Map();   // "source:point" -> { x, y, z, vx, vy, vz, t, face, out }
-      this.grasp = null;
+      this.grasp = null; this.dropped = null;    // dropped: why the last hold ended (for the log), { id, why, ... }
       this.info = { mode: 'none', fx: 0, fy: 0, fz: 0, contact: false, newContact: false };
     }
 
@@ -160,24 +160,28 @@
         const g = this.grasp, src = sources.find((s) => s.id === g.id);
         const dt = Math.max(0, t - g.t); g.t = t;
         const a = src && this._point(src, g.ctrl ? 'ctrl' : 'thumb'), b = g.ctrl ? a : src && this._point(src, g.finger);
-        let drop = false;
+        let drop = false, why = null, ap = null, away = null;
         if (!a || !b) {
           // tracking dropped out: keep hold of it for a moment, where the hand last was
           g.lostT += dt; g.have = false;
-          drop = g.lostT > C.lostTime;
+          drop = g.lostT > C.lostTime; why = 'lost';
         } else {
           g.lostT = 0; g.have = true;
-          if (g.ctrl) drop = !src.grip;
+          if (g.ctrl) { drop = !src.grip; why = 'grip'; }
           else {
-            const ap = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-            g.minAp = Math.min(g.minAp, ap);
+            ap = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+            // the tightest they have been, but never tighter than the loco is wide where they hold it: nothing real stops tracked fingers,
+            // they close through it, and opening back to its width is still holding it (Marek's run, 2026-12-04: 7 mm, then 44 mm, and it fell)
+            g.minAp = Math.max(Math.min(g.minAp, ap), (g.across || 0) - 0.01);
             // let go: the fingers opened from the tightest they have been, and stayed open for a moment
-            if (ap > g.minAp + C.releaseOpen) { g.openT += dt; drop = g.openT >= C.releaseTime; } else g.openT = 0;
+            if (ap > g.minAp + C.releaseOpen) { g.openT += dt; drop = g.openT >= C.releaseTime; why = 'opened'; } else g.openT = 0;
           }
           const m = this._mid(src, g);
-          if (Math.hypot(m.x - pl.x, m.y - pl.y) > C.holdLost + P.L / 2) drop = true;
+          away = Math.hypot(m.x - pl.x, m.y - pl.y);
+          if (away > C.holdLost + P.L / 2) { drop = true; why = 'far'; }
         }
         if (drop) {
+          this.dropped = { id: g.id, finger: g.finger || 'grip', why, t, ap, minAp: g.minAp, away, lifting: !!g.lifting };
           // fingers that are still inside the box must not shove it away: they count again once they have left it
           if (src) for (const p of src.points) { const st = this._point(src, p.name); if (st) st.face = st.inside ? 'ignore' : null; }
           this.grasp = null;
@@ -189,6 +193,8 @@
         const ctrl = this._point(src, 'ctrl');
         let g = null;
         const touches = (st) => !!st && st.inside && st.face !== null && st.face !== 'ignore';
+        // how wide the loco is between the two faces held: across it (side to side, end to end, roof to floor), else the narrower way
+        const across = (a, b) => { const k = [a, b].sort().join(); return k === 'yn,yp' ? P.W : k === 'xn,xp' ? P.L : k === 'bot,top' ? P.H : Math.min(P.L, P.W); };
         if (ctrl) {
           if (src.grip && ctrl.inside) g = { id: src.id, ctrl: true, minAp: 0 };
         } else {
@@ -196,7 +202,7 @@
           const th = this._point(src, 'thumb');
           if (touches(th)) for (const fn of GRAB_FINGERS) {
             const f = this._point(src, fn);
-            if (touches(f) && f.face !== th.face) { g = { id: src.id, finger: fn, minAp: Math.hypot(th.x - f.x, th.y - f.y, th.z - f.z) }; break; }
+            if (touches(f) && f.face !== th.face) { g = { id: src.id, finger: fn, minAp: Math.hypot(th.x - f.x, th.y - f.y, th.z - f.z), across: across(th.face, f.face) }; break; }
           }
         }
         if (!g) continue;

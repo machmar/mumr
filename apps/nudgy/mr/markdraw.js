@@ -27,7 +27,7 @@ export function createMarkDrawing({ THREE, textures, ballR }) {
   const flatMat = (col) => { if (!flat.has(col)) flat.set(col, new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide })); return flat.get(col); };
 
   function box(o, group) {
-    const L = TX.box(o.look), w = o.hx * 2, h = o.hz, d = o.hy * 2, g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv;
+    const L = TX.box(o.look), z0 = o.z0 || 0, w = o.hx * 2, h = o.hz - z0, d = o.hy * 2, g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv;
     // BoxGeometry's faces, four corners each: +x, -x (d wide, h high), +y, -y (w by d), +z, -z (w by h)
     const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
     for (let f = 0; f < 6; f++) {
@@ -40,7 +40,7 @@ export function createMarkDrawing({ THREE, textures, ballR }) {
       }
     }
     const side = lam(L.side), up = lam(L.top || L.side), mesh = new THREE.Mesh(g, [side, side, up, up, side, side]);
-    mesh.position.set(o.cx, h / 2, -o.cy); mesh.quaternion.copy(yawQ(o.ang || 0)); mesh.userData.mark = 'box';
+    mesh.position.set(o.cx, z0 + h / 2, -o.cy); mesh.quaternion.copy(yawQ(o.ang || 0)); mesh.userData.mark = 'box';
     group.add(mesh);
     return mesh;
   }

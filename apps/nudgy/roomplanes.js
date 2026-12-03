@@ -23,8 +23,16 @@
     for (const q of planes) {
       const P = q.p.map(toXr);
       if (!q.v) {
+        // its own axes: X along its longest edge, Y up, Z = X x Y (Nudgy fits a box square to these: XR's axes would turn every top
+        // to the headset's angle and grow it to its corners, Marek's run 2026-12-03)
         const h = q.p.reduce((a, c) => a + c[2], 0) / q.p.length;
-        out.push({ matrix: mat([1, 0, 0], [0, 1, 0], [0, 0, 1], [0, h, 0]), polygon: P.map((p) => ({ x: p[0], z: p[2] })), orientation: 'horizontal', label: q.l });
+        let best = 0, d = [1, 0];
+        for (let i = 0; i < P.length; i++) {
+          const b = P[(i + 1) % P.length], dx = b[0] - P[i][0], dz = b[2] - P[i][2], l = Math.hypot(dx, dz);
+          if (l > best) { best = l; d = [dx / l, dz / l]; }
+        }
+        const X = [d[0], 0, d[1]], Z = [-d[1], 0, d[0]], T = [P.reduce((a, p) => a + p[0], 0) / P.length, h, P.reduce((a, p) => a + p[2], 0) / P.length];
+        out.push({ matrix: mat(X, [0, 1, 0], Z, T), polygon: P.map((p) => { const r = sub(p, T); return { x: dot(r, X), z: dot(r, Z) }; }), orientation: 'horizontal', label: q.l });
         continue;
       }
       // upright: X along the plane (its two corners farthest apart on the floor), Y its normal on the floor, Z = X x Y (up)

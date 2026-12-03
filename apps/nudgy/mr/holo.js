@@ -32,6 +32,15 @@
     return out;
   }
 
+  // the way a hand points on the floor (rad, the anchor's yaw sense): wrist to middle knuckle (joints 0 and 11), null when it points up or down
+  function heading(h) {
+    const P = h && h.pts;
+    if (!P || P.length !== 25 || !P[0] || !P[11]) return null;
+    const dx = P[11][0] - P[0][0], dz = P[11][2] - P[0][2];
+    return Math.hypot(dx, dz) >= 0.03 ? Math.atan2(-dz, dx) : null;
+  }
+  const wrapPi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
   class Holo {
     // graph: from netgraph.build() (ok). cfg: overrides for DEF.
     constructor(graph, cfg = {}) {
@@ -76,7 +85,7 @@
           const dist = (q) => Math.hypot(q[0] - h.at[0], q[1] - h.at[1], q[2] - h.at[2]);
           if (best) { best.held = h.id; ev.grabbed = true; }
           else if (dist(this.resetAt) < C.handle * 0.7) { this.reset(); ev.reset = true; }
-          else if (!this.drag && dist(this.handleAt) < C.handle) { this.drag = { id: h.id, off: [this.anchor.x - h.at[0], this.anchor.y - h.at[1], this.anchor.z - h.at[2]] }; ev.grabbed = true; }
+          else if (!this.drag && dist(this.handleAt) < C.handle) { this.drag = { id: h.id, off: [this.anchor.x - h.at[0], this.anchor.y - h.at[1], this.anchor.z - h.at[2]], yaw0: this.anchor.yaw, hy0: heading(h), turn: 0 }; ev.grabbed = true; }
         }
         if (!h.pinch && was) {
           for (const n of this.nodes) if (n.held === h.id) { n.held = null; n.home = this.toLocal(n.p); n.pinned = true; n.v = [0, 0, 0]; ev.released = true; }
@@ -89,13 +98,17 @@
         for (const n of this.nodes) if (n.held === id) { n.held = null; n.home = this.toLocal(n.p); n.pinned = true; }
         if (this.drag && this.drag.id === id) this.drag = null;
       }
-      // ---- carrying all of it by the bar: everything moves as one
+      // ---- carrying all of it by the bar: everything moves as one, and turns about the hand as the hand turns (Marek, 2026-12-03)
       if (this.drag) {
-        const h = hands.find((q) => q.id === this.drag.id), o = this.drag.off;
-        const dx = h.at[0] + o[0] - this.anchor.x, dy = h.at[1] + o[1] - this.anchor.y, dz = h.at[2] + o[2] - this.anchor.z;
-        this.anchor.x += dx; this.anchor.y += dy; this.anchor.z += dz;
-        for (const n of this.nodes) { n.p[0] += dx; n.p[1] += dy; n.p[2] += dz; }
-        for (const w of this.wires) { w.m[0] += dx; w.m[1] += dy; w.m[2] += dz; }
+        const D = this.drag, h = hands.find((q) => q.id === D.id), hy = heading(h);
+        if (hy !== null) { if (D.hy0 === null) D.hy0 = hy - D.turn; D.turn = wrapPi(hy - D.hy0); }
+        const c = Math.cos(D.turn), s = Math.sin(D.turn), o = D.off;
+        const old = Object.assign({}, this.anchor), step = wrapPi(D.yaw0 + D.turn - old.yaw), cs = Math.cos(step), sn = Math.sin(step);
+        this.anchor = { x: h.at[0] + o[0] * c + o[2] * s, y: h.at[1] + o[1], z: h.at[2] - o[0] * s + o[2] * c, yaw: D.yaw0 + D.turn };
+        const now = this.anchor, move = (p) => { this.anchor = old; const l = this.toLocal(p); this.anchor = now; const q = this.toWorld(l); p[0] = q[0]; p[1] = q[1]; p[2] = q[2]; };
+        const turnV = (v) => { const x = v[0], z = v[2]; v[0] = x * cs + z * sn; v[2] = -x * sn + z * cs; };
+        for (const n of this.nodes) if (!n.held) { move(n.p); turnV(n.v); }
+        for (const w of this.wires) { move(w.m); turnV(w.v); }
       }
       // ---- what of the hands can push: every tracked joint, except the two fingertips of a hand that is closing
       // for a pinch (or a node would squirt away from between them before they meet)
@@ -149,5 +162,5 @@
   }
 
   N.mr = N.mr || {};
-  N.mr.holo = { DEF, SIZE, layout, Holo };
+  N.mr.holo = { DEF, SIZE, layout, heading, Holo };
 })(typeof module !== 'undefined' ? (module.exports = require('../core/ns.js')) : (globalThis.NUDGY = globalThis.NUDGY || {}));

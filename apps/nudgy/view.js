@@ -80,6 +80,7 @@ function frame() {
   w3.setLoco({ x: sim.plant.x, y: sim.plant.y, th: sim.plant.th, height: sim.height, baseZ: sim.baseZ, plant: sim.plant, inAir: false }, dt);
   w3.setBalls(sim.things.balls.map((b) => [b.x, b.y, b.z, b.q[0], b.q[1], b.q[2], b.q[3], b.sup]));
   w3.setRoom(sim.room, S.stateOf(null).showObstacles);
+  w3.setOthers(A.aims(S.doc, feed.serverNow(), null).filter((q) => feed.players().some((pl) => pl.slot === q.slot)).map((q) => Object.assign({}, q, { z: q.to[2] || 0 })));     // (the marking players' pointers and marks being drawn)
   // the shared panel, where the Document has it, with the holder's scope and status
   const p = A.boardPose(S.doc, null); w3.board.pose(p);
   if (now - boardAt > 250) { boardAt = now; const sc = S.doc.scope; const owns = feed.players().map((q) => ({ slot: q.slot, st: S.stateOf(q.slot) })).sort((a, b) => a.slot - b.slot), said = A.saying(S.doc, feed.serverNow());

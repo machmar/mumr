@@ -19,8 +19,9 @@ const sim = new N.mr.Sim(), replica = new N.mr.replica.Replica(sim), marker = ne
 marker.setFrame({ x: 0, y: 0, yaw: 0 });               // (the marks are kept in the Document: this page's floor plan is the marker's frame)
 let holo = null, graph = null, graphFor = null, world3d = null, viewer3d = null, roomFor, marksFor = null, applied = {}, boardInit = false;
 let APP = null, S = null, space = null;      // (from setup(): the callbacks below may run before createApp's promise settles)
-let markDown = false, markAt = [0, 0, 0], carried = null;
-let boardAt = 0, scopeAt = 0, drawn = null, lastFrame = performance.now(), nMark = 0;
+let markDown = false, markAt = [0, 0, 0], carried = null, handleLook = 'idle', markHandId = null, pointer = null, aimAt = 0, aimSent = false;
+const bumpAt = new Map();
+let boardAt = 0, scopeAt = 0, drawn = null, lastFrame = performance.now(), nMark = 0, heldBy = null, onPalm = null, droppedAt = null, fps = 0;
 const BOARD = 'nudgy', CTRL_TEXT = { int8: 'the int8 network, as on the MCU', float: 'the same network in floating point', teacher: 'the teacher' };
 
 A.loco.register(); A.viewer.register();
@@ -36,6 +37,9 @@ const app = await createApp({
   boards: [{ id: BOARD, w: 0.48, panel: false, pose: () => boardPose(), lay: () => boardLay(), press: (id) => boardPress(id) }],
   setup: (a) => {
     const { world, scene, renderer } = a; APP = a; S = a.S; space = a.space;
+    // full sharpness to the edges: three.js asks the headset for its strongest fixed foveation, which made everything outside the middle of
+    // the view pixelated (Marek, 2026-12-03; Project2 turned it off the same way)
+    if (renderer.xr.setFoveation) renderer.xr.setFoveation(0);
     world3d = createWorld({ THREE, parent: world });
     viewer3d = createViewer3d({ THREE, scene, renderer, LineSegments2, LineSegmentsGeometry, LineMaterial });
   },
@@ -142,8 +146,10 @@ function statusOf() {
 }
 // the scope's last 6 s, every 5th sample (the PC view draws the panel from this: it has no Sim)
 const scopeNow = () => ({ pts: sim.hist.filter((_, i) => (sim.hist.length - i) % 5 === 0).map((q) => ({ x0: +q.x0.toFixed(2), x1: +q.x1.toFixed(2), x2: +q.x2.toFixed(2), y: +q.y.toFixed(2) })), status: statusOf() });
-// a hand at the panel: where it is on it ('title' carries it, 'body': a fist carries it), from a point in the common frame
+// a hand at the panel: where it is on it ('title' and 'handle' carry it, 'body' is the rest), from a point in the common frame
+const handleAt = (at) => { const p = carried || A.boardPose(S.doc, null), lay = boardLay(); return M.menus.handleDist(p, 0.48 * lay.h / lay.w, [at[0], at[2], -at[1]]); };
 function onBoard(at) {
+  if (handleAt(at) < 0.05) return 'handle';
   const p = A.boardPose(S.doc, null), ax = M.menus.axes(p), lay = boardLay(), w = 0.48, h = w * lay.h / lay.w;
   const q = [at[0] - ax.pos[0], at[2] - ax.pos[1], -at[1] - ax.pos[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   if (Math.abs(dot(q, ax.normal)) > 0.06) return null;
@@ -154,9 +160,10 @@ function onBoard(at) {
 function carryBoard(now, own) {
   const grips = APP.gestures.filter((g) => own.some((s) => s.id === g.id)).map((g) => {
     const s = own.find((q) => q.id === g.id), j = s && s.joints, at = g.at ? (space.ok ? space.toCommon(g.at) : g.at) : null;
-    return at ? { id: g.id, kind: g.kind, start: !!g.start, end: !!g.end, at, yaw: j ? Math.atan2(j[5][1] - j[20][1], j[5][0] - j[20][0]) : null } : null;
+    return at ? { id: g.id, kind: g.kind, start: !!g.start, end: !!g.end, at, yaw: A.handYaw(j) } : null;     // (only its turns count: this page's floor plan will do)
   }).filter(Boolean);
   const r = carry.update(grips, carried || A.boardPose(S.doc, null), onBoard, now);
+  handleLook = carry.g ? 'held' : grips.some((q) => handleAt(q.at) < 0.06) ? 'near' : 'idle';
   carried = r && carry.g ? r.pose : null;                  // (drawn where the hand is every frame; the others get it ten times a second)
   if (r && r.send) S.emit({ k: 'board', x: +r.pose.x.toFixed(3), y: +r.pose.y.toFixed(3), h: +r.pose.h.toFixed(3), yaw: +r.pose.yaw.toFixed(4) });
   return !!r;
@@ -224,18 +231,87 @@ function viewerStep(dt, all) {
   }
 }
 
+// ---- the loco in this page's hands, in the always-on log (Marek, 2026-12-03: hard to grab, it fell out of his hand): every hold, every
+// let-go and why, onto and off a flat hand, with the frame rate. This page's own hands only (each page simulates; the holder's is the game's).
+function holdLog(dt, own) {
+  if (dt > 0) fps += (1 / dt - fps) * 0.05;
+  const H = sim.hands, mine = (id) => own.some((s) => s.id === id), cm = (v) => (Number.isFinite(v) ? (v * 100).toFixed(1) : '-');
+  const g = H && H.grasp, now = g && mine(g.id) ? g.id : null, who = APP.bodies[0].mine ? 'simulated here' : `simulated by ${APP.ownerText(S.holder('sim'))}`;
+  if (now && now !== heldBy) APP.life(`loco: taken by ${now} (thumb + ${g.finger || 'grip'}), ${Math.round(fps)} fps, ${who}`);
+  const d = H && H.dropped;
+  if (d && d !== droppedAt) {
+    droppedAt = d;
+    if (mine(d.id)) APP.life(`loco: let go by ${d.id}: ${d.why === 'opened' ? `fingers opened to ${cm(d.ap)} cm (tightest ${cm(d.minAp)} cm)` : d.why === 'lost' ? 'the hand was not tracked for 0.25 s' : d.why === 'far' ? `the hand ${cm(d.away)} cm from the loco's middle` : 'the grip button'}${d.lifting ? ', in the air' : ''}, ${Math.round(fps)} fps`);
+  }
+  heldBy = now;
+  const p = sim.onHand && mine(sim.onHand) ? sim.onHand : null;
+  if (p !== onPalm) APP.life(p ? `loco: onto the flat ${p} hand` : `loco: off the flat ${onPalm} hand${sim.height > 0.05 ? `, ${cm(sim.height)} cm up` : ''}`);
+  onPalm = p;
+}
+
+// ---- marking: where this player's marking hand points (Project2's aim: the hand's ray down to the floor, or to the first top it meets: a
+// table, a marked box; on the desktop, or with the ray not coming down within 8 m, the highest top under the fingertip), and the pointer
+// and the mark being drawn for everybody (doc.js aim). -> { from: [x, y, h] | null, to: [x, y], z (the height it meets) }
+function aimOf(id, tip) {
+  const X = APP.xr(), fy = space.floorY;
+  if (X && X.frame) for (const src of X.session.inputSources) {
+    if (src.handedness !== id || !src.targetRaySpace) continue;
+    const pose = X.frame.getPose(src.targetRaySpace, X.refSpace);
+    if (!pose) break;
+    const p = pose.transform.position, q = pose.transform.orientation;
+    const d = [-2 * (q.x * q.z + q.w * q.y), -2 * (q.y * q.z - q.w * q.x), -(1 - 2 * (q.x * q.x + q.y * q.y))];      // (its -Z axis)
+    const from = [p.x, -p.z, p.y - fy], hit = A.sources.aimHit(from, [d[0], -d[2], d[1]], sim.room.surfaces);
+    if (hit) return { from, to: hit.to, z: hit.z };
+    break;
+  }
+  return { from: null, to: [tip.x, tip.y], z: sim.room.supportAt(tip.x, tip.y, tip.z, 0) };
+}
+const srvNow = () => Math.round(S.serverNow ? S.serverNow() ?? performance.now() : performance.now());
+function shareAim(now) {
+  const me = S.me === null ? -1 : S.me;
+  if (!pointer) { if (aimSent) { aimSent = false; S.emit({ k: 'aim', slot: me, at: srvNow(), from: null, to: null, down: false, pv: null }); } return; }
+  if (now - aimAt < 100) return;
+  aimAt = now; aimSent = true;
+  const f = space.ok ? space.frame : null, C = N.mr.capture, r = (v) => +v.toFixed(3), c = (p) => (space.ok ? space.toCommon(p) : p).map(r), pv = marker.preview;
+  const box = pv && !pv.path ? (f ? C.shapeToCommon(f, pv) : pv) : null;
+  S.emit({ k: 'aim', slot: me, at: srvNow(), from: pointer.from ? c(pointer.from) : null, to: c(pointer.to).concat([r(pointer.z || 0)]), down: pointer.down,
+    pv: !pv ? null : pv.path ? { path: pv.path.map((q) => c(q)) } : { cx: r(box.cx), cy: r(box.cy), hx: r(box.hx), hy: r(box.hy), ang: +box.ang.toFixed(4), z0: r(box.z0 || 0), hz: r(box.hz) } });
+}
+// the others' pointers and marks being drawn, in this page's floor plan
+function othersAim() {
+  const f = space.ok ? space.frame : null, C = N.mr.capture, l = (p) => (space.ok ? space.fromCommon(p) : p);
+  return A.aims(S.doc, S.serverNow ? S.serverNow() : null, S.me).filter((a) => S.peers.has(a.slot)).map((a) => ({ from: a.from ? l(a.from) : null, to: l(a.to.slice(0, 2)), z: a.to[2] || 0, down: a.down,
+    pv: !a.pv ? null : a.pv.path ? { path: a.pv.path.map((q) => l(q)) } : f ? C.shapeFromCommon(f, a.pv) : a.pv }));
+}
+// ---- the balls' bounces, as this page's own Sim has them (every page simulates them, so every player hears them where they are)
+function bounceSounds() {
+  const B = sim.things.bumps.splice(0), h = APP.head(), now = performance.now();
+  for (const b of B) {
+    if (now - (bumpAt.get(b.id) || -1e9) < 45) continue;           // (one ball in a corner, or rolling on a wall's foot, is not a drum roll)
+    bumpAt.set(b.id, now);
+    const dx = b.x - h[0], dy = b.y - h[1], side = Math.atan2(dy, dx) - h[2];
+    sfx.bounce(b.v, b.kind, -Math.sin(side), Math.hypot(dx, dy, b.z - h[3]));
+  }
+}
+
 // ---- every frame
 function step(dt, all, own) {
   settle(); marksIn(); netIn();
   const st = S.stateOf(null), now = performance.now();
   // marking: this player's pinch, at the floor under it (play mode: nothing; a hand that carries the panel does not mark)
   const carrying = carryBoard(now, own);
+  pointer = null;
   if (st.mode !== 'play' && !carrying) {
-    const h = own.find((s) => s.pinch) || own[0], tip = h && h.points && (h.points.find((p) => p.name === 'index') || h.points[0]);
-    if (tip) { markAt = [tip.x, tip.y, 0]; markDown = !!h.pinch; marker.pinch(markDown, markAt, now); }
+    // one hand draws a mark from its start to its end (a box's three steps included); the height is the fingertip's (a box is pulled up)
+    markHandId = A.sources.markHand(markHandId, own, !!marker.preview || markDown);
+    const h = own.find((s) => s.id === markHandId), tip = h && h.points && (h.points.find((p) => p.name === 'index') || h.points[0]);
+    if (tip) { const a = aimOf(h.id, tip); pointer = { from: a.from, to: a.to, z: a.z, down: !!h.pinch }; markAt = [a.to[0], a.to[1], tip.z, a.z]; markDown = !!h.pinch; marker.pinch(markDown, markAt, now); }
     else if (markDown) { markDown = false; marker.pinch(false, markAt, now); }       // (the hand went (the mouse let go, tracking lost): the pinch ended where it was)
-  }
+  } else markHandId = null;
+  shareAim(now);
   sim.advance(dt, A.sources.forSim(all, st));
+  holdLog(dt, own);
+  bounceSounds();
   viewerStep(dt, all);
   if (APP.bodies[0].mine && S.connected && now - scopeAt > 250) { scopeAt = now; S.emit(Object.assign({ k: 'scope' }, scopeNow())); }
 }
@@ -246,17 +322,19 @@ function draw() {
   world3d.setLoco({ x: drawn.x, y: drawn.y, th: drawn.th, height: drawn.height ?? sim.height, baseZ: sim.baseZ, plant: pl, inAir: !!(sim.last && sim.last.truth.lifted) }, dt);
   world3d.setBalls(sim.things.balls.map((b, i) => { const d = D && D.balls && D.balls[i]; return [d ? d[0] : b.x, d ? d[1] : b.y, d ? d[2] : b.z, b.q[0], b.q[1], b.q[2], b.q[3], b.sup]; }));
   world3d.setRoom(sim.room, st.showObstacles);
-  world3d.setPreview(marker.preview);
+  world3d.setPreview(marker.preview); world3d.setPointer(pointer); world3d.setOthers(othersAim());
   // the panel, where the Document has it (in this page's floor plan), redrawn four times a second and at once on a press
   const p = boardPose(), lp = space.ok ? space.poseFromCommon(p) : p;
-  world3d.board.pose(lp);
-  const touches = APP.boardTouches(BOARD), held = touches.find((t) => t.held);
+  world3d.board.pose(lp); world3d.board.handle(handleLook);
+  const touches = APP.boardTouches(BOARD), held = touches.find((t) => t.held), lay = boardLay();
+  const said = A.saying(S.doc, S.serverNow ? S.serverNow() : null);
+  world3d.board.scope(lay, said ? [] : sim.hist, 600);        // (the traces every frame, from this page's own Sim; hidden under the banner)
   if (now - boardAt > 250 || held) {
     boardAt = now;
-    // (one panel, the same on every page: the holder's status (this page's own Sim's counts drift from the game's), the banner from the
-    // Document; the marking hint is the marking player's own, so it is not on it)
-    const said = A.saying(S.doc, S.serverNow ? S.serverNow() : null), status = APP.bodies[0].mine || !S.doc.scope ? statusOf() : S.doc.scope.status;
-    world3d.board.draw(boardLay(), { pressed: held ? held.button : null, hover: touches.length ? touches[0].button : null, scope: { pts: sim.hist, n: 600 }, status,
+    // (one panel, the same on every page: the holder's status (this page's own Sim's counts drift from the game's; a page lined up with
+    // nobody shows its own), the banner from the Document; the marking hint is the marking player's own, so it is not on it)
+    const status = APP.bodies[0].mine || !S.sharing() || !S.doc.scope ? statusOf() : S.doc.scope.status;
+    world3d.board.draw(lay, { pressed: held ? held.button : null, hover: touches.length ? touches[0].button : null, traces: false, status,
       toast: said ? { text: said.text, age: (S.serverNow() - said.at) / 1000 } : null });
   }
   // the viewer

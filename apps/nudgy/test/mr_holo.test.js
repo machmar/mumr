@@ -129,3 +129,22 @@ test('the bar under it carries all of it, a pinned node included; a hand that tr
   assert.ok(dist(n.p, [at[0], at[1] + 0.1, at[2]]) < 0.002);
   assert.ok(h.touched(n.p) === 8 && h.touched([9, 9, 9]) === -1);
 });
+
+test('carried by the bar, it turns about the hand as the hand turns', () => {
+  const h = make(), bar = h.handleAt, yaw0 = h.anchor.yaw;
+  // a hand whose wrist (joint 0) is 10 cm behind the pinch and middle knuckle (11) 3 cm behind it, pointing along `dir` (XR x, z)
+  const hand = (at, dir, pinch) => {
+    const pts = Array.from({ length: 25 }, () => at.slice());
+    pts[0] = [at[0] - 0.10 * dir[0], at[1], at[2] - 0.10 * dir[1]]; pts[11] = [at[0] - 0.03 * dir[0], at[1], at[2] - 0.03 * dir[1]];
+    return [{ id: 'right', pinch, gap: pinch ? 0.01 : 0.08, at, tips: [4, 9], pts }];
+  };
+  const out = h.nodes.map((n) => [n.p[0] - bar[0], n.p[1] - bar[1], n.p[2] - bar[2]]);
+  assert.ok(h.step(1 / 90, hand(bar, [0, -1], true)).grabbed);              // pointing away from you (XR -z)
+  for (let k = 1; k <= 45; k++) { const a = Math.PI / 2 * k / 45; h.step(1 / 90, hand(bar, [-Math.sin(a), -Math.cos(a)], true)); }  // turned a quarter to the left
+  assert.ok(Math.abs(wrapA(h.anchor.yaw - yaw0 - Math.PI / 2)) < 0.02, `turned ${(h.anchor.yaw - yaw0).toFixed(3)} rad`);
+  h.step(1 / 90, hand(bar, [-1, 0], false));
+  run(h, 1, []);
+  // every node turned a quarter about the bar: (x, z) -> (z, -x)
+  h.nodes.forEach((n, i) => { const o = out[i], want = [bar[0] + o[2], bar[1] + o[1], bar[2] - o[0]]; assert.ok(dist(n.p, want) < 0.01, `node ${i} at ${n.p.map((v) => v.toFixed(3))}, want ${want.map((v) => v.toFixed(3))}`); });
+});
+const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));

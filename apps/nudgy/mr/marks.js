@@ -1,7 +1,8 @@
 // Hand-drawn obstacles and rugs for the mixed-reality page. No THREE and no DOM.
 //
-// The page aims a ray from the hand (or controller) at the floor and calls pinch(down, [x, y, h]) every frame:
-// (x, y) is where the ray meets the floor, h the height of the hand, `down` whether it pinches (or pulls the trigger).
+// The page aims a ray from the hand (or controller) at the floor and calls pinch(down, [x, y, h, top]) every frame:
+// (x, y) is where the ray meets the floor or a top, h the height of the hand, top the height of what it meets (0 the floor),
+// `down` whether it pinches (or pulls the trigger). A box stands on the top its first corner was on: { z0 (its bottom), hz (its top) }.
 // The scheme follows the headset's own "add furniture" tool:
 //
 //  box  : 1. aim at one corner, pinch and drag along one edge of the object, let go
@@ -35,7 +36,7 @@
   const rugPhys = (type) => { const T = RUG_TYPES[type] || RUG_TYPES.rug, f = T.floor ? N.FLOORS[T.floor] : T; return { mu: f.mu, crr: f.crr }; };
   // What a marked box looks like, from its size alone (s: half sizes hx, hy and the height hz, in metres).
   function lookFor(s) {
-    const wide = 2 * Math.max(s.hx, s.hy), h = s.hz;
+    const wide = 2 * Math.max(s.hx, s.hy), h = s.hz - (s.z0 || 0);
     if (h < 0.06) return 'plank';                        // a sill, a threshold
     if (wide < 0.12 && h > 0.25) return 'leg';           // a table or chair leg
     if (h > 0.70) return 'cabinet';
@@ -182,26 +183,26 @@
     _box(press, release, p) {
       const st = this._st;
       if (!st) {
-        if (press) { this._st = { phase: 'edge', A: [p[0], p[1]] }; this.hint = HINT.edge; }
+        if (press) { this._st = { phase: 'edge', A: [p[0], p[1]], z0: Number.isFinite(p[3]) && p[3] > 0 ? p[3] : 0 }; this.hint = HINT.edge; }
         return;
       }
       if (st.phase === 'edge') {
         const len = Math.hypot(p[0] - st.A[0], p[1] - st.A[1]);
-        this.preview = len >= MIN_EDGE ? Object.assign(shapeFrom(st.A, [p[0], p[1]], [p[0], p[1]]), { hy: 0.004, hz: MIN_H, phase: 'edge' }) : null;
+        this.preview = len >= MIN_EDGE ? Object.assign(shapeFrom(st.A, [p[0], p[1]], [p[0], p[1]]), { hy: 0.004, z0: st.z0, hz: st.z0 + MIN_H, phase: 'edge' }) : null;
         if (release) { if (len < MIN_EDGE) this._cancel(); else { st.phase = 'width'; st.B = [p[0], p[1]]; this.hint = HINT.width; } }
         return;
       }
       if (st.phase === 'width') {
         st.shape = shapeFrom(st.A, st.B, p);
-        this.preview = Object.assign({}, st.shape, { hz: MIN_H, phase: 'width' });
+        this.preview = Object.assign({}, st.shape, { z0: st.z0, hz: st.z0 + MIN_H, phase: 'width' });
         if (press) { st.phase = 'height'; st.h0 = p[2]; this.hint = HINT.height; }
         return;
       }
       // height: the top follows how far the hand has risen since the pinch
-      const hz = Math.max(MIN_H, Math.min(MAX_H, MIN_H + (p[2] - st.h0)));
-      this.preview = Object.assign({}, st.shape, { hz, phase: 'height' });
+      const hz = st.z0 + Math.max(MIN_H, Math.min(MAX_H, MIN_H + (p[2] - st.h0)));
+      this.preview = Object.assign({}, st.shape, { z0: st.z0, hz, phase: 'height' });
       if (release) {
-        const box = Object.assign({}, st.shape, { hz, k: 3000, c: 12, mu: 0.4, kind: 'mark' });
+        const box = Object.assign({}, st.shape, st.z0 > 0 ? { z0: st.z0 } : {}, { hz, k: 3000, c: 12, mu: 0.4, kind: 'mark' });
         box.look = lookFor(box);                  // decided once, here: it does not change if the rules do
         this.last = 'drew a box (' + box.look + ')'; this._cancel();
         if (!this._op({ k: 'mark+', box })) { this._local.boxes.push(toFrame(box, this.frame)); this._derive(); }

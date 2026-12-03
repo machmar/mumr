@@ -127,7 +127,9 @@
           }
           const b = this.baseZ, near = this.room.near(pl.x, pl.y, NEAR);
           // obstacles as seen from that height: what ends below the wheels (the table it stands on) is not in the way
-          this.world.obstacles = b === 0 ? near : near.filter((o) => o.hz - b > 0.01).map((o) => Object.assign({}, o, { hz: o.hz - b }));
+          // (and what starts above the roof (a box marked on a table, seen from under the table) is not in the way either)
+          const top = b + this.P.H + 0.02, under = (o) => !(o.z0 > top);
+          this.world.obstacles = b === 0 ? near.filter(under) : near.filter((o) => o.hz - b > 0.01 && under(o)).map((o) => Object.assign({}, o, { hz: o.hz - b }));
           // Rugs can be any outline, and the plant only knows rectangular patches: so when the driven axle (the only
           // point the plant asks about) stands on a rug, the plant gets one patch around it with that rug's grip.
           const ax = pl.x + Math.cos(pl.th) * this.P.xDriven, ay = pl.y + Math.sin(pl.th) * this.P.xDriven;

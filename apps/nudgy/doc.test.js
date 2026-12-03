@@ -74,38 +74,78 @@ test('malformed scope and marks are not kept', () => {
   assert.deepStrictEqual(sa.doc.scope.status.lines, ['a']);
 });
 
-test('boardPose falls back to the default', () => {
-  assert.deepStrictEqual(D.boardPose({}, null), { x: 0.8, y: 0, h: 1.25, yaw: Math.PI, pitch: 0 });
+test('boardPose falls back to the default, leaning back by its height', () => {
+  assert.deepStrictEqual(D.boardPose({}, null), { x: 0.8, y: 0, h: 1.25, yaw: Math.PI, pitch: D.tilt(1.25) });
   const p = D.boardPose({ board: { x: NaN } }, [0, 0, 0]);
   assert.ok(Math.abs(p.x - 0.8) < 1e-9 && Math.abs(p.y) < 1e-9 && p.h === 1.25 && Math.abs(p.yaw - Math.PI) < 1e-9);
-  assert.deepStrictEqual(D.boardPose({ board: { x: 1, y: 2, h: 1.1, yaw: 0.3 } }, null), { x: 1, y: 2, h: 1.1, yaw: 0.3, pitch: 0 });
+  assert.deepStrictEqual(D.boardPose({ board: { x: 1, y: 2, h: 1.1, yaw: 0.3 } }, null), { x: 1, y: 2, h: 1.1, yaw: 0.3, pitch: D.tilt(1.1) });
 });
 
-test('carry follows a fist and sends ten times a second', () => {
+test('the panel faces the eyes of a 178 cm player 60 cm in front of it', () => {
+  assert.ok(Math.abs(D.tilt(1.67)) < 1e-9, 'at eye height it stands upright');
+  assert.ok(Math.abs(D.tilt(1.25) - Math.atan2(0.42, 0.6)) < 1e-9, `at 1.25 m: ${D.tilt(1.25)}`);
+  assert.ok(D.tilt(2.1) < 0, 'above the eyes it tips down');
+  assert.ok(Math.abs(D.tilt(0.2) - Math.PI / 3) < 1e-9 && Math.abs(D.tilt(3) + Math.PI / 3) < 1e-9, 'never more than 60 degrees');
+});
+
+test('the heading of a hand: wrist to middle knuckle on the floor plan, none when the hand points up or down', () => {
+  const j = Array.from({ length: 25 }, () => [0, 0, 1]);
+  j[0] = [0, 0, 1]; j[11] = [0, 0.09, 1.01];
+  assert.ok(Math.abs(D.handYaw(j) - Math.PI / 2) < 1e-9);
+  j[11] = [0.01, 0, 0.91];
+  assert.strictEqual(D.handYaw(j), null);
+  assert.strictEqual(D.handYaw(null), null);
+});
+
+test('carry follows a pinch on the handle and sends ten times a second', () => {
   const c = new D.Carry();
   let pose = { x: 0.8, y: 0, h: 1.25, yaw: Math.PI, pitch: 0 }, sends = 0, last = null;
   for (let i = 0; i <= 60; i++) {
-    const t = i * 1000 / 60, at = [0.8 + 0.3 * i / 60, 0, 1.25];
-    const r = c.update([{ id: 'right', kind: 'fist', start: i === 0, end: false, at, yaw: 0 }], pose, () => 'body', t);
+    const t = i * 1000 / 60, at = [0.8 + 0.3 * i / 60, 0, 1.0 + 0.2 * i / 60];
+    const r = c.update([{ id: 'right', kind: 'pinch', start: i === 0, end: false, at, yaw: 0 }], pose, () => 'handle', t);
     assert.ok(r, `held at step ${i}`);
     pose = r.pose; if (r.send) sends++;
   }
-  last = c.update([{ id: 'right', kind: null, start: false, end: true, at: [1.1, 0, 1.25], yaw: 0 }], pose, () => 'body', 1020);
+  assert.ok(Math.abs(pose.h - 1.45) < 1e-6 && Math.abs(pose.pitch - D.tilt(1.45)) < 1e-9, `leans by its height while carried: ${pose.pitch}`);
+  last = c.update([{ id: 'right', kind: null, start: false, end: true, at: [1.1, 0, 1.2], yaw: 0 }], pose, () => 'handle', 1020);
   assert.ok(last && last.send);
   assert.ok(Math.abs(last.pose.x - 1.1) < 1e-6, `moved with the hand: ${last.pose.x}`);
   assert.ok(sends >= 9 && sends <= 12, `sent ${sends} times`);
-  assert.strictEqual(c.update([], last.pose, () => 'body', 1100), null);
+  assert.strictEqual(c.update([], last.pose, () => 'handle', 1100), null);
 });
 
-test('a pinch on the body does not carry it, a pinch on the title does', () => {
+test('a fist does not carry it, nor a pinch on the body; a pinch on the title or the handle does', () => {
   const c = new D.Carry(), pose = { x: 0.8, y: 0, h: 1.25, yaw: Math.PI, pitch: 0 };
+  assert.strictEqual(c.update([{ id: 'left', kind: 'fist', start: true, end: false, at: [0.8, 0, 1.25], yaw: 0 }], pose, () => 'body', 0), null);
+  assert.strictEqual(c.update([{ id: 'left', kind: 'fist', start: true, end: false, at: [0.8, 0, 1.0], yaw: 0 }], pose, () => 'handle', 0), null);
   assert.strictEqual(c.update([{ id: 'left', kind: 'pinch', start: true, end: false, at: [0.8, 0, 1.25], yaw: 0 }], pose, () => 'body', 0), null);
   assert.ok(c.update([{ id: 'right', kind: 'pinch', start: true, end: false, at: [0.8, 0, 1.4], yaw: 0 }], pose, () => 'title', 10));
+  assert.ok(new D.Carry().update([{ id: 'right', kind: 'pinch', start: true, end: false, at: [0.8, 0, 1.0], yaw: 0 }], pose, () => 'handle', 10));
 });
 
-test('carry turns the panel as much as the hand turns', () => {
+test('carry turns the panel about the hand as much as the hand turns', () => {
   const c = new D.Carry(), pose = { x: 0.8, y: 0, h: 1.25, yaw: Math.PI, pitch: 0 };
-  c.update([{ id: 'r', kind: 'fist', start: true, end: false, at: [0.8, 0, 1.25], yaw: 0 }], pose, () => 'body', 0);
-  const r = c.update([{ id: 'r', kind: 'fist', start: false, end: false, at: [0.8, 0, 1.25], yaw: 0.4 }], pose, () => 'body', 20);
+  c.update([{ id: 'r', kind: 'pinch', start: true, end: false, at: [0.8, 0, 1.0], yaw: 0 }], pose, () => 'handle', 0);
+  const r = c.update([{ id: 'r', kind: 'pinch', start: false, end: false, at: [0.8, 0, 1.0], yaw: 0.4 }], pose, () => 'handle', 20);
   assert.ok(Math.abs(r.pose.yaw - (Math.PI + 0.4 - 2 * Math.PI)) < 1e-9 || Math.abs(r.pose.yaw - (Math.PI + 0.4)) < 1e-9);
+});
+
+test('a marking player\'s pointer and half-drawn mark reach the other player and a joiner, and go when stale or stopped', () => {
+  const hub = new Hub(), sa = mk(hub.link('A')), sb = mk(hub.link('B')); hub.flush();
+  const a = { k: 'aim', slot: sa.me, at: 1000, from: [0.1, 0.2, 1.1], to: [0.8, 0.3], down: true, pv: { cx: 0.8, cy: 0.3, hx: 0.2, hy: 0.1, ang: 0.3, hz: 0.4 } };
+  sa.emit(a); hub.flush();
+  const seen = D.aims(sb.doc, 1500, sb.me);
+  assert.strictEqual(seen.length, 1); assert.deepStrictEqual(seen[0].to, [0.8, 0.3]); assert.strictEqual(seen[0].pv.hz, 0.4);
+  assert.strictEqual(D.aims(sa.doc, 1500, sa.me).length, 0, 'not its own');
+  const sc = mk(hub.link('C')); hub.flush();
+  assert.strictEqual(D.aims(sc.doc, 1500, sc.me).length, 1, 'a joiner sees it');
+  assert.strictEqual(D.aims(sb.doc, 1000 + D.AIM_MS + 1, sb.me).length, 0, 'stale');
+  sa.emit({ k: 'aim', slot: sa.me, at: 1600, from: null, to: null, down: false, pv: null }); hub.flush();
+  assert.strictEqual(D.aims(sb.doc, 1700, sb.me).length, 0, 'stopped');
+  sa.emit({ k: 'aim', slot: sa.me, at: 1800, from: null, to: [0, 0], down: false, pv: { path: [[0, 0], [1, 0]] } }); hub.flush();
+  assert.deepStrictEqual(D.aims(sb.doc, 1900, sb.me)[0].pv.path, [[0, 0], [1, 0]], 'a rug\'s outline');
+  for (const bad of [{ to: ['x', 0] }, { from: [0, 0] }, { pv: { cx: 1 } }, { pv: { path: [[0, 'a']] } }, { at: 'now' }]) {
+    sa.emit(Object.assign({}, a, { at: 2000 }, bad)); hub.flush();
+    assert.notStrictEqual(sb.doc.aims[sa.me].at, 2000, `refused ${JSON.stringify(bad)}`);
+  }
 });

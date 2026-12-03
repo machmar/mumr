@@ -398,3 +398,12 @@ test('sliding along a wall, the loco is not caught by the next piece of the same
   const r = atWall([wallPiece(3, -4, 0.3), wallPiece(2.92, 0.3, 4)], 15, 'teacher', 10, -1.0);
   assert.ok(r.yMax < 0.35 && r.stop && r.stop.cause === 'crash', `a real step stops it at the seam: y = ${r.yMax.toFixed(2)}`);
 });
+
+test('a marked box on a table is not in the loco\'s way under the table, and is on the table', () => {
+  const sim = new N.mr.Sim();
+  sim.room.setMarks([{ cx: 0.3, cy: 0, hx: 0.1, hy: 0.1, ang: 0, z0: 0.74, hz: 0.94, kind: 'mark' }], []);
+  sim.placeLoco(0.3, 0, 0);
+  for (let i = 0; i < 20; i++) sim.advance(0.01, []);
+  assert.ok(!sim.world.obstacles.some((o) => o.kind === 'mark'), 'under it on the floor: nothing in the way');
+  assert.ok(sim.plant.x > 0.25 && sim.plant.x < 0.35, `and nothing pushed it out: ${sim.plant.x}`);
+});

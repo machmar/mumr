@@ -43,7 +43,9 @@
       this._fine = []; this._coarse = [];      // this period: the balls stepped with the plant, and the ones stepped here
       // every meeting of the loco with a ball: how fast each was, and how it ended
       this.hits = { count: 0, last: '', log: [] }; this._meet = null;
+      this.bumps = [];                         // bounces since the page last took them, for the sound: { id, kind, v (m/s into it), x, y, z }
     }
+    _bump(b, v, kind) { if (v > BALL.rest && this.bumps.length < 32) this.bumps.push({ id: b.id, kind, v, x: b.x, y: b.y, z: b.z }); }
     // Put a ball at (x, y), its centre at height z (at least on the floor), with a speed [vx, vy, vz]. Null: there are BALL.max.
     add(x, y, z, v) {
       if (this.balls.length >= BALL.max) return null;
@@ -221,7 +223,7 @@
           const wx = c * nx - s * ny, wy = s * nx + c * ny, rx = c * px - s * py, ry = s * px + c * py;
           const vn = (b.vx - (L.vx - L.wz * ry)) * wx + (b.vy - (L.vy + L.wz * rx)) * wy + b.vz * nz;
           let pen = b.r - d;
-          if (b.onLoco === 0 && b.v0 === undefined) b.v0 = Math.hypot(b.vx, b.vy);      // its speed as they met
+          if (b.onLoco === 0 && b.v0 === undefined) { b.v0 = Math.hypot(b.vx, b.vy); this._bump(b, -vn, 'loco'); }      // its speed as they met
           if (pen > K.deep) { const o = pen - K.deep; b.x += wx * o; b.y += wy * o; b.z += nz * o; pen = K.deep; }
           const Fn = Math.min(K.fmax, Math.max(0, K.k * pen - K.c * vn));
           Fx += Fn * wx; Fy += Fn * wy; Fz += Fn * nz;
@@ -251,7 +253,7 @@
       // ---- the floor, or the top it is over
       if (b.z - b.r <= b.sup) {
         b.z = b.sup + b.r;
-        if (b.vz < -K.rest) b.vz = -K.e * b.vz; else if (b.vz < 0) b.vz = 0;
+        if (b.vz < -K.rest) { this._bump(b, -b.vz, 'floor'); b.vz = -K.e * b.vz; } else if (b.vz < 0) b.vz = 0;
         b.ground = true;
       } else b.ground = b.z - b.r < b.sup + 0.003;
       // ---- the room's boxes
@@ -275,7 +277,7 @@
         const wx = co * nx - so * ny, wy = so * nx + co * ny;
         b.x += wx * pen; b.y += wy * pen; b.z += nz * pen;
         const vn = b.vx * wx + b.vy * wy + b.vz * nz;
-        if (vn < 0) { const f = (1 + (vn < -K.rest ? K.eWall : 0)) * vn; b.vx -= f * wx; b.vy -= f * wy; b.vz -= f * nz; }
+        if (vn < 0) { const f = (1 + (vn < -K.rest ? K.eWall : 0)) * vn; b.vx -= f * wx; b.vy -= f * wy; b.vz -= f * nz; this._bump(b, -vn, o.kind === 'wall' || o.kind === 'fence' ? 'wall' : 'box'); }
         if (nz > 0.7) b.ground = true;                           // it lies on top of that box
       }
       // ---- the hands: each joint that is near is a small ball that will not give way, and that grips
@@ -291,6 +293,7 @@
         const vn = (b.vx - h.vx) * nx + (b.vy - h.vy) * ny + (b.vz - hz) * nz;
         if (vn >= 0) continue;
         const jn = -(1 + (vn < -K.restHand ? K.eHand : 0)) * vn;   // the push along the line between them, per unit of mass
+        if (vn < -K.restHand) this._bump(b, -vn, 'hand');
         b.vx += jn * nx; b.vy += jn * ny; b.vz += jn * nz;
         if (h.pole || vn < -K.restHand) continue;
         // grip (see muHand): what is left of their speed against each other is along the skin; it is taken away, up
@@ -309,6 +312,7 @@
       const pen = (R - d) / 2;
       b.x -= nx * pen; b.y -= ny * pen; b.z -= nz * pen; o.x += nx * pen; o.y += ny * pen; o.z += nz * pen;
       const vn = (o.vx - b.vx) * nx + (o.vy - b.vy) * ny + (o.vz - b.vz) * nz;
+      if (vn < -BALL.rest) this._bump(b, -vn, 'ball');
       if (vn < 0) { const f = (1 + BALL.e) * vn / 2; b.vx += f * nx; b.vy += f * ny; b.vz += f * nz; o.vx -= f * nx; o.vy -= f * ny; o.vz -= f * nz; }
     }
   }

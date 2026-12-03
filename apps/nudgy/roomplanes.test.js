@@ -31,9 +31,11 @@ test('Nudgy\'s fixture room survives the round trip', () => {
   for (const o of a.obstacles) {
     const q = bs.get(key(o));
     assert.ok(q, `no ${key(o)} after the round trip`);
-    for (const f of ['cx', 'cy', 'hx', 'hy', 'hz']) if (Number.isFinite(o[f])) assert.ok(Math.abs(o[f] - q[f]) < 0.011, `${key(o)} ${f}: ${o[f]} vs ${q[f]}`);
-    // (a box turned half a turn is the same box)
-    const da = Math.abs(wrap((o.ang || 0) - (q.ang || 0))), d = Math.min(da, Math.abs(Math.PI - da));
+    // (a box with its sides swapped and turned a quarter turn, or turned half a turn, is the same box)
+    const norm = (b) => (b.hx >= b.hy ? { hx: b.hx, hy: b.hy, ang: b.ang || 0 } : { hx: b.hy, hy: b.hx, ang: (b.ang || 0) + Math.PI / 2 });
+    const no = Object.assign({}, o, norm(o)), nq = Object.assign({}, q, norm(q));
+    for (const f of ['cx', 'cy', 'hx', 'hy', 'hz']) if (Number.isFinite(no[f])) assert.ok(Math.abs(no[f] - nq[f]) < 0.011, `${key(o)} ${f}: ${no[f]} vs ${nq[f]}`);
+    const da = Math.abs(wrap(no.ang - nq.ang)), d = Math.min(da, Math.abs(Math.PI - da));
     assert.ok(d < 0.03, `${key(o)} ang: ${o.ang} vs ${q.ang}`);
   }
   for (const s of a.surfaces) assert.ok(b.surfaces.some((q) => Math.abs(q.cx - s.cx) < 0.011 && Math.abs(q.cy - s.cy) < 0.011 && Math.abs(q.z - s.z) < 0.011), `surface at ${s.cx}, ${s.cy}`);
@@ -46,4 +48,19 @@ test('no room gives no planes', () => {
   sim.room.setPlanes(roomPlanes(null), { floorY: 0 });
   for (let i = 0; i < 100; i++) sim.advance(0.016, []);
   assert.ok(Number.isFinite(sim.plant.x));
+});
+
+test('a table turned to the room keeps its own size and angle', () => {
+  // a 1.2 x 0.6 m table at 0.74 m, turned 30 degrees on the floor plan, its middle at (1, 0.5)
+  const a = Math.PI / 6, c = Math.cos(a), s = Math.sin(a), cx = 1, cy = 0.5, hx = 0.6, hy = 0.3;
+  const corner = (u, v) => [+(cx + u * c - v * s).toFixed(2), +(cy + u * s + v * c).toFixed(2), 0.74];
+  const room = { planes: [{ l: 'table', v: false, p: [corner(-hx, -hy), corner(hx, -hy), corner(hx, hy), corner(-hx, hy)] }] };
+  const r = new N.mr.room.Room(); r.setPlanes(roomPlanes(room), { floorY: 0, tablesSolid: true });
+  const t = r.surfaces.find((q) => q.label === 'table');
+  assert.ok(t, 'the table is a surface');
+  const long = Math.max(t.hx, t.hy), short = Math.min(t.hx, t.hy);
+  assert.ok(Math.abs(long - hx) < 0.012 && Math.abs(short - hy) < 0.012, `half sizes ${t.hx.toFixed(3)} x ${t.hy.toFixed(3)}, want ${hx} x ${hy}`);
+  const along = t.hx >= t.hy ? t.ang : t.ang + Math.PI / 2, d = Math.abs(wrap(along - a)), turn = Math.min(d, Math.abs(Math.PI - d));
+  assert.ok(turn < 0.03, `turned ${along.toFixed(3)}, want ${a.toFixed(3)}`);
+  assert.ok(Math.abs(t.cx - cx) < 0.012 && Math.abs(t.cy - cy) < 0.012, `middle ${t.cx}, ${t.cy}`);
 });
