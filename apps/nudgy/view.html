@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nudgy: PC view</title>
+<style>
+  body { margin: 0; background: #14161c; color: #ece9e2; font: 14px/1.45 system-ui, sans-serif; }
+  #view { display: block; width: 100vw; height: 100vh; }
+  #hud { position: fixed; left: 12px; bottom: 10px; margin: 0; color: #9aa3b2; font: 12px/1.45 ui-monospace, monospace; white-space: pre-wrap; pointer-events: none; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+<script src="/mumr/all.js"></script>
+<script src="core/design_data.js"></script>
+<script src="core/rng.js"></script>
+<script src="core/params.js"></script>
+<script src="core/plant.js"></script>
+<script src="core/sensors.js"></script>
+<script src="core/preproc.js"></script>
+<script src="core/supervisor.js"></script>
+<script src="core/loop.js"></script>
+<script src="core/teacher.js"></script>
+<script src="core/scenarios.js"></script>
+<script src="core/gru.js"></script>
+<script src="core/nets.js"></script>
+<script src="core/gru_int8.js"></script>
+<script src="core/metrics.js"></script>
+<script src="core/weights.js"></script>
+<script src="view/loco_model.js"></script>
+<script src="mr/engine.js"></script>
+<script src="mr/hands.js"></script>
+<script src="mr/room.js"></script>
+<script src="mr/marks.js"></script>
+<script src="mr/stats.js"></script>
+<script src="mr/things.js"></script>
+<script src="mr/sim.js"></script>
+<script src="mr/status.js"></script>
+<script src="mr/graphs.js"></script>
+<script src="mr/textures.js"></script>
+<script src="mr/netgraph.js"></script>
+<script src="mr/holo.js"></script>
+<script src="mr/wire.js"></script>
+<script src="mr/capture.js"></script>
+<script src="mr/replica.js"></script>
+<script src="logic.js"></script>
+<script src="board.js"></script>
+<script src="doc.js"></script>
+<script src="sources.js"></script>
+<script src="roomplanes.js"></script>
+<script src="loco.js"></script>
+<script src="viewer.js"></script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<pre id="hud"></pre>
+<script type="module" src="view.js"></script>
+</body>
+</html>
