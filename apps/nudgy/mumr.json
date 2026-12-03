@@ -1,0 +1,7 @@
+{
+  "title": "Nudgy",
+  "index": "index.html",
+  "bodies": ["sim", "holo"],
+  "owned": { "1": "sim", "3": "holo" },
+  "max_peers": 4
+}

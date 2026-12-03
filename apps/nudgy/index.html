@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nudgy</title>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+<script src="/mumr/all.js"></script>
+<!-- Project2's simulator core (tools/sync-core.js copies it; never edited here), in Project2's mr.html order -->
+<script src="core/design_data.js"></script>
+<script src="core/rng.js"></script>
+<script src="core/params.js"></script>
+<script src="core/plant.js"></script>
+<script src="core/sensors.js"></script>
+<script src="core/preproc.js"></script>
+<script src="core/supervisor.js"></script>
+<script src="core/loop.js"></script>
+<script src="core/teacher.js"></script>
+<script src="core/scenarios.js"></script>
+<script src="core/gru.js"></script>
+<script src="core/nets.js"></script>
+<script src="core/gru_int8.js"></script>
+<script src="core/metrics.js"></script>
+<script src="core/weights.js"></script>
+<script src="view/loco_model.js"></script>
+</head>
+<body>
+<script type="module" src="app.js"></script>
+</body>
+</html>
