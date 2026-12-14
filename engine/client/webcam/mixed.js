@@ -75,7 +75,7 @@ export async function startMixedView(V) {
     if (show.people === 'crude') return `People cutout: crude, ${n}.`;
     if (seg && seg.failed) return `ML cutout unavailable: ${seg.failed}; using crude, ${n}.`;
     if (!seg || !seg.ready) return `People cutout: loading the ML cutout (crude until then), ${n}.`;
-    return `People cutout: ML, ${n}, segmenting ${seg.ms.toFixed(1)} ms a frame.`;
+    return `People cutout: ML, ${people.stats.people} ${people.stats.people === 1 ? 'person' : 'people'} in the picture, ${people.stats.seen} of them players, ${n}, detecting ${seg.ms.toFixed(1)} ms a frame.`;
   }
 
   // ---- the Show menu: one check box for each part of the picture (mixedshow.js), and the panels that roll up
@@ -203,9 +203,9 @@ export async function startMixedView(V) {
     occ.visible = !!(P && show.occlude);
     // (the person mask of the frame about to be shown, then the stand-ins at the world's time; no mask yet, or none to be had: crude)
     const solved = !!(P && WCV.running);
-    if (show.people === 'ml' && solved) { if (!seg) seg = createSegmenter({ THREE, video }); seg.run(performance.now(), people.box); }
+    if (show.people === 'ml' && solved) { if (!seg) seg = createSegmenter({ THREE, video }); seg.run(performance.now()); }
     const pmode = show.people === 'ml' && !(seg && seg.ready && !seg.failed) ? 'crude' : show.people;
-    people.update(pmode, { solved, delayMs: DELAY.ms, lensPlan: lensPass.plan, mask: pmode === 'ml' ? seg : null, wantBox: show.people === 'ml' });
+    people.update(pmode, { solved, delayMs: DELAY.ms, lensPlan: lensPass.plan, mask: pmode === 'ml' ? seg : null });
     // the room's dim on the picture, at the moment the picture shows (DELAY ms ago); none on the PC view, which has no real room
     const sn = feed.serverNow();
     dim.linear = !!(lensPass.plan.distort && tex);                   // (the lens pass draws the world into a linear target, over the picture)

@@ -669,7 +669,7 @@ export async function createApp(o) {
   function menusFrame(now, dt, hd, handsXR, tips) {
     const at = { x: hd[0], y: hd[1], th: hd[2], py: hd[3] + space.floorY };
     if (!follower.pose) { if (xr) follower.snap(at); else follower.set({ x: 0.9, y: 0.55, h: 0.95, yaw: -2.4, pitch: 0.15 }); }
-    const sysInfo = sys.info(), ownInfo = { players: S.others + 1, sys: sysInfo, model: modelPose ? { k: +(modelPose.k || 1).toFixed(3) } : undefined };
+    const sysInfo = sys.info(), ownInfo = { players: S.others + 1, xr: !!xr, sys: sysInfo, model: modelPose ? { k: +(modelPose.k || 1).toFixed(3) } : undefined };
     const want = new Set(HAS_MENU ? ['own:main'] : []), busyKeys = new Set();
     const list = HAS_MENU ? [{ key: 'own:main', owner: null, id: 'main', pose: follower.pose, w: MENU_W, lay: o.menu(S.stateOf(null), ownInfo) }] : [];
     const leftHand = handsXR.find((h) => h.id === M.sysmenu.WRIST_SIDE && h.jp);

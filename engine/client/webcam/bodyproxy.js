@@ -10,22 +10,22 @@
 // Everything is in the floor plan, z up. Nothing here throws: input that makes no sense (no head, NaN, a head under the floor) gives [].
 (function (M) {
   // ---- the numbers (metres), each a guess on the fat side, to be tuned on a real run (docs/NOTES.md)
-  const HEAD_R = 0.16;          // the head sphere: covers the headset (it sticks out 8 to 10 cm in front of the eyes) and the hair
+  const HEAD_R = 0.13;          // the head sphere: covers the headset (it sticks out 8 to 10 cm in front of the eyes) and the hair (0.16 was far too big: issue #6)
   const HEAD_BACK = 0.05;       // the tracked point is the eyes; the middle of the skull is this much behind them
-  const HEAD_MIN = 0.3;         // a head lower than this above the floor is not a person (lost tracking, a headset on the floor): nothing
+  const HEAD_MIN = 0.6;         // eyes lower than this above the floor are not a person (lost tracking, a headset on the floor or a chair): nothing
   const NECK_DROP = 0.20;       // the top of the chest is this much below the eyes
-  const CHEST_R = 0.22;         // the chest and the shoulders: half a person's shoulder width, a little more
+  const CHEST_R = 0.16;         // the chest: about half a person's chest width (the shoulders are the arms' tops)
   const HIP_DROP = 0.80;        // the hips are this much below the eyes (a standing adult: eyes 1.6 m, hips 0.8 m)
-  const LEGS_R = 0.17;          // the legs, together, down to the floor
+  const LEGS_R = 0.12;          // the legs, together, down to the floor
   const SHOULDER_DROP = 0.25;   // the shoulders are this much below the eyes,
   const SHOULDER_SIDE = 0.19;   // this far to either side of the line the head looks along,
   const SHOULDER_BACK = 0.04;   // and this far behind the eyes
-  const ARM_R = 0.07;           // an arm (a sleeve)
+  const ARM_R = 0.05;           // an arm (a sleeve)
   const ARM_STRAIGHT = 0.75;    // an arm from the shoulder to the wrist longer than this gets an elbow (a straight capsule would cut the corner)
   const ELBOW_DOWN = 0.12;      // and the elbow hangs this much below the middle of the arm
-  const HAND_R = 0.035;         // a finger or a palm
-  const GROW_CRUDE = 0.06;      // crude mode: the outline is blocky, so it errs fat
-  const GROW_ML = 0.10;         // ML mode: fatter still, the person's mask trims the outline to the real one
+  const HAND_R = 0.025;         // a finger or a palm (the capsules run along the joints, which are inside the finger)
+  const GROW_CRUDE = 0.02;      // crude mode: a little margin (6 cm on every radius made a person twice as wide: issue #6)
+  const GROW_ML = 0.06;         // ML mode: fatter, the person's own mask trims the outline to the real one (and the fill covers what it misses)
   // the WebXR hand's 25 joints, chained from the wrist (0) to each fingertip: thumb 1-4, index 5-9, middle 10-14, ring 15-19, little 20-24
   const CHAINS = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8, 9], [0, 10, 11, 12, 13, 14], [0, 15, 16, 17, 18, 19], [0, 20, 21, 22, 23, 24]];
 
