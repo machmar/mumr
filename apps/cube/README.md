@@ -52,10 +52,11 @@ line-up, sheet 4 measures the camera's field of view).
    The page works out where the camera stands and draws the world over the picture. The camera is now an object of the world: every headset draws it
    where it really is, and while lining up three knobs hang in front of it (a pinch moves it a twentieth as far as the hand; **Reset camera** on the wrist
    menu puts it back).
-3. **Camera calibration...** measures what the overlay needs to sit exactly: the field of view (sheet 4), the lens distortion and the latency (the laptop's
+3. **Camera calibration...** (or `node tools/run.js webcam`, which opens nothing else) measures what the overlay needs to sit exactly: the field of view (sheet 4), the lens distortion and the latency (the laptop's
    screen shown to the camera). They are kept in a named profile in this browser. **A laptop's own webcam** cannot look at the laptop's screen: choose
    "Marks and flashes on: another screen" on the calibration's first page, open `https://<the PC>:8443/mumr/webcam/calscreen.html` on a phone or a tablet
-   (brightness up, Full screen), and hold that in front of the webcam instead: it shows the corner marks, the board and the flashes the laptop asks for.
+   (brightness up, Full screen), and hold that in front of the webcam instead: it shows the corner marks, the board and the flashes the laptop asks for. With another screen, Field of
+   view is measured from the phone's board too (tilt it well), so no printed sheet is needed at all.
 
 Not yet tried with a real camera in MUMR (the page was rehearsed with painted pictures: `await import('/mumr/webcam/rehearsal.js')`, then
 `calRehearsal.start()` and `calRehearsal.floor({ lens: { a1: -0.12, a2: 0.01 } })`).

@@ -56,7 +56,8 @@ A file that both the page and Node load is an IIFE that ends with
 | a log line that survives a crash | `app.life('...')`; read `apps/<app>/mumr-server.log` | life.js |
 | a word on this player's screen | `app.say('...')` | createApp |
 | a PC view of the world | `node tools/new-app.js X --viewer`, or apps/cube `view.js` (a WorldFeed); shared drawing code lives in ONE module that both pages import | worldfeed.js |
-| the webcam page | the PC view plus `/mumr/webcam/start.js`; the view sets `window.view` | ARCHITECTURE 6c |
+| the webcam page | the PC view plus `/mumr/webcam/start.js`; the view sets `window.view` (`calibrate: true` or `?calibrate`: straight into the calibration) | ARCHITECTURE 6c |
+| to calibrate a webcam (a laptop's own: a phone as the screen, for the field of view, the lens and the latency; no printed sheet needed) | `node tools/run.js webcam` | apps/webcam |
 
 Things createApp already does, so an app does not write them: the renderer and scene, entering mixed reality, the hand cutouts, the
 ghost fingers, controller models (yours and everybody's), the other players' hands and heads, the wrist menu (line up, room setup, exit),

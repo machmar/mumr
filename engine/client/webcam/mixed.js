@@ -231,5 +231,14 @@ export async function startMixedView(V) {
   }, 250);
 
   window.mixed = { WCV, calib, rec, mix, feed, get DELAY() { return DELAY; }, show, myCam, ADJ, KEEP, occ, lensPass, dim, people, get seg() { return seg; } };
+  // straight into the camera calibration (?calibrate in the address, or a view that asks for it: apps/webcam, `node tools/run.js webcam`): the camera is started
+  // and the mode opened once it gives a picture
+  if (V.calibrate || new URLSearchParams(location.search).has('calibrate')) {
+    (async () => {
+      if (!(await WCV.start())) return;
+      for (let k = 0; k < 50 && !WCV.running; k++) await new Promise((r) => setTimeout(r, 100));
+      if (WCV.running) WCV.openCalibration();
+    })();
+  }
   return window.mixed;
 }

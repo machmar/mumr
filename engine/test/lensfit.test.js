@@ -93,3 +93,21 @@ test('nonsense in, an answer that says it cannot, never an exception', () => {
     const r = LF.fit(s, o); assert.strictEqual(r.ok, false); assert.ok(typeof r.why === 'string' && r.why.length > 3);
   }
 });
+
+// The field of view from all snapshots at once (2026-12-14: the median of each snapshot's own angle wandered from 63 to 72 degrees for one webcam)
+test('the field of view: every snapshot fitted together finds the camera\'s angle to about a degree, and says how sure it is', () => {
+  for (const [hfovDeg, a1] of [[70, -0.12], [58, 0], [84, -0.2]]) {
+    const r = LF.fit(snaps(a1, 0, 1, 11, POSES, hfovDeg), { W, H, board: BOARD });
+    assert.ok(r.ok, r.why);
+    assert.ok(Math.abs(r.fovDeg - hfovDeg) < 1.2, `${hfovDeg} degrees: the joint fit says ${r.fovDeg.toFixed(2)} (each snapshot alone: ${r.fovEach.map((f) => f.toFixed(1)).join(', ')})`);
+    assert.ok(r.fovSigmaDeg > 0 && r.fovSigmaDeg < 1, `and is sure of it to ${r.fovSigmaDeg.toFixed(2)} degrees`);
+    assert.ok(r.jointLens && Math.abs(r.jointLens.a1 - a1) < 0.05, `the lens fitted with it: ${JSON.stringify(r.jointLens)} (true a1 ${a1})`);
+  }
+});
+
+test('snapshots that all face the camera nearly square: the angle is not sure, and the fit says so', () => {
+  const flat = [{ d: 0.3, tilt: 2, yaw: 0 }, { d: 0.45, tilt: 0, yaw: 3 }, { d: 0.6, tilt: -2, yaw: 0 }, { d: 0.35, tilt: 0, yaw: -3, left: 0.04 }, { d: 0.5, tilt: 3, yaw: 2, up: 0.03 }];
+  const r = LF.fit(snaps(-0.1, 0, 1, 31, flat, 70), { W, H, board: BOARD });
+  if (!r.ok) return;                                                       // (too alike to fit at all: also not taken)
+  assert.ok(!(r.fovSigmaDeg <= 1), `not sure: ${r.fovDeg.toFixed(1)} give or take ${r.fovSigmaDeg && r.fovSigmaDeg.toFixed(1)}`);
+});

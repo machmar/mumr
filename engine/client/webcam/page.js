@@ -89,7 +89,7 @@ const CSS = `
   #calGrid { width: min(224px, 34vw); border-radius: 6px; background: #0d0f14; }
   #calHomeHint { color: var(--dim); font-size: 13px; margin: 0; min-height: 1.2em; text-align: center; }
   #calMode select { font: inherit; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: #1e222c; color: var(--ink); }
-  #calScreenRow { margin: 10px 0; font-size: 14px; } #calScreenRow select { font: inherit; } #calScreenNote { color: var(--dim); margin-left: 8px; }
+  #calScreenRow { margin: 10px 0; font-size: 14px; } #calScreenRow select { font: inherit; } #calScreenNote { color: var(--dim); margin-left: 8px; } #calScreenQr { margin-top: 8px; width: 180px; height: 180px; image-rendering: pixelated; background: #fff; border-radius: 6px; }
   #calPick { margin: auto; display: flex; gap: 16px; position: relative; z-index: 2; }
   #calPick button { width: 230px; height: 110px; font-size: 18px; line-height: 1.3; }
   #calPick small { display: block; margin-top: 8px; font-size: 13px; color: var(--dim); }
@@ -117,7 +117,7 @@ const HTML = `
       <button id="calNew" title="Make a new, empty profile; the calibrations are saved in the one that is chosen">New...</button>
       <button id="calRename" title="Rename the chosen profile">Rename...</button>
       <button id="calDelete" title="Delete the chosen profile and what was measured for it">Delete</button></div>
-    <div id="calScreenRow"><label title="Where the corner marks, the board and the flashes are shown. A laptop's own webcam cannot look at the laptop's screen: open the calibration screen on a phone or a tablet and show that to it">Marks and flashes on <select id="calScreen"><option value="here">this screen</option><option value="other">another screen (a phone, a tablet)</option></select></label> <span id="calScreenNote"></span></div>
+    <div id="calScreenRow"><label title="Where the corner marks, the board and the flashes are shown. A laptop's own webcam cannot look at the laptop's screen: open the calibration screen on a phone or a tablet and show that to it">Marks and flashes on <select id="calScreen"><option value="here">this screen</option><option value="other">another screen (a phone, a tablet)</option></select></label> <span id="calScreenNote"></span><br><img id="calScreenQr" hidden title="Scan with the phone's camera: it opens the calibration screen"></div>
     <div id="calParams">
       <div class="par"><b>Field of view</b><span id="calParFov"></span></div>
       <div class="par"><b>Latency</b><span id="calParLat"></span></div>

@@ -101,6 +101,7 @@ class ServeTest(unittest.TestCase):
         info = json.loads(body)
         self.assertEqual((code, info["players"], info["viewers"]), (200, 0, 0))
         self.assertGreater(info["build"], 0)
+        self.assertRegex(info["lan"], r"^\d+\.\d+\.\d+\.\d+$")                 # (where a phone reaches this PC: the calibration screen's link)
         self.assertEqual(json.loads(self.get("/hello.json")[1]), {"hello": "/hello.json"})
         self.assertEqual((self.httpd.hub.bodies, self.httpd.hub.owned, self.httpd.title), (("cube",), {16: "cube"}, "T"))
 

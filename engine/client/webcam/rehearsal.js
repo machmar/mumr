@@ -31,17 +31,20 @@
       for (const c of SIM.boardCorners(pose, R.lens, Object.assign({}, opts, { board: { markers: cells } }))) poly(c.corners, '#000');
       return;
     }
-    const Hm = WC.homography([[0, 0], [SW, 0], [SW, SH], [0, SH]], R.quad);
+    // the screen the marks are on, in its own pixels: the other screen (calscreen.js) when the page uses one, else this page's window, mapped onto R.quad in the picture
+    const feed = window.view.feed, sel = document.getElementById('calScreen'), scr = sel && sel.value === 'other' ? M.calscreen.pick(feed.doc.calscreens) : null;
+    const DW = scr ? scr.w : window.innerWidth || SW, DH = scr ? scr.h : window.innerHeight || SH;
+    const Hm = WC.homography([[0, 0], [DW, 0], [DW, DH], [0, DH]], R.quad);
     const face = (pts, fill) => poly(pts.map((p) => WC.applyH(Hm, p[0], p[1])), fill);
     if (step === 'latency') {
       const t = performance.now() - R.delay; let colour = 'black'; for (const e of mixed().WCV.screenLog) if (e.t <= t) colour = e.colour;
       // (another screen flashing, calscreen.js: what it shows by the server's clock, `delay` ms ago)
-      const feed = window.view.feed, cmd = Object.values(feed.doc.calcmds || {}).find((c) => c.step === 'flash');
+      const cmd = Object.values(feed.doc.calcmds || {}).find((c) => c.step === 'flash');
       if (cmd) colour = M.calscreen.colourAt(cmd.flash, feed.serverNow() - R.delay);
-      face([[0, 0], [SW, 0], [SW, SH], [0, SH]], colour === 'white' ? '#fff' : '#000'); return;
+      face([[0, 0], [DW, 0], [DW, DH], [0, DH]], colour === 'white' ? '#fff' : '#000'); return;
     }
-    face([[0, 0], [SW, 0], [SW, SH], [0, SH]], '#000');
-    for (const m of SC.corners({ w: SW, h: SH })) {
+    face([[0, 0], [DW, 0], [DW, DH], [0, DH]], '#000');
+    for (const m of SC.corners({ w: DW, h: DH })) {
       const t = SC.tile(m), q = m.side / 6, cs = MK.cellsOf(SC.CODES[m.id]);
       face([[t.x, t.y], [t.x + t.w, t.y], [t.x + t.w, t.y + t.h], [t.x, t.y + t.h]], '#fff');
       for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) if (cs[r * 6 + c]) face([[m.x + c * q, m.y + r * q], [m.x + (c + 1) * q, m.y + r * q], [m.x + (c + 1) * q, m.y + (r + 1) * q], [m.x + c * q, m.y + (r + 1) * q]], '#000');
@@ -63,7 +66,7 @@
   // opens the mode, chooses `kind` ('distortion' or 'latency'), moves through the board poses, and resolves with the result's numbers (or the step it stopped at)
   async function run(kind, limitMs = 150000) {
     const WCV = mixed().WCV; WCV.closeCalibration(); await new Promise((r) => setTimeout(r, 300));
-    WCV.openCalibration(); document.getElementById(kind === 'latency' ? 'calPickLat' : 'calPickDist').click();
+    WCV.openCalibration(); document.getElementById(kind === 'latency' ? 'calPickLat' : kind === 'fov' ? 'calPickFov' : 'calPickDist').click();      // ('fov' with another screen chosen: the board)
     const t0 = performance.now(); let tb = null;
     while (performance.now() - t0 < limitMs) {
       await new Promise((r) => setTimeout(r, 250));

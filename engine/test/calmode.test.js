@@ -96,3 +96,20 @@ test('the field of view from the sheet can bring a lens with it (the shots only 
   const q = n.resultOf(); assert.deepStrictEqual([q.a1, q.a2, q.lensFromSheet], [null, null, false]);
   const b = new CalMode(); b.open(); b.choose('fov'); b.fovDone({ fovDeg: 64, lens: { a1: NaN } }); assert.strictEqual(b.resultOf().a1, null, 'a lens that is not a number is not one');
 });
+
+test('the field of view from the board on another screen: the board step, at least one tilted view, then the angle and the lens both kept', () => {
+  const m = new CalMode();
+  m.open(); assert.ok(m.choose('fov', { board: true }));
+  assert.deepStrictEqual([m.state.step, m.state.kind, m.state.msg], ['board', 'fov', MSG.boardFov]);
+  assert.strictEqual(m.boardDone(Object.assign({}, FIT, { fovDeg: null })), false, 'only face-on views: no angle yet');
+  assert.match(m.state.msg, /tilt it more/);
+  assert.strictEqual(m.boardDone(Object.assign({}, FIT, { fovSigmaDeg: 2.5 })), false, 'an angle not sure to a degree is not taken');
+  assert.match(m.state.msg, /64\.5 degrees, give or take 2\.5: not sure enough/);
+  assert.ok(m.boardDone(Object.assign({}, FIT, { fovSigmaDeg: 0.6, jointLens: { a1: -0.1, a2: 0.005 }, jointRms: 0.3 })));
+  const r = m.resultOf({ sheetFovDeg: 70 });
+  assert.deepStrictEqual([r.fovDeg, r.fovSigmaDeg, r.fovFrom, r.a1, r.a2, r.rmsAfter, r.screenFovDeg, r.warning], [64.5, 0.6, 'board', -0.1, 0.005, 0.3, null, null], 'the board gives the measurement itself (and the lens fitted with it), not a cross-check');
+  m.home(); m.choose('fov');
+  assert.strictEqual(m.state.step, 'fov', 'without another screen: sheet 4, as before');
+  m.back(); m.choose('fov', { board: true }); m.back();
+  assert.strictEqual(m.fovByBoard, false, 'back to the choice forgets it');
+});

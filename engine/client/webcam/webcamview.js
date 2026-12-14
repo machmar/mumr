@@ -39,7 +39,22 @@ export function createWebcamView({ calib, getSpots, say, marksVisible, feed = nu
   let where = calib.store.get(SCREEN_KEY, 'here') === 'other' ? 'other' : 'here', sentCmd = 'null';
   const useOther = () => where === 'other';
   const other = () => (useOther() && feed && feed.doc && feed.doc.calscreens ? CS.pick(feed.doc.calscreens) : null);
-  const screenUrl = () => `${location.protocol}//${location.host}/mumr/webcam/calscreen.html`;
+  // the link for the phone: this page's own address is no use when it is localhost (on the phone that is the phone): the server says where the network reaches it
+  let lan = null;
+  fetch('/info').then((r) => r.json()).then((i) => { if (i && typeof i.lan === 'string' && /^\d+\.\d+\.\d+\.\d+$/.test(i.lan) && i.lan !== '127.0.0.1') lan = i.lan; }).catch(() => {});
+  const local = () => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  const screenUrl = () => `${location.protocol}//${local() && lan ? lan : location.hostname}${location.port ? `:${location.port}` : ''}/mumr/webcam/calscreen.html`;
+  // the same link as a QR code, for the phone's camera (qrcode-generator, MIT, from jsDelivr, pinned, loaded the first time it is needed; without it, the link alone)
+  const QR_LIB = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
+  let qrFor = '', qrLoading = null;
+  function qrShow(img, url) {
+    if (!img) return;
+    img.hidden = !url;
+    if (!url || url === qrFor) return;
+    if (!window.qrcode) { if (!qrLoading) { qrLoading = new Promise((res) => { const s = document.createElement('script'); s.src = QR_LIB; s.onload = res; s.onerror = res; document.head.appendChild(s); }); } qrLoading.then(() => { if (window.qrcode) qrShow(img, url); else img.hidden = true; }); return; }
+    const q = window.qrcode(0, 'M'); q.addData(url); q.make();
+    img.src = q.createDataURL(6, 3); img.alt = url; qrFor = url;
+  }
   const waitText = () => `Waiting for the other screen: open ${screenUrl()} on a phone or a tablet.`;
   // what the other screen is to show (idle: nothing); said again only when it changes
   function command(step, flash) {
@@ -258,20 +273,21 @@ export function createWebcamView({ calib, getSpots, say, marksVisible, feed = nu
     const t0 = performance.now();
     lat = { sched: LT.schedule(Math.random, 12), i: -1, tNext: t0 + 1500, sets: [], samples: [], colour: 'black', cb: 0, done: false, retryAt: 0, small, sg: small.getContext('2d', { willReadFrequently: true }), idx };
     screenLog = [{ t: t0, colour: 'black' }];
-    if (!idx.length) { cal.latencyDone({ ok: false, why: 'The screen is too small in the picture to watch: move the camera closer, so that the screen fills more of it.' }); lat = null; return; }
+    if (!idx.length) { stopLatency(); cal.latencyDone({ ok: false, why: 'The screen is too small in the picture to watch: move the camera closer, so that the screen fills more of it.' }); return; }
     if (useOther()) {
       // the other screen flips by the schedule from t0 on the server's clock; this page turns the server's times into its own (the link's clock offset)
-      if (!other() || !feed || feed.serverNow() === null) { cal.latencyDone({ ok: false, why: `No other screen is connected. ${waitText()}` }); lat = null; return; }
+      if (!other() || !feed || feed.serverNow() === null) { stopLatency(); cal.latencyDone({ ok: false, why: `No other screen is connected. ${waitText()}` }); return; }
       const off = feed.serverNow() - performance.now(), flash = { t0: Math.round(feed.serverNow() + 1500), sched: lat.sched };
       lat.remote = true; lat.sets = CS.sets(flash).map((t) => t - off); lat.tNext = lat.sets[lat.sets.length - 1] + lat.sched[lat.sched.length - 1].hold;
       command('flash', flash);
     }
-    const me = lat, loop = (now) => {
+    // (a frame's time: when the browser presented it (metadata.presentationTime), which a busy page does not delay; else when the callback ran)
+    const me = lat, loop = (now, md) => {
       if (lat !== me || me.done) return;
       me.sg.drawImage(video, 0, 0, 160, 90);
       const d = me.sg.getImageData(0, 0, 160, 90).data; let s = 0;
       for (const j of me.idx) s += (d[j * 4] * 77 + d[j * 4 + 1] * 150 + d[j * 4 + 2] * 29) >> 8;
-      me.samples.push({ t: now, v: s / me.idx.length });
+      me.samples.push({ t: md && Number.isFinite(md.presentationTime) && md.presentationTime > 0 ? md.presentationTime : now, v: s / me.idx.length });
       me.cb = video.requestVideoFrameCallback(loop);
     };
     lat.cb = video.requestVideoFrameCallback(loop);
@@ -374,7 +390,7 @@ export function createWebcamView({ calib, getSpots, say, marksVisible, feed = nu
     const r = cal.resultOf({ sheetFovDeg: calib.fovMeasured ? calib.fovDeg : null });
     if (!r) return '';
     const L = [];
-    if (r.fovDeg !== null) L.push(`Field of view: ${r.fovDeg.toFixed(1)} degrees (from sheet 4)`);
+    if (r.fovDeg !== null) L.push(`Field of view: ${r.fovDeg.toFixed(1)}${Number.isFinite(r.fovSigmaDeg) ? ` ± ${r.fovSigmaDeg.toFixed(1)}` : ''} degrees (from ${r.fovFrom === 'board' ? 'the board on the other screen, every snapshot fitted together' : 'sheet 4'})`);
     if (r.lensFromSheet) L.push(`The camera bends its picture: the shots only agreed with a lens of a1 ${r.a1.toFixed(3)} (a2 0), worked out from the sheet alone. It is rough: measure Distortion for a proper one.`);
     if (r.screenFovDeg !== null) L.push(`Field of view from the screen: ${r.screenFovDeg.toFixed(1)} degrees${r.sheetFovDeg !== null ? ` (the sheet says ${r.sheetFovDeg.toFixed(1)}: ${r.crossCheckPct.toFixed(1)} % apart)` : ''}`);
     if (r.warning) L.push(r.warning);
@@ -510,16 +526,22 @@ export function createWebcamView({ calib, getSpots, say, marksVisible, feed = nu
     if (sel.value !== where) sel.value = where;
     const scr = other(), sub = where === 'other' ? 'the other screen shown to the camera' : 'this screen shown to the camera';
     for (const b of [C.pickDist, C.pickLat]) { const sm = b.querySelector('small'); if (sm && sm.textContent !== sub) sm.textContent = sub; }
+    // (with another screen, one step measures both: the board on it gives the field of view and the lens together)
+    const fsm = C.pickFov.querySelector('small'), fsub = where === 'other' ? 'the board on the other screen' : 'sheet 4', head = C.pickFov.firstChild, ftext = where === 'other' ? 'Field of view and distortion' : 'Field of view';
+    if (fsm && fsm.textContent !== fsub) fsm.textContent = fsub;
+    if (head && head.nodeType === 3 && head.textContent !== ftext) head.textContent = ftext;
+    C.pickDist.hidden = where === 'other';
     const t = where === 'here' ? "This screen shows the marks and the flashes, so the camera must be able to look at it (a laptop's own webcam cannot: choose another screen)."
       : !feed ? 'This page has no connection to the server.' : scr ? `Connected: a ${scr.name}, ${scr.w} x ${scr.h}. Turn its brightness up and press Full screen on it.`
-      : `No other screen yet: open ${screenUrl()} on a phone, a tablet or another computer (accept the certificate there once).`;
+      : `No other screen yet: scan the code, or open ${screenUrl()} on a phone, a tablet or another computer (on the same network; accept the certificate there once).`;
     if (note.textContent !== t) note.textContent = t;
+    qrShow($('calScreenQr'), where === 'other' && feed && !scr ? screenUrl() : null);
   }
   if ($('calScreen')) $('calScreen').addEventListener('change', () => { where = $('calScreen').value === 'other' ? 'other' : 'here'; calib.store.set(SCREEN_KEY, where); homeSig = ''; screenNote(); });
   $('calMirror').addEventListener('change', () => { const ms = mirrorStep(); if (!ms) return; mirror[ms] = $('calMirror').checked; calib.store.set(MIRROR_KEY, mirror); calSync(); });
   C.exit.addEventListener('click', closeCalibration);
   C.back.addEventListener('click', () => { if (cal.state.step === 'result') { cal.home(); calSync(); } else if (!cal.back()) closeCalibration(); else calSync(); });
-  C.pickFov.addEventListener('click', () => { cal.choose('fov'); calSync(); });
+  C.pickFov.addEventListener('click', () => { cal.choose('fov', { board: useOther() }); calSync(); });      // (another screen: from the board on it, not sheet 4)
   C.pickDist.addEventListener('click', () => { cal.choose('distortion'); calSync(); });
   C.pickLat.addEventListener('click', () => { cal.choose('latency'); calSync(); });
   C.resultBack.addEventListener('click', () => { cal.home(); calSync(); });

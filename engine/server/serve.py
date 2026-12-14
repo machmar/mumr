@@ -11,7 +11,7 @@ What is served (read-only, no directory listings, no dot-files, no .py/.pem/.bat
     /...            the app's folder; / goes to the app's index page
     GET  /ws        the hub (hub.py): every headset and every PC viewer holds one WebSocket
     POST /log       a page's life lines (engine/client/life.js) into the server log
-    GET  /info      {"build": n, "players": k, "viewers": v, "host": bool}
+    GET  /info      {"build": n, "players": k, "viewers": v, "host": bool, "lan": the address other devices reach this PC at}
 
 The build stamp is the newest .js/.html in the app's folder and the engine's client folder: a page of another build is refused
 when it joins, and pages can reload themselves when /info says the build changed.
@@ -268,7 +268,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.end_headers()
         elif path == "/info":
             h = self.server.hub
-            self.send_json({"build": self.server.build(), "players": len([q for q in h.peers if q != hub_mod.HOST]), "viewers": len(h.viewers), "host": hub_mod.HOST in h.peers})
+            self.send_json({"build": self.server.build(), "players": len([q for q in h.peers if q != hub_mod.HOST]), "viewers": len(h.viewers), "host": hub_mod.HOST in h.peers, "lan": lan_ip()})
         elif self._route("GET"):
             pass
         elif self._refused():
