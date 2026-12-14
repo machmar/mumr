@@ -18,7 +18,7 @@ export function createWebcamView({ calib, getSpots, say, marksVisible, feed = nu
   const life = NS.life && globalThis.fetch ? NS.life.make({ name: 'webcam page' }) : () => {};        // (the server's log: what each latency run saw, flip by flip)
   const box = $('viewBox'), video = $('wcVideo'), pickCv = $('wcPick'), g = pickCv.getContext('2d');
   const el = { panel: $('wcPanel'), start: $('wcStart'), device: $('wcDevice'), status: $('wcStatus'), fov: $('wcFov'), fovBtn: $('wcFovMeasure'),
-    calOpen: $('wcCalOpen'), fovClick: $('wcFovClick'), fovReset: $('wcFovReset'), fovSel: $('wcFovSel'), barH: $('wcBarH'), barV: $('wcBarV'), barReset: $('wcBarReset'), alt: $('wcAlt'), clear: $('wcClear'), spots: [0, 1, 2].map((i) => $('wcSpot' + i)) };
+    calOpen: $('wcCalOpen'), fovClick: $('wcFovClick'), fovReset: $('wcFovReset'), fovSel: $('wcFovSel'), barH: $('wcBarH'), barV: $('wcBarV'), barReset: $('wcBarReset'), alt: $('wcAlt'), clear: $('wcClear'), find: $('wcFind'), spots: [0, 1, 2].map((i) => $('wcSpot' + i)) };
   // the camera placed by hand (handcam.js): carried in a headset to where the real one is, turned by one click on a spot
   const hand = new NS.handcam.HandCam(calib.store); hand.aimIdeal = (uv) => calib._ideal(uv);
   const hb = { btn: $('wcHand'), aims: $('wcAims'), aim: [0, 1, 2].map((i) => $('wcAim' + i)) };
@@ -672,6 +672,31 @@ export function createWebcamView({ calib, getSpots, say, marksVisible, feed = nu
   el.fovReset.addEventListener('click', () => { stopAuto(); calib.clearFov(); fovToProfile(); });
   el.fov.addEventListener('change', () => { calib.setFov(+el.fov.value); fovToProfile(); });
   el.clear.addEventListener('click', () => calib.clearClicks());
+  // Find points: the printed line-up sheets 1 to 3 (markers.js findSpots) in a few frames, each spot put where its dot was on average; a camera placed by hand
+  // is aimed at one of them instead of by a click. The headsets' line-up is by touch and does not change: this only places this camera.
+  let finding = null;
+  el.find.addEventListener('click', () => {
+    if (!running()) { say('Start the camera first'); return; }
+    if (finding) return;
+    finding = { left: 8, seen: [[], [], []], gray: null };
+    el.find.disabled = true; say('Looking for the line-up sheets...');
+    const step = () => {
+      try { const { gray, W, H } = grabGray(finding); for (const f of MK.findSpots(gray, W, H)) finding.seen[f.i].push(f.uv); }
+      catch (e) { /* a frame that could not be read: the next one */ }
+      if (--finding.left > 0) { setTimeout(step, 120); return; }
+      const got = [], at = finding.seen.map((list) => (list.length ? [list.reduce((s, p) => s + p[0], 0) / list.length, list.reduce((s, p) => s + p[1], 0) / list.length] : null));
+      at.forEach((uv, i) => { if (uv) { calib.setClick(i, uv); got.push(NAMES[i]); } });
+      const missed = NAMES.filter((n, i) => !at[i]);
+      // a camera placed by hand (its place from a headset) needs one spot for its aim: the one seen in the most frames, of those the line-up knows
+      const sp = getSpots(), aimAt = hand.on ? [0, 1, 2].filter((i) => at[i] && sp && sp.pts[i]).sort((a, b) => finding.seen[b].length - finding.seen[a].length)[0] : undefined;
+      if (aimAt !== undefined) { hand.setAim(aimAt, at[aimAt]); say(`The camera turned to see ${NAMES[aimAt]} there (found by its sheet)`); }
+      else if (hand.on) say(got.length ? `Found ${got.join(', ')}, but the line-up does not know it yet: line up a headset first` : 'No line-up sheet found: the sheets with one big black square (docs/sheets/align-sheets.pdf) must be in the picture, whole and uncovered');
+      else say(got.length ? `Found ${got.join(', ')}${missed.length ? `; not seen: ${missed.join(', ')} (click it, or bring it into the picture and press Find points again)` : ''}`
+        : 'No line-up sheet found: the sheets with one big black square (docs/sheets/align-sheets.pdf) must be in the picture, whole and uncovered');
+      finding = null; el.find.disabled = false; layout();
+    };
+    step();
+  });
 
   // ---- how big sheet 4 is shown (the two 100 mm bars as measured on the screen: webcamcal.js sheetBars): for a sheet shown on a phone instead of printed
   const barsChanged = () => {

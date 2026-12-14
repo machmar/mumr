@@ -157,7 +157,10 @@ after the view's own script (apps/cube/webcam.html), which waits for `window.vie
 - **What the view hands over** (`window.view`): `feed`, `scene`, `camera`, `renderer`, `orbit` (the controls: `update()` is called once a frame just
   before drawing, and the page replaces it), `setDelay(ms)`, `camMarks` (xr/cammark3d.js), and `parts`, the objects of each switch of the Show menu
   (mixedshow.js: hands, head, floor, grid, marks, cameras, walls, boxes, menus; a part the view does not give is greyed out).
-- **Placing the camera:** the player clicks the line-up's three floor spots in the picture (a zoomed box, arrow keys); the spots are known numbers in
+- **Placing the camera:** the player clicks the line-up's three floor spots in the picture (a zoomed box, arrow keys), or presses **Find points**: the
+  printed sheets 1 to 3 are one big marker each (2026-12-15; tools/make_align_sheets.py, markers.js `SPOT_CODES`, `findSpots`) with a white circle
+  20 mm across and a black dot 5 mm across at its centre, and the page puts each spot where its marker's diagonals cross, averaged over 8 frames.
+  The headsets' line-up does not change: a fingertip on the dot, by hand. The spots are known numbers in
   the common frame (spot 1 at the origin, spot 2 on the x axis `dist` away, the check mark: `spotsFromDoc`). A Levenberg-Marquardt solve gives the
   camera's place and aim; the field of view comes from the printed sheet 4 (four markers the page finds by itself and shoots when the sheet is still) or
   is typed or assumed (70 degrees).
@@ -166,7 +169,8 @@ after the view's own script (apps/cube/webcam.html), which waits for `window.vie
   `session.moveCamera`, which reaches only the owner (the page), which moves the camera keeping its aim point (camadjust.js) and announces it again.
 - **Placed by hand** (2026-10-31, for close-ups where the spots are not all in the picture): the page's **Place by hand** puts a camera into the room
   (`cam+` with `hand: true`); a headset that lines up sees a fourth, white knob on the camera itself that moves it one to one (camknobs.js), carries it to
-  the real camera, and the page's **Aim** click on one spot it sees turns it (handcam.js: the ray through that pixel passes through the spot, no roll).
+  the real camera, and the page's **Aim** click on one spot it sees turns it (handcam.js: the ray through that pixel passes through the spot, no roll),
+  or **Find points** does it from the printed sheet it sees in the most frames (2026-12-15).
 - **The camera menu** (the wrist menu's Line up > Cameras, sysmenu.js): which camera the knobs hang at (Camera 1 of 2: a press takes the next),
   **Place in front of me** (at arm's length, a little under the eyes: a camera put behind a wall is reached again), **Rough move** (its body taken
   and carried one to one, like any other thing) and **Reset position**, for that camera only.

@@ -44,11 +44,12 @@ steps it by hand. A pretend second player without a browser: `node tools/standin
 
 `https://<the PC>:8443/webcam.html`, on the PC the webcam is plugged into (ported from Nudgy's `mixedView.html`, 2026-10-26; `engine/client/webcam/`,
 docs/ARCHITECTURE.md section 6c). It shows the shared world over the live picture of a webcam: both players' hands and heads, the cube, the room, the
-menus, all in the same place as in the room. Print `docs/sheets/align-sheets.pdf` (`py -3 tools/make_align_sheets.py`: sheets 1 to 3 are the crosses of the
-line-up, sheet 4 measures the camera's field of view).
+menus, all in the same place as in the room. Print `docs/sheets/align-sheets.pdf` (`py -3 tools/make_align_sheets.py`: sheets 1 to 3 are the spots of the
+line-up, one big black square each with a dot in the middle; sheet 4 measures the camera's field of view).
 
 1. Line up with a headset first (the page takes the spots from the line-up: spot 1, spot 2 and the check spot).
-2. **Start camera**, then **Spot 1**, **Spot 2**, **Check spot**: click each cross in the picture (a zoomed box helps; arrow keys fine-tune, Enter keeps it).
+2. **Start camera**, then **Find points**: the page finds the three sheets in the picture by their black squares and puts each spot on its dot. Or
+   **Spot 1**, **Spot 2**, **Check spot**: click each dot in the picture (a zoomed box helps; arrow keys fine-tune, Enter keeps it).
    The page works out where the camera stands and draws the world over the picture. The camera is now an object of the world: every headset draws it
    where it really is, and while lining up three knobs hang in front of it (a pinch moves it a twentieth as far as the hand; **Reset camera** on the wrist
    menu puts it back).

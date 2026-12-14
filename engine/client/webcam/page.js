@@ -161,6 +161,7 @@ const HTML = `
   <div class="row"><button id="wcStart">Start camera</button><select id="wcDevice"></select></div>
   <div class="row">Click in the picture:
     <button id="wcSpot0">Spot 1</button><button id="wcSpot1">Spot 2</button><button id="wcSpot2">Check spot</button>
+    <button id="wcFind" title="The camera looks for the printed line-up sheets 1 to 3 (each one big black square with a dot in the middle) and puts the spots on their dots by itself; a camera placed by hand is aimed at one of them">Find points</button>
     <button id="wcClear">Clear clicks</button><button id="wcAlt" disabled>Other fit</button></div>
   <div class="row" title="For a close-up, where the spots are not all in the picture: a camera put into the room, carried by hand in a headset (the white knob on it, while lining up) to where the real camera stands, then turned by one click on a spot it sees">Or by hand:
     <button id="wcHand">Place by hand</button><span id="wcAims" hidden> then aim at <button id="wcAim0">Spot 1</button><button id="wcAim1">Spot 2</button><button id="wcAim2">Check spot</button></span></div>

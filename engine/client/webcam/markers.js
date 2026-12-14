@@ -9,12 +9,18 @@
 //                                                                          bottom left (as printed), whichever way up it is seen
 //   cellsOf(code)              the 6 x 6 cells of a marker, for drawing it
 //   cornerMM(k, i), sheetPose(p), sheetToPicture(pose, hfov, W, H, Xmm, Ymm)   where the sheet's marker corners are, and where the sheet is in front of a camera
+//   findSpots(gray, W, H) -> [{ i, uv, corners }]   the line-up sheets 1 to 3 (i = 0, 1, 2) in a picture, uv: the dot in the middle of the sheet's marker
 (function (M) {
   const WC = M.webcam, D2R = Math.PI / 180;
   const FOV_CODES = [14858, 39031, 50870, 56793];        // ids 0..3 of the field-of-view sheet: top left, top right, bottom right, bottom left
   // The printed field-of-view sheet (tools/make_align_sheets.py: FOV_MARKER_MM, FOV_MARKER_POS_MM; a test keeps the two in step): the page, and the
   // markers' side and top left corners, all in millimetres, on the printed side, ids in the order of FOV_CODES.
   const SHEET = { page: [210, 297], side: 44, pos: [[8, 8], [158, 8], [158, 245], [8, 245]] };
+  // The line-up sheets 1 to 3 (tools/make_align_sheets.py SPOT_CODES, SPOT_MARKER_MM, SPOT_RING_MM, SPOT_DOT_MM; a test keeps the two in step): one marker each, 180 mm,
+  // whose 4 middle code cells are black, with a white circle 20 mm across and a black dot 5 mm across at its centre, which is the spot. The codes: 6 bits apart in
+  // any turn from each other, 4 from the field-of-view sheet's and the screen's. The cells are read at 0.3 to 0.7 of a cell (readCells), 12.7 mm from the
+  // centre at the least: the circle covers none of that.
+  const SPOT_CODES = [1659, 8170, 12156], SPOT_SHEET = { side: 180, ring: 20, dot: 5 };
   const L = SHEET;
   const pop = (x) => { let n = 0; while (x) { n += x & 1; x >>>= 1; } return n; };
 
@@ -217,5 +223,16 @@
     return WC.project({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, hfov, W, H, P);
   }
 
-  M.markers = { FOV_CODES, SHEET, cellsOf, detect, cornerMM, sheetPose, sheetToPicture };
+  // the centre of a marker in the picture: where its diagonals cross (a perspective view keeps that the centre)
+  function centreOf(Q) {
+    const [a, b, c, d] = Q, r = [c[0] - a[0], c[1] - a[1]], s = [d[0] - b[0], d[1] - b[1]], den = r[0] * s[1] - r[1] * s[0];
+    if (Math.abs(den) < 1e-9) return null;
+    const t = ((b[0] - a[0]) * s[1] - (b[1] - a[1]) * s[0]) / den;
+    return [a[0] + t * r[0], a[1] + t * r[1]];
+  }
+  function findSpots(gray, W, H, opts = {}) {
+    return detect(gray, W, H, Object.assign({}, opts, { codes: SPOT_CODES })).map((m) => ({ i: m.id, uv: centreOf(m.corners), corners: m.corners, size: m.size })).filter((s) => s.uv);
+  }
+
+  M.markers = { FOV_CODES, SHEET, SPOT_CODES, SPOT_SHEET, cellsOf, detect, cornerMM, sheetPose, sheetToPicture, centreOf, findSpots };
 })(typeof module !== 'undefined' ? (module.exports = require('../ns.js')) : (globalThis.MUMR = globalThis.MUMR || {}));

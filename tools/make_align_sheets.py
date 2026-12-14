@@ -18,26 +18,37 @@ BROWSERS = [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
             r"C:\Program Files\Google\Chrome\Application\chrome.exe"]
 
 
+# Sheets 1 to 3 (2026-12-15): one big printed marker each, so that a mixed-view webcam can find the spot by itself (Find points on the webcam page:
+# engine/client/webcam/markers.js SPOT_CODES, SPOT_SHEET; a test keeps the two files in step). Its 4 middle code cells are black for every sheet, and in
+# the middle sits a white circle 20 mm across with a black dot 5 mm across: the dot is the spot, the marker's centre, where a fingertip goes as before
+# (the headsets' line-up is by touch and does not read the marker).
+SPOT_CODES = [1659, 8170, 12156]
+SPOT_MARKER_MM = 180
+SPOT_MARKER_POS_MM = (15, 40)          # its top left corner on the page
+SPOT_RING_MM, SPOT_DOT_MM = 20, 5      # the diameters of the white circle and the black dot in its middle
+
+
 def page(n, title, lines, colour):
-    notes = "\n".join(f'    <text x="105" y="{252 + 8 * i}" text-anchor="middle" font-size="4" fill="#444">{t}</text>' for i, t in enumerate(lines))
+    notes = "\n".join(f'    <text x="105" y="{252 + 7 * i}" text-anchor="middle" font-size="4" fill="#444">{t}</text>' for i, t in enumerate(lines))
+    (x, y), s = SPOT_MARKER_POS_MM, SPOT_MARKER_MM
+    cx, cy = x + s / 2, y + s / 2
     return f"""<section>
   <svg viewBox="0 0 210 297" xmlns="http://www.w3.org/2000/svg">
-    <text x="105" y="34" text-anchor="middle" font-size="9" font-weight="700">MUMR mixed reality: {title}</text>
-    <circle cx="105" cy="150" r="60" fill="none" stroke="#000" stroke-width="0.6"/>
-    <circle cx="105" cy="150" r="30" fill="none" stroke="#000" stroke-width="0.6"/>
-    <circle cx="105" cy="150" r="10" fill="none" stroke="#000" stroke-width="0.6"/>
-    <line x1="25" y1="150" x2="185" y2="150" stroke="#000" stroke-width="1.2"/>
-    <line x1="105" y1="70" x2="105" y2="230" stroke="#000" stroke-width="1.2"/>
-    <circle cx="105" cy="150" r="1.6" fill="{colour}"/>
-    <text x="150" y="118" font-size="46" font-weight="700" fill="{colour}">{n}</text>
+    <text x="105" y="26" text-anchor="middle" font-size="9" font-weight="700">MUMR mixed reality: {title}</text>
+    <g shape-rendering="crispEdges">
+      {marker_svg(SPOT_CODES[n - 1], x, y, s)}
+    </g>
+    <circle cx="{cx}" cy="{cy}" r="{SPOT_RING_MM / 2}" fill="#fff"/>
+    <circle cx="{cx}" cy="{cy}" r="{SPOT_DOT_MM / 2}" fill="#000"/>
+    <text x="{x}" y="{y + s + 18}" font-size="22" font-weight="700" fill="{colour}">{n}</text>
 {notes}
-    <text x="105" y="286" text-anchor="middle" font-size="3.4" fill="#888">Tape the sheet down: it must not move between the two players. Any marked spot on the floor works as well.</text>
+    <text x="105" y="290" text-anchor="middle" font-size="3.4" fill="#888">Tape the sheet down: it must not move between the players. Keep the black square uncovered: a webcam finds the spot by it.</text>
   </svg>
 </section>"""
 
 
 PAGES = [
-    (1, "line-up spot 1", ["Press Line up on your panel. Put an index fingertip on the dot and hold it still", "until the ring is full. Both players do this, here first."], "#c0392b"),
+    (1, "line-up spot 1", ["Press Line up on your panel. Put an index fingertip on the black dot in the white circle", "and hold it still until the ring is full. Both players do this, here first."], "#c0392b"),
     (2, "line-up spot 2", ["Lay this sheet 1.5 to 2 m from sheet 1: the further, the better the two rooms agree.", "Both players hold a fingertip still on the dot, after spot 1."], "#c0392b"),
     (3, "check spot 3", ["Lay this sheet anywhere else, a metre or more from sheets 1 and 2.", "One player presses Line up again and holds a fingertip on the dot: a mark appears.", "The other player looks: the mark should sit on this cross. If it does not, pinch one of", "your own marks at spot 1 or 2 and move it until it does."], "#2f6fc8"),
 ]
