@@ -47,8 +47,10 @@
     if (!ps.length) return null;
     return [0, 1, 2].map((i) => ps.reduce((a, p) => a + p[i], 0) / ps.length);
   }
-  // how far a hand is curled: 0 open, 1 a fist (a controller: 0)
-  function closing(s) { const d = curl(s); return Number.isFinite(d) ? Math.max(0, Math.min(1, (OPEN - d) / (OPEN - FIST_ON))) : 0; }
+  // how far a hand is curled: 0 open, 1 a fist (a controller: how far its squeeze is in)
+  function closing(s) { if (s && s.pad) return Math.max(0, Math.min(1, +s.pad.s || 0)); const d = curl(s); return Number.isFinite(d) ? Math.max(0, Math.min(1, (OPEN - d) / (OPEN - FIST_ON))) : 0; }
+  // a controller's forward (floor plan): its turn q applied to +y (XR's -Z)
+  function ctrlDir(q) { const [x, y, z, w] = q; return [2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)]; }
   // the index: how straight (its knuckle-to-tip distance over the length of its three bones) and how far out its tip is from the palm
   function indexShape(s) {
     const j = s.joints;
@@ -125,21 +127,22 @@
         seen.add(s.id);
         const prev = this.state.get(s.id), was = prev ? prev.kind : null;
         const d = tipD(s), mean = d ? d.reduce((a, v) => a + v, 0) / 4 : Infinity, fw = this.fist.get(s.id) || false;
-        const fistOn = this.opts.fist && (s.fist === true || (!!d && (fw ? mean < FIST_OFF : mean < FIST_ON && Math.max(...d) < FIST_MAX)));      // (s.fist: the desktop's Ctrl)
+        const fistOn = this.opts.fist && (s.fist === true || s.grip === true || (!!d && (fw ? mean < FIST_OFF : mean < FIST_ON && Math.max(...d) < FIST_MAX)));      // (s.fist: the desktop's Ctrl; s.grip: a controller's squeeze)
         this.fist.set(s.id, fistOn);
         const pinchOn = this.opts.pinch && !!s.pinch;
         const kind = was === 'fist' && fistOn ? 'fist' : was === 'pinch' && pinchOn ? 'pinch' : fistOn ? 'fist' : pinchOn ? 'pinch' : null;
         // pointing: the index straight and out, the other three curled in (with some slack once it points)
-        const ix = indexShape(s), pw = this.pt.get(s.id) || false;
-        const pointOn = !!ix && !!d && !kind && (pw
+        const ix = indexShape(s), pw = this.pt.get(s.id) || false, ctl = !!s.q && !s.joints;
+        // (a controller points while the index finger is off its trigger, as a hand points with it out; along the controller, from its tip)
+        const pointOn = ctl ? !kind && !!s.pad && !(s.pad.b & 16) : !!ix && !!d && !kind && (pw
           ? ix.straight > POINT.straightOff && d[0] > POINT.out * 0.9 && Math.max(d[1], d[2], d[3]) < POINT.curledOff
           : ix.straight > POINT.straight && d[0] > POINT.out && Math.max(d[1], d[2], d[3]) < POINT.curled);
         this.pt.set(s.id, pointOn);
         const palm = platform(s), flat = !!palm && palm.tilt <= PLAT.onTilt && closing(s) < 0.3;
-        const st = { id: s.id, kind, start: !!kind && kind !== was, end: !!was && kind !== was, was,
+        const st = { id: s.id, ctrl: !!s.ctrl, kind, start: !!kind && kind !== was, end: !!was && kind !== was, was,
           at: kind === 'fist' ? fistAt(s) : kind === 'pinch' ? pinchAt(s) : null,
-          point: pointOn ? pointRay(s) : null, palm,
-          gesture: kind || (pointOn ? 'point' : flat ? 'flat' : d ? 'open' : 'none'),
+          point: pointOn ? (ctl ? { from: (() => { const p = pt(s, 'index') || pt(s, 'ctrl'); return [p.x, p.y, p.z]; })(), dir: ctrlDir(s.q) } : pointRay(s)) : null, palm,
+          gesture: kind || (pointOn ? 'point' : flat ? 'flat' : d || ctl ? 'open' : 'none'),
           m: { tips: d, curl: mean, straight: ix ? ix.straight : null, pinchGap: (() => { const a = pt(s, 'thumb'), b = pt(s, 'index'); return a && b ? Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) : null; })(),
             tilt: palm ? palm.tilt : null, face: palm ? palm.face : null } };
         this.state.set(s.id, st);
@@ -150,5 +153,5 @@
     }
   }
 
-  M.grab = { Grips, closing, pinchAt, fistAt, curl, platform, platZ, onPlatform, castBox, pointAt, FIST_ON, FIST_OFF, FIST_MAX, OPEN, POINT, PLAT };
+  M.grab = { Grips, closing, ctrlDir, pinchAt, fistAt, curl, platform, platZ, onPlatform, castBox, pointAt, FIST_ON, FIST_OFF, FIST_MAX, OPEN, POINT, PLAT };
 })(typeof module !== 'undefined' ? (module.exports = require('./ns.js')) : (globalThis.MUMR = globalThis.MUMR || {}));

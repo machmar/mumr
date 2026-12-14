@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const M = require('../client/index.js');
-const C = require('../../apps/cube/cube.js');
+const CP = require('./cubeprop.js'), C = Object.assign({}, CP.C, { Cube: CP.Cube, adapter: (cube) => CP.adapter(cube) });
 const { Hub } = require('./hubfake.js');
 const MD = M.model, AL = M.align;
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg || ''} ${a} vs ${b}`);
@@ -75,7 +75,7 @@ test('two headsets: where the viewer hangs is one place for both (and for a newc
   const hub = new Hub({ bodies: ['cube'], owned: { 16: 'cube' } });
   const FA = { x: 0, y: 0, yaw: 0, z: 0 }, FB = { x: 1, y: 0.5, yaw: 0.7, z: 0 };
   const mk = (name, frame) => {
-    const S = new M.session.Session(hub.link(name), { game: C.GAME, player: C.PLAYER, kinds: { wallspot: M.room.SPOT_KIND } }), sp = new AL.Space(frame, 0), cube = new C.Cube();
+    const S = new M.session.Session(hub.link(name), { game: C.GAME, player: C.PLAYER, kinds: { wallspot: M.room.SPOT_KIND } }), sp = new AL.Space(frame, 0), cube = new C.Cube({}, null, sp);
     const body = new M.body.Body(S, { token: 'cube', type: 'cube', adapter: C.adapter(cube, sp) });
     S.link.onBin = (b) => body.receive(M.wire.decode(b), 0);
     return { S, sp, cube, body };
@@ -174,7 +174,7 @@ test('moved in a model, the cube is held by that hand: it follows (and says it i
   assert.strictEqual(cube.drawn().held, true); assert.strictEqual(cube.moving(), true);
   const ad = C.adapter(cube, new AL.Space({ x: 0, y: 0, yaw: 0, z: 0 }, 0));
   assert.ok(ad.reach([]) && ad.touching([]), 'this page takes the cube and keeps it while it moves it');
-  assert.strictEqual(ad.pack()[13], 1, 'the others see it held');
+  assert.strictEqual(ad.pack()[15], 1, 'the others see it held');
   cube.steer = null;
   for (let i = 0; i < 80; i++) cube.step(0.016, i * 0.016, []);
   near(cube.z, C.HALF, 3e-3, 'fell'); assert.strictEqual(cube.drawn().held, false);

@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const M = require('../client/index.js');
-const C = require('../../apps/cube/cube.js');
+const C = Object.assign({}, require('../../apps/cube/cube.js'), { Cube: require('./cubeprop.js').Cube, R: 0.06 * 1.3 });
 const { Hub } = require('./hubfake.js');
 const AL = M.align;
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg || ''} ${a} vs ${b}`);

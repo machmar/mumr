@@ -16,4 +16,4 @@ Before building, changing or reviewing anything, check it against this rule. Ful
 
 ---
 
-Read first: `docs/ARCHITECTURE.md`, `docs/PLAN.md`, `docs/HOWTO-NEW-APP.md`, `APPS.md`.
+Read first: `docs/GUIDE.md` (what to use for what, coordinates, hands and controllers, testing, pitfalls: enough to write an app), then as needed `docs/ARCHITECTURE.md`, `docs/PLAN.md`, `docs/HOWTO-NEW-APP.md`, `APPS.md`.

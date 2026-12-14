@@ -47,7 +47,13 @@
 //                                                        push, held }] as menus.shape gives them); pressing and the touches seen by
 //                                                        everybody are the same. The layout may be any { w, h, title, buttons: [{ id, x, y,
 //                                                        w, h, off }] } (menus.hit): the buttons where the app draws them
+//     props: spec | [spec],                              (optional) shared things to pick up (props.js): simulated, shared, drawn in app.common
+//                                                        (spec.mesh / spec.paint for their look) and put in the room model by the engine
+//     rays: true,                                        (optional) the engine draws every pointing controller's line; false: the app draws rays
 //     anchorKey, name })                                 (optional) where the anchor is kept; who this page is in the log
+//   Also on app (2026-12-14): common (the THREE group of the common frame), toCommon / fromCommon / yawToCommon / yawFromCommon /
+//   sourceToCommon (identity before a line-up), headCommon(), inFront(dist, up), pointing(), props, propsOf(name), propBody(name), buzz(id, v, ms).
+//   Controllers: sources with the hand's id (hands.js controller), drawn as their models (controllers3d.js); docs/GUIDE.md section 4.
 //   app: { THREE, scene, world, camera, S, space, presence, menus, lineup, sys, room, grips, handMask, feet, life, say, head(), xr(), bodies,
 //          ownerText(slot), gestures (this frame: everybody's hands' grab.js states), everyone (this frame: everybody's hand sources),
 //          dim({ dark, mute, over, fade }) (the room darkened and greyed for everybody, headsets and webcams: dim.js), dimLevel(),
@@ -70,6 +76,9 @@ import { createHandWall, SIZE as WALL_SIZE, wallSpot } from './handwall.js';
 import { createModel3d } from './roommodel3d.js';
 import { createDim3d } from './dim3d.js';
 import { createCameraMarks } from './cammark3d.js';
+import { createControllers } from './controllers3d.js';
+import { createPointers } from './pointer3d.js';
+import { createProps3d } from './props3d.js';
 
 export { GHOST_COLOURS, PLAYER_COLOURS };
 const HOST = 15, MENU_W = 0.42;
@@ -117,7 +126,10 @@ export async function createApp(o) {
   const handMask = createHandMask({ THREE, renderer, scene });
   handMask.enabled = o.handMask !== false;
   const dim = createDim3d({ THREE, scene });                     // the room's dim (dim.js): after the cutouts, before everything else
+  const handCover = dim.cover(handMask.patch, 'hand');           // (while the dim covers the hands they dim and light themselves: dim3d.js covers)
   const handWall = o.handWall ? createHandWall({ THREE, parent: world }) : null;
+  const controllers = createControllers({ THREE, renderer, scene, world });     // (every controller in the room drawn as its own model: issue #2)
+  const ctrlRays = o.rays === false ? null : createPointers({ THREE, parent: world });   // (a pointing controller's line, everybody's: rays: false when the app draws its own)
   const mouseDot = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), new THREE.MeshBasicMaterial({ color: 0xf2c14e })); mouseDot.visible = false; world.add(mouseDot);
 
   // ---- the shared world
@@ -130,7 +142,7 @@ export async function createApp(o) {
   const link = M.link.connect(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, { build: info.build, name: NAME });
   link.onNote = (n) => life(`link: ${n}`);
   const sess = o.session || {};
-  const S = new M.session.Session(link, Object.assign({}, sess, { actions: SysMenu.ACTIONS.concat(sess.actions || []), kinds: Object.assign({ wallspot: M.room.SPOT_KIND, winspot: M.room.WIN_KIND, rlight: M.room.LIGHT_KIND }, sess.kinds || {}) }));
+  const S = new M.session.Session(link, Object.assign({}, sess, { actions: SysMenu.ACTIONS.concat(sess.actions || []), kinds: Object.assign({ wallspot: M.room.SPOT_KIND, winspot: M.room.WIN_KIND, rlight: M.room.LIGHT_KIND, ctrlp: M.hands.PROFILE_KIND }, sess.kinds || {}) }));
   const space = new M.align.Space(null, 0);
   const presence = new M.presence.Presence(S, space);
   const menus = new M.menus.Menus(S, space, { known: (id) => id === 'main' || id === 'wrist' || id === 'model' });
@@ -181,6 +193,56 @@ export async function createApp(o) {
     room, life, cams: camInfo, camReset, camHere,
   });
   const bodies = (typeof o.bodies === 'function' ? o.bodies({ S, space, say, life }) : o.bodies || []).map((b) => new M.body.Body(S, b));
+  // ---- the common frame (Rule 1: what is shared is placed in it): a group that holds this page's line-up, and the turns into and out of it
+  // (alone, or not lined up yet, the common frame is this page's own floor plan)
+  const common = new THREE.Group(); common.name = 'common'; world.add(common);
+  const toC = (p) => (space.ok ? space.toCommon(p) : p.slice()), fromC = (c) => (space.ok ? space.fromCommon(c) : c.slice());
+  const yawToC = (y) => (space.ok ? space.yawToCommon(y) : y), yawFromC = (y) => (space.ok ? space.yawFromCommon(y) : y);
+  const srcToC = (s) => (space.ok ? Object.assign({}, s, { points: (s.points || []).map((p) => { const c = space.toCommon([p.x, p.y, p.z]); return Object.assign({}, p, { x: c[0], y: c[1], z: c[2] }); }),
+    joints: s.joints ? s.joints.map((j) => space.toCommon(j)) : undefined, q: s.q ? M.presence.turnZ(space.yawToCommon(0), s.q) : undefined }) : s);
+  // ---- the app's props (props.js): one Body per set, simulated in the common frame, drawn in `common`, movable in the room model
+  const propSets = (Array.isArray(o.props) ? o.props : o.props ? [o.props] : []).map((spec) => {
+    const P = new M.props.Props(spec), active = () => !spec.active || spec.active(S);
+    const body = new M.body.Body(S, { token: spec.name, type: spec.name, policy: spec.hosted ? 'host' : 'touch', adapter: P.adapter(null, (own) => (own || []).map(srcToC), active) });
+    bodies.push(body);
+    return { P, spec, body, active, steerAt: 0 };
+  });
+  const props3d = createProps3d({ THREE, parent: common });
+  function propsStep(dt, t, all, now) {
+    const roomC = S.connected && space.ok ? (S.doc.room ? S.doc.room.data : null) : room.local();
+    for (const ps of propSets) {
+      if (ps.spec.follow) ps.P.follow(ps.spec.follow(S));
+      if (!ps.active()) continue;
+      ps.P.room = roomC; ps.P.smooth = ps.body.hosted();
+      if (ps.P.smooth) ps.P.show(now); else ps.P.step(dt, t, all.map(srcToC));
+    }
+  }
+  function propsThings() {
+    const out = [];
+    for (const ps of propSets) {
+      if (!ps.active()) continue;
+      for (let i = 0; i < ps.P.length; i++) {
+        const it = ps.P.item(i), d = ps.P.drawn(i);
+        out.push({ id: `${ps.spec.name}:${it.id}`, label: it.label || it.id, kind: 'box', at: fromC([d.x, d.y, d.z]), yaw: yawFromC(d.yaw), size: [Math.max(it.size[0], it.size[1])], colour: it.colour === undefined ? 0xe8a33d : it.colour,
+          // (moved in a room model: held by the hand there; with the host simulating, asked of it twenty times a second, and always the drop)
+          drag: (phase, at) => {
+            const c = phase === 'drop' ? null : toC(at);
+            if (!ps.body.hosted()) { ps.P.steer(i, c); return; }
+            const n = performance.now();
+            if (c && phase !== 'start' && n - ps.steerAt < 50) return;
+            ps.steerAt = n; ps.body.ask('steer', { i, at: c });
+          } });
+      }
+    }
+    return out;
+  }
+  // what the pointing hands and controllers point at: the props, then the room -> [{ id (the gesture's), ctrl, from, at, hit (pointAt's; a prop's
+  // id is 'set:item') }] (floor plan)
+  function pointing() {
+    const boxes = [];
+    for (const ps of propSets) if (ps.active()) for (let i = 0; i < ps.P.length; i++) { const it = ps.P.item(i), d = ps.P.drawn(i), p = fromC([d.x, d.y, d.z]); boxes.push({ id: `${ps.spec.name}:${it.id}`, label: it.label || it.id, x: p[0], y: p[1], z: p[2], half: Math.max(...it.size) / 2, yaw: yawFromC(d.yaw) }); }
+    return app.gestures.filter((g) => g.point).map((g) => { const hit = M.grab.pointAt(g.point, boxes, room.local(), 8); return { id: g.id, ctrl: g.ctrl, from: g.point.from, at: hit ? hit.at : g.point.from.map((v, i) => v + g.point.dir[i] * 3), hit }; });
+  }
   const clicks = new M.clicks.Clicks();
   const pinch = new M.hands.Pinch(), poke = new M.menus.Poke(), follower = new M.follow.Follower(), grips = new M.grab.Grips();
   const HAS_MENU = o.menu !== false;
@@ -270,9 +332,9 @@ export async function createApp(o) {
       if (id) pressed(q.owner, id, [...panelsAll].find(([, v]) => v === q)[0]);
       return;
     }
-    if (ray.ray.intersectPlane(floorPlane, hitP)) { mouse = { x: hitP.x, y: -hitP.z, pinch: ev.shiftKey, fist: ev.ctrlKey }; canvas.setPointerCapture(ev.pointerId); }
+    if (ray.ray.intersectPlane(floorPlane, hitP)) { mouse = { x: hitP.x, y: -hitP.z, pinch: ev.shiftKey, fist: ev.ctrlKey, point: ev.altKey }; canvas.setPointerCapture(ev.pointerId); }
   });
-  canvas.addEventListener('pointermove', (ev) => { if (!mouse) return; pointer(ev); if (ray.ray.intersectPlane(floorPlane, hitP)) mouse = { x: hitP.x, y: -hitP.z, pinch: ev.shiftKey, fist: ev.ctrlKey }; });
+  canvas.addEventListener('pointermove', (ev) => { if (!mouse) return; pointer(ev); if (ray.ray.intersectPlane(floorPlane, hitP)) mouse = { x: hitP.x, y: -hitP.z, pinch: ev.shiftKey, fist: ev.ctrlKey, point: ev.altKey }; });
   canvas.addEventListener('pointerup', () => { mouse = null; });
   canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
   // a click of the mouse (no depth to it): the button shows pressed for a quarter of a second, with both clicks
@@ -305,10 +367,15 @@ export async function createApp(o) {
     camera.getWorldDirection(v3);
     return [camera.position.x, -camera.position.z, Math.atan2(-v3.z, v3.x), camera.position.y, Math.asin(v3.y)];
   }
-  const app = { THREE, scene, world, camera, renderer, S, space, presence, menus, lineup, sys, room, grips, handMask, get feet() { return FEET; }, set feet(v) { FEET = ['off', 'show', 'kick'].includes(v) ? v : 'off'; }, life, say, bodies, ownerText,
+  const app = { THREE, scene, world, common, camera, renderer, S, space, toCommon: toC, fromCommon: fromC, yawToCommon: yawToC, yawFromCommon: yawFromC, sourceToCommon: srcToC, pointing,
+    props: propSets[0] ? propSets[0].P : null, propsOf: (name) => (propSets.find((q) => q.spec.name === name) || {}).P || null,
+    propBody: (name) => (propSets.find((q) => q.spec.name === (name || (propSets[0] && propSets[0].spec.name))) || {}).body || null,
+    // the point `dist` m ahead of this player (and `up` m from the floor; default: on the floor), in the common frame; and their head there
+    inFront: (dist = 0.5, up = null) => { const h = head, p = [h[0] + Math.cos(h[2]) * dist, h[1] + Math.sin(h[2]) * dist, up === null ? 0 : up]; return toC(p); },
+    headCommon: () => { const c = toC([head[0], head[1], head[3]]); return { x: c[0], y: c[1], z: c[2], yaw: yawToC(head[2]), pitch: head[4] || 0 }; }, presence, menus, lineup, sys, room, grips, handMask, get feet() { return FEET; }, set feet(v) { FEET = ['off', 'show', 'kick'].includes(v) ? v : 'off'; }, life, say, bodies, ownerText,
     head: () => head, xr: () => xr, gestures: [], everyone: [],
     dim: (want) => S.dim(want), dimLevel: () => M.dim.level(S.doc.dim, S.serverNow()),
-    boardTouches: (id) => boardTouching.get(`board:${id}`) || [], lights: { hemi, sun }, relight: (list) => dim.lights(list), relightQuality: (o) => dim.quality(o) };
+    boardTouches: (id) => boardTouching.get(`board:${id}`) || [], buzz: (id, v, ms) => buzz(id, v, ms), lights: { hemi, sun }, relight: (list) => dim.lights(list), relightQuality: (o) => dim.quality(o) };
   // the hands on the hand wall: everybody's, with their gestures (this page's first, then the others by slot)
   const hex = (c) => `#${(c >>> 0).toString(16).padStart(6, '0')}`;
   function wallHands() {
@@ -333,8 +400,9 @@ export async function createApp(o) {
       if (scan !== undefined) room.setScan(scan);
     } else if (mouse) {
       const mz = Number.isFinite(mouse.z) ? mouse.z : 0.05;           // (the pretend fingertip is 5 cm up unless a rehearsal script says otherwise: __mumr.poke)
-      own = [{ id: 'mouse', pinch: !!mouse.pinch, fist: !!mouse.fist, points: [{ name: 'index', x: mouse.x, y: mouse.y, z: mz }, { name: 'thumb', x: mouse.x, y: mouse.y, z: mz }] }];
+      own = [CTRL_DESK ? deskController(mouse, mz) : { id: 'mouse', pinch: !!mouse.pinch, fist: !!mouse.fist, points: [{ name: 'index', x: mouse.x, y: mouse.y, z: mz }, { name: 'thumb', x: mouse.x, y: mouse.y, z: mz }] }];
     }
+    ownProfiles(own, now);
     // everybody's hands and what they are doing (grab.js): for the ghost fingers' colours, the hand wall and the app
     app.everyone = presence.hands(own, now);
     app.gestures = grips.update(app.everyone);
@@ -360,17 +428,26 @@ export async function createApp(o) {
     presence.send(now, head, own.concat(feet));
     const all = presence.hands(lineup.active ? [] : own.concat(FEET === 'kick' ? feet : []), now);         // (a hand that lines up does not touch anything)
     if (!lineup.active) for (const b of bodies) b.frame(now, own);
+    if (!lineup.active) propsStep(dt, now / 1000, all, now);
     if (o.step) o.step(dt, now / 1000, all, own);
     for (const b of bodies) b.send(now);
     menusFrame(now, dt, head, handsXR, tips);
     windowsFrame(now, dt, head, handsXR);
     modelFrame(now, own);
-    players.update(presence.others(now).map((q) => ({ slot: q.slot, head: q.head, sources: q.sources })), dt);
+    const othersNow = presence.others(now);
+    players.update(othersNow.map((q) => ({ slot: q.slot, head: q.head, sources: q.sources })), dt);
+    controllers.update(controllerList(othersNow, own));
+    if (ctrlRays) ctrlRays.update(controllerRays());
     players.marks(Object.assign(lineup.marks(), { camKnobs: lineup.active ? camKnobs.knobs(camsMine).slice(0, 8) : [] }));
     world.position.y = space.floorY;
+    if (space.ok) { common.position.set(space.frame.x, space.fz, -space.frame.y); common.rotation.set(0, space.frame.yaw, 0); } else { common.position.set(0, 0, 0); common.rotation.set(0, 0, 0); }
+    if (propSets.length) {
+      const pt = app.pointing().map((q) => q.hit && q.hit.id).filter(Boolean);
+      for (const ps of propSets) props3d.update(ps.P, app, ps.active(), new Set(pt.filter((k) => k.startsWith(`${ps.spec.name}:`)).map((k) => k.slice(ps.spec.name.length + 1))));
+    }
     room3d.set(room.local()); room3d.group.visible = !xr || lineup.active;
     if (handWall) handWall.update(room.local(), wallHands(), now, viewerPreview || viewerSpot());
-    if (xr) handMask.update();
+    if (xr) { handMask.cover(dim.over ? handCover : null); handMask.update(); }
     dim.surfaces(room.local(), world);                                 // (the real surfaces the app's lights light: the room this page uses)
     dim.update(M.dim.level(S.doc.dim, S.serverNow()));
     if (o.draw) o.draw(app, now);
@@ -379,6 +456,54 @@ export async function createApp(o) {
     if (now - statusAt > 300) status(now);
     // every 5 s the network in the log: round trip, the other players' hand packets and the bodies' (rate, gaps, age)
     if (S.connected && now - netAt > 5000) { netAt = now; life(M.presence.netLine(link.rtt, presence.report(now), bodies.filter((b) => !S.holds(b.token)).map((b) => ({ token: b.token, from: ownerText(S.holder(b.token)), r: b.report(now) })), (s) => ownerText(s))); }
+  }
+  // ---- controllers (issue #2): the pretend one on the desktop (?ctrl=1: the mouse is a right controller, Shift the trigger, Ctrl the squeeze, Alt
+  // points; it faces the way the view looks), which controller this player holds (the document's ctrlp, for every page's model), and the models
+  const CTRL_DESK = QS.get('ctrl') === '1';
+  function deskController(m, z) {
+    const v = camera.getWorldDirection(v3), yaw = Math.atan2(-v.z, v.x), a = yaw - Math.PI / 2, c = Math.cos(yaw), s = Math.sin(yaw);
+    const H = M.hands.PAD, pad = { t: m.pinch ? 1 : 0, s: m.fist ? 1 : 0, x: 0, y: 0, b: m.point ? 0 : H.trigTouch };
+    return { id: 'right', ctrl: true, pinch: !!m.pinch, grip: !!m.fist, pad, profile: 'meta-quest-touch-plus', q: [0, 0, Math.sin(a / 2), Math.cos(a / 2)],
+      points: [{ name: 'index', x: m.x, y: m.y, z }, { name: 'palm', x: m.x - c * 0.06, y: m.y - s * 0.06, z }, { name: 'ctrl', x: m.x, y: m.y, z }] };
+  }
+  let profSent = '', profAt = -1e9, ownCtrl = [];
+  function ownProfiles(own, now) {
+    ownCtrl = own.filter((s) => s.ctrl);
+    if (!S.connected || S.me === null || now - profAt < 1000) return;
+    const want = { left: null, right: null };
+    for (const s of ownCtrl) if (s.id === 'left' || s.id === 'right') want[s.id] = s.profile || null;
+    const kept = (S.doc.ctrlp || {})[S.me], sig = JSON.stringify(want);
+    if (sig === profSent && kept && kept.left === want.left && kept.right === want.right) return;
+    profAt = now; profSent = sig;
+    S.emit({ k: 'ctrlp', slot: S.me, left: want.left, right: want.right });
+  }
+  function controllerList(others, own) {
+    const out = [], prof = S.doc.ctrlp || {};
+    for (const q of others) for (const s of q.sources || []) if (s.ctrl) out.push({ key: `${q.slot}:${s.id}`, slot: q.slot, source: s, profile: (prof[q.slot] || {})[s.id] || null });
+    if (!xr) for (const s of own) if (s.ctrl) out.push({ key: `me:${s.id}`, slot: S.me, source: s, profile: s.profile });      // (the desktop's pretend one: no XR grip draws it)
+    return out;
+  }
+  // the lines of the pointing controllers (this page's and the others'): to the button it would press, or what of the room it meets, or 3 m
+  function controllerRays() {
+    const out = [], r = room.local();
+    for (const g of app.gestures) {
+      const s = app.everyone.find((q) => q.id === g.id);
+      if (!g.point || !s || !s.ctrl) continue;
+      const f = g.point.from, d = g.point.dir, slot = s.slot === undefined ? S.me : s.slot;
+      const near = rayPanel(panelList, [f[0], f[2] + space.floorY, -f[1]], [d[0], d[2], -d[1]]), hit = M.grab.pointAt(g.point, [], r, 3);
+      const t = near ? near.t : hit ? hit.t : 3;
+      out.push({ from: f, at: f.map((v, i) => v + d[i] * t), label: '', colour: slot === null || slot === undefined ? 0xf2c14e : PLAYER_COLOURS[slot % PLAYER_COLOURS.length] });
+    }
+    return out;
+  }
+  // a short buzz in this page's controller in hand `id` (nothing for a hand): app.buzz('right', 0.6, 40)
+  function buzz(id, strength = 0.5, ms = 25) {
+    if (!xr) return false;
+    for (const src of xr.session.inputSources) {
+      const side = src.handedness === 'left' || src.handedness === 'right' ? src.handedness : 'hand', h = src.gamepad && src.gamepad.hapticActuators && src.gamepad.hapticActuators[0];
+      if (side === id && h && h.pulse) { try { h.pulse(Math.max(0, Math.min(1, strength)), ms); return true; } catch (e) { return false; } }
+    }
+    return false;
   }
   // ---- the fist moves things (Marek, 2026-10-23: by default a full fist anywhere on something that can be moved moves the whole of
   // it): this player's room model, its menu, the viewer (along the walls). A hand whose fist took one of them holds nothing else: its
@@ -493,7 +618,7 @@ export async function createApp(o) {
       if (p) models.push({ key: `p${q.slot}`, slot: q.slot, mine: false, pose: ms.poseTo({ x: p.pose.x, y: p.pose.y, z: p.pose.h - space.floorY, yaw: p.pose.yaw, k: q.info && q.info.model ? +q.info.model.k || 1 : 1 }) });
     }
     // the things, taken into the common frame (a drag hands the app its place back in this page's floor plan)
-    const local = F ? (RM.things ? RM.things(app) : []).concat([viewerThing()].filter(Boolean), winThings()) : [];
+    const local = F ? (RM.things ? RM.things(app) : []).concat(propsThings(),[viewerThing()].filter(Boolean), winThings()) : [];
     const things = local.map((t) => ({ id: t.id, kind: t.kind, at: ms.to(t.at), yaw: ms.yawTo(t.yaw || 0), size: t.size, colour: t.colour, preview: t.preview ? ms.to(t.preview) : undefined, src: t }));
     for (const m of models) { m.F = F; m.things = things; }
     // the hands: this page's own reach into any model
@@ -580,7 +705,7 @@ export async function createApp(o) {
     const r = poke.update(list, tips, now);
     for (const key of r.busy) busyKeys.add(key);
     for (const t of r.touches) { addTouch(t.key, t.button, t.held, t.d); if (mine.length < 4) mine.push({ o: typeof t.owner === 'string' ? -2 : t.owner === null ? -1 : t.owner, p: t.panel, b: t.button, h: t.held ? 1 : 0, d: Math.round(t.d * 1000) }); }
-    for (const pr of r.presses) { click('press', pr.key, pr.button); act(pr.owner, pr.button); }
+    for (const pr of r.presses) { click('press', pr.key, pr.button); buzz(pr.tip, 0.4, 20); act(pr.owner, pr.button); }
     for (const rl of r.releases) click('release', rl.key, rl.button);
     if (flash.id) { if (now - flash.t < 250) addTouch(flash.key, flash.id, true, 0.012); else { click('release', flash.key, flash.id); flash.id = null; } }
     if (mine.length) ownInfo.touch = mine;
@@ -596,6 +721,15 @@ export async function createApp(o) {
     boardTouching = touching;
     const cp = Math.cos(hd[4] || 0);
     clicks.listen(camPos, [cp * Math.cos(hd[2]), Math.sin(hd[4] || 0), -cp * Math.sin(hd[2])], [0, 1, 0]);
+    // a controller pointed at a button from up close (RAY_REACH) presses it with its trigger, as a fingertip would (issue #2)
+    for (const h of handsXR) {
+      if (!h.ctrl || !h.dir) continue;
+      const was = rayWas.get(h.id) || false;
+      rayWas.set(h.id, h.pinch);
+      if (!h.pinch || was) continue;
+      const hit = rayPanel(list, h.tip, h.dir);
+      if (hit) { pressed(hit.pn.owner, hit.id, hit.pn.key); buzz(h.id, 0.4, 20); }
+    }
     // the handle under our menu: a pinch that starts at it carries the menu; where it is let go is where it stays
     let handle = 'idle';
     if (HAS_MENU) for (const h of handsXR) {
@@ -640,6 +774,24 @@ export async function createApp(o) {
       }
     }
     for (const [key, q] of [...panelsAll]) if (!want.has(key)) { q.panel.dispose(); panelsAll.delete(key); }
+  }
+  // the nearest panel button a ray (XR space) meets within RAY_REACH, from its front -> { pn, id } or null
+  const RAY_REACH = 1.2, rayWas = new Map();
+  function rayPanel(list, from, dir) {
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let best = null;
+    for (const pn of list) {
+      const A = M.menus.axes(pn.pose), dn = dot(dir, A.normal);
+      if (dn >= -1e-6) continue;                                           // (from behind, or along it)
+      const t = dot([A.pos[0] - from[0], A.pos[1] - from[1], A.pos[2] - from[2]], A.normal) / dn;
+      if (!(t > 0 && t <= RAY_REACH) || (best && t >= best.t)) continue;
+      const q = [from[0] + dir[0] * t - A.pos[0], from[1] + dir[1] * t - A.pos[1], from[2] + dir[2] * t - A.pos[2]];
+      const u = dot(q, A.right) / pn.w + 0.5, v = 0.5 - dot(q, A.up) / pn.h;
+      if (u < 0 || u > 1 || v < 0 || v > 1) continue;
+      const id = M.menus.hit(pn.lay, u, v);
+      if (id) best = { pn, id, t };
+    }
+    return best;
   }
   // the text windows (o.windows). They hang on a wall like the viewer, and are moved along the walls by the bar under them (pinch) or a
   // fist, by anybody: where each hangs is the document's (winspot, common frame), the same for everybody (rule 1). With no wall to hang

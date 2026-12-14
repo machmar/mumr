@@ -130,27 +130,26 @@ test('perf: p50 and p95 of the frames in a window', () => {
 test('the menu: the mode button cycles, the count only shows in the pile', () => {
   assert.strictEqual(L.press('mode', { mode: 'pile', n: 10 }).mode, 'island');
   assert.strictEqual(L.press('mode', { mode: 'drift', n: 10 }).mode, 'pile');
-  assert.strictEqual(L.press('nPlus', { mode: 'pile', n: 50 }).n, 60, 'plus adds 10');
-  assert.strictEqual(L.press('nMinus', { mode: 'pile', n: 50 }).n, 40, 'minus takes away 10');
-  assert.strictEqual(L.press('nMinus', { mode: 'pile', n: 10 }).n, 10, 'not below 10');
-  assert.strictEqual(L.press('nPlus', { mode: 'pile', n: 990 }).n, 1000, 'no most');
-  assert.strictEqual(L.press('n', { mode: 'pile', n: 50 }), null, 'the Cubes box itself is not a button');
+  assert.strictEqual(L.press('n+', { mode: 'pile', n: 50 }).n, 60, 'plus adds 10');
+  assert.strictEqual(L.press('n-', { mode: 'pile', n: 50 }).n, 40, 'minus takes away 10');
+  assert.strictEqual(L.press('n-', { mode: 'pile', n: 10 }).n, 10, 'not below 10');
+  assert.strictEqual(L.press('n+', { mode: 'pile', n: 990 }).n, 1000, 'no most');
   assert.strictEqual(L.press('other', {}), null);
   const ids = (st) => L.menu(st, {}).buttons.map((x) => x.id);
-  assert.ok(ids({ mode: 'pile', n: 10 }).includes('dropPile') && ids({ mode: 'pile', n: 10 }).includes('nPlus') && ids({ mode: 'pile', n: 10 }).includes('nMinus'));
-  assert.ok(ids({ mode: 'drift', n: 10 }).includes('driftStart') && !ids({ mode: 'drift', n: 10 }).includes('nPlus'));
+  assert.ok(ids({ mode: 'pile', n: 10 }).includes('dropPile') && ids({ mode: 'pile', n: 10 }).includes('n+') && ids({ mode: 'pile', n: 10 }).includes('n-'));
+  assert.ok(ids({ mode: 'drift', n: 10 }).includes('driftStart') && !ids({ mode: 'drift', n: 10 }).includes('n+'));
 });
 
 test('the Cubes box: a plate that shows the count and cannot be pressed, with a - and a + inside it', () => {
-  const lay = L.menu({ mode: 'pile', n: 30 }, {}), plate = lay.buttons.find((b) => b.plate), minus = lay.buttons.find((b) => b.id === 'nMinus'), plus = lay.buttons.find((b) => b.id === 'nPlus');
+  const lay = L.menu({ mode: 'pile', n: 30 }, {}), plate = lay.buttons.find((b) => b.plate), minus = lay.buttons.find((b) => b.id === 'n-'), plus = lay.buttons.find((b) => b.id === 'n+');
   assert.ok(plate && !plate.id && plate.label === 'Cubes' && plate.value === '30');
   for (const b of [minus, plus]) assert.ok(b.x >= plate.x && b.x + b.w <= plate.x + plate.w && b.y >= plate.y && b.y + b.h <= plate.y + plate.h, `${b.id} lies inside the plate`);
   assert.ok(minus.x + minus.w <= plus.x, '- is left of +'); assert.ok(plate.inset > 0 && plus.w < plate.w / 2, 'smaller than the plate; the text keeps clear');
   const at = (b) => M.menus.hit(lay, (b.x + b.w / 2) / lay.w, (b.y + b.h / 2) / lay.h);
-  assert.strictEqual(at(minus), 'nMinus'); assert.strictEqual(at(plus), 'nPlus');
+  assert.strictEqual(at(minus), 'n-'); assert.strictEqual(at(plus), 'n+');
   assert.strictEqual(M.menus.hit(lay, (plate.x + 20) / lay.w, (plate.y + plate.h / 2) / lay.h), null, 'the plate is not a button');
-  assert.ok(L.menu({ mode: 'pile', n: 10 }, {}).buttons.find((b) => b.id === 'nMinus').off, '- is off at 10');
-  assert.ok(!L.menu({ mode: 'pile', n: 5000 }, {}).buttons.find((b) => b.id === 'nPlus').off, '+ is never off');
+  assert.ok(L.menu({ mode: 'pile', n: 10 }, {}).buttons.find((b) => b.id === 'n-').off, '- is off at 10');
+  assert.ok(!L.menu({ mode: 'pile', n: 5000 }, {}).buttons.find((b) => b.id === 'n+').off, '+ is never off');
 });
 
 test('a box steered from the room model follows its target, and takes the others with it', () => {
@@ -199,70 +198,19 @@ test('boxes turn: one dropped from a height tumbles, one thrown at a stack toppl
   assert.ok(Math.abs(w2.boxes[2].body.q[2] - Math.sin(0.35)) < 1e-4 && Math.abs(w2.boxes[2].body.w[1] - 2) < 1e-5, 'orientation and spin arrive');
 });
 
-test('the pile is shared: one packet carries every box, another page takes it in, and anybody\'s hand near any box asks for it', () => {
-  const w1 = new L.World(1), w2 = new L.World(10);
-  w1.layout('pile', 20, [0.5, 0]);
-  settle(w1, 0.5);
-  w1.boxes[7].body.q = M.physics.quat.fromAxisAngle([0, 0, 1], 0.4); w1.boxes[7].vx = 0.3;
-  const a1 = L.pileAdapter(w1, (s) => s, () => true), a2 = L.pileAdapter(w2, (s) => s, () => true);
-  const spec = M.wire.spec('labpile'), bytes = M.wire.encode('labpile', a1.pack(), 1), p = M.wire.decode(bytes);
-  assert.strictEqual(spec.token, 'pile');
-  assert.strictEqual(bytes.length, 6 + (1 + 20 * 15) * 4, 'the first packet has every box (none has gone out yet)');
-  const again = a1.pack();
-  assert.strictEqual((again.length - 1) / 15, w1.boxes.filter((q) => w1.isMoving(q)).length, 'the next one only the boxes that move');
-  assert.ok(p && a2.apply(p.data, { first: true }));
-  assert.strictEqual(w2.boxes.length, 20, 'the other page has as many boxes as the holder');
-  w1.boxes.forEach((b, i) => assert.ok(Math.hypot(b.x - w2.boxes[i].x, b.y - w2.boxes[i].y, b.z - w2.boxes[i].z) < 1e-5, `box ${i} is where the holder has it`));
-  assert.ok(Math.abs(w2.boxes[7].body.q[2] - Math.sin(0.2)) < 1e-4 && Math.abs(w2.boxes[7].vx - 0.3) < 1e-5);
-  const b = w2.boxes[12];
-  assert.strictEqual(a2.reach([tip('h', b.x, b.y, b.z + L.HALF + 0.01)]), true, 'a hand at a box of the pile asks for it');
-  assert.strictEqual(a2.reach([tip('h', 5, 5, 1)]), false);
-  assert.strictEqual(L.pileAdapter(w2, (s) => s, () => false).reach([tip('h', b.x, b.y, b.z)]), false, 'not in another experiment');
-  assert.strictEqual(spec.unpack(new DataView(new Uint8Array(12).buffer)), null, 'a short packet is refused');
-});
-
-test('a page the host feeds draws the boxes 50 ms behind, between two packets, and the requests reach the holder\'s world', () => {
-  const host = new L.World(10), page = new L.World(10), hp = L.pileAdapter(host, (q) => q, () => true), a = L.pileAdapter(page, (q) => q, () => true);
-  page.smooth = true;
-  // the host's clock is 1000 ms behind ours; packets take 20 ms, one of them 60 ms (late)
-  const send = (hostMs, transit, first) => a.apply(hp.pack(), { clock: hostMs, now: hostMs + 1000 + transit, first: !!first });
-  host.boxes[3].x = 0; host.boxes[3].vx = 0; send(0, 20, true);
-  host.boxes[3].x = 0.1; host.boxes[3].vx = 1; send(100, 20);
-  host.boxes[3].x = 0.2; send(200, 60);
-  page.show(1000 + 20 + 150 + 50);                                // (the host's 150 ms in ours (the quickest packet took 20 ms), drawn 50 ms behind)
-  assert.ok(Math.abs(page.boxes[3].x - 0.15) < 1e-6, `between the packets: x ${page.boxes[3].x}`);
-  assert.strictEqual(page.boxes[0].body.asleep, true, 'a box at rest at the host is at rest here');
-  page.show(1000 + 20 + 230 + 50);
-  assert.ok(Math.abs(page.boxes[3].x - 0.23) < 1e-6, `past the newest packet it goes on along its speed: x ${page.boxes[3].x}`);
-  assert.strictEqual(page.movingCount(), 1, 'only the moving one counts as moving');
-  // requests (body.ask) to the holder: steer a box, lay them out again
-  const h = L.pileAdapter(host, (q) => q, () => true);
-  assert.ok(h.do('steer', { i: 2, at: [1, 1, 0.3] }));
-  assert.deepStrictEqual(host.boxes[2].steer, [1, 1, 0.3]);
-  for (let i = 0; i < 72; i++) host.step(1 / 72, i / 72, []);
-  assert.ok(Math.hypot(host.boxes[2].x - 1, host.boxes[2].y - 1) < 0.05, 'the steered box went there');
-  h.do('steer', { i: 2, at: null });
-  assert.strictEqual(host.boxes[2].steer, null, 'and let go');
-  h.do('steer', { i: 2, at: [0, 0, 0.3] }); host.boxes[2].steerAt = Date.now() - 1000; host.step(1 / 72, 2, []);
-  assert.strictEqual(host.boxes[2].steer, null, 'a steer with no word for half a second ends (its drop was lost)');
-  assert.ok(h.do('layout', { kind: 'pile', n: 20, at: [0.4, 0.1] }));
-  assert.strictEqual(host.boxes.length, 20);
-  assert.strictEqual(h.do('layout', { kind: 'nonsense', n: 5 }), false);
-});
-
-test('the lab\'s hands are light: six shapes a tracked hand', () => {
-  const w = new L.World(1), j = Array.from({ length: 25 }, () => [5, 5, 1]);
-  w.step(1 / 72, 0, [{ id: 'h', joints: j, points: [] }]);
-  assert.strictEqual(w.pw.kin.spheres.length, 6);
-});
-
-test('a box at rest is still sent now and then: the newest state of every box reaches a page within REST_EVERY', () => {
-  const w = new L.World(5), a = L.pileAdapter(w, (q) => q, () => true);
-  for (const b of w.boxes) b.body.asleep = true;
-  a.pack();
-  for (const b of w.boxes) b.sentAt = Date.now() - 1000;
-  assert.strictEqual((a.pack().length - 1) / 15, 5);
-  assert.strictEqual(a.pack().length, 1, 'right after, nothing at rest goes again');
+test('the pile is an engine prop set: its layouts, its number following the setting, a reset with a heap, light hands', () => {
+  const P = new M.props.Props(L.PILE), S = new M.session.Session(null, L.session);
+  P.follow(L.PILE.follow(S));
+  assert.strictEqual(P.length, 10);
+  S.press(null, 'n+');
+  P.follow(L.PILE.follow(S));
+  assert.strictEqual(P.length, 20, 'a + on the menu: ten more');
+  assert.ok(P.request('reset', { kind: 'pile', n: 20, at: [0.4, 0.1] }) && P.length === 20 && P.list[19].body.p[2] > 1, 'a heap dropped from above');
+  assert.ok(P.request('reset', { kind: 'nonsense', n: 5 }) && P.length === 5, 'an unknown layout is a grid');
+  assert.strictEqual(L.PILE.active({ game: () => 'island' }), false, 'not touched in another experiment');
+  const j = Array.from({ length: 25 }, () => [5, 5, 1]);
+  P.step(1 / 72, 0, [{ id: 'h', joints: j, points: [] }]);
+  assert.strictEqual(P.pw.kin.spheres.length, 6, 'six shapes a tracked hand');
 });
 
 // ---- the host module on Jolt (apps/lab/host.js): its setup loads the physics, the boxes are Jolt bodies, a hand pushes one

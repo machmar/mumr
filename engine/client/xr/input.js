@@ -4,7 +4,7 @@
 //     sources   for the simulation, presence and the line-up: hands.js sources on the floor plan ({ id, points, joints })
 //     hands     for poking menus and drawing: [{ id, tip (index tip, XR), at (between thumb and index, XR), pinch, jp (75 numbers),
 //               jr (25 radii), ctrl (a controller: no joints), src }]
-// A controller's tip is 6 cm ahead of its grip and its trigger is its pinch.
+// A controller's tip is 6 cm ahead of its grip and its trigger is its pinch (hands.js controller: the same id as the hand that holds it).
 const M = () => globalThis.MUMR;
 const jointBuf = new Float32Array(16 * 25), radBuf = new Float32Array(25), spaces = new WeakMap(), bufs = {};
 
@@ -59,10 +59,10 @@ export function readInput(xr, frame, space, pinch) {
       const p = pose.transform.position, o = pose.transform.orientation;
       // forward (0, 0, -1) turned by the grip's orientation
       const fx = -2 * (o.x * o.z + o.w * o.y), fy = -2 * (o.y * o.z - o.w * o.x), fz = -(1 - 2 * (o.x * o.x + o.y * o.y));
-      const tip = [p.x + fx * 0.06, p.y + fy * 0.06, p.z + fz * 0.06], gp = src.gamepad;
+      const tip = [p.x + fx * 0.06, p.y + fy * 0.06, p.z + fz * 0.06], gp = src.gamepad, pad = H.padOf(gp);
       const trig = !!(gp && gp.buttons[0] && gp.buttons[0].pressed), grip = !!(gp && gp.buttons[1] && gp.buttons[1].pressed);
-      sources.push(H.controller(id, tip, space, { grip, pinch: trig || sel, yaw: Math.atan2(-fz, fx) }));
-      hands.push({ id, tip, at: tip, pinch: trig || sel, ctrl: true, src, sel, grip: [p.x, p.y, p.z] });
+      sources.push(H.controller(id, tip, space, { grip, pinch: trig || sel, yaw: Math.atan2(-fz, fx), pad, profile: (src.profiles && src.profiles[0]) || null }, [p.x, p.y, p.z], [o.x, o.y, o.z, o.w]));
+      hands.push({ id, tip, at: tip, pinch: trig || sel, ctrl: true, src, sel, grip: [p.x, p.y, p.z], dir: [fx, fy, fz] });
     }
   }
   return { sources, hands };

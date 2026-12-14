@@ -62,11 +62,10 @@ Not yet tried with a real camera in MUMR (the page was rehearsed with painted pi
 
 | File | What |
 |---|---|
-| `cube.js` | the cube (a body of `engine/client/physics.js`: hands, hold, throw), its Body adapter and packet (16, 56 bytes), the menu layout and buttons; no THREE, tested in `engine/test/cube.test.js` |
+| `cube.js` | the cube as an engine prop (`engine/client/props.js`: hands and controllers push, hold, throw it; packet 16), the settings, the menu; no THREE. It is also the host module (`mumr.json` `host`). Tested in `engine/test/props.test.js` and `cube.test.js` |
 | `draw.js` | how the cube looks, for both pages |
 | `app.js`, `index.html` | the headset page (also the desktop rehearsal) |
 | `view.js`, `view.html` | the PC view (a WorldFeed watcher); `view.js` also hands the webcam page what it needs (`window.view`) |
 | `webcam.html` | the webcam page: the PC view with `/mumr/webcam/start.js` on top, the world drawn over a webcam's picture (below) |
 | `phone-test/` | `sheet4.png` and `floor.png` for trying the webcam page from a phone (`py -3 tools/make_phone_test_images.py`) |
-| `host.js` | the cube's host module: the server runs it on the PC (`engine/client/host.js`), it holds the cube while nobody touches it and simulates it on Jolt (`engine/client/physics-jolt.js`; the built-in physics if `npm install` was not run) |
-| `mumr.json` | the server's settings: the token `cube` always has a holder, packet 16 belongs to it, the host module |
+| `mumr.json` | the server's settings: the token `cube` always has a holder, packet 16 belongs to it, the host module (`cube.js`: the PC holds the cube while nobody touches it, on Jolt when `npm install` was run) |

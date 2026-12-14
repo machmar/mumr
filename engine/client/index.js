@@ -10,7 +10,7 @@
 //   <script src="/mumr/model.js"></script> <script src="/mumr/clicks.js"></script> <script src="/mumr/sysmenu.js"></script>
 // (or one tag, <script src="/mumr/all.js"></script>, which writes those tags in this order), and then window.MUMR has them all.
 // The XR parts are ES modules in /mumr/xr/ (they need THREE, which the page gives them).
-const FILES = ['util', 'link', 'align', 'cams', 'camknobs', 'wire', 'session', 'dim', 'presence', 'body', 'worldfeed', 'life', 'hands', 'follow', 'menus', 'anchor', 'lineup', 'room', 'physics', 'grab', 'model', 'clicks', 'sysmenu'];
+const FILES = ['util', 'link', 'align', 'cams', 'camknobs', 'wire', 'session', 'dim', 'presence', 'body', 'worldfeed', 'life', 'hands', 'follow', 'menus', 'anchor', 'lineup', 'room', 'physics', 'grab', 'props', 'settings', 'model', 'clicks', 'sysmenu'];
 for (const f of FILES) require(`./${f}.js`);
 module.exports = require('./ns.js');
 module.exports.FILES = FILES;

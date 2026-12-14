@@ -54,8 +54,8 @@ export async function startMixedView(V) {
   let tex = null, lastInfo = 0;
   // a camera with a lens: the overlay is bent to match its picture, which is drawn as it comes (lenspass.js); with no lens in the camera's profile this does nothing
   const lensPass = createLensPass({ renderer, scene, camera, getVideo: () => tex });
-  // the room's dim (dim.js), as on the headsets; this page has no hand cutouts (and its occluders must not keep it off the walls): it covers the whole picture
-  const dim = createDim3d({ THREE, scene, cutouts: false });
+  // the room's dim (dim.js), as on the headsets; its occluders are drawn after it (they must not keep it off the walls); the people cutout dims itself (dim3d.js covers)
+  const dim = createDim3d({ THREE, scene });
   const viewUpdate = orbit.update.bind(orbit);
 
   function info(now) {
@@ -124,7 +124,7 @@ export async function startMixedView(V) {
   const occ = new THREE.Object3D(); occ.name = 'occluders'; occ.visible = false; scene.add(occ);
   // ---- real people hide the world (peoplecut.js): the players' stand-in bodies, depth-only, in the Show menu's People cutout mode; the ML mode's person
   // mask (segmenter.js) is loaded the first time that mode is chosen. ?people=debug draws the stand-ins as wireframes too.
-  const people = createPeopleCut({ THREE, scene, feed, renderer, camera, debug: new URLSearchParams(location.search).get('people') === 'debug' });
+  const people = createPeopleCut({ THREE, scene, feed, renderer, camera, dim, debug: new URLSearchParams(location.search).get('people') === 'debug' });
   let seg = null;
   const occMat = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });       // (pushed back a hair: a wall drawn on the same place shows)
   const occGeo = new THREE.BoxGeometry(1, 1, 1);

@@ -1,6 +1,7 @@
 {
   "title": "MUMR template",
   "index": "index.html",
-  "bodies": [],
-  "owned": {}
+  "bodies": ["block"],
+  "owned": { "16": "block" },
+  "host": "logic.js"
 }

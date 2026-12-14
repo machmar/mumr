@@ -2,10 +2,10 @@
 // greys only what is behind the virtual world: the passthrough on a headset (the layer's alpha lets less of it through), the camera's picture
 // on a webcam page (drawn over the scene's background, or into the lens pass's target, which keeps colours weighted by coverage the same way).
 // It stays in the opaque list (custom blending) so that it is drawn first and never over a virtual thing.
-//   over hands false: it is drawn at the far end of the depth range and tested, so the hand cutouts (handmask.js, depth only, drawn
-//   before it) keep it off the real hands; true (or a page with no cutouts: cutouts: false): it covers everything.
+//   It is drawn at the far end of the depth range and tested. over false: the hand cutouts (handmask.js, depth only, drawn before it) keep it
+//   off the real hands; over true: the hands (and a webcam page's people) are COVERS (below), which dim themselves.
 //
-//   const dim = createDim3d({ THREE, scene, cutouts }); every frame dim.update(level)   (level: M.dim.level(doc.dim, serverNow))
+//   const dim = createDim3d({ THREE, scene }); every frame dim.update(level)   (level: M.dim.level(doc.dim, serverNow))
 //
 // RELIGHT (dim.js reach, relit): the lights of the virtual world light the real room. The real surfaces (the room scan's walls, floor, table tops
 // and tops of furniture; with no scan a floor round the player) draw the layer themselves, lit: at each point a' = a (1 - s), c' = c (1 - s) +
@@ -18,15 +18,21 @@
 //   ceiling, each kind nearest the eye first: a frame late), each a step further back in depth than the one before and testing it (less), so a
 //   surface behind one that has drawn does not. A door or window frame draws the layer unlit (its light is the next room's, not ours).
 //   Shadows (dim.js block, seen): the room's solid things (room.js boxes) stand in the lights' way, so the floor under a table stays dark.
-//   Order: the hand cutouts, the surfaces, the layer. When the layer covers the hands too (over), the surfaces go before the cutouts, so that
-//   they dim a hand as they dim what is behind it, and the cutouts still hide the virtual world behind a real hand.
+//   Order: the covers (over) or the hand cutouts, the surfaces, the layer.
 //   dim.surfaces(room, parent)   room: room.js { planes } in the floor plan of `parent` (THREE (x, h, -y)), or null (a floor only); redrawn
 //                                only when the room object or the parent changes
 //   dim.lights(list)             this frame's lights, [{ at: THREE.Vector3 (world), colour (hex), range (m), power (0..1), size (m: its
 //                                radius, how soft its shadows are; 0.05), dir, cone }]; at most 8, the strongest; [] for none. dir (THREE.Vector3,
 //                                world, unit) and cone (a cosine): a light that shines one way only (dim.js spot), e.g. down from a shade under
 //                                the ceiling; without them, every way
-export function createDim3d({ THREE, scene, cutouts = true }) {
+// COVERS (issue #5, 2026-12-14): a real thing in front of the room (a hand on a headset, a person on a webcam page) must not show the walls' relight
+//   behind it (their shadows' hard edges came through a person). A cover writes its own depth and draws the layer itself, lit from where it really
+//   is: the same lights, its own facing (from the screen's derivatives), soft (no furniture shadows on a body). It is drawn first (COVER_ORDER), so
+//   the surfaces and the layer, at the far end of the depth range, are not drawn where it is.
+//   dim.cover(patch, key)  a material for such a thing (patch: its own onBeforeCompile first, e.g. the hand mask's growth); dim.over: whether
+//                          the last level dims the real hands and people (else they keep depth-only cutouts and stay bright)
+export const COVER_ORDER = -102;
+export function createDim3d({ THREE, scene }) {
   const u = { a: { value: 0 }, c: { value: 0 } };
   const mat = new THREE.ShaderMaterial({
     uniforms: u, depthWrite: false, toneMapped: false, depthFunc: THREE.LessDepth,
@@ -100,6 +106,41 @@ export function createDim3d({ THREE, scene, cutouts = true }) {
         gl_FragColor = vec4(c2, a2);
       }`,
   });
+  // ---- covers: the lights in the world's axes (lw, and ldW: the way each shines and its cone), the rest shared with the surfaces
+  const ldW = Array.from({ length: MAXL }, () => new THREE.Vector4(0, -1, 0, -2));
+  const cu = { wlp: { value: lw }, wld: { value: ldW }, lc: ru.lc, lr: ru.lr, n: ru.n, tint: ru.tint, warm: ru.warm, lin: ru.lin, a: ru.a, c: ru.c };
+  const COVER_FS = `uniform vec3 wlp[${MAXL}]; uniform vec3 lc[${MAXL}]; uniform vec3 lr[${MAXL}]; uniform vec4 wld[${MAXL}]; uniform int n;
+    uniform float tint; uniform float warm; uniform float lin; uniform float a; uniform float c; varying vec3 vDimW;
+    vec3 dimLin(vec3 v) { return mix(v / 12.92, pow((v + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), v)); }
+    vec4 dimCover() {
+      vec3 N = normalize(cross(dFdx(vDimW), dFdy(vDimW))); if (dot(N, cameraPosition - vDimW) < 0.0) N = -N;
+      float s = 0.0; vec3 col = vec3(0.0);
+      for (int i = 0; i < ${MAXL}; i++) {
+        if (i >= n) break;
+        vec3 d = wlp[i] - vDimW; float r = length(d), f = clamp(1.0 - r / lr[i].x, 0.0, 1.0), g = f * f * (3.0 - 2.0 * f);
+        float k = lr[i].y * g * g * (0.3 + 0.7 * max(0.0, dot(N, d / max(r, 1e-4))));
+        if (wld[i].w > -1.5) { float lo = wld[i].w, hi = lo + 0.35 * (1.0 - lo), t = clamp((dot(-d / max(r, 1e-4), wld[i].xyz) - lo) / max(1e-6, hi - lo), 0.0, 1.0); k *= t * t * (3.0 - 2.0 * t); }
+        s += k; col += lc[i] * k;
+      }
+      float keep = 1.0 - min(s, ${D.RELIT_MAX.toFixed(2)});
+      float a2 = a * keep; vec3 c2 = vec3(c * keep) + col * tint;
+      float wv = warm * min(1.0, s); vec3 hue = col / max(s, 1e-4);
+      c2 += hue * 0.62 * wv * (1.0 - a2); a2 += wv * (1.0 - a2);
+      if (lin > 0.5) { float through = pow(1.0 - a2, 2.2); vec3 g2 = a2 > 0.0 ? dimLin(vec3(c * keep) / a2) * (1.0 - through) : vec3(0.0); c2 = g2 + dimLin(col * tint); a2 = 1.0 - through; }
+      return vec4(c2, a2);
+    }`;
+  function cover(patch, key = 'cover') {
+    const m = new THREE.MeshBasicMaterial({ depthWrite: true, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
+    m.onBeforeCompile = (sh) => {
+      if (patch) patch(sh);
+      Object.assign(sh.uniforms, cu);
+      sh.vertexShader = 'varying vec3 vDimW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vec4 dimW = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n  dimW = instanceMatrix * dimW;\n#endif\n  vDimW = (modelMatrix * dimW).xyz;');
+      sh.fragmentShader = COVER_FS + '\n' + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor = dimCover();');
+    };
+    m.customProgramCacheKey = () => `mumr-dim-${key}`;
+    return m;
+  }
   const surf = new THREE.Mesh(new THREE.BufferGeometry(), rmat);
   surf.frustumCulled = false; surf.renderOrder = -99.5; surf.visible = false; surf.name = 'relight';
   let surfRoom, surfParent = null, lightN = 0, levelA = 0, boxShadows = true, maxLights = MAXL;
@@ -161,6 +202,7 @@ export function createDim3d({ THREE, scene, cutouts = true }) {
     L.forEach((q, i) => {
       lw[i].copy(q.at); lc[i].set(q.colour === undefined ? 0xffb066 : q.colour); lr[i].set(q.range, Math.min(1, q.power), q.size > 0 ? q.size : SH.SIZE);
       if (q.dir && Number.isFinite(q.cone)) { dw[i].copy(q.dir); ld[i].w = Math.max(-1, Math.min(0.99, q.cone)); } else ld[i].w = -2;
+      ldW[i].set(dw[i].x, dw[i].y, dw[i].z, ld[i].w);
     });
     lightN = ru.n.value = L.length;
   }
@@ -192,7 +234,7 @@ export function createDim3d({ THREE, scene, cutouts = true }) {
   // linear = true) they are turned so that the picture comes out about as dark: what is let through, to the power 2.2, and the grey to linear.
   const toLin = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
   return {
-    mesh, relight: surf, linear: false, surfaces, lights,
+    mesh, relight: surf, linear: false, surfaces, lights, cover, over: true,
     // how much the relight costs (a page's quality): at most `lights` lights, and whether the room's furniture shades them (the dearest part)
     quality({ lights = MAXL, shadows = true } = {}) { maxLights = Math.max(0, Math.min(MAXL, lights | 0)); boxShadows = !!shadows; },
     // how much a light turns the real surfaces round it to its own colour (0: it only adds light; 1: right by it, the surface is the light's colour)
@@ -206,8 +248,8 @@ export function createDim3d({ THREE, scene, cutouts = true }) {
       // only where they did not draw, so it tests the depth they leave
       levelA = l.a; ru.a.value = l.a; ru.c.value = l.c; ru.tint.value = 0.1 + 0.3 * levelA; ru.lin.value = this.linear ? 1 : 0;
       surf.visible = lightN > 0;
-      surf.renderOrder = cutouts && level.over ? -101 : -99.5;           // (over the hands: before the cutouts, which then still hide what is behind a hand)
-      mat.depthTest = surf.visible || (cutouts && !level.over);
+      // (the layer and the surfaces test the depth that the hands and people left: a depth-only cutout keeps them bright, a cover dims itself)
+      this.over = level.over !== false;
     },
   };
 }

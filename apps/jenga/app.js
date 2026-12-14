@@ -59,32 +59,32 @@ function marking(a, now, lights) {
 const hostBody = () => app.bodies[0];
 // the demo's button under the how-to sign: this player's own fingertip on it starts the ghost demo for everybody (in the lobby, one at a time)
 function demoPress(a) {
-  const b = scene3d.demoButton(), s = state(), jd = a.S.doc.jdemo, t = a.S.serverNow(), sp = a.space;
+  const b = scene3d.demoButton(), s = state(), jd = a.S.doc.jdemo, t = a.S.serverNow();
   if (!b || s.phase !== 'lobby' || !s.place || (jd && t - jd.at < DEMO_S * 1000 + 800)) return;
   for (const src of a.everyone) {
     if (!(src.slot === undefined || src.slot === null) || src.foot) continue;
     const q = (src.points || []).find((p) => p.name === 'index' || p.name === 'ctrl');
     if (!q) continue;
-    const c = sp.ok ? sp.toCommon([q.x, q.y, q.z]) : [q.x, q.y, q.z];
+    const c = a.toCommon([q.x, q.y, q.z]);
     if (Math.hypot(c[0] - b.p[0], c[1] - b.p[1], c[2] - b.p[2]) < b.r + 0.012) { startDemo(a, src.id); return; }
   }
 }
 function startDemo(a, how = 'by hand') { a.S.emit({ k: 'jdemo', at: a.S.serverNow(), slot: a.S.me }); a.life(`jenga: the ghost demo started (${how})`); }
 // everybody's hands for the pinch's aim (fx.js): the point between the thumb and the index, how far apart they are, the pinch, in the common frame
 function pinchHands(a) {
-  const sp = a.space, out = [];
+  const out = [];
   for (const s of a.everyone || []) {
     if (s.foot) continue;
     const th = (s.points || []).find((q) => q.name === 'thumb'), ix = (s.points || []).find((q) => q.name === 'index');
     if (!th || !ix) continue;
     const m = [(th.x + ix.x) / 2, (th.y + ix.y) / 2, (th.z + ix.z) / 2];
-    out.push({ at: sp.ok ? sp.toCommon(m) : m, gap: Math.hypot(th.x - ix.x, th.y - ix.y, th.z - ix.z), pinch: !!s.pinch });
+    out.push({ at: a.toCommon(m), gap: Math.hypot(th.x - ix.x, th.y - ix.y, th.z - ix.z), pinch: !!s.pinch });
   }
   return out;
 }
 // where everybody stands, in the common frame (this player's head and the others' from presence): the scene lights the feet of whoever is on turn
 function heads(a, now) {
-  const sp = a.space, c = (x, y) => (sp.ok ? sp.toCommon([x, y]) : [x, y]), yw = (y) => (sp.ok ? sp.yawToCommon(y) : y), h = a.head(), out = [];
+  const c = (x, y) => a.toCommon([x, y]), yw = a.yawToCommon, h = a.head(), out = [];
   const z = (v) => (Number.isFinite(v) ? v : 1.6);
   if (a.S.me !== null && a.S.me !== undefined) { const p = c(h[0], h[1]); out.push({ slot: a.S.me, x: p[0], y: p[1], z: z(h[3]), yaw: yw(h[2]), me: true }); }
   for (const o of a.presence.others(now)) { const p = c(o.head[0], o.head[1]); out.push({ slot: o.slot, x: p[0], y: p[1], z: z(o.head[3]), yaw: yw(o.head[2]) }); }
@@ -106,8 +106,8 @@ function press(id) {
   if (id === 'place') {
     // the tower goes in front of this player (the console is at its side, facing this player), turned the way the player looks
     // (the host arranges the furniture for the real room round where this player stands: arrange.js; it may move the tower to where it fits)
-    const s = state(), half = J.layout(s.size).plinth.half, h = app.head(), sp = app.space, dist = half + 0.8;
-    const c = sp.ok ? sp.toCommon([h[0], h[1]]) : [h[0], h[1]], yaw = sp.ok ? sp.yawToCommon(h[2]) : h[2];
+    const s = state(), half = J.layout(s.size).plinth.half, hc = app.headCommon(), dist = half + 0.8;
+    const c = [hc.x, hc.y], yaw = hc.yaw;
     hostBody().ask('place', { x: c[0] + Math.cos(yaw) * dist, y: c[1] + Math.sin(yaw) * dist, yaw, hx: c[0], hy: c[1] });
     return;
   }
@@ -123,8 +123,8 @@ app = await createApp({
   handMask: true,
   boards: [{ id: 'main', w: J.BOARD.w, panel: false, pose: () => scene3d && scene3d.boardPose(state()), lay: () => J.board(state(), info()), press }],      // (drawn by stand.js)
   bodies: () => [{ token: J.TOKEN, type: 'jenga', policy: 'host', slowEvery: 0, adapter: J.pageAdapter(stream) }],
-  setup: ({ world, renderer, lights }) => {
-    common = new THREE.Group(); world.add(common);          // the common frame: moved by this page's line-up every frame
+  setup: ({ common: cg, renderer, lights }) => {
+    common = cg;                                            // the common frame (the engine's group: moved by this page's line-up every frame)
     scene3d = createScene({ THREE, parent: common, renderer, playerColours: PLAYER_COLOURS, relit: true });
     occluder = createOccluder({ THREE, parent: common });               // (the real walls hide what is behind them: in the headset)
     lights.hemi.visible = false; lights.sun.visible = false;              // (the scene has its own light: look.js)
@@ -135,8 +135,6 @@ app = await createApp({
     // (on entering the headset, and once at the start: every shader of the game is made at once, not in the middle of a move)
     const inXR = !!(a.xr && a.xr());
     if (inXR !== wasXR || !warmedOnce) { wasXR = inXR; warmedOnce = true; scene3d.warmUp(['dim', 'relight'].map((n) => a.scene.getObjectByName(n)).filter(Boolean)); }
-    const sp = a.space;
-    if (sp.ok) { common.position.set(sp.frame.x, sp.fz, -sp.frame.y); common.rotation.set(0, sp.frame.yaw, 0); } else { common.position.set(0, 0, 0); common.rotation.set(0, 0, 0); }
     const snap = stream.at(now);
     turnBell(state());
     occluder.update(serverRoom(), !!(a.xr && a.xr()));
@@ -152,7 +150,7 @@ app = await createApp({
     perf.progs = progs; perf.tex = info3.memory.textures;
     if (now - perf.at >= 5000) { app.life(`jenga perf: ${(perf.frames * 1000 / (now - perf.at)).toFixed(0)} fps, worst frame ${perf.worst.toFixed(0)} ms, scene ${(perf.ms / Math.max(1, perf.frames)).toFixed(1)} ms, ${info3.render.calls} draw calls, ${progs} programs, ${info3.memory.textures} textures`); perf.at = now; perf.frames = 0; perf.worst = 0; perf.ms = 0; }
     // the soundtrack plays the host's record (every headset the same track at the same place) and follows the shared state and the bodies
-    if (sound.music.ctx) { const h = a.head(), sp = a.space, c = sp.ok ? sp.toCommon([h[0], h[1]]) : [h[0], h[1]]; sound.update(app.S.doc.jenga || null, snap ? snap.items : null, Math.min(0.1, (now - lastDraw) / 1000), app.S.game('music'), { x: c[0], y: c[1], yaw: sp.ok ? sp.yawToCommon(h[2]) : h[2] }, app.S.doc.jmusic || null); }
+    if (sound.music.ctx) { const hc = a.headCommon(); sound.update(app.S.doc.jenga || null, snap ? snap.items : null, Math.min(0.1, (now - lastDraw) / 1000), app.S.game('music'), { x: hc.x, y: hc.y, yaw: hc.yaw }, app.S.doc.jmusic || null); }
     lastDraw = now;
     // the room's dim is the host's (focus.js) and the server keeps it: a host that goes away in the middle of a fall must not leave everybody in a dark room, so
     // any page that has had no host for a few seconds lets it go (every page does: the same ask, the same look)

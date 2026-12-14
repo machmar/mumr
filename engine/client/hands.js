@@ -23,11 +23,31 @@
     points.push({ name: 'palm', x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, z: (a[2] + b[2]) / 2 });
     return { id, points, joints };
   }
-  // a controller: one point (its tip, 6 cm ahead of the grip), on the floor plan
-  function controller(id, tipXR, space, extra = {}) {
-    const fy = space ? space.floorY : 0;
-    return Object.assign({ id, points: [{ name: 'ctrl', x: tipXR[0], y: -tipXR[2], z: tipXR[1] - fy }] }, extra);
+  // A CONTROLLER (issue #2, 2026-12-14) is a source with the same id as the hand it is held in ('left', 'right'), so an app needs nothing of
+  // its own for it: its tip (6 cm ahead of the grip) is its `index` (and `ctrl`) point, the grip its `palm`; the trigger is its pinch, the
+  // squeeze its fist (grab.js), the index finger off the trigger is pointing, along the controller. On the floor plan:
+  //   { id, ctrl: true, points: [index, palm, ctrl], q (its turn, floor plan axes: forward is +y), pinch, grip, pad, profile }
+  //   pad: { t (trigger 0..1), s (squeeze 0..1), x, y (thumbstick -1..1), b (bits: PAD) } for the model's moving parts and the gestures
+  const PAD = { a: 1, b: 2, stick: 4, rest: 8, trigTouch: 16 };
+  // tipXR, gripXR: [X, Y, Z]; qXR: the grip's orientation [x, y, z, w] in XR space
+  function controller(id, tipXR, space, extra = {}, gripXR = null, qXR = null) {
+    const fy = space ? space.floorY : 0, P = (p) => ({ x: p[0], y: -p[2], z: p[1] - fy }), tip = P(tipXR), grip = P(gripXR || tipXR);
+    const s = Object.assign({ id, ctrl: true, points: [Object.assign({ name: 'index' }, tip), Object.assign({ name: 'palm' }, grip), Object.assign({ name: 'ctrl' }, tip)] }, extra);
+    if (qXR) s.q = [qXR[0], -qXR[2], qXR[1], qXR[3]];           // (the same turn written in the floor plan's axes (x, -z, y))
+    return s;
   }
+  // a gamepad (xr-standard mapping) -> pad
+  function padOf(gp) {
+    if (!gp) return null;
+    const B = (i) => gp.buttons[i] || null, v = (i) => (B(i) ? +B(i).value || (B(i).pressed ? 1 : 0) : 0), on = (i) => !!(B(i) && B(i).pressed), touch = (i) => !!(B(i) && (B(i).touched || B(i).pressed));
+    const ax = gp.axes || [];
+    return { t: v(0), s: v(1), x: +ax[2] || 0, y: +ax[3] || 0, b: (on(4) ? PAD.a : 0) | (on(5) ? PAD.b : 0) | (on(3) ? PAD.stick : 0) | (touch(6) ? PAD.rest : 0) | (touch(0) ? PAD.trigTouch : 0) };
+  }
+  // the document's kind for which controller each player holds (its WebXR input profile), so that every page draws the exact model
+  const PROFILE_KIND = {
+    keep: (e) => ({ key: `ctrlp:${e.slot}`, scope: 'slot' }),
+    apply(S, e) { if (!Number.isInteger(e.slot)) return; S.doc.ctrlp = S.doc.ctrlp || {}; S.doc.ctrlp[e.slot] = { left: typeof e.left === 'string' ? e.left : null, right: typeof e.right === 'string' ? e.right : null }; },
+  };
   const tipsDist = (jp) => Math.hypot(jp[TIP.thumb * 3] - jp[TIP.index * 3], jp[TIP.thumb * 3 + 1] - jp[TIP.index * 3 + 1], jp[TIP.thumb * 3 + 2] - jp[TIP.index * 3 + 2]);
 
   // the pinch of each hand, with hysteresis: update(id, jp, select) -> bool
@@ -74,5 +94,5 @@
       { name: 'heel', x: ankle[0] - ux * SHOE.back, y: ankle[1] - uy * SHOE.back, z: ankle[2] - SHOE.heelDown }] };
   }
 
-  M.hands = { J, TIP, PALM, PINCH_ON, PINCH_OFF, source, controller, Pinch, tips, nearest, tipsDist, shoe, SHOE };
+  M.hands = { J, TIP, PALM, PINCH_ON, PINCH_OFF, source, controller, padOf, PAD, PROFILE_KIND, Pinch, tips, nearest, tipsDist, shoe, SHOE };
 })(typeof module !== 'undefined' ? (module.exports = require('./ns.js')) : (globalThis.MUMR = globalThis.MUMR || {}));

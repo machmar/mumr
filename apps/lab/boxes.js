@@ -26,21 +26,33 @@
   // packets 17..21, one per island box (a token each, today's rule): the physics module's body packet (engine/client/physics.js, 56 bytes)
   const TYPES = Array.from({ length: ISLAND }, (_, i) => ({ type: FIRST_TYPE + i, name: `lab${i + 1}`, token: `b${i + 1}` }));
   for (const t of TYPES) M.physics.registerPacket(t);
-  // packet 22: the whole pile under one token (rule 1: every player sees and touches the same cubes). [n (how many boxes there are), then
-  // for each box in this packet its index and 14 numbers (the island packet's)]. Only the boxes that move go out each time; one at rest
-  // goes out every REST_EVERY ms (Marek's run, 2026-10-26: all 50 boxes 45 times a second was more than a Quest Pro took in).
-  const BOX_N = 14, REST_EVERY = 250, SANE_BOXES = 1e6, PILE = { type: FIRST_TYPE + ISLAND, name: 'labpile', token: 'pile' };
-  M.wire.register(Object.assign({}, PILE, {
-    pack: (s) => { const b = new Uint8Array(s.length * 4), d = new DataView(b.buffer); s.forEach((v, i) => d.setFloat32(i * 4, +v || 0, true)); return b; },
-    unpack: (d) => {
-      if (d.byteLength < 4 || d.byteLength % 4) return null;
-      const n = d.getFloat32(0, true), len = d.byteLength / 4;
-      if (!Number.isInteger(n) || n < 1 || n > SANE_BOXES || (len - 1) % (BOX_N + 1) || (len - 1) / (BOX_N + 1) > n) return null;
-      const s = []; for (let i = 0; i < len; i++) s.push(d.getFloat32(i * 4, true));
-      for (let o = 1; o < len; o += BOX_N + 1) if (!Number.isInteger(s[o]) || s[o] < 0 || s[o] >= n) return null;
-      return s.every(Number.isFinite) ? s : null;
-    },
-  }));
+  const BOX_N = 14;                             // (numbers of a box's state: x y z, q, v, w, flags)
+  // where the boxes go: 'grid' n boxes in rows on the floor (from `at`); 'stack' a tower; 'pile' a heap of boxes dropped around `at`
+  function positions(kind, n, at = [0.5, 0]) {
+    const N = Math.max(1, n | 0), cols = Math.ceil(Math.sqrt(N));
+    return Array.from({ length: N }, (_, i) => {
+      let x = at[0], y = at[1], z = HALF;
+      if (kind === 'grid') { x += (i % cols) * 0.2 - ((cols - 1) * 0.2) / 2; y += Math.floor(i / cols) * 0.2 - ((cols - 1) * 0.2) / 2; }
+      else if (kind === 'stack') z = HALF + i * SIZE;
+      else {                             // (heaps of 50 side by side: one column of 200 would fall from 14 m)
+        const g = Math.floor(i / 50), m = i % 50, a = m * 2.4, r = 0.05 + 0.045 * (m % 7);
+        x += (g ? Math.cos(g * 2.4) * 0.5 : 0) + Math.cos(a) * r; y += (g ? Math.sin(g * 2.4) * 0.5 : 0) + Math.sin(a) * r; z = HALF + 0.05 + m * 0.07;
+      }
+      return [x, y, z];
+    });
+  }
+  // the PILE: an engine prop set (engine/client/props.js), packet 22 under the token 'pile' (rule 1: every player sees and touches the same
+  // cubes). The host simulates it all the time (hosted); only the boxes that move go out, one at rest every 250 ms (Marek's run, 2026-10-26:
+  // all 50 boxes 45 times a second was more than a Quest Pro took in). Its number follows the shared setting n; Reset and Drop the pile are
+  // a 'reset' request with { kind, n, at }.
+  const PILE = { name: 'pile', type: FIRST_TYPE + ISLAND, hosted: true,
+    items: (a) => positions(['grid', 'stack', 'pile'].includes(a.kind) ? a.kind : 'grid', Number.isFinite(a.n) ? a.n : 10, Array.isArray(a.at) && a.at.length === 2 && a.at.every(Number.isFinite) ? a.at : undefined)
+      .map((at, i) => ({ id: `box${i}`, label: `cube ${i + 1}`, size: SIZE, at, sleep: SLEEP })),
+    physics: PHYSICS, jolt: { sleepAfter: SLEEP.after, sleepV: SLEEP.v, substep: 1 / 60 },
+    cfg: { lite: true, flat: false },
+    active: (S) => (S.game('mode') || 'pile') === 'pile',
+    follow: (S) => ({ kind: 'grid', n: S.game('n') || 10 }),
+  };
 
   // One box: a body of the physics world with the fields the lab and its tests use as plain numbers.
   class Box {
@@ -76,19 +88,9 @@
     }
     // 'grid': n boxes in rows on the floor (from `at`); 'stack': a tower; 'pile': a heap of boxes dropped around `at`
     layout(kind, n, at = [0.5, 0]) {
-      const N = Math.max(1, n | 0), cols = Math.ceil(Math.sqrt(N));
       for (const b of this.pw.bodies.slice()) this.pw.remove(b);
       this.pw._warm = null;
-      this.boxes = Array.from({ length: N }, (_, i) => {
-        let x = at[0], y = at[1], z = HALF;
-        if (kind === 'grid') { x += (i % cols) * 0.2 - ((cols - 1) * 0.2) / 2; y += Math.floor(i / cols) * 0.2 - ((cols - 1) * 0.2) / 2; }
-        else if (kind === 'stack') z = HALF + i * SIZE;
-        else {                             // (heaps of 50 side by side: one column of 200 would fall from 14 m)
-          const g = Math.floor(i / 50), m = i % 50, a = m * 2.4, r = 0.05 + 0.045 * (m % 7);
-          x += (g ? Math.cos(g * 2.4) * 0.5 : 0) + Math.cos(a) * r; y += (g ? Math.sin(g * 2.4) * 0.5 : 0) + Math.sin(a) * r; z = HALF + 0.05 + m * 0.07;
-        }
-        return new Box(this.pw, x, y, z);
-      });
+      this.boxes = positions(kind, n, at).map((p) => new Box(this.pw, p[0], p[1], p[2]));
       this.prev.clear(); this.free.clear();
       for (const b of this.boxes) b.buf = [];
     }
@@ -256,36 +258,6 @@
     }
     return false;
   }
-  // The whole pile as one Body adapter: a hand of this page near any box (or a box steered from its room model) takes the token
-  function pileAdapter(world, common, active) {
-    const C = world.cfg, near = (own, lim) => { const h = common(own); return world.boxes.some((b) => !!b.steer || world.nearest(b, h) <= lim); };
-    return {
-      reach: (own) => active() && near(own, C.reach),
-      touching: (own) => active() && (near(own, C.busy) || world.boxes.some((b) => !!b.held && (own || []).some((s) => s.id === b.held.by))),
-      // the boxes that move, and those at rest that have not gone out for REST_EVERY ms; at most PER_PACKET of them (6 KB), the ones that
-      // have waited longest first, so that 200 cubes tumbling cannot flood a headset's link (they then go out every few packets, not every one)
-      pack: () => {
-        const now = Date.now(), out = [world.boxes.length];
-        const due = [];
-        world.boxes.forEach((b, i) => { if (world.isMoving(b) || !(now - (b.sentAt || 0) < REST_EVERY)) due.push(i); });
-        if (due.length > PER_PACKET) due.sort((x, y) => (world.boxes[x].sentAt || 0) - (world.boxes[y].sentAt || 0)).length = PER_PACKET;
-        for (const i of due.sort((x, y) => x - y)) { const b = world.boxes[i]; b.sentAt = now; out.push(i, ...packBox(b)); }
-        return out;
-      },
-      apply: (s, info) => {
-        if (!active()) return false;
-        const n = s[0], t = world.smooth ? world.hostTime(info.clock, info.now) : 0;
-        if (world.boxes.length !== n) world.layout('grid', n);
-        if (info.first) for (const q of world.boxes) q.buf = [];
-        for (let o = 1; o < s.length; o += BOX_N + 1) { const i = s[o]; if (world.smooth) world.feed(i, t, s, o + 1); else applyBox(world, world.boxes[i], s, o + 1, info.first); }
-        return true;
-      },
-      settle: (mine) => { if (mine) for (const b of world.boxes) b.other = false; },
-      do: (what, args) => request(world, what, args),
-      moving: () => world.movingCount() > 0,
-    };
-  }
-
   // A hand source (floor plan) in the common frame: what a World simulates with. toCommon([x, y, z]) -> [x, y, z].
   function commonSource(s, toCommon) {
     const out = Object.assign({}, s);
@@ -377,25 +349,19 @@
 
   // ---- settings and the menu
   const MODES = ['pile', 'island', 'drift'];
-  const GAME = { mode: 'pile', n: 10 };
-  const PLAYER = { ghost: true, model: false, handIrl: false };
+  const SET = M.settings.make({
+    game: { mode: { value: 'pile', choices: MODES }, n: { value: 10, step: STEP, min: STEP } },          // (buttons mode, n+ and n-)
+    player: { ghost: true, model: false, handIrl: false },
+  });
+  const GAME = SET.game, PLAYER = SET.player, press = SET.press;
   const ACTIONS = ['reset', 'dropPile', 'driftStart'];
-  function press(id, st) {
-    if (id === 'model') return Object.assign({}, st, { model: !st.model });
-    if (id === 'handIrl') return Object.assign({}, st, { handIrl: !st.handIrl });
-    if (id === 'mode') return Object.assign({}, st, { mode: MODES[(MODES.indexOf(st.mode) + 1) % MODES.length] });
-    if (id === 'nPlus') return Object.assign({}, st, { n: (st.n || 10) + STEP });
-    if (id === 'nMinus') return Object.assign({}, st, { n: Math.max(STEP, (st.n || 10) - STEP) });
-    if (id === 'ghost') return Object.assign({}, st, { ghost: !st.ghost });
-    return null;
-  }
   const HELP = { pile: 'drop the cubes into a heap, poke it: the numbers go to the log', island: 'two players: one pushes the bottom, one lifts the top', drift: 'Start, then touch the cross when asked, each minute' };
   function menu(st, info) {
     info = info || {};
     const mode = st.mode || 'pile';
     return M.menus.grid({ w: 1024, title: 'MUMR lab', note: info.note || HELP[mode],
       rows: [
-        [{ id: 'mode', label: 'Experiment', value: mode, active: true }, mode === 'pile' ? { plate: true, span: 2, label: 'Cubes', value: String(st.n || 10), sub: [{ id: 'nMinus', label: '-', off: (st.n || 10) <= STEP }, { id: 'nPlus', label: '+' }] } : { label: 'Players', value: String(info.players || 1), span: 2 }, { id: 'ghost', label: 'Ghost fingers', value: st.ghost ? 'shown' : 'hidden', active: !!st.ghost }],
+        [{ id: 'mode', label: 'Experiment', value: mode, active: true }, mode === 'pile' ? { plate: true, span: 2, label: 'Cubes', value: String(st.n || 10), sub: [{ id: 'n-', label: '-', off: (st.n || 10) <= STEP }, { id: 'n+', label: '+' }] } : { label: 'Players', value: String(info.players || 1), span: 2 }, { id: 'ghost', label: 'Ghost fingers', value: st.ghost ? 'shown' : 'hidden', active: !!st.ghost }],
         [{ id: 'reset', label: 'Reset', value: mode === 'island' ? 'build the stack' : 'cubes on the floor' }].concat(mode === 'pile' ? [{ id: 'dropPile', label: 'Drop the pile', value: 'into one heap', span: 2 }] : mode === 'drift' ? [{ id: 'driftStart', label: 'Start drift', value: 'ten rounds', span: 2 }] : []),
         [{ id: 'model', label: 'Room model', value: st.model ? 'shown: move the windows and cubes' : 'rearrange the windows', active: !!st.model, span: 2 }, { id: 'handIrl', label: 'Show hand IRL', value: st.handIrl ? 'on' : 'off', active: !!st.handIrl }],
       ] });
@@ -458,5 +424,6 @@
   }
   const dataLayout = (info) => textLayout('Data', dataLines(info), '', 62);
 
-  Object.assign(L, { SIZE, HALF, ISLAND, TYPES, PILE, KINDS, World, adapter, pileAdapter, commonSource, Watch, Drift, Perf, MODES, STEP, GAME, PLAYER, ACTIONS, press, menu, wrap, textLayout, description, dataLines, dataLayout, DESCRIPTION });
+  const session = { game: GAME, player: PLAYER, actions: ACTIONS, press, kinds: KINDS };
+  Object.assign(L, { session, SIZE, HALF, ISLAND, TYPES, PILE, KINDS, World, positions, adapter, commonSource, Watch, Drift, Perf, MODES, STEP, GAME, PLAYER, ACTIONS, press, menu, wrap, textLayout, description, dataLines, dataLayout, DESCRIPTION });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.LAB = {}));

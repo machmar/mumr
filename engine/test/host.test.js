@@ -7,13 +7,13 @@ const os = require('node:os');
 const { spawn, spawnSync } = require('node:child_process');
 const M = require('../client/index.js');
 require('../client/physics-jolt.js');                // (as engine/client/host.js does: the host modules then run their physics on Jolt, as on the PC)
-const C = require('../../apps/cube/cube.js');
+const CP = require('./cubeprop.js'), C = Object.assign({}, CP.C, { Cube: CP.Cube, adapter: (cube) => CP.adapter(cube) });
 const { Hub } = require('./hubfake.js');
-const HOSTMOD = require('../../apps/cube/host.js');
+const HOSTMOD = CP.HOSTMOD;
 
 function player(hub, name, frame) {
   const S = new M.session.Session(hub.link(name), HOSTMOD.session);
-  const sp = new M.align.Space(frame, 0), cube = new C.Cube(), body = new M.body.Body(S, { token: 'cube', type: 'cube', adapter: C.adapter(cube, sp), restMs: 300 });
+  const sp = new M.align.Space(frame, 0), cube = new C.Cube({}, null, sp), body = new M.body.Body(S, { token: 'cube', type: 'cube', adapter: C.adapter(cube, sp), restMs: 300 });
   S.link.onBin = (b) => body.receive(M.wire.decode(b), 0);
   return { S, sp, cube, body };
 }
@@ -68,8 +68,8 @@ test('a holder that leaves gives the cube to the host, not to the next player; w
 
 test('the real server starts the host by itself, and the host keeps the cube for a player that comes later', async () => {
   const app = fs.mkdtempSync(path.join(os.tmpdir(), 'mumr-host-'));
-  for (const f of ['cube.js', 'host.js', 'index.html']) fs.copyFileSync(path.join(__dirname, '..', '..', 'apps', 'cube', f), path.join(app, f));
-  fs.writeFileSync(path.join(app, 'mumr.json'), JSON.stringify({ bodies: ['cube'], owned: { 16: 'cube' }, host: 'host.js' }));
+  for (const f of ['cube.js', 'index.html']) fs.copyFileSync(path.join(__dirname, '..', '..', 'apps', 'cube', f), path.join(app, f));
+  fs.writeFileSync(path.join(app, 'mumr.json'), JSON.stringify({ bodies: ['cube'], owned: { 16: 'cube' }, host: 'cube.js' }));
   // (the copied host module needs the engine: it is found next to the server)
   fs.writeFileSync(path.join(app, 'cube.js'), fs.readFileSync(path.join(app, 'cube.js'), 'utf8').replace("require('../../engine/client/index.js')", `require(${JSON.stringify(path.join(__dirname, '..', 'client', 'index.js'))})`));
   const PORT = 8797, server = spawn('py', ['-3', path.join(__dirname, '..', 'server', 'serve.py'), app, String(PORT), '--http', '--no-browser', '--log=none'], { stdio: 'ignore' });

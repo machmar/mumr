@@ -111,7 +111,7 @@ function useNetwork(name) {
 })();
 
 // ---- the shared panel: where it stands (common frame), what is on it, what its buttons do
-function headCommon() { const h = APP.head(); if (!space.ok) return [h[0], h[1], h[2]]; const c = space.toCommon([h[0], h[1]]); return [c[0], c[1], space.yawToCommon(h[2])]; }
+function headCommon() { const h = APP.headCommon(); return [h.x, h.y, h.yaw]; }
 function boardPose() {
   if (!S.doc.board && !boardInit && (S.connected ? space.ok : true)) {    // the first page that knows where it stands puts it in front of its player
     boardInit = true;
@@ -159,7 +159,7 @@ function onBoard(at) {
 }
 function carryBoard(now, own) {
   const grips = APP.gestures.filter((g) => own.some((s) => s.id === g.id)).map((g) => {
-    const s = own.find((q) => q.id === g.id), j = s && s.joints, at = g.at ? (space.ok ? space.toCommon(g.at) : g.at) : null;
+    const s = own.find((q) => q.id === g.id), j = s && s.joints, at = g.at ? APP.toCommon(g.at) : null;
     return at ? { id: g.id, kind: g.kind, start: !!g.start, end: !!g.end, at, yaw: A.handYaw(j) } : null;     // (only its turns count: this page's floor plan will do)
   }).filter(Boolean);
   const r = carry.update(grips, carried || A.boardPose(S.doc, null), onBoard, now);
@@ -173,8 +173,8 @@ function carryBoard(now, own) {
 function action(id) {
   const h = APP.head();
   if (id === 'reset') {
-    const x = h[0] + 0.6 * Math.cos(h[2]), y = h[1] + 0.6 * Math.sin(h[2]), c = space.ok ? space.toCommon([x, y]) : [x, y];
-    APP.bodies[0].ask('place', { x: c[0], y: c[1], th: space.ok ? space.yawToCommon(h[2]) : h[2] });
+    const c = APP.inFront(0.6);
+    APP.bodies[0].ask('place', { x: c[0], y: c[1], th: APP.yawToCommon(h[2]) });
     say('Loco placed in front of you');
   }
   if (id === 'ball') {
@@ -184,7 +184,7 @@ function action(id) {
     let x = h[0] + 0.45 * Math.cos(h[2]), y = h[1] + 0.45 * Math.sin(h[2]);
     const pl = sim.plant;
     if (Math.hypot(x - pl.x, y - pl.y) < 0.35) { x += 0.45 * Math.sin(h[2]); y -= 0.45 * Math.cos(h[2]); }
-    const c = space.ok ? space.toCommon([x, y]) : [x, y];
+    const c = APP.toCommon([x, y]);
     APP.bodies[0].ask('ball', { x: c[0], y: c[1], z: Math.max(0.25, Math.min(1.4, h[3] - 0.35)) });
     S.setGame('balls', n + 1); sfx.on();
     say(n === 0 ? 'A basketball: push it, or let the loco run into it' : `Balls: ${n + 1}`);
@@ -272,14 +272,14 @@ function shareAim(now) {
   if (!pointer) { if (aimSent) { aimSent = false; S.emit({ k: 'aim', slot: me, at: srvNow(), from: null, to: null, down: false, pv: null }); } return; }
   if (now - aimAt < 100) return;
   aimAt = now; aimSent = true;
-  const f = space.ok ? space.frame : null, C = N.mr.capture, r = (v) => +v.toFixed(3), c = (p) => (space.ok ? space.toCommon(p) : p).map(r), pv = marker.preview;
+  const f = space.ok ? space.frame : null, C = N.mr.capture, r = (v) => +v.toFixed(3), c = (p) => APP.toCommon(p).map(r), pv = marker.preview;
   const box = pv && !pv.path ? (f ? C.shapeToCommon(f, pv) : pv) : null;
   S.emit({ k: 'aim', slot: me, at: srvNow(), from: pointer.from ? c(pointer.from) : null, to: c(pointer.to).concat([r(pointer.z || 0)]), down: pointer.down,
     pv: !pv ? null : pv.path ? { path: pv.path.map((q) => c(q)) } : { cx: r(box.cx), cy: r(box.cy), hx: r(box.hx), hy: r(box.hy), ang: +box.ang.toFixed(4), z0: r(box.z0 || 0), hz: r(box.hz) } });
 }
 // the others' pointers and marks being drawn, in this page's floor plan
 function othersAim() {
-  const f = space.ok ? space.frame : null, C = N.mr.capture, l = (p) => (space.ok ? space.fromCommon(p) : p);
+  const f = space.ok ? space.frame : null, C = N.mr.capture, l = (p) => APP.fromCommon(p);
   return A.aims(S.doc, S.serverNow ? S.serverNow() : null, S.me).filter((a) => S.peers.has(a.slot)).map((a) => ({ from: a.from ? l(a.from) : null, to: l(a.to.slice(0, 2)), z: a.to[2] || 0, down: a.down,
     pv: !a.pv ? null : a.pv.path ? { path: a.pv.path.map((q) => l(q)) } : f ? C.shapeFromCommon(f, a.pv) : a.pv }));
 }

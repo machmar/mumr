@@ -444,6 +444,7 @@
   // across; null when the source has no joints (the desktop's mouse) or they are in a heap.
   function handQuat(s) {
     const j = s && s.joints;
+    if ((!j || j.length < 25) && s && Array.isArray(s.q) && s.q.length === 4) return s.q.slice();      // (a controller: its own turn, hands.js)
     if (!j || j.length < 25) return null;
     const unit = (a) => { const l = Math.hypot(...a); return l > 1e-9 ? [a[0] / l, a[1] / l, a[2] / l] : null; };
     const f = unit(sub(j[11], j[0])), side = sub(j[6], j[21]), n = f && unit(cross(f, side));

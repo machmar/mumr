@@ -7,8 +7,10 @@
 //   P (2)  presence: a player's head and hands. 5 x i16 head (x mm, y mm, heading 1e-4 rad, height mm, pitch 1e-4 rad)  u8 sources
 //          a source: u8 id (IDS)  u8 flags  i16 yaw (1e-4 rad, -32768 = none)
 //                    flag 1: 75 x i16, the 25 WebXR joints in mm;  otherwise u8 n, then n x (u8 name (NAMES), 3 x i16 mm)
-//          flags: 1 joints, 2 foot, 4 grip, 8 may push but not hold, 16 pinching
-//          (byte for byte Nudgy's P packet)
+//          flags: 1 joints, 2 foot, 4 grip, 8 may push but not hold, 16 pinching, 32 a controller's turn follows (4 x i16, the
+//          quaternion x 32767, floor plan axes), 64 a controller's pad follows (u8 trigger, u8 squeeze, i8 stick x, i8 stick y, u8 bits:
+//          hands.js PAD); a source with 32 or 64 is a controller (ctrl: true)
+//          (byte for byte Nudgy's P packet when there is no controller)
 //   M (4)  menus: JSON (where a player's panels float and what mode they are in; ten a second, small)
 // Positions are in the common frame (align.js Space): heights above the common floor.
 //
@@ -88,7 +90,8 @@
   function packPresence(p) {
     const sources = (p.sources || []).slice(0, MAX_SOURCES);
     let size = 11;
-    for (const s of sources) size += 4 + (whole(s) ? 150 : 1 + Math.min(MAX_POINTS, (s.points || []).length) * 7);
+    const hasQ = (s) => Array.isArray(s.q) && s.q.length === 4 && s.q.every(Number.isFinite), hasPad = (s) => !!s.pad && typeof s.pad === 'object';
+    for (const s of sources) size += 4 + (hasQ(s) ? 8 : 0) + (hasPad(s) ? 5 : 0) + (whole(s) ? 150 : 1 + Math.min(MAX_POINTS, (s.points || []).length) * 7);
     const out = new Uint8Array(size), d = new DataView(out.buffer), h = p.head || [];
     d.setInt16(0, mm(h[0]), true); d.setInt16(2, mm(h[1]), true); d.setInt16(4, ang(h[2]), true); d.setInt16(6, mm(h[3]), true); d.setInt16(8, ang(h[4]), true);
     out[10] = sources.length;
@@ -96,9 +99,15 @@
     for (const s of sources) {
       const w = whole(s), id = P.ids.indexOf(String(s.id));
       out[o] = id < 0 ? 2 : id;
-      out[o + 1] = (w ? 1 : 0) + (s.foot ? 2 : 0) + (s.grip ? 4 : 0) + (s.noHold ? 8 : 0) + (s.pinch ? 16 : 0);
+      const q = hasQ(s), pad = hasPad(s);
+      out[o + 1] = (w ? 1 : 0) + (s.foot ? 2 : 0) + (s.grip ? 4 : 0) + (s.noHold ? 8 : 0) + (s.pinch ? 16 : 0) + (q ? 32 : 0) + (pad ? 64 : 0);
       d.setInt16(o + 2, s.yaw === undefined ? -32768 : ang(s.yaw), true);
       o += 4;
+      if (q) { const l = Math.hypot(...s.q) || 1; for (let k = 0; k < 4; k++, o += 2) d.setInt16(o, Math.round((s.q[k] / l) * 32767), true); }
+      if (pad) {
+        const u8 = (v) => Math.max(0, Math.min(255, Math.round((+v || 0) * 255))), s8 = (v) => Math.max(-127, Math.min(127, Math.round((+v || 0) * 127)));
+        out[o] = u8(s.pad.t); out[o + 1] = u8(s.pad.s); d.setInt8(o + 2, s8(s.pad.x)); d.setInt8(o + 3, s8(s.pad.y)); out[o + 4] = (s.pad.b | 0) & 255; o += 5;
+      }
       if (w) for (const j of s.joints) { d.setInt16(o, mm(j[0]), true); d.setInt16(o + 2, mm(j[1]), true); d.setInt16(o + 4, mm(j[2]), true); o += 6; }
       else {
         const pts = (s.points || []).slice(0, MAX_POINTS);
@@ -123,6 +132,15 @@
       if (fl & 16) s.pinch = true;
       if (yaw !== -32768) s.yaw = yaw / 1e4;
       o += 4;
+      if (fl & 32) {
+        if (o + 8 > d.byteLength) return null;
+        const q = [0, 1, 2, 3].map((k) => d.getInt16(o + k * 2, true) / 32767), l = Math.hypot(...q) || 1;
+        s.q = q.map((v) => v / l); s.ctrl = true; o += 8;
+      }
+      if (fl & 64) {
+        if (o + 5 > d.byteLength) return null;
+        s.pad = { t: d.getUint8(o) / 255, s: d.getUint8(o + 1) / 255, x: d.getInt8(o + 2) / 127, y: d.getInt8(o + 3) / 127, b: d.getUint8(o + 4) }; s.ctrl = true; o += 5;
+      }
       if (fl & 1) {
         if (o + 150 > d.byteLength) return null;
         s.joints = [];
@@ -145,6 +163,8 @@
   const lerp = (a, b, f) => a + (b - a) * f;
   const lerpAng = (a, b, f) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * f;
   const lerpArr = (a, b, f) => a.map((v, i) => lerp(v, b[i], f));
+  // two turns [x, y, z, w] a fraction f apart, the short way (near enough to a slerp for samples 22 ms apart)
+  function nlerpQ(a, b, f) { const s = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0 ? -1 : 1, m = a.map((v, i) => v + (b[i] * s - v) * f), l = Math.hypot(...m) || 1; return m.map((v) => v / l); }
   function lerpPoints(a, b, f) {
     if (!a || !b || a.length !== b.length) return a;
     return a.map((p, i) => (p.name === b[i].name ? Object.assign({}, p, { x: lerp(p.x, b[i].x, f), y: lerp(p.y, b[i].y, f), z: lerp(p.z, b[i].z, f) }) : p));
@@ -158,6 +178,7 @@
       const out = Object.assign({}, s, { points: lerpPoints(s.points, o.points, g) });
       if (s.joints && o.joints && s.joints.length === o.joints.length) out.joints = s.joints.map((j, i) => lerpArr(j, o.joints[i], g));
       if (Number.isFinite(s.yaw) && Number.isFinite(o.yaw)) out.yaw = lerpAng(s.yaw, o.yaw, g);
+      if (s.q && o.q) out.q = nlerpQ(s.q, o.q, g);
       return out;
     });
     return { head, sources };
@@ -177,5 +198,5 @@
   jsonType(T.M, 'menus');
 
   M.wire = { HEADER, T, register, spec, types, encode, decode, typeOf, slotOf, Guard, jsonType, configurePresence, presence: P,
-    blend: { lerp, lerpAng, lerpArr }, view };
+    blend: { lerp, lerpAng, lerpArr, nlerpQ }, view };
 })(typeof module !== 'undefined' ? (module.exports = require('./ns.js')) : (globalThis.MUMR = globalThis.MUMR || {}));

@@ -15,9 +15,9 @@ node --test "apps/lab/*.test.js"
 | **island** | Two headsets. *Reset* builds a stack of 5 (each cube has its own token, today's rule). One player pushes the bottom, the other lifts the top. A cube's colour is the player who simulates it | every second something happened: token hand-overs, jumps of a cube (> 2 cm), stack together or BROKEN | this is the baseline: it shows today's failure. Phase 5's islands pass when the stack moves as one with no jumps |
 | **drift** | Mark a cross on the floor (a printed one). Line up, press *Start drift*, touch the cross with the index finger (rest it there 1.5 s) when the page says so: once a minute, ten times. Two players: both touch the same cross | every touch: mm from the first touch (dx, dy), the largest so far, and mm from the other player's touch of the same round; a missed round says so | under 2 cm after 10 minutes; if not, the anchor keeper needs a re-check timer (`engine/client/anchor.js`) |
 
-Everything is shared (rule 1, [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)): the pile is one body under one token (packet type 22: every box, 14 numbers each); the island's boxes have a body each (packet types 17-21).
+Everything is shared (rule 1, [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)): the pile is an engine prop set under one token (`boxes.js PILE`, `engine/client/props.js`; packet type 22: the boxes that move, 14 numbers each); the island's boxes have a body each (packet types 17-21).
 
-**The physics runs on the PC.** The server starts the lab's host (`host.js`, run by `engine/client/host.js`) and it simulates the pile and the island all the time with everybody's hands (body policy `host`). The headsets only show what it sends: the boxes that move go out 45 times a second, those at rest 4 times a second, and a headset draws every box 50 ms behind, blended between the two packets around then (`World.show`). Reset, Drop the pile and a box moved in a room model go to the host as requests. The host writes `lab host: ...` lines to the log every 5 s (time per step, how many hands it got). With no host (no Node on the PC, or `--no-host`) the page whose hand is on the boxes simulates them, as before.
+**The physics runs on the PC.** The server starts the lab's host (`host.js`, run by `engine/client/host.js`) and it simulates the pile and the island all the time with everybody's hands (body policy `host`). The headsets only show what it sends: the boxes that move go out 45 times a second, those at rest 4 times a second, and a headset draws every box 50 ms behind, blended between the two packets around then (`Props.show`; the island: `World.show`). Reset, Drop the pile and a box moved in a room model go to the host as requests. The host writes `lab host: ...` lines to the log every 5 s (time per step, how many hands it got). With no host (no Node on the PC, or `--no-host`) the page whose hand is on the boxes simulates them, as before.
 
 **Light hands:** to the physics a hand is 6 shapes: a 1.2 cm ball on each fingertip and a 2.5 cm pill across the palm, from the wrist side to the knuckles (`physics.handLite`), not a ball on every joint.
 
@@ -54,7 +54,7 @@ small copy of the room; **Show hand IRL** shows your hand full size where it rea
 |---|---|
 | `mumr.json` | the bodies: `b1`..`b5` (packets 17-21) for the island, `pile` (packet 22) for the pile |
 | `index.html` | the page |
-| `boxes.js` | the logic: `World` (boxes on the physics module), `Watch` (island numbers), `Drift`, `Perf`, the island's Body adapter, the menu. No THREE, no DOM |
+| `boxes.js` | the logic: `PILE` (the pile as engine props, its layouts), `World` (the island's boxes on the physics module), `Watch` (island numbers), `Drift`, `Perf`, the island's Body adapter, the settings and the menu. No THREE, no DOM |
 | `app.js` | `createApp`, the drawing, the log lines |
-| `host.js` | the host module: the pile and the island simulated on the PC |
+| `host.js` | the host module: the pile (`props.js hostSetup`) and the island simulated on the PC |
 | `app.test.js` | the logic in Node, with two pretend headsets |

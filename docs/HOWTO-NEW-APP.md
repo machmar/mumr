@@ -12,10 +12,11 @@ node tools/run.js my-app --http       # then two tabs: /?name=A&frame=0,0,0 and 
 node --test "apps/my-app/*.test.js"
 ```
 
-You get a working app on `createApp` (section 3b): a shared count, each player's colour, an action button and a menu. Change `logic.js`
-(settings, buttons, menu) and `app.js` (what is drawn and simulated); [`apps/_template/README.md`](../apps/_template/README.md) lists the
-files. [`apps/cube`](../apps/cube) is the full example. Read [ARCHITECTURE.md](ARCHITECTURE.md) first. The rest of this page is what is
-behind it.
+You get a working app on `createApp` (section 3b): a shared count, each player's colour, an action button, a menu and a block that everybody
+can pick up (an engine **prop**). Change `logic.js` (settings, props, menu) and `app.js` (what is drawn and simulated);
+[`apps/_template/README.md`](../apps/_template/README.md) lists the files. **[GUIDE.md](GUIDE.md) says which piece to use for what** (props,
+boards, Document kinds, Bodies, the common-frame helpers, hands and controllers); [`apps/cube`](../apps/cube) is the full small example. The
+rest of this page is what is behind `createApp`, for an app that needs to wire something itself.
 
 ## 1. A folder and the server
 

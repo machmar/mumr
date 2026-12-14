@@ -55,7 +55,7 @@ export function createPlayers({ THREE, world, scene, GhostHand }) {
           }
           h.fresh = false;
           h.ghost.update(h.jp, JR, o.col);
-        } else if (!s.foot) for (const q of s.points || []) if (nd < o.dots.length) { const d = o.dots[nd++]; d.visible = true; d.position.copy(toV(q.x, q.y, q.z)); }
+        } else if (!s.foot && !s.ctrl) for (const q of s.points || []) if (nd < o.dots.length) { const d = o.dots[nd++]; d.visible = true; d.position.copy(toV(q.x, q.y, q.z)); }      // (a controller is drawn as its model: controllers3d.js)
       }
       for (; nd < o.dots.length; nd++) o.dots[nd].visible = false;
       o.feet.update(p.sources);                                                    // (only when that player's app turned feet on)

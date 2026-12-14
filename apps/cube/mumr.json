@@ -3,5 +3,6 @@
   "index": "index.html",
   "bodies": ["cube"],
   "owned": { "16": "cube" },
-  "host": "host.js"
+  "host": "cube.js"
 }
+

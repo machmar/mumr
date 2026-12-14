@@ -21,15 +21,18 @@ const THRESHOLD = 0.5;           // the mask's confidence above which a fragment
 const PAD = 0.15;                // the players' box in the picture, made this much bigger on every side (for the segmenter's crop)
 const COLOURS = [0xf2c14e, 0x4ea1ff, 0xff6b6b, 0x7bd88f];
 
-export function createPeopleCut({ THREE = THREE_NS, scene, feed, renderer, camera, debug = false }) {
+// dim (dim3d.js, optional): while the room's dim covers people (dim.over) the stand-ins are its covers: they dim and light themselves from where the person is,
+// drawn before the relit walls, so a wall's light and its furniture's shadows are never painted over a person (issue #5); else depth only (bright people).
+export function createPeopleCut({ THREE = THREE_NS, scene, feed, renderer, camera, debug = false, dim = null }) {
   const M = window.MUMR, BP = M.bodyproxy, LN = M.lens;
   const group = new THREE.Group(); group.name = 'peoplecut'; group.visible = false; scene.add(group);
   const sphereGeo = new THREE.SphereGeometry(1, 16, 12), tubeGeo = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true);
-  // depth only, drawn after the room's dim and the room's occluders (-98), before the world; no polygon offset: a person wins a tie
+  // depth only (or the dim's covers), drawn before the room's dim and the room's occluders, before the world; no polygon offset: a person wins a tie
   const crude = new THREE.MeshBasicMaterial({ colorWrite: false });
   const U = { uMask: { value: null }, uThreshold: { value: THRESHOLD }, uViewport: { value: new THREE.Vector2(1, 1) }, uLensOn: { value: 0 }, uA1: { value: 0 }, uA2: { value: 0 }, uM: { value: 1 }, uSize: { value: new THREE.Vector2(16 / 9, 1) } };
   const ml = new THREE.MeshBasicMaterial({ colorWrite: false });
-  ml.onBeforeCompile = (sh) => {
+  ml.onBeforeCompile = (sh) => mlPatch(sh);
+  const mlPatch = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.fragmentShader = ['uniform sampler2D uMask; uniform float uThreshold; uniform vec2 uViewport; uniform float uLensOn; uniform float uA1; uniform float uA2; uniform float uM; uniform vec2 uSize;', LN.glsl(), sh.fragmentShader].join('\n')
       .replace('void main() {', [
@@ -40,6 +43,7 @@ export function createPeopleCut({ THREE = THREE_NS, scene, feed, renderer, camer
       ].join('\n'));
   };
   ml.customProgramCacheKey = () => 'mumr-peoplecut-ml';
+  const covers = dim ? { crude: dim.cover(null, 'people'), ml: dim.cover(mlPatch, 'people-ml') } : null;
   const spheres = new THREE.InstancedMesh(sphereGeo, crude, MAX_SPHERES), tubes = new THREE.InstancedMesh(tubeGeo, crude, MAX_TUBES);
   for (const m of [spheres, tubes]) { m.renderOrder = -97; m.frustumCulled = false; m.count = 0; group.add(m); }
   // the wireframes (?people=debug): the same instances, in the players' colours
@@ -91,8 +95,10 @@ export function createPeopleCut({ THREE = THREE_NS, scene, feed, renderer, camer
     if (debug) { for (const m of [spheres, tubes]) m.instanceColor.needsUpdate = true; wire[0].count = ns; wire[1].count = nt; }
     if (ctx.wantBox && bx1 > bx0 && by1 > by0) { const pw = (bx1 - bx0) * PAD + 0.03, ph = (by1 - by0) * PAD + 0.03; box[0] = Math.max(0, bx0 - pw); box[1] = Math.max(0, by0 - ph); box[2] = Math.min(1, bx1 + pw); box[3] = Math.min(1, by1 + ph); boxOn = box[2] > box[0] && box[3] > box[1]; }
     // the material: depth only, trimmed by the mask once there is one
-    const mask = mode === 'ml' && ctx.mask && ctx.mask.ready && ctx.mask.texture ? ctx.mask : null, mat = mask ? ml : crude;
+    const mask = mode === 'ml' && ctx.mask && ctx.mask.ready && ctx.mask.texture ? ctx.mask : null, cov = covers && dim.over ? covers : null;
+    const mat = mask ? (cov ? cov.ml : ml) : (cov ? cov.crude : crude), order = cov ? -102 : -100;     // (before the room's dim and the relit walls: dim3d.js)
     if (spheres.material !== mat) { spheres.material = mat; tubes.material = mat; }
+    spheres.renderOrder = tubes.renderOrder = order;
     if (mask) {
       const plan = ctx.lensPlan && ctx.lensPlan.distort ? ctx.lensPlan : null;
       renderer.getDrawingBufferSize(dbs);
@@ -104,6 +110,6 @@ export function createPeopleCut({ THREE = THREE_NS, scene, feed, renderer, camer
     group.visible = ns > 0 || nt > 0;
   }
 
-  function dispose() { scene.remove(group); sphereGeo.dispose(); tubeGeo.dispose(); crude.dispose(); ml.dispose(); for (const m of [spheres, tubes]) m.dispose(); }
+  function dispose() { scene.remove(group); sphereGeo.dispose(); tubeGeo.dispose(); crude.dispose(); ml.dispose(); if (covers) { covers.crude.dispose(); covers.ml.dispose(); } for (const m of [spheres, tubes]) m.dispose(); }
   return { update, dispose, stats, get box() { return boxOn ? box : null; }, group, uniforms: U };
 }

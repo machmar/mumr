@@ -41,7 +41,7 @@ function press(id) {
 }
 
 // ---- the 15" phone: a finger's drag on the glass (a headset) or the mouse wheel over it (the desktop) scrolls the app: a shared event that every page replays into its own copy
-const toC = (sp, p) => (sp.ok ? sp.toCommon(p) : [p[0], p[1], p[2]]);        // (not lined up: the common frame is this headset's own, as work() draws it)
+const toC = (sp, p) => app.toCommon(p);        // (createApp's: not lined up, the common frame is this headset's own, as work() draws it)
 const touches = new Map(), tmpS = { u: 0, v: 0, d: 0 };
 let scrollAt = 0, scrollDy = 0, scrollXY = [0, 0];
 function phoneFingers(a, now) {
@@ -245,8 +245,8 @@ app = await createApp({
   boards: [{ id: 'phone', w: 0.1609, panel: false, pose: () => (scene3d ? scene3d.phone.boardPose() : null), lay: () => (scene3d ? scene3d.phone.boardLay() : { w: 360, h: 780, buttons: [] }), press },
     { id: 'dock', w: 0.6, panel: false, pose: () => (scene3d ? scene3d.dock.boardPose() : null), lay: () => (scene3d ? scene3d.dock.boardLay() : { w: 900, h: 560, buttons: [] }), press },
     { id: 'console', w: 0.6, panel: false, pose: () => (scene3d ? scene3d.console.boardPose() : null), lay: () => (scene3d ? scene3d.console.boardLay() : { w: 1024, h: 683, buttons: [] }), press }],
-  setup: ({ world, scene, renderer, lights, life }) => {
-    common = new THREE.Group(); world.add(common);           // the common frame: moved by this page's line-up every frame
+  setup: ({ common: cg, scene, renderer, lights, life }) => {
+    common = cg;                                             // the common frame (the engine's group, moved by this page's line-up; work() also sets it while no frames run)
     const say = life || ((m) => console.log(m));
     phoneApp = createPhoneApp({ L, K, sim, request: simOp, emit: (e) => app && app.S.emit(e), me: () => (app ? app.S.me : null), serverNow: () => (app ? app.S.serverNow() : 0), getDoc: () => (app ? app.S.doc : {}), life: say });
     instruments = createInstruments({ L, sim, life: say });

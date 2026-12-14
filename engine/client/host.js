@@ -10,6 +10,7 @@
 // The app's host module exports:
 //   session        the Session's options (the same as the pages': game, player, kinds ...)
 //   setup({ M, session, space, presence, room, life }) -> { bodies: [Body], step(dt (s), t (s), hands), receive(p, nowMs) (optional) }   (or a promise of it)
+//   or, instead of setup, props: [spec] (props.js: the same specs the page gives createApp; the host simulates them on Jolt)
 //   (room: room.js Room; room.local() is the room in the common frame, once a headset has supplied one)
 // `space` is the common frame itself (the host stands in it): positions in and out need no turning.
 const path = require('node:path');
@@ -34,7 +35,10 @@ const app = require(path.resolve(modPath));
   session.setLined({ dist: 0, how: 'host' });                      // (the host stands in the common frame: it is lined up by being the frame)
   const presence = new M.presence.Presence(session, space);
   const room = new M.room.Room(session, space, { life: say });
-  const world = await app.setup({ M, session, space, presence, room, life: say });             // (a host module may load things first: setup can be async)
+  // (a module of props only, { session, props: [spec] }: props.js runs them; an app's plain logic file can be its host module itself)
+  const setup = app.setup || (app.props ? (ctx) => M.props.hostSetup(Array.isArray(app.props) ? app.props : [app.props], ctx) : null);
+  if (!setup) { say('host: the module has neither setup nor props'); process.exit(2); }
+  const world = await setup({ M, session, space, presence, room, life: say });             // (a host module may load things first: setup can be async)
   const bodies = world.bodies || [];
   session.on('token', (t, mine) => say(`${t}: ${mine ? 'held by the host' : `held by player ${(session.holder(t) ?? -1) + 1}`}`));
   link.onBin = (b) => {

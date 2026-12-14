@@ -19,6 +19,8 @@
     return [0, 1, 2].map((i) => { const raw = (p[i] - prev.p[i]) / dt; return Number.isFinite(raw) ? v[i] + (raw - v[i]) * k : v[i]; });
   };
 
+  // a turn [x, y, z, w] (floor plan axes) turned a more about the vertical: a controller's turn into or out of the common frame
+  const turnZ = (a, q) => { const s = Math.sin(a / 2), c = Math.cos(a / 2); return [c * q[0] - s * q[1], c * q[1] + s * q[0], c * q[2] + s * q[3], c * q[3] - s * q[2]]; };
   class Presence {
     // session: a Session; space: this page's align.Space; opts: { every (ms), fresh (ms) }
     constructor(session, space, opts = {}) {
@@ -42,6 +44,7 @@
         points: (s.points || []).map((p) => { const q = sp.toCommon([p.x, p.y, p.z]); return { name: p.name, x: q[0], y: q[1], z: q[2] }; }),
         joints: s.joints ? s.joints.map((j) => sp.toCommon(j)) : undefined,
         yaw: Number.isFinite(s.yaw) ? sp.yawToCommon(s.yaw) : undefined,
+        q: s.q ? turnZ(sp.yawToCommon(0), s.q) : undefined,
       }));
       const ok = S.link.sendBin(M.wire.encode('presence', { head: [c[0], c[1], sp.yawToCommon(h[2]), c[2], h[4] || 0], sources: out }, nowMs));
       if (ok) this.stats.sent++;
@@ -59,6 +62,7 @@
         points: s.points.map((q) => { const o = sp.fromCommon([q.x, q.y, q.z]); return { name: q.name, x: o[0], y: o[1], z: o[2] }; }),
         joints: s.joints ? s.joints.map((j) => sp.fromCommon(j)) : undefined,
         yaw: Number.isFinite(s.yaw) ? sp.yawFromCommon(s.yaw) : undefined,
+        q: s.q ? turnZ(sp.yawFromCommon(0), s.q) : undefined,
       }));
       // each point's and joint's speed (their clock), smoothed: s.points[i].v, s.jv[i]
       const was = this.players.get(p.slot), dt = was ? (p.clock - was.clock) / 1000 : 0;
@@ -124,5 +128,5 @@
     return `net: ${parts.join('; ')}`;
   }
 
-  M.presence = { Presence, SEND_EVERY, FRESH, TAU, PREDICT, netLine };
+  M.presence = { Presence, SEND_EVERY, FRESH, TAU, PREDICT, netLine, turnZ };
 })(typeof module !== 'undefined' ? (module.exports = require('./ns.js')) : (globalThis.MUMR = globalThis.MUMR || {}));

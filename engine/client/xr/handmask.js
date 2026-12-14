@@ -20,10 +20,12 @@ export function createHandMask({ THREE, renderer, scene, tipReach = TIP_REACH, g
   const growU = { value: grow }, reach = { value: tipReach };
   const TIP_PAD = tipReach - grow;                         // (the growth lengthens the fingertips too; the reach is the total)
   const mat = new THREE.MeshBasicMaterial({ colorWrite: false });
-  mat.onBeforeCompile = (sh) => {
+  const patch = (sh) => {
     sh.uniforms.uGrow = growU;
     sh.vertexShader = 'uniform float uGrow;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed += normalize(normal) * uGrow;');
   };
+  mat.onBeforeCompile = patch;
+  let coverMat = null;                     // (dim3d.js cover: while the room's dim covers the hands, they dim and light themselves)
   const factory = new XRHandModelFactory();
   const hands = [0, 1].map((i) => {
     const space = renderer.xr.getHand(i); scene.add(space);
@@ -93,12 +95,15 @@ export function createHandMask({ THREE, renderer, scene, tipReach = TIP_REACH, g
     }
   }
   const api = {
-    enabled: true, grow: growU, setTipReach,
+    enabled: true, grow: growU, setTipReach, patch,
     get tipReach() { return reach.value; },
+    // a material from dim3d.js cover(patch) while the dim covers the hands (drawn at COVER_ORDER), or null: depth only (they stay bright)
+    cover(m, order = -102) { coverMat = m ? { m, order } : null; },
     // once a hand model has arrived, make it the mask: depth only, drawn first
     update() {
       for (const m of hands) {
-        if (!m.ready) m.model.traverse((o) => { if (o.isSkinnedMesh) { m.reattached = fixFingertips(o); m.mesh = o; o.material = mat; o.renderOrder = -100; o.frustumCulled = false; m.ready = true; } });
+        if (!m.ready) m.model.traverse((o) => { if (o.isSkinnedMesh) { m.reattached = fixFingertips(o); m.mesh = o; o.frustumCulled = false; m.ready = true; } });
+        if (m.ready) { m.mesh.material = coverMat ? coverMat.m : mat; m.mesh.renderOrder = coverMat ? coverMat.order : -100; }
         m.model.visible = api.enabled;
       }
       if (reach.value !== tipReach && hands.some((m) => m.ready && !m.reached)) { for (const m of hands) m.reached = m.ready; setTipReach(reach.value); }
