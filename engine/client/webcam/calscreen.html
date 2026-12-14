@@ -30,10 +30,10 @@
   const life = M.life.make({ name: `calibration ${name}` });
   life(`calibration screen opened (${innerWidth} x ${innerHeight}, ${navigator.userAgent.slice(0, 60)})`);
   // this screen in the Document: its size in CSS pixels (what the board and the corner marks are laid out in), again whenever it changes
-  let said = '';
+  let said = '', rtt = null;              // rtt: the round trip of the ping the last flash's clock came from (the webcam page says how sure the latency is from it)
   function announce() {
     if (!feed.ready) return;
-    const e = { k: 'cscr', id, w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1, name, at: feed.serverNow() || 0 }, sig = `${e.w}x${e.h}`;
+    const e = { k: 'cscr', id, w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1, name, at: feed.serverNow() || 0, rtt }, sig = `${e.w}x${e.h}:${rtt}`;
     if (sig === said && feed.doc.calscreens[id]) return;
     if (feed.announce(e)) said = sig;
   }
@@ -53,6 +53,27 @@
     for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) if (cells[r * 6 + c]) g.fillRect(m.x + c * q, m.y + r * q, q + 0.5, q + 0.5);
   }
   let lastStep = '';
+  // A flash plays on ONE guess of the server's clock, taken when it is first seen: the quickest recent ping's (wrong by at most half its round trip). The link's
+  // running guess moves with every ping, by tens of ms on Wi-Fi, and each move would shift the flips that follow, while the webcam page times them from where
+  // the schedule puts them (2026-12-15: the phone's flashes were irregular and the latency differed from run to run).
+  let fl = null;
+  function flashColour(cmd) {
+    const key = `${cmd.id}:${cmd.flash.t0}`, now = performance.now(), live = feed.serverNow() === null ? null : feed.serverNow() - now;
+    if (!fl || fl.key !== key) {
+      const best = feed.link && feed.link.clockBest, off = best ? best.off : live;
+      if (off === null) return 'black';
+      fl = { key, off, lo: live, hi: live, last: null, gaps: [], end: CS.sets(cmd.flash).pop() + cmd.flash.sched[cmd.flash.sched.length - 1].hold, told: false };
+      rtt = best ? Math.round(best.rtt) : null; said = ''; announce();
+      life(`flash: on the clock of a ${rtt === null ? '?' : rtt} ms round trip (the running guess differs by ${live === null ? '?' : (live - off).toFixed(1)} ms)`);
+    }
+    if (live !== null) { fl.lo = Math.min(fl.lo, live); fl.hi = Math.max(fl.hi, live); }
+    if (fl.last !== null && !fl.told) fl.gaps.push(now - fl.last); fl.last = now;               // (this screen's own frames: a late one shows a flip late)
+    if (!fl.told && now + fl.off > fl.end) {
+      fl.told = true; const g2 = fl.gaps.slice().sort((a, b) => a - b), med = g2[g2.length >> 1] || 0;
+      life(`flash over: the running clock guess moved by ${(fl.hi - fl.lo).toFixed(1)} ms during it (held still here); frames ${g2.length + 1}, gap median ${med.toFixed(1)} ms, max ${(g2[g2.length - 1] || 0).toFixed(1)} ms, ${g2.filter((x) => x > med * 1.5 + 4).length} late`);
+    }
+    return CS.colourAt(cmd.flash, now + fl.off);
+  }
   function frame() {
     announce();
     const w = innerWidth, h = innerHeight, dpr = devicePixelRatio || 1;
@@ -62,8 +83,8 @@
     const cmd = Object.values(feed.doc.calcmds || {}).filter((c) => c.screen === id).pop() || null, step = cmd ? cmd.step : 'idle';
     if (step !== lastStep) { lastStep = step; life(`calibration screen: ${step}`); }
     document.body.classList.toggle('busy', step !== 'idle');
-    g.fillStyle = step === 'flash' && CS.colourAt(cmd.flash, feed.serverNow()) === 'white' ? '#fff' : '#000'; g.fillRect(0, 0, w, h);
-    if (step === 'aim') for (const m of SC.corners({ w, h })) drawMarker(m, SC.CODES[m.id]);
+    g.fillStyle = step === 'flash' && flashColour(cmd) === 'white' ? '#fff' : '#000'; g.fillRect(0, 0, w, h);
+    if (step === 'aim' || (step === 'flash' && fl && CS.initialAt(cmd.flash, performance.now() + fl.off))) for (const m of SC.corners({ w, h })) drawMarker(m, SC.CODES[m.id]);
     if (step === 'board') for (const m of SC.board({ w, h }).markers) drawMarker(m, SC.CODES[m.id]);
     $('state').textContent = !feed.ready ? 'connecting...' : `Ready (${w} x ${h}). On the PC: the webcam page, Camera calibration, and "Another screen".`;
     requestAnimationFrame(frame);

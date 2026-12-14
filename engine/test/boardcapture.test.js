@@ -63,3 +63,16 @@ test('it stops at 8 snapshots; reset starts again; nonsense is ignored', () => {
   cap.reset(); assert.strictEqual(cap.count, 0); assert.strictEqual(cap.full, false);
   for (const junk of [null, undefined, 'x', 5, [null, 3, {}]]) assert.doesNotThrow(() => cap.feed(junk, 1));
 });
+
+test('target: an outline for every place, in the picture, leaning the way the place says', () => {
+  const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), A = 16 / 9;
+  const q = [...Array(BC.MAX_SNAPSHOTS).keys()].map((n) => BC.target(n, W, H, A));
+  assert.ok(q.every((t) => t && t.length === 4 && t.every((p) => p.every(Number.isFinite))));
+  assert.ok(Math.abs(len(q[0][0], q[0][1]) - 0.8 * W) < 1 && Math.abs((q[0][0][0] + q[0][1][0]) / 2 - W / 2) < 1, 'near, centred');
+  assert.ok(len(q[1][0], q[1][1]) < 0.55 * len(q[0][0], q[0][1]), 'twice as far is about half as wide');
+  assert.ok(len(q[2][0], q[2][3]) > 1.2 * len(q[2][1], q[2][2]), 'left side nearer: the left edge is longer');
+  assert.ok(len(q[3][1], q[3][2]) > 1.2 * len(q[3][0], q[3][3]), 'right side nearer');
+  assert.ok(len(q[6][0], q[6][1]) > 1.12 * len(q[6][3], q[6][2]), 'top nearer'); assert.ok(len(q[7][3], q[7][2]) > 1.12 * len(q[7][0], q[7][1]), 'bottom nearer');
+  for (const n of [0, 1, 2, 3, 5, 6, 7]) assert.ok(q[n].every(([u, v]) => u >= 0 && u <= W && v >= 0 && v <= H), `place ${n + 1} is in the picture`);
+  assert.strictEqual(BC.target(BC.MAX_SNAPSHOTS, W, H, A), null); assert.strictEqual(BC.target(0, W, H, 0), null);
+});

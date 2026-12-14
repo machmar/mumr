@@ -9,14 +9,14 @@ const rng = (seed) => { let s = seed >>> 0 || 1; return () => (s = (s * 16807) %
 // the camera's frames of one flip: every `dt` ms, from t0; the screen changed from `lo` to `hi` at `tChange` (a frame is the new level once it was captured after that)
 function frames(t0, t1, dt, tChange, lo, hi, noise, r) { const out = []; for (let t = t0; t < t1; t += dt) out.push({ t, v: (t >= tChange ? hi : lo) + (r() - 0.5) * 2 * noise }); return out; }
 
-test('schedule: a black start, then n flips, white first, alternating, held between 500 and 1400 ms, the same for the same random numbers', () => {
+test('schedule: a white start, then n flips, black first, alternating, held between 500 and 1400 ms, the same for the same random numbers', () => {
   const s = L.schedule(rng(7), 12);
-  assert.strictEqual(s.length, 13); assert.deepStrictEqual(s[0], { colour: 'black', hold: 1000, initial: true });
-  assert.deepStrictEqual(s.slice(1).map((e) => e.colour), Array.from({ length: 12 }, (_, i) => (i % 2 ? 'black' : 'white')));
+  assert.strictEqual(s.length, 13); assert.deepStrictEqual(s[0], { colour: 'white', hold: 2000, initial: true });
+  assert.deepStrictEqual(s.slice(1).map((e) => e.colour), Array.from({ length: 12 }, (_, i) => (i % 2 ? 'white' : 'black')));
   for (const e of s.slice(1)) assert.ok(e.hold >= 500 && e.hold <= 1400, String(e.hold));
   assert.deepStrictEqual(L.schedule(rng(7), 12), s); assert.notDeepStrictEqual(L.schedule(rng(8), 12), s);
   assert.ok(new Set(s.slice(1).map((e) => e.hold)).size > 6, 'the holds are not all alike');
-  assert.strictEqual(L.schedule(rng(1)).length, 13); assert.strictEqual(L.schedule(rng(1), 0).length, 1);
+  assert.strictEqual(L.schedule(rng(1)).length, 31); assert.strictEqual(L.schedule(rng(1), 0).length, 1);
 });
 
 test('seen: the first frame past half way after the flip is the one that shows it; its time minus the time of the flip is the latency', () => {
@@ -60,12 +60,17 @@ test('levels: the medians before and after, and nothing when there are too few f
   assert.strictEqual(L.levels(s.slice(0, 5), 1000, 2000), null); assert.strictEqual(L.levels(s, 1000, 1200), null, 'a flip held for 200 ms has no settled level');
 });
 
-test('verdict: the median of the flips that could be timed, at least 8 of them; the spread says when it is unsteady', () => {
+test('verdict: the median of the flips that could be timed, at least 8 of them; how far it may be off says when it is unsteady', () => {
   const v = L.verdict([80, 90, 85, 88, 82, null, 86, 84, 87, 83]);
   assert.strictEqual(v.ok, true); assert.strictEqual(v.n, 9); assert.strictEqual(v.medianMs, 85); assert.strictEqual(v.minMs, 80); assert.strictEqual(v.maxMs, 90); assert.strictEqual(v.unsteady, false);
   assert.strictEqual(L.verdict([80, 90, 85, 88, 82, 86, 84, 87]).medianMs, 85.5, 'an even count: the middle two');
   const bad = L.verdict([80, 90, 85, 88, 82, 86, 84]); assert.strictEqual(bad.ok, false); assert.match(bad.why, /Only 7 of the flips/); assert.strictEqual(bad.n, 7);
-  assert.strictEqual(L.verdict([60, 61, 62, 63, 64, 160, 61, 62]).unsteady, true); assert.strictEqual(L.verdict([60, 61, 62, 63, 64, 66, 61, 62]).unsteady, false);
+  assert.strictEqual(L.verdict([40, 140, 60, 120, 80, 100, 50, 130]).unsteady, true, 'widely spread flips'); assert.strictEqual(L.verdict([60, 61, 62, 63, 64, 66, 61, 62]).unsteady, false);
+  assert.strictEqual(L.verdict([60, 61, 62, 63, 64, 160, 61, 62]).unsteady, false, 'one late frame does not make it unsteady');
+  assert.ok(v.seMs > 0 && v.seMs < 3, String(v.seMs));
+  // a laptop webcam and a phone (2026-12-15): 30 flips spread like this are known to within about 5 ms
+  const real = [100, 92, 156, 118, 150, 172, 120, 103, 132, 121, 143, 140, 79, 137, 164, 148, 131, 189, 116, 167, 129, 124, 163, 116, 98, 141, 140, 184, 156, 123];
+  const r = L.verdict(real); assert.ok(r.seMs > 3 && r.seMs < 8 && !r.unsteady, String(r.seMs)); assert.ok(L.verdict(real.slice(0, 12)).seMs > r.seMs * 1.4, '12 flips: less sure');
   for (const nope of [null, undefined, [], 'x', [NaN, -4, 'a', null]]) assert.strictEqual(L.verdict(nope).ok, false);
 });
 

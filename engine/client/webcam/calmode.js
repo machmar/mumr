@@ -69,7 +69,7 @@
     latencyDone(res) {
       if (this.step !== 'latency') return false;
       if (!res || !res.ok || !Number.isFinite(res.medianMs)) { this.msg = res && res.why ? String(res.why) : 'The latency could not be measured: try again'; return false; }
-      this.lat = { medianMs: res.medianMs, minMs: num(res.minMs), maxMs: num(res.maxMs), n: num(res.n), unsteady: !!res.unsteady };
+      this.lat = { medianMs: res.medianMs, minMs: num(res.minMs), maxMs: num(res.maxMs), n: num(res.n), unsteady: !!res.unsteady, clockMs: num(res.clockMs), seMs: num(res.seMs) };
       this._go('result');
       return true;
     }
@@ -105,7 +105,7 @@
         kind: this.kind, fovDeg: this.fov ? this.fov.fovDeg : null, fovSigmaDeg: byBoard ? this.fov.sigmaDeg : null, fovFrom: byBoard ? 'board' : this.fov ? 'sheet' : null, screenFovDeg: screen, sheetFovDeg: sheet, crossCheckPct: pct,
         warning: pct !== null && pct > WARN_PCT ? `The screen says ${screen.toFixed(1)} degrees and the sheet ${sheet.toFixed(1)}: they differ by ${pct.toFixed(1)} %. The sheet's value is kept; measure either again if you doubt it.` : null,
         a1: this.board ? this.board.a1 : this.fov && this.fov.lens ? this.fov.lens.a1 : null, a2: this.board ? this.board.a2 : this.fov && this.fov.lens ? this.fov.lens.a2 : null, lensFromSheet: !this.board && !!(this.fov && this.fov.lens), rmsBefore: this.board ? this.board.rmsBefore : null, rmsAfter: this.board ? this.board.rmsAfter : null,
-        latencyMs: this.lat ? this.lat.medianMs : null, latencyMinMs: this.lat ? this.lat.minMs : null, latencyMaxMs: this.lat ? this.lat.maxMs : null, unsteady: this.lat ? this.lat.unsteady : false,
+        latencyMs: this.lat ? this.lat.medianMs : null, latencyMinMs: this.lat ? this.lat.minMs : null, latencyMaxMs: this.lat ? this.lat.maxMs : null, unsteady: this.lat ? this.lat.unsteady : false, latencyClockMs: this.lat ? this.lat.clockMs : null, latencySeMs: this.lat ? this.lat.seMs : null,
       };
     }
   }

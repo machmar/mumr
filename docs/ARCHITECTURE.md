@@ -177,13 +177,21 @@ after the view's own script (apps/cube/webcam.html), which waits for `window.vie
   screen". A phone, a tablet or another computer opens `/mumr/webcam/calscreen.html`, which says it is there and how big it is (the Document's `cscr`, owned
   by that page); the webcam page tells it what to show (`ccal`, owned by the webcam page: the corner marks, the board laid out for that screen's size, or the
   flashes). The flashes follow a schedule on the server's clock, so the webcam page knows when each flip happened on the other screen without being told
-  (calscreen.js `colourAt`; the clock offset is the link's). With another screen, **Field of view** is measured from that screen's board too, not sheet 4
+  (calscreen.js `colourAt`). The other screen plays each flash on ONE clock guess taken when the flash starts, the quickest recent ping's (link.js
+  `clockBest`: wrong by at most half its round trip), not the link's running average, which moves with every ping and moved the flips with it (2026-12-15:
+  irregular flashes, a latency that changed from run to run). It says that round trip ('cscr' `rtt`), and the result says how well the clock is known. With another screen, **Field of view** is measured from that screen's board too, not sheet 4
   (calmode.js `choose('fov', { board: true })`: the board step, whose fit gives the angle from the views at an angle, and the lens with it; a phone's pixels
   are square, so the board's shape is known and its size does not matter): one step, Field of view and distortion. The angle is fitted from every snapshot at
   once (lensfit.js `focal`: one focal length, the lens and each snapshot's pose against every marker corner, in the picture's own pixels, by
   Levenberg-Marquardt), with its own spread; it is taken only when that is under a degree (calmode.js `MAX_SIGMA`), else more tilted views are asked for
-  (2026-12-14: each snapshot's own angle, then their median, gave anything from 63 to 72 degrees for one webcam). The latency flashes the whole screen,
-  and each camera frame is timed by its `presentationTime` (a busy page does not delay that). Rehearsed: the same latency within the rehearsal's noise as this
+  (2026-12-14: each snapshot's own angle, then their median, gave anything from 63 to 72 degrees for one webcam). While it measures, the webcam page
+  shows the camera's picture mirrored (on at first: the player holds the phone up to the laptop), the markers the detector sees (green) and where the
+  board should be for the next snapshot (a dashed outline, boardcapture.js `target`: a nominal camera, a guide only); the outline and the line saying
+  what is wanted stay until that snapshot is taken. The latency flashes the whole screen, starting white with the corner marks for 2 s (auto exposure settles
+  on the bright screen), and each camera frame is timed by its `presentationTime` (a busy page does not delay that). One flip is off by tens of ms either
+  way (the camera's frame phase, the screen's own frames, auto exposure: 82 to 157 ms already at capture for a laptop webcam and a phone, 2026-12-15),
+  so a run is 30 flips of 0.6 to 0.9 s and says how far its median may be off (latency.js `seMs`, robust; over 8 ms it says so). Measured live: 12 flips
+  gave 127 to 152 ms over four runs, 30 flips 137, 141 and 143 (each give or take 3 to 4). Each run's flips, levels and frame times go to the server's log. Rehearsed: the same latency within the rehearsal's noise as this
   page's own screen, and the lens fitted to within 0.01 of the painted one.
 - **The real room hides the world** (occluders.js): a depth-only box for each wall, table top and solid object of the server's room (`room.js boxes`, the same boxes that throw the shadows of the app's lights).
   The room's things only: people are the next bullet's.

@@ -40,7 +40,12 @@ test('latency: aim, latency, result; no board', () => {
   const m = new CalMode(); m.open(); m.choose('latency');
   assert.strictEqual(m.state.step, 'aim'); assert.strictEqual(m.boardDone(FIT), false); assert.strictEqual(m.latencyDone(LAT), false, 'not before the screen has been found');
   assert.ok(m.aimed(QUAD)); assert.strictEqual(m.state.step, 'latency'); assert.deepStrictEqual(m.state.quad, QUAD); assert.strictEqual(m.aimed(QUAD), false, 'already aimed'); assert.strictEqual(m.boardDone(FIT), false);
-  m.latencyDone(LAT); const r = m.resultOf(); assert.strictEqual(r.a1, null); assert.strictEqual(r.latencyMs, 85); assert.deepStrictEqual([r.latencyMinMs, r.latencyMaxMs, r.unsteady], [70, 110, false]);
+  m.latencyDone(LAT); const r = m.resultOf(); assert.strictEqual(r.a1, null); assert.strictEqual(r.latencyMs, 85); assert.deepStrictEqual([r.latencyMinMs, r.latencyMaxMs, r.unsteady], [70, 110, false]); assert.strictEqual(r.latencyClockMs, null, 'this screen: no other clock');
+});
+
+test('latency from another screen: how well its clock is known goes to the result', () => {
+  const m = new CalMode(); m.open(); m.choose('latency'); m.aimed(QUAD);
+  m.latencyDone(Object.assign({}, LAT, { clockMs: 4 })); assert.strictEqual(m.resultOf().latencyClockMs, 4);
 });
 
 test('a screen that was not found, a refused fit and a latency that could not be measured stay where they are and say why', () => {

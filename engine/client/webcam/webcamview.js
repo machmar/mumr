@@ -15,6 +15,7 @@ const D2R = Math.PI / 180;
 export function createWebcamView({ calib, getSpots, say, marksVisible, feed = null }) {
   const marksOn = () => (marksVisible ? !!marksVisible() : true);          // the rings and crosses over the picture can be switched off (the Show menu)
   const NS = globalThis.MUMR, WC = NS.webcam, MK = NS.markers, FC = NS.fovcapture;
+  const life = NS.life && globalThis.fetch ? NS.life.make({ name: 'webcam page' }) : () => {};        // (the server's log: what each latency run saw, flip by flip)
   const box = $('viewBox'), video = $('wcVideo'), pickCv = $('wcPick'), g = pickCv.getContext('2d');
   const el = { panel: $('wcPanel'), start: $('wcStart'), device: $('wcDevice'), status: $('wcStatus'), fov: $('wcFov'), fovBtn: $('wcFovMeasure'),
     calOpen: $('wcCalOpen'), fovClick: $('wcFovClick'), fovReset: $('wcFovReset'), fovSel: $('wcFovSel'), barH: $('wcBarH'), barV: $('wcBarV'), barReset: $('wcBarReset'), alt: $('wcAlt'), clear: $('wcClear'), spots: [0, 1, 2].map((i) => $('wcSpot' + i)) };
@@ -70,10 +71,10 @@ export function createWebcamView({ calib, getSpots, say, marksVisible, feed = nu
   let calStep = 'off';
   let editId = null, savedAs = null;        // the profile the calibrations are made for (the one that is chosen in the first screen of the mode), and, on the result screen, the name it was saved under
   // The picture can be shown as a mirror shows it, in the steps that show it: in the field-of-view step (the player holds sheet 4 in front of the camera and looks at the screen: a mirror is what
-  // feels right) it is on at first; in the aim step (the camera looks at the screen, away from the player, as through a window) it is off at first. Only what is shown changes: the detector,
-  // the clicks and the solver work on the picture as the camera gave it. Kept in this browser.
-  const MIRROR_KEY = 'mumr.webcam.mirror', mirror = Object.assign({ fov: true, aim: false }, calib.store.get(MIRROR_KEY, null) || {});
-  const mirrorStep = () => (cal.state.step === 'fov' || cal.state.step === 'aim' ? cal.state.step : null);
+  // feels right) it is on at first, and so in the board step with another screen (the player holds the phone up to the laptop's camera); in the aim step (the camera looks at the screen,
+  // away from the player, as through a window) it is off at first. Only what is shown changes: the detector, the clicks and the solver work on the picture as the camera gave it. Kept in this browser.
+  const MIRROR_KEY = 'mumr.webcam.mirror', mirror = Object.assign({ fov: true, aim: false, board: true }, calib.store.get(MIRROR_KEY, null) || {});
+  const mirrorStep = () => (cal.state.step === 'fov' || cal.state.step === 'aim' ? cal.state.step : cal.state.step === 'board' && useOther() ? 'board' : null);
   const mirrored = () => box.classList.contains('mirror');
   // text on the 2D layer: when the layer is mirrored the letters are turned back, so that they read the right way round and start where they would
   const txt = (s, x, y) => { if (!mirrored()) { g.fillText(s, x, y); return; } g.save(); g.translate(x, y); g.scale(-1, 1); g.fillText(s, 0, 0); g.restore(); };
@@ -227,7 +228,8 @@ export function createWebcamView({ calib, getSpots, say, marksVisible, feed = nu
   function startBoard() {
     stopBoard();
     const board = boardLayout();
-    bd = { timer: setInterval(boardTick, 125), busy: false, gray: null, board, cap: board ? new BC.BoardCapture({ ids: board.markers.map((m) => m.id), W: video.videoWidth, H: video.videoHeight }) : null, status: null, fitted: 0,
+    const xs = board ? board.markers.flatMap((m) => [m.x, m.x + m.side]) : [], ys = board ? board.markers.flatMap((m) => [m.y, m.y + m.side]) : [];
+    bd = { timer: setInterval(boardTick, 125), busy: false, gray: null, board, found: [], W: 0, H: 0, aspect: board ? (Math.max(...xs) - Math.min(...xs)) / (Math.max(...ys) - Math.min(...ys)) : 0, cap: board ? new BC.BoardCapture({ ids: board.markers.map((m) => m.id), W: video.videoWidth, H: video.videoHeight }) : null, status: null, fitted: 0,
       text: board ? 'Looking for the board...' : waitText() };
     if (!useOther()) document.body.classList.add('calboard');
   }
@@ -241,14 +243,17 @@ export function createWebcamView({ calib, getSpots, say, marksVisible, feed = nu
     try {
       const { gray, W, H } = grabGray(bd);
       const found = MK.detect(gray, W, H, { codes: SC.CODES, prefer: 'largest' });
+      bd.found = found; bd.W = W; bd.H = H;
       bd.status = bd.cap.feed(found, performance.now());
       const st = bd.status, need = LF.MIN_SNAPSHOTS;
-      bd.text = `${st.msg}\nMarkers seen: ${st.seen}. Snapshots: ${st.count} (at least ${need} are needed${st.next ? `; next: ${st.next.text}` : ''}).`;
+      // the first line stays the same until the next snapshot is taken (2026-12-15: it, and the outline, went away while the board was held still), the second says what is going on
+      const wants = st.next ? `Next, snapshot ${st.next.n}: hold it ${st.next.text}${useOther() ? ', in the dashed outline' : ''}.` : 'Enough snapshots.';
+      bd.text = `${wants}\n${st.msg}. Markers seen: ${st.seen}. Snapshots: ${st.count} (at least ${need} are needed).`;
       if (st.count >= need && st.count !== bd.fitted) {
         bd.fitted = st.count;
         const res = LF.fit(bd.cap.snapshots, { W, H, board: bd.board });
         if (res.ok) { cal.boardDone(res); return; }
-        bd.text = `${st.msg}\n${res.why}`;
+        bd.text = `${wants}\n${res.why}`;
         if (bd.cap.full) { cal.boardDone(res); bd.cap.reset(); bd.fitted = 0; }
       }
     } catch (e) { bd.text = `Looking at the board: ${e && e.message ? e.message : e}`; }
@@ -271,8 +276,8 @@ export function createWebcamView({ calib, getSpots, say, marksVisible, feed = nu
     const region = shrink(quad, 0.35), idx = [];
     for (let y = 0; y < 90; y++) for (let x = 0; x < 160; x++) if (inside(region, (x + 0.5) * W / 160, (y + 0.5) * H / 90)) idx.push(y * 160 + x);
     const t0 = performance.now();
-    lat = { sched: LT.schedule(Math.random, 12), i: -1, tNext: t0 + 1500, sets: [], samples: [], colour: 'black', cb: 0, done: false, retryAt: 0, small, sg: small.getContext('2d', { willReadFrequently: true }), idx };
-    screenLog = [{ t: t0, colour: 'black' }];
+    lat = { sched: LT.schedule(Math.random), i: -1, tNext: t0 + 1500, sets: [], samples: [], colour: 'white', cb: 0, done: false, retryAt: 0, small, sg: small.getContext('2d', { willReadFrequently: true }), idx };
+    screenLog = [{ t: t0, colour: 'white' }];
     if (!idx.length) { stopLatency(); cal.latencyDone({ ok: false, why: 'The screen is too small in the picture to watch: move the camera closer, so that the screen fills more of it.' }); return; }
     if (useOther()) {
       // the other screen flips by the schedule from t0 on the server's clock; this page turns the server's times into its own (the link's clock offset)
@@ -287,7 +292,8 @@ export function createWebcamView({ calib, getSpots, say, marksVisible, feed = nu
       me.sg.drawImage(video, 0, 0, 160, 90);
       const d = me.sg.getImageData(0, 0, 160, 90).data; let s = 0;
       for (const j of me.idx) s += (d[j * 4] * 77 + d[j * 4 + 1] * 150 + d[j * 4 + 2] * 29) >> 8;
-      me.samples.push({ t: md && Number.isFinite(md.presentationTime) && md.presentationTime > 0 ? md.presentationTime : now, v: s / me.idx.length });
+      const pt = md && Number.isFinite(md.presentationTime) && md.presentationTime > 0; if (pt) me.pt = true;
+      me.samples.push({ t: pt ? md.presentationTime : now, v: s / me.idx.length, cap: md && md.captureTime > 0 ? md.captureTime : null, rcv: md && md.receiveTime > 0 ? md.receiveTime : null, cb: now });
       me.cb = video.requestVideoFrameCallback(loop);
     };
     lat.cb = video.requestVideoFrameCallback(loop);
@@ -303,7 +309,7 @@ export function createWebcamView({ calib, getSpots, say, marksVisible, feed = nu
     const now = performance.now();
     if (lat.done) { if (lat.retryAt && now >= lat.retryAt) startLatency(); return; }
     if (lat.remote) {                                        // (the other screen flips by itself: only where the schedule is now, and its end)
-      lat.i = lat.sets.filter((t) => t <= now).length - 1; lat.colour = lat.i >= 0 ? lat.sched[lat.i].colour : 'black';
+      lat.i = lat.sets.filter((t) => t <= now).length - 1; lat.colour = lat.sched[Math.max(0, lat.i)].colour;
       if (now >= lat.tNext) finishLatency();
       return;
     }
@@ -323,8 +329,21 @@ export function createWebcamView({ calib, getSpots, say, marksVisible, feed = nu
       list.push(t === null ? null : t - tSet);
     }
     let res = LT.verdict(list);
+    { // the run in the server's log: each flip's latency and levels, the camera's frame times, and the clocks (to find what makes runs differ)
+      const gaps = []; for (let i = 1; i < s.length; i++) gaps.push(s[i].t - s[i - 1].t);
+      const lv = []; for (let k = 1; k <= n; k++) { const l = LT.levels(s, lat.sets[k], k < n ? lat.sets[k + 1] : lat.tNext); lv.push(l ? `${Math.round(l.before)}>${Math.round(l.after)}` : '-'); }
+      const scr = lat.remote ? other() : null, best = feed && feed.link && feed.link.clockBest;
+      life(`latency ${lat.remote ? 'other screen' : 'this screen'}: ${res.ok ? `median ${Math.round(res.medianMs)} ms, give or take ${res.seMs.toFixed(1)}` : `failed (${res.why})`}; flips ${list.map((x) => (x === null ? '-' : Math.round(x))).join(' ')}`);
+      // each flip as the frame that showed it saw it: shown (presentationTime), captured (captureTime), received (receiveTime), and when this page's callback ran
+      const by = []; for (let k = 1; k <= n; k++) { const tS = lat.sets[k], l = LT.levels(s, tS, k < n ? lat.sets[k + 1] : lat.tNext), t = l ? LT.seen(s, tS, l) : null, f = t === null ? null : s.find((x) => x.t === t);
+        by.push(f ? `${Math.round(f.t - tS)}/${f.cap === null ? '-' : Math.round(f.cap - tS)}/${f.rcv === null ? '-' : Math.round(f.rcv - tS)}/${Math.round(f.cb - tS)}` : '-'); }
+      life(`latency by frame shown/captured/received/callback: ${by.join(' ')}`);
+      life(`latency levels ${lv.join(' ')}; frames ${s.length}, gap median ${gaps.length ? Math.round(LT.frameInterval(s)) : '-'} ms, max ${gaps.length ? Math.round(Math.max(...gaps)) : '-'} ms, presentationTime ${lat.pt ? 'yes' : 'no'}; this page's ping ${best ? best.rtt.toFixed(1) : '-'} ms${scr ? `, the other screen's ${scr.rtt === null ? '-' : scr.rtt} ms` : ''}`);
+    }
     if (LT.frozen(s)) res = { ok: false, n: 0, why: lat.remote ? "The camera's picture never changed: is it pointed at the other screen, with its brightness up?" : "The camera's picture never changed: is it pointed at the screen? (It must see the screen, not the room.)" };
     else if (res.ok) res.frameMs = LT.frameInterval(s);
+    // (another screen: its flips are where its clock guess put them, which is wrong by up to half the round trip of the ping it came from)
+    if (res.ok && lat.remote) { const scr = other(); res.clockMs = scr && Number.isFinite(scr.rtt) ? scr.rtt / 2 : null; }
     if (!cal.latencyDone(res)) lat.retryAt = performance.now() + 4000;
   }
 
@@ -341,9 +360,23 @@ export function createWebcamView({ calib, getSpots, say, marksVisible, feed = nu
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = s.step === 'latency' && lat && !lat.remote && lat.colour === 'white' ? '#fff' : '#000'; g.fillRect(0, 0, w, h);
+    if (s.step === 'latency' && lat && !lat.remote && lat.i <= 0 && !useOther()) for (const m of SC.corners({ w, h })) drawMarker(g, m, SC.CODES[m.id]);      // (the white start shows the corner marks too)
     if (useOther() && s.step !== 'aim') {                // (another screen shows the board or the flashes: here the camera's picture, and what is going on)
-      const ratio = video.videoWidth / video.videoHeight || 16 / 9, ph = Math.min(h * 0.6, (w * 0.7) / ratio), pw = ph * ratio;
-      g.drawImage(video, (w - pw) / 2, (h - ph) / 2, pw, ph);
+      const ratio = video.videoWidth / video.videoHeight || 16 / 9, ph = Math.min(h * 0.6, (w * 0.7) / ratio), pw = ph * ratio, px = (w - pw) / 2, py = (h - ph) / 2;
+      const flip = s.step === 'board' && mirror.board;
+      if (flip) { g.save(); g.translate(px + pw, py); g.scale(-1, 1); g.drawImage(video, 0, 0, pw, ph); g.restore(); } else g.drawImage(video, px, py, pw, ph);
+      if (s.step === 'board' && bd && bd.W) {                // what the detector sees (green: the board's markers), and where the board should be for the next snapshot (the dashed outline)
+        const at = (p) => [flip ? px + pw - p[0] * pw / bd.W : px + p[0] * pw / bd.W, py + p[1] * ph / bd.H];
+        const poly = (q, fill) => { g.beginPath(); q.map(at).forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); if (fill) { g.fillStyle = fill; g.fill(); } g.stroke(); };
+        g.lineWidth = 2; g.setLineDash([]);
+        for (const m of bd.found) { const mine = bd.board.markers.some((b) => b.id === m.id); g.strokeStyle = mine ? '#4cd964' : '#888'; poly(m.corners, mine ? 'rgba(76, 217, 100, 0.35)' : null); }
+        const st = bd.status, tq = st && st.next ? BC.target(st.count, bd.W, bd.H, bd.aspect) : null;
+        if (tq) {
+          g.strokeStyle = '#ffd24a'; g.lineWidth = 2.5; g.setLineDash([10, 7]); poly(tq); g.setLineDash([]);
+          const a = at(tq[0]), b = at(tq[1]), l = a[0] < b[0] ? a : b;
+          g.fillStyle = '#ffd24a'; g.font = 'bold 16px system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(`${st.next.n}`, l[0] + 6, l[1] + 6);
+        }
+      }
       g.fillStyle = '#fff'; g.font = '15px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
       const lines = s.step === 'board' && bd ? bd.text.split('\n') : s.step === 'latency' && lat && lat.remote ? [`The other screen is flashing: keep the camera on it (${Math.max(0, lat.i)} of ${lat.sched.length - 1}).`] : [];
       lines.slice(0, 3).forEach((line, i) => g.fillText(line, w / 2, (h + ph) / 2 + 26 + i * 19, w * 0.92));
@@ -395,7 +428,7 @@ export function createWebcamView({ calib, getSpots, say, marksVisible, feed = nu
     if (r.screenFovDeg !== null) L.push(`Field of view from the screen: ${r.screenFovDeg.toFixed(1)} degrees${r.sheetFovDeg !== null ? ` (the sheet says ${r.sheetFovDeg.toFixed(1)}: ${r.crossCheckPct.toFixed(1)} % apart)` : ''}`);
     if (r.warning) L.push(r.warning);
     if (r.a1 !== null && !r.lensFromSheet) L.push(Math.abs(r.a1) < 0.005 && Math.abs(r.a2) < 0.005 ? 'Lens: no measurable distortion' : `Lens: a1 ${r.a1.toFixed(3)}, a2 ${r.a2.toFixed(3)}${r.rmsBefore !== null ? ` (the markers were ${r.rmsBefore.toFixed(1)} px off a straight board, now ${r.rmsAfter.toFixed(1)} px)` : ''}`);
-    if (r.latencyMs !== null) L.push(`Latency: ${Math.round(r.latencyMs)} ms (between ${Math.round(r.latencyMinMs)} and ${Math.round(r.latencyMaxMs)} ms)${r.unsteady ? '. It is unsteady: measure again' : ''}. It includes the screen's own response, about one frame.`);
+    if (r.latencyMs !== null) L.push(`Latency: ${Math.round(r.latencyMs)} ms${r.latencySeMs !== null && r.latencySeMs !== undefined ? `, give or take ${Math.max(1, Math.round(r.latencySeMs))}` : ''} (the flips took between ${Math.round(r.latencyMinMs)} and ${Math.round(r.latencyMaxMs)} ms)${r.unsteady ? '. Not sure enough: keep the camera still and the screen bright, and measure again' : ''}. It includes the screen's own response, about one frame.${r.latencyClockMs !== null && r.latencyClockMs !== undefined ? ` The other screen's clock is known to within ${Math.max(1, Math.round(r.latencyClockMs))} ms${r.latencyClockMs > 15 ? ': its connection is slow, so this can be that far off (bring it onto the same Wi-Fi as this computer, without a VPN between)' : ''}.` : ''}`);
     L.push(savedAs ? `Saved in the profile "${savedAs}", which this camera now uses.` : 'Not saved: there is no profile chosen to save it in.');
     return L.join('\n');
   }
@@ -713,8 +746,7 @@ export function createWebcamView({ calib, getSpots, say, marksVisible, feed = nu
   function drawGuide(k) {
     const st = auto.status; if (!st) return;
     const poly = (P, close = true) => { g.beginPath(); P.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); if (close) g.closePath(); g.stroke(); };
-    const settling = st.state === 'settling' && st.progress > 0;
-    if (st.next && !settling) {
+    if (st.next) {                          // (it stays while the sheet is held still, 2026-12-15)
       g.save(); g.setLineDash([9 * k, 6 * k]); g.lineWidth = 2.5 * k; g.strokeStyle = '#ffd24a'; g.fillStyle = '#ffd24a';
       const out = st.next.outline.map(bend);
       poly(out); g.lineWidth = 1.5 * k; for (const sl of st.next.slots) poly(sl.map(bend));

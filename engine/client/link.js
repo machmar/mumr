@@ -18,7 +18,7 @@
   function connect(url, opts = {}) {
     const WS = opts.WebSocket || globalThis.WebSocket;
     const link = { slot: null, open: false, rtt: null, hello: null, why: '', sent: 0, got: 0, drops: 0, lastClose: null,
-      clockOffset: null, clockSpread: null, serverNow: () => (link.clockOffset === null ? null : now() + link.clockOffset),
+      clockOffset: null, clockSpread: null, clockBest: null, serverNow: () => (link.clockOffset === null ? null : now() + link.clockOffset),
       onOpen: null, onText: null, onBin: null, onClose: null, onNote: null };
     const samples = [];                                         // the last pings' round trip and offset to the server's clock
     let ws = null, closed = false, tries = 0, pingT = null, retryT = null;
@@ -67,6 +67,9 @@
               const best = samples.slice().sort((a, b) => a.rtt - b.rtt).slice(0, 5), offs = best.map((q) => q.off);
               link.clockOffset = offs.reduce((a, b) => a + b, 0) / offs.length;
               link.clockSpread = Math.max(...offs) - Math.min(...offs);
+              // the single quickest round trip: its offset is wrong by at most half its round trip, whichever leg waited (for what needs one steady, tight
+              // guess, such as a calibration screen's flashes; the average above follows the network more smoothly for everything else)
+              link.clockBest = { off: best[0].off, rtt: best[0].rtt };
             }
           }
         }

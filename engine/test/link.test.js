@@ -112,6 +112,19 @@ test('the clock of the server is worked out from the pongs, from the quickest ro
   m.link.close();
 });
 
+test('clockBest: the offset of the single quickest round trip of the last ones, which a slow leg cannot pull', () => {
+  const m = make({ pingMs: 100000 }); join(m);
+  assert.strictEqual(m.link.clockBest, null);
+  const ws = m.ws(); let t = 1000;
+  const pong = (out, back) => { const t0 = t; t += out + back; m.tick(out + back); ws.say({ t: 'pong', c: t0, s: t0 + out + 5000 }); t += 100; m.tick(100); };
+  // a phone on Wi-Fi: the way back is often slower than the way out; one round trip was quick both ways
+  for (const [o, b] of [[8, 40], [9, 60], [8, 30], [3, 3], [8, 45], [10, 70], [8, 35]]) pong(o, b);
+  assert.strictEqual(m.link.clockBest.rtt, 6);
+  assert.ok(Math.abs(m.link.clockBest.off - 5000) < 0.01, `best ${m.link.clockBest.off}`);
+  assert.ok(Math.abs(m.link.clockOffset - 5000) > 5, 'the average of the five quickest is pulled by the slow way back');
+  m.link.close();
+});
+
 test('the join message carries the role of the page when it asks for one', () => {
   const m = make({ join: { role: 'feed', for: 1, key: 'k' } });
   m.ws().open();

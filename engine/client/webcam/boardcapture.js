@@ -4,6 +4,7 @@
 //   const cap = new BoardCapture({ ids: [...] });   ids: the ids of the board's markers (screencodes.board(...).markers)
 //   cap.feed(markers, t)       markers: what markers.detect saw ([{ id, corners }], any ids: the others are ignored), t: ms -> the status
 //   status                     { state: 'looking' | 'settling' | 'taken', progress (0..1), msg, count, seen, next: { n, text } | null }
+//   target(n, W, H, aspect)    where the board should be in the picture for the next place (n = count): a quad to draw as a guide
 //   cap.snapshots              [{ markers: [{ id, corners: [[u, v] x 4] }] }]: the average of the steady frames of each snapshot
 //
 // A place is told by how big the markers are (the distance), where the board is in the picture, and how much bigger the markers are on one side than the other (the lean). Two snapshots
@@ -33,6 +34,20 @@
   function describe(markers, W, H) {
     const sides = markers.map(side), cs = markers.map(centreOf), sc = median(sides);
     return { scale: sc, centre: [cs.reduce((s, c) => s + c[0], 0) / cs.length, cs.reduce((s, c) => s + c[1], 0) / cs.length], hlean: slope(cs.map((c) => c[0]), sides) * W / sc, vlean: slope(cs.map((c) => c[1]), sides) * H / sc };
+  }
+
+  // Where the board should be in the picture for the place of PLACES[n]: the outline of the board's markers (TL, TR, BR, BL, picture pixels), as a nominal camera about 65 degrees
+  // across would see it. A guide to aim at, not a measurement. s: the board's width face-on as a part of the picture's width; yaw +: its right side nearer; pitch +: its top nearer.
+  const TARGETS = [{ s: 0.8 }, { s: 0.4 }, { s: 0.55, yaw: -30 }, { s: 0.55, yaw: 30 }, { s: 0.75, cu: 0.33 }, { s: 0.35, cu: 0.25, cv: 0.28 }, { s: 0.5, pitch: 30 }, { s: 0.5, pitch: -30 }];
+  function target(n, W, H, aspect) {
+    const p = TARGETS[n];
+    if (!p || !(aspect > 0) || !(W > 0) || !(H > 0)) return null;
+    const f = W * 0.78, Z = f / (p.s * W), X = ((p.cu ?? 0.5) - 0.5) * W * Z / f, Y = ((p.cv ?? 0.5) - 0.5) * H * Z / f;
+    const ya = (p.yaw || 0) * Math.PI / 180, pa = (p.pitch || 0) * Math.PI / 180, hh = 0.5 / aspect;
+    return [[-0.5, -hh], [0.5, -hh], [0.5, hh], [-0.5, hh]].map(([x, y]) => {
+      const z = -x * Math.sin(ya) + y * Math.sin(pa);          // (x right, y down, z away from the camera)
+      return [W / 2 + f * (X + x * Math.cos(ya)) / (Z + z), H / 2 + f * (Y + y * Math.cos(pa)) / (Z + z)];
+    });
   }
 
   class BoardCapture {
@@ -94,5 +109,5 @@
     status() { return { state: this.state, progress: this.progress, msg: this.msg, count: this.snapshots.length, seen: this.seen, next: this.next() }; }
   }
 
-  M.boardcapture = { BoardCapture, PLACES, MIN_MARKERS, MAX_SNAPSHOTS, describe };
+  M.boardcapture = { BoardCapture, PLACES, MIN_MARKERS, MAX_SNAPSHOTS, describe, target };
 })(typeof module !== 'undefined' ? (module.exports = require('../ns.js')) : (globalThis.MUMR = globalThis.MUMR || {}));

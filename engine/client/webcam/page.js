@@ -127,7 +127,7 @@ const HTML = `
   <div id="calPick">
     <button id="calPickFov" title="Hold printed or shown sheet 4 in front of the camera">Field of view<small>sheet 4</small></button>
     <button id="calPickDist" title="Show the laptop screen to the camera: a board of markers, snapshots of it from different distances and angles, and the lens distortion worked out from them">Distortion<small>the screen shown to the camera</small></button>
-    <button id="calPickLat" title="Show the laptop screen to the camera: how late the picture is">Latency only<small>the screen shown to the camera</small></button>
+    <button id="calPickLat" title="Show the laptop screen to the camera: how late the picture is">Latency<small>the screen shown to the camera</small></button>
   </div>
   </div>
   <div id="calFovTools" hidden>
