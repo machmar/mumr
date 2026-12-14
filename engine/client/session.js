@@ -103,6 +103,19 @@
       keep: (e) => ({ key: `cam:${e.id}`, drop: true, own: true }),
       apply(S, e, from) { if (typeof e.id === 'string' && S.doc.cameras[e.id]) { delete S.doc.cameras[e.id]; S.notify('cam', e.id, from); } },
     },
+    // A calibration screen (2026-12-14, webcam/calscreen.js): a phone, tablet or other computer showing /mumr/webcam/calscreen.html, for a camera that cannot
+    // be pointed at its own page's screen (a laptop's webcam). The screen says it is there and how big it is ('cscr', owned by its page); the webcam page that
+    // calibrates says what it should show ('ccal', owned by that page). Both go with the page that made them.
+    'cscr': {
+      keep: (e) => ({ key: `cscr:${e.id}`, own: true, gone: { k: 'cscr-', id: e.id } }),
+      apply(S, e, from) { const s = M.calscreen && M.calscreen.cleanScreen(e); if (!s) return; S.doc.calscreens[s.id] = Object.assign(s, { owner: from === undefined ? null : from }); S.notify('calscreen', s.id); },
+    },
+    'cscr-': { keep: (e) => ({ key: `cscr:${e.id}`, drop: true, own: true }), apply(S, e) { if (typeof e.id === 'string' && S.doc.calscreens[e.id]) { delete S.doc.calscreens[e.id]; S.notify('calscreen', e.id); } } },
+    'ccal': {
+      keep: (e) => ({ key: `ccal:${e.id}`, own: true, gone: { k: 'ccal-', id: e.id } }),
+      apply(S, e) { const c = M.calscreen && M.calscreen.cleanCommand(e); if (!c) return; S.doc.calcmds[c.id] = c; S.notify('calcmd', c.id); },
+    },
+    'ccal-': { keep: (e) => ({ key: `ccal:${e.id}`, drop: true, own: true }), apply(S, e) { if (typeof e.id === 'string' && S.doc.calcmds[e.id]) { delete S.doc.calcmds[e.id]; S.notify('calcmd', e.id); } } },
   };
 
   class Session {
@@ -142,7 +155,7 @@
       }
     }
     _fresh() {
-      const d = { game: {}, players: {}, lined: {}, checks: {}, room: null, cameras: {}, dim: null };
+      const d = { game: {}, players: {}, lined: {}, checks: {}, room: null, cameras: {}, dim: null, calscreens: {}, calcmds: {} };
       if (this.opts.init) this.opts.init(d);
       return d;
     }
@@ -314,7 +327,8 @@
       for (const [k, v] of this._pend.player) this.mine[k] = v;
       this._pend.game.clear(); this._pend.player.clear();
       this.peers.clear(); this.clocks.clear(); this.doc.players = {}; this.doc.lined = {}; this.doc.checks = {};
-      if (Object.keys(this.doc.cameras).length) { this.doc.cameras = {}; this.notify('cam', null, null); }      // (the pages that made them may be gone: they say so again when the link is back)
+      if (Object.keys(this.doc.cameras).length) { this.doc.cameras = {}; this.notify('cam', null, null); }
+      this.doc.calscreens = {}; this.doc.calcmds = {};                     // (the same for the calibration screens and what they were asked to show)      // (the pages that made them may be gone: they say so again when the link is back)
       for (const slot of gone) this.notify('peer', slot, false);
       for (const t of before) this.notify('token', t, true, null);      // alone again: it is all ours
       this.notify('leave', why);

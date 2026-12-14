@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>MUMR calibration screen</title>
+<!-- A screen for the webcam page's calibration (engine/client/calscreen.js): open it on a phone, a tablet or another computer when the camera cannot look at
+     the screen of the computer it is plugged into (a laptop's own webcam). It shows what the calibrating webcam page asks: the four corner marks, the marker
+     board, or black and white flashes timed on the server's clock. Turn the brightness up, and press Full screen. -->
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #ece9e2; font: 16px/1.45 system-ui, sans-serif; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #note { position: fixed; left: 0; right: 0; top: 30%; text-align: center; padding: 0 20px; }
+  #note b { font-size: 22px; }
+  #note button { font: 600 17px system-ui, sans-serif; padding: 10px 18px; margin-top: 14px; border-radius: 8px; border: 1px solid #4ea1ff; background: #4ea1ff; color: #0b0d12; }
+  body.busy #note { display: none; }
+</style>
+<script src="/mumr/all.js"></script>
+<script src="/mumr/webcam/all.js"></script>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="note"><b>Calibration screen</b><br><span id="state">connecting...</span><br><button id="full">Full screen</button></div>
+<script>
+(async function () {
+  const M = window.MUMR, SC = M.screencodes, MK = M.markers, CS = M.calscreen, $ = (id) => document.getElementById(id);
+  const id = `scr-${Math.random().toString(36).slice(2, 8)}`, name = /iPhone|Android|Mobile/i.test(navigator.userAgent) ? 'phone' : /iPad|Tablet/i.test(navigator.userAgent) ? 'tablet' : 'screen';
+  const info = await fetch('/info').then((r) => r.json()).catch(() => ({ build: 0 }));
+  const feed = M.worldfeed.WorldFeed.connect(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, { build: info.build, name: `calibration ${name}` });
+  const life = M.life.make({ name: `calibration ${name}` });
+  life(`calibration screen opened (${innerWidth} x ${innerHeight}, ${navigator.userAgent.slice(0, 60)})`);
+  // this screen in the Document: its size in CSS pixels (what the board and the corner marks are laid out in), again whenever it changes
+  let said = '';
+  function announce() {
+    if (!feed.ready) return;
+    const e = { k: 'cscr', id, w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1, name, at: feed.serverNow() || 0 }, sig = `${e.w}x${e.h}`;
+    if (sig === said && feed.doc.calscreens[id]) return;
+    if (feed.announce(e)) said = sig;
+  }
+  feed.on('ready', () => { said = ''; announce(); });
+  addEventListener('resize', () => { said = ''; announce(); });
+  addEventListener('pagehide', () => feed.announce({ k: 'cscr-', id }));
+  $('full').onclick = () => { const d = document.documentElement; (d.requestFullscreen || d.webkitRequestFullscreen || (() => {})).call(d); };
+  // keep the screen on while it is in use (where the browser lets a page)
+  let lock = null; const wake = async () => { try { if (navigator.wakeLock && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch (e) { /* not allowed */ } };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+  addEventListener('pointerdown', wake);
+
+  const cv = $('cv'), g = cv.getContext('2d');
+  function drawMarker(m, code) {
+    const t = SC.tile(m), q = m.side / 6, cells = MK.cellsOf(code);
+    g.fillStyle = '#fff'; g.fillRect(t.x, t.y, t.w, t.h); g.fillStyle = '#000';
+    for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) if (cells[r * 6 + c]) g.fillRect(m.x + c * q, m.y + r * q, q + 0.5, q + 0.5);
+  }
+  let lastStep = '';
+  function frame() {
+    announce();
+    const w = innerWidth, h = innerHeight, dpr = devicePixelRatio || 1;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // what the webcam page asks of this screen (the newest command addressed to it)
+    const cmd = Object.values(feed.doc.calcmds || {}).filter((c) => c.screen === id).pop() || null, step = cmd ? cmd.step : 'idle';
+    if (step !== lastStep) { lastStep = step; life(`calibration screen: ${step}`); }
+    document.body.classList.toggle('busy', step !== 'idle');
+    g.fillStyle = step === 'flash' && CS.colourAt(cmd.flash, feed.serverNow()) === 'white' ? '#fff' : '#000'; g.fillRect(0, 0, w, h);
+    if (step === 'aim') for (const m of SC.corners({ w, h })) drawMarker(m, SC.CODES[m.id]);
+    if (step === 'board') for (const m of SC.board({ w, h }).markers) drawMarker(m, SC.CODES[m.id]);
+    $('state').textContent = !feed.ready ? 'connecting...' : `Ready (${w} x ${h}). On the PC: the webcam page, Camera calibration, and "Another screen".`;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  window.__calscreen = { id, feed };
+})();
+</script>
+</body>
+</html>

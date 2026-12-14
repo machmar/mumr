@@ -35,6 +35,9 @@
     const face = (pts, fill) => poly(pts.map((p) => WC.applyH(Hm, p[0], p[1])), fill);
     if (step === 'latency') {
       const t = performance.now() - R.delay; let colour = 'black'; for (const e of mixed().WCV.screenLog) if (e.t <= t) colour = e.colour;
+      // (another screen flashing, calscreen.js: what it shows by the server's clock, `delay` ms ago)
+      const feed = window.view.feed, cmd = Object.values(feed.doc.calcmds || {}).find((c) => c.step === 'flash');
+      if (cmd) colour = M.calscreen.colourAt(cmd.flash, feed.serverNow() - R.delay);
       face([[0, 0], [SW, 0], [SW, SH], [0, SH]], colour === 'white' ? '#fff' : '#000'); return;
     }
     face([[0, 0], [SW, 0], [SW, SH], [0, SH]], '#000');

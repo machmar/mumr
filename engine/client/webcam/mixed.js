@@ -46,7 +46,7 @@ export async function startMixedView(V) {
   };
   const calib = new CAL.Calib(LS);
   const SHOW_KEY = 'mumr.webcam.show', SH = M.mixedshow, show = SH.clean(LS.get(SHOW_KEY, null));        // what is shown (the Show menu): kept in this browser, it is nobody else's business
-  const WCV = createWebcamView({ calib, getSpots: () => CAL.spotsFromDoc(feed.doc), say: (t) => { $('wcNote').textContent = t; }, marksVisible: () => show.marks });
+  const WCV = createWebcamView({ calib, feed, getSpots: () => CAL.spotsFromDoc(feed.doc), say: (t) => { $('wcNote').textContent = t; }, marksVisible: () => show.marks });
   WCV.show(true);
 
   const video = $('wcVideo'), dark = scene.background;

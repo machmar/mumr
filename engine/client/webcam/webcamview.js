@@ -12,7 +12,7 @@
 const $ = (id) => document.getElementById(id);
 const D2R = Math.PI / 180;
 
-export function createWebcamView({ calib, getSpots, say, marksVisible }) {
+export function createWebcamView({ calib, getSpots, say, marksVisible, feed = null }) {
   const marksOn = () => (marksVisible ? !!marksVisible() : true);          // the rings and crosses over the picture can be switched off (the Show menu)
   const NS = globalThis.MUMR, WC = NS.webcam, MK = NS.markers, FC = NS.fovcapture;
   const box = $('viewBox'), video = $('wcVideo'), pickCv = $('wcPick'), g = pickCv.getContext('2d');
@@ -32,6 +32,23 @@ export function createWebcamView({ calib, getSpots, say, marksVisible }) {
   const idealMarkers = (ms) => (lensOn() ? ms.map((m) => Object.assign({}, m, { corners: m.corners.map((p) => NS.lens.toIdeal(calib.lens, p[0], p[1])) })) : ms);
   // the calibration mode: calmode.js is the state machine, this file its layer (#calMode)
   const cal = new NS.calmode.CalMode();
+  // ---- ANOTHER SCREEN (calscreen.js, 2026-12-14): a laptop's own webcam cannot be pointed at the laptop's screen, so the corner marks, the board and the flashes
+  // can be shown on another screen instead: a phone, a tablet or another computer with /mumr/webcam/calscreen.html open. This page says what it should show (a
+  // 'ccal' of its own in the Document); the flashes are timed on the server's clock, so this page knows when each one happened. Which screen: kept in this browser.
+  const CS = NS.calscreen, SCREEN_KEY = 'mumr.webcam.calscreen', CAL_ID = `cal-${Math.random().toString(36).slice(2, 8)}`;
+  let where = calib.store.get(SCREEN_KEY, 'here') === 'other' ? 'other' : 'here', sentCmd = 'null';
+  const useOther = () => where === 'other';
+  const other = () => (useOther() && feed && feed.doc && feed.doc.calscreens ? CS.pick(feed.doc.calscreens) : null);
+  const screenUrl = () => `${location.protocol}//${location.host}/mumr/webcam/calscreen.html`;
+  const waitText = () => `Waiting for the other screen: open ${screenUrl()} on a phone or a tablet.`;
+  // what the other screen is to show (idle: nothing); said again only when it changes
+  function command(step, flash) {
+    if (!feed) return;
+    const scr = other(), want = scr && step && step !== 'idle' ? { k: 'ccal', id: CAL_ID, screen: scr.id, step, flash: flash || null } : null, sig = JSON.stringify(want);
+    if (sig === sentCmd) return;
+    if (want) { if (feed.announce(want)) sentCmd = sig; } else { if (sentCmd !== 'null') feed.announce({ k: 'ccal-', id: CAL_ID }); sentCmd = sig; }
+  }
+  window.addEventListener('pagehide', () => { if (feed && sentCmd !== 'null') feed.announce({ k: 'ccal-', id: CAL_ID }); });
   const C = { layer: $('calMode'), msg: $('calMsg'), back: $('calBack'), exit: $('calExit'), pick: $('calHome'), draw: $('calDraw'), prog: $('calProg'), fill: $('calFill'), result: $('calResult'),
     text: $('calResultText'), resultBack: $('calResultBack'), pickFov: $('calPickFov'), pickDist: $('calPickDist'), pickLat: $('calPickLat'),
     psel: $('calProfileSel'), newP: $('calNew'), rename: $('calRename'), del: $('calDelete'), parFov: $('calParFov'), parLat: $('calParLat'), parLens: $('calParLens'), grid: $('calGrid'), hint: $('calHomeHint') };
@@ -188,20 +205,23 @@ export function createWebcamView({ calib, getSpots, say, marksVisible }) {
   const BC = NS.boardcapture, LF = NS.lensfit, STRIP_TOP = 64, STRIP_BOTTOM = 76;
   let bd = null;
   function boardLayout() {
+    if (useOther()) { const scr = other(); if (!scr) return null; const b = SC.board({ w: scr.w, h: scr.h }); return Object.assign({}, b, { w: scr.w, h: scr.h, other: scr.id }); }
     const w = Math.max(320, window.innerWidth), h = Math.max(240, window.innerHeight), b = SC.board({ w, h: h - STRIP_TOP - STRIP_BOTTOM });
     return Object.assign({}, b, { w, h, markers: b.markers.map((m) => Object.assign({}, m, { y: m.y + STRIP_TOP })) });
   }
   function startBoard() {
     stopBoard();
     const board = boardLayout();
-    bd = { timer: setInterval(boardTick, 125), busy: false, gray: null, board, cap: new BC.BoardCapture({ ids: board.markers.map((m) => m.id), W: video.videoWidth, H: video.videoHeight }), status: null, fitted: 0, text: 'Looking for the board...' };
-    document.body.classList.add('calboard');
+    bd = { timer: setInterval(boardTick, 125), busy: false, gray: null, board, cap: board ? new BC.BoardCapture({ ids: board.markers.map((m) => m.id), W: video.videoWidth, H: video.videoHeight }) : null, status: null, fitted: 0,
+      text: board ? 'Looking for the board...' : waitText() };
+    if (!useOther()) document.body.classList.add('calboard');
   }
   function stopBoard() { if (bd) { clearInterval(bd.timer); bd = null; } document.body.classList.remove('calboard'); }
   function boardTick() {
     if (!bd || bd.busy || !running()) return;
     // the board on the screen is laid out for the window it was started in: when the window changes size (or had none yet) the layout is made again and the snapshots start over
-    if (window.innerWidth > 0 && (Math.max(320, window.innerWidth) !== bd.board.w || Math.max(240, window.innerHeight) !== bd.board.h)) { startBoard(); return; }
+    if (useOther()) { const scr = other(); if (!scr || !bd.board || scr.id !== bd.board.other || scr.w !== bd.board.w || scr.h !== bd.board.h) { if (scr || bd.board) startBoard(); return; } }
+    else if (window.innerWidth > 0 && (Math.max(320, window.innerWidth) !== bd.board.w || Math.max(240, window.innerHeight) !== bd.board.h)) { startBoard(); return; }
     bd.busy = true;
     try {
       const { gray, W, H } = grabGray(bd);
@@ -239,6 +259,13 @@ export function createWebcamView({ calib, getSpots, say, marksVisible }) {
     lat = { sched: LT.schedule(Math.random, 12), i: -1, tNext: t0 + 1500, sets: [], samples: [], colour: 'black', cb: 0, done: false, retryAt: 0, small, sg: small.getContext('2d', { willReadFrequently: true }), idx };
     screenLog = [{ t: t0, colour: 'black' }];
     if (!idx.length) { cal.latencyDone({ ok: false, why: 'The screen is too small in the picture to watch: move the camera closer, so that the screen fills more of it.' }); lat = null; return; }
+    if (useOther()) {
+      // the other screen flips by the schedule from t0 on the server's clock; this page turns the server's times into its own (the link's clock offset)
+      if (!other() || !feed || feed.serverNow() === null) { cal.latencyDone({ ok: false, why: `No other screen is connected. ${waitText()}` }); lat = null; return; }
+      const off = feed.serverNow() - performance.now(), flash = { t0: Math.round(feed.serverNow() + 1500), sched: lat.sched };
+      lat.remote = true; lat.sets = CS.sets(flash).map((t) => t - off); lat.tNext = lat.sets[lat.sets.length - 1] + lat.sched[lat.sched.length - 1].hold;
+      command('flash', flash);
+    }
     const me = lat, loop = (now) => {
       if (lat !== me || me.done) return;
       me.sg.drawImage(video, 0, 0, 160, 90);
@@ -248,7 +275,7 @@ export function createWebcamView({ calib, getSpots, say, marksVisible }) {
       me.cb = video.requestVideoFrameCallback(loop);
     };
     lat.cb = video.requestVideoFrameCallback(loop);
-    document.body.classList.add('calflash');
+    if (!lat.remote) document.body.classList.add('calflash');
   }
   function stopLatency() {
     if (lat && lat.cb && video.cancelVideoFrameCallback) { try { video.cancelVideoFrameCallback(lat.cb); } catch (e) { /* gone already */ } }
@@ -259,6 +286,11 @@ export function createWebcamView({ calib, getSpots, say, marksVisible }) {
     if (!lat) return;
     const now = performance.now();
     if (lat.done) { if (lat.retryAt && now >= lat.retryAt) startLatency(); return; }
+    if (lat.remote) {                                        // (the other screen flips by itself: only where the schedule is now, and its end)
+      lat.i = lat.sets.filter((t) => t <= now).length - 1; lat.colour = lat.i >= 0 ? lat.sched[lat.i].colour : 'black';
+      if (now >= lat.tNext) finishLatency();
+      return;
+    }
     while (lat.i + 1 < lat.sched.length && now >= lat.tNext) {
       lat.i++; const e = lat.sched[lat.i];
       lat.colour = e.colour; lat.sets[lat.i] = now; lat.tNext = now + e.hold; screenLog.push({ t: now, colour: e.colour });
@@ -275,7 +307,7 @@ export function createWebcamView({ calib, getSpots, say, marksVisible }) {
       list.push(t === null ? null : t - tSet);
     }
     let res = LT.verdict(list);
-    if (LT.frozen(s)) res = { ok: false, n: 0, why: "The camera's picture never changed: is it pointed at the screen? (It must see the screen, not the room.)" };
+    if (LT.frozen(s)) res = { ok: false, n: 0, why: lat.remote ? "The camera's picture never changed: is it pointed at the other screen, with its brightness up?" : "The camera's picture never changed: is it pointed at the screen? (It must see the screen, not the room.)" };
     else if (res.ok) res.frameMs = LT.frameInterval(s);
     if (!cal.latencyDone(res)) lat.retryAt = performance.now() + 4000;
   }
@@ -292,7 +324,15 @@ export function createWebcamView({ calib, getSpots, say, marksVisible }) {
     const cv = C.draw, dpr = window.devicePixelRatio || 1, w = window.innerWidth, h = window.innerHeight;
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.fillStyle = s.step === 'latency' && lat && lat.colour === 'white' ? '#fff' : '#000'; g.fillRect(0, 0, w, h);
+    g.fillStyle = s.step === 'latency' && lat && !lat.remote && lat.colour === 'white' ? '#fff' : '#000'; g.fillRect(0, 0, w, h);
+    if (useOther() && s.step !== 'aim') {                // (another screen shows the board or the flashes: here the camera's picture, and what is going on)
+      const ratio = video.videoWidth / video.videoHeight || 16 / 9, ph = Math.min(h * 0.6, (w * 0.7) / ratio), pw = ph * ratio;
+      g.drawImage(video, (w - pw) / 2, (h - ph) / 2, pw, ph);
+      g.fillStyle = '#fff'; g.font = '15px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+      const lines = s.step === 'board' && bd ? bd.text.split('\n') : s.step === 'latency' && lat && lat.remote ? [`The other screen is flashing: keep the camera on it (${Math.max(0, lat.i)} of ${lat.sched.length - 1}).`] : [];
+      lines.slice(0, 3).forEach((line, i) => g.fillText(line, w / 2, (h + ph) / 2 + 26 + i * 19, w * 0.92));
+      return;
+    }
     if (s.step === 'board' && bd) {
       for (const m of bd.board.markers) drawMarker(g, m, SC.CODES[m.id]);
       g.fillStyle = '#fff'; g.font = '15px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
@@ -303,7 +343,7 @@ export function createWebcamView({ calib, getSpots, say, marksVisible }) {
       const flip = mirror.aim, mx = (x) => (flip ? px + pw - (x - px) : x);                // (a point of the unmirrored inset -> where it is when the inset is mirrored)
       if (flip) { g.save(); g.translate(px + pw, py); g.scale(-1, 1); g.drawImage(video, 0, 0, pw, ph); g.restore(); } else g.drawImage(video, px, py, pw, ph);
       g.strokeStyle = '#333'; g.lineWidth = 1; g.strokeRect(px, py, pw, ph);
-      for (const m of SC.corners({ w, h })) drawMarker(g, m, SC.CODES[m.id]);
+      if (!useOther()) for (const m of SC.corners({ w, h })) drawMarker(g, m, SC.CODES[m.id]);      // (another screen shows them)
       if (aim && aim.W) {                                              // what the detector sees in the picture, drawn on the picture's copy
         const sx = pw / aim.W, sy = ph / aim.H;
         g.lineWidth = 2; g.strokeStyle = aim.quad ? '#4cd964' : '#ffd24a';
@@ -325,7 +365,8 @@ export function createWebcamView({ calib, getSpots, say, marksVisible }) {
       if (st.shots >= 3 && !st.done) return `Measuring the field of view: ${st.msg}\nThe shots do not agree yet (${st.fovDeg ? `${st.fovDeg.toFixed(0)} degrees so far, ` : ''}they differ by ${st.spread.toFixed(0)} degrees): a camera that bends its picture does that. Keep going: the page is looking for a bend that makes them agree.`;
       return `Measuring the field of view: ${st.msg}\nMarkers seen: ${st.seen.length} of 4. Shots: ${st.shots}${st.fovDeg ? ` (${st.fovDeg.toFixed(1)} degrees so far)` : ''}.${st.next ? ` Next, place ${st.next.n} of ${st.next.of}: ${st.next.text}` : ''}`;
     }
-    if (s.step === 'aim' && aim) return `${s.msg}\n${aim.text}`;
+    if (s.step === 'aim' && aim) return useOther() ? `${s.msg.replace('this screen', 'the other screen')}\n${other() ? aim.text : waitText()}` : `${s.msg}\n${aim.text}`;
+    if (useOther() && (s.step === 'board' || s.step === 'latency')) return s.msg.replace(/the screen/g, 'the other screen');
     if (s.step === 'latency' && lat && lat.done && lat.retryAt) return `${s.msg}\nTrying again in a few seconds (Back or Esc stops).`;
     return s.msg;
   }
@@ -440,7 +481,9 @@ export function createWebcamView({ calib, getSpots, say, marksVisible }) {
       if (s.step === 'result') savedAs = applyResult(); else savedAs = null;
       layout();
     }
-    if (s.step === 'choose') refreshHome();
+    if (s.step === 'choose') { refreshHome(); screenNote(); }
+    // the other screen shows what the open step needs (the latency step sends its flashes itself)
+    if (!useOther() || !open) command('idle'); else if (s.step === 'aim') command('aim'); else if (s.step === 'board') command('board'); else if (s.step !== 'latency') command('idle');
     document.body.classList.toggle('calibrating', open);
     C.layer.hidden = !open; C.layer.classList.toggle('over', s.step === 'fov');
     $('calFovTools').hidden = s.step !== 'fov';
@@ -460,6 +503,19 @@ export function createWebcamView({ calib, getSpots, say, marksVisible }) {
     if (document.body.classList.contains('calibrating') !== open) document.body.classList.toggle('calibrating', open);
   }
   el.calOpen.addEventListener('click', openCalibration);
+  // the first page of the mode: which screen shows the marks and the flashes, and whether the other one is there
+  function screenNote() {
+    const sel = $('calScreen'), note = $('calScreenNote');
+    if (!sel || !note) return;
+    if (sel.value !== where) sel.value = where;
+    const scr = other(), sub = where === 'other' ? 'the other screen shown to the camera' : 'this screen shown to the camera';
+    for (const b of [C.pickDist, C.pickLat]) { const sm = b.querySelector('small'); if (sm && sm.textContent !== sub) sm.textContent = sub; }
+    const t = where === 'here' ? "This screen shows the marks and the flashes, so the camera must be able to look at it (a laptop's own webcam cannot: choose another screen)."
+      : !feed ? 'This page has no connection to the server.' : scr ? `Connected: a ${scr.name}, ${scr.w} x ${scr.h}. Turn its brightness up and press Full screen on it.`
+      : `No other screen yet: open ${screenUrl()} on a phone, a tablet or another computer (accept the certificate there once).`;
+    if (note.textContent !== t) note.textContent = t;
+  }
+  if ($('calScreen')) $('calScreen').addEventListener('change', () => { where = $('calScreen').value === 'other' ? 'other' : 'here'; calib.store.set(SCREEN_KEY, where); homeSig = ''; screenNote(); });
   $('calMirror').addEventListener('change', () => { const ms = mirrorStep(); if (!ms) return; mirror[ms] = $('calMirror').checked; calib.store.set(MIRROR_KEY, mirror); calSync(); });
   C.exit.addEventListener('click', closeCalibration);
   C.back.addEventListener('click', () => { if (cal.state.step === 'result') { cal.home(); calSync(); } else if (!cal.back()) closeCalibration(); else calSync(); });
