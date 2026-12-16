@@ -195,9 +195,9 @@
     boulderSteps(dt) {
       const c = this.course, s = this.rules.s, out = [];
       for (let k = 0; k < 2; k++) {
-        const st = s.boulders[k].state, l = c.lanes[k], ax = this.axes(k);
+        const st = s.boulders[k].state, ax = this.axes(k);
         if (st === 'building') { if (this.boulders[k]) { this.world.remove(this.boulders[k]); this.boulders[k] = null; } out.push(null); continue; }
-        const pad = K.toCommon(c, [l.from[0] + (l.to[0] - l.from[0]) * 0.06, l.v, K.surface(c, k, l.from[0] + (l.to[0] - l.from[0]) * 0.06) + BALL.r + 0.002]);
+        const pad = K.padAt(c, k, BALL.r);
         if (!this.boulders[k]) this.boulders[k] = this.world.add(M.physics.makeBall({ r: BALL.r, density: BALL.density, p: pad }));
         const b = this.boulders[k], stick = this.sticks[k];
         if (st === 'ready') {

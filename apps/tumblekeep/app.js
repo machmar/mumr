@@ -1,19 +1,88 @@
-// The template app: what an app gives MUMR (settings, props, a menu) on createApp, which does the rest: the scene, the headset, hands and
-// controllers, the wrist menu, lining up, the other players, sharing and drawing the props, the desktop rehearsal.
-//   node tools/run.js tumblekeep --http          two tabs: /?name=A&frame=0,0,0 and /?name=B&frame=1,0.5,40   (&ctrl=1: the mouse is a controller)
-// What to add next, and with what: docs/GUIDE.md.
+// Tumblekeep on createApp: the page draws the host's game (draw.js) and sends requests; it simulates nothing. The PC host plays the game
+// (host.js, referee.js). What a page does itself: point at a table and pinch to pick it, the board's buttons, dragging the virtual table.
+//   node tools/run.js tumblekeep --http      two tabs: /?name=A&frame=0,0,0&room=demo and /?name=B&frame=1,0.5,40&room=demo&ctrl=1
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createApp } from '/mumr/xr/app.js';
+import { createDraw } from './draw.js';
 
-const A = window.APP;
+const A = window.APP, T = window.TUMBLE, M = window.MUMR;
+const stream = T.makeStream(60);
+let app = null, draw = null, course = null, courseKey = null;
+const state = () => (app && app.S.doc.tumble) || null;
+const serverRoom = () => (app && app.S.doc.room ? app.S.doc.room.data : null);
+const hostBody = () => app.bodies[0];
+const hostHere = () => !!app && (app.S.hostHere || app.S.isHost);
+const MINE = new Set(['left', 'right']);                     // (this page's own hands: the others' pages send their own requests)
 
-const app = await createApp({
+// the course, fitted from the shared table exactly as the host fits it
+function courseOf(s) {
+  const key = JSON.stringify(s && s.table);
+  if (key !== courseKey) { courseKey = key; course = s && s.table ? T.fitCourse(s.table) : null; }
+  return course;
+}
+
+// ---- picking a table: point at one (the ray from this page's pointing hands, in the common frame), then pinch or pull the trigger
+const aimed = new Map();                                     // hand id -> { id, at } the table it pointed at last, and when
+let pointed = null;
+const drag = { hand: null, from: null, table: null, sent: 0 };
+function pickTables(a, now, s, tables) {
+  pointed = null;
+  for (const g of a.gestures || []) {
+    if (!MINE.has(g.id)) continue;
+    if (g.point) {
+      const from = a.toCommon(g.point.from), tip = a.toCommon(g.point.from.map((v, i) => v + g.point.dir[i])), dir = tip.map((v, i) => v - from[i]);
+      const t = M.room.rayTable(tables.filter((x) => x.ok), from, dir);
+      if (t) { pointed = t.id; aimed.set(g.id, { id: t.id, at: now }); }
+    }
+    const last = aimed.get(g.id);
+    if (g.kind === 'pinch' && g.start && last && now - last.at < 600) { hostBody().ask('table', { id: last.id }); aimed.delete(g.id); app.life(`tumblekeep: asked for table ${last.id}`); }
+  }
+  // the virtual table: a pinch near its edge drags it (Setup only)
+  const tb = s.table;
+  if (!tb || !tb.virtual) { drag.hand = null; return; }
+  for (const g of a.gestures || []) {
+    if (!MINE.has(g.id) || !g.at) continue;
+    const p = a.toCommon(g.at);
+    if (drag.hand === null && g.kind === 'pinch' && g.start) {
+      const c = Math.cos(tb.ang), sn = Math.sin(tb.ang), dx = p[0] - tb.cx, dy = p[1] - tb.cy, u = Math.abs(dx * c + dy * sn), v = Math.abs(-dx * sn + dy * c);
+      const edge = u <= tb.hx + 0.06 && v <= tb.hy + 0.06 && (u >= tb.hx - 0.08 || v >= tb.hy - 0.08) && Math.abs(p[2] - tb.z) < 0.15;
+      if (edge) Object.assign(drag, { hand: g.id, from: p, table: Object.assign({}, tb), sent: 0 });
+    }
+    if (drag.hand === g.id) {
+      if (g.kind !== 'pinch') { drag.hand = null; continue; }
+      if (now - drag.sent >= 100) { drag.sent = now; hostBody().ask('move', { cx: drag.table.cx + p[0] - drag.from[0], cy: drag.table.cy + p[1] - drag.from[1], ang: drag.table.ang }); }
+    }
+  }
+}
+
+// ---- the board: the host's commands; before a table, it stands at a fixed place in the shared frame (the same for everybody)
+function boardPose() {
+  const c = courseOf(state());
+  if (!c) return { x: 0.8, y: 0, h: 1.3, yaw: Math.PI, pitch: 0.1 };
+  const p = T.toCommon(c, [-c.len / 2 - T.C.END - 0.1, -(c.table.hy + 0.15), 0]);
+  return { x: p[0], y: p[1], h: c.table.z + 0.45, yaw: c.table.ang + Math.PI * 0.75, pitch: 0.2 };
+}
+function press(id) {
+  if (id === 'start' || id === 'again') { hostBody().ask(id, {}); return; }
+  if (id === 'virtual') {
+    const hc = app.headCommon(), d = 1.2;                  // the table's long side away from this player: they stand at one end
+    hostBody().ask('virtual', { cx: hc.x + Math.cos(hc.yaw) * d, cy: hc.y + Math.sin(hc.yaw) * d, ang: hc.yaw });
+  }
+}
+
+app = await createApp({
   THREE, OrbitControls, anchorKey: 'mumr.tumblekeep.anchor',
   session: A.session,
-  menu: A.menu,
-  props: A.PROPS,
-  onAction: (id, from) => { if (id === 'hello') app.say(from === app.S.me || from === null ? 'Hello' : `Player ${from + 1} says hello`); },
-  status: () => `count ${app.S.game('count')}`,
+  menu: false,
+  boards: [{ id: 'main', w: 0.5, pose: boardPose, lay: () => A.board(state(), { note: hostHere() ? '' : 'No host: start the server with the host' }), press }],
+  bodies: () => [{ token: T.TOKEN, type: 'tumble', policy: 'host', slowEvery: 0, adapter: T.pageAdapter(stream) }],
+  setup: ({ common }) => { draw = createDraw({ THREE, parent: common }); },
+  draw: (a, now) => {
+    const s = state(), tables = s && s.phase === 'setup' ? M.room.tables(serverRoom(), T.MIN_TABLE) : [];
+    if (s && s.phase === 'setup') pickTables(a, now, s, tables);
+    draw.update({ state: s, course: courseOf(s), snap: stream.at(now), tables, pointed });
+  },
+  status: () => { const s = state(); return s ? `${s.phase}${s.table ? (s.table.virtual ? ', virtual table' : ', real table') : ''}, hits ${s.hits.join(':')}${hostHere() ? '' : '   NO HOST'}` : 'waiting for the host'; },
 });
-window.__app = app;
+window.__app = window.__tumble = Object.assign(app, { stream, draw });

@@ -19,6 +19,8 @@
   // the lane's surface height at course-frame u
   function surface(c, k, u) { const l = c.lanes[k], f = (u - l.from[0]) / (l.to[0] - l.from[0]); return l.from[2] + (l.to[2] - l.from[2]) * f; }
 
+  // where side k's boulder (radius r) waits on its start pad, common frame (the host puts it there, the pages draw it building up there)
+  function padAt(c, k, r) { const l = c.lanes[k], u = l.from[0] + (l.to[0] - l.from[0]) * 0.06; return toCommon(c, [u, l.v, surface(c, k, u) + r + 0.002]); }
   function fitCourse(table) {
     if (!table || ![table.cx, table.cy, table.hx, table.hy, table.ang, table.z].every(Number.isFinite)) return null;
     if (2 * table.hx < MIN_TABLE.l - 1e-9 || 2 * table.hy < MIN_TABLE.w - 1e-9) return null;
@@ -46,5 +48,5 @@
     return c;
   }
 
-  Object.assign(T, { C, MIN_TABLE, fitCourse, toCommon, fromCommon, along, surface, mul });
+  Object.assign(T, { C, MIN_TABLE, padAt, fitCourse, toCommon, fromCommon, along, surface, mul });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.TUMBLE = globalThis.TUMBLE || {}));
