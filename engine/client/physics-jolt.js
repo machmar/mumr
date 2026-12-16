@@ -179,7 +179,7 @@ async function load() {
     }
     _create(b) {
       this._clean(b);
-      const shape = this._box(b.size[0] / 2, b.size[1] / 2, b.size[2] / 2);
+      const shape = b.ball ? this._ball(b.ball) : this._box(b.size[0] / 2, b.size[1] / 2, b.size[2] / 2);
       this.rv.Set(b.p[0], b.p[1], b.p[2]); const rot = this._quat(b.q);
       const cs = new J.BodyCreationSettings(shape, this.rv, rot, J.EMotionType_Dynamic, MOVING);
       cs.mFriction = b.friction.k; cs.mRestitution = b.restitution; cs.mAngularDamping = b.angularDamping; cs.mLinearDamping = 0;

@@ -207,3 +207,15 @@ t('solver knobs: a tower of 54 blocks stands still on 20 velocity and 6 position
   assert.ok(drift < 0.004, `drift ${drift}`);
   near(blocks[53].p[2], Hh / 2 + 17 * Hh, 0.004, 'top block');
 });
+
+test('a ball rolls down a tilted fixture, turning as it goes (round bodies, makeBall)', async () => {
+  await jolt.load();
+  const w = new P.JoltWorld({ floor: true });
+  const tilt = P.quat.fromAxisAngle([0, 1, 0], 0.15);                  // a ramp falling towards +x
+  w.setFixtures([{ size: [1, 0.3, 0.02], p: [0, 0, 0.1], q: tilt }]);
+  const b = w.add(P.makeBall({ r: 0.0225, density: 2500, p: [-0.4, 0, 0.2] }));
+  for (let i = 0; i < 120; i++) w.step(1 / 60);
+  assert.ok(b.p[0] > -0.2, `rolled down: x ${b.p[0]}`);
+  assert.ok(Math.hypot(b.w[0], b.w[1], b.w[2]) > 1, `it turns (rolls), not slides: w ${b.w}`);
+  w.destroy();
+});
