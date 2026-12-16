@@ -480,6 +480,33 @@
     return out;
   }
 
-  M.room = { Room, ACTIONS, fromXR, mapRoom, splitRooms, pickRooms, kind, support, ceiling, pushOut, cast, wallSpot, SPOT_KIND, WIN_KIND, walls, surfaces, blocks, boxes, fit, TABLE_T, SOLID_MIN, WALL_T,
+  // The table tops of a room (common frame) for an app that plays on a table: the long side along ang (hx >= hy), z the top's height,
+  // ok when the top holds a min.l x min.w footprint. The id comes from where the top is (the room's planes have no lasting ids).
+  //   tables(room, min) -> [{ id, cx, cy, hx, hy, ang, z, ok }]   tablePlane(t, thick) -> an app's own table as a room plane
+  //   rayTable(tables, from, dir) -> the nearest top a pointing ray comes down onto, or null
+  function tables(room, min = { l: 0, w: 0 }) {
+    return boxes(room).filter((b) => b.kind === 'top').map((b) => {
+      const t = b.hx >= b.hy ? { hx: b.hx, hy: b.hy, ang: b.ang } : { hx: b.hy, hy: b.hx, ang: b.ang + Math.PI / 2 };
+      return Object.assign({ id: `table:${Math.round(b.cx * 100)}:${Math.round(b.cy * 100)}`, cx: b.cx, cy: b.cy, z: b.z1 }, t, { ok: 2 * t.hx >= min.l && 2 * t.hy >= min.w });
+    });
+  }
+  function tablePlane(t, thick = 0.04) {
+    const c = Math.cos(t.ang), s = Math.sin(t.ang);
+    const p = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [t.cx + i * t.hx * c - j * t.hy * s, t.cy + i * t.hx * s + j * t.hy * c, t.z]);
+    return { l: 'table', v: false, p, thick };
+  }
+  function rayTable(list, from, dir) {
+    if (!(dir[2] < 0)) return null;
+    let best = null, bestK = Infinity;
+    for (const t of list || []) {
+      const k = (t.z - from[2]) / dir[2];
+      if (!(k > 0) || k >= bestK) continue;
+      const dx = from[0] + dir[0] * k - t.cx, dy = from[1] + dir[1] * k - t.cy, c = Math.cos(t.ang), s = Math.sin(t.ang);
+      if (Math.abs(dx * c + dy * s) <= t.hx && Math.abs(-dx * s + dy * c) <= t.hy) { best = t; bestK = k; }
+    }
+    return best;
+  }
+
+  M.room = { Room, ACTIONS, tables, tablePlane, rayTable, fromXR, mapRoom, splitRooms, pickRooms, kind, support, ceiling, pushOut, cast, wallSpot, SPOT_KIND, WIN_KIND, walls, surfaces, blocks, boxes, fit, TABLE_T, SOLID_MIN, WALL_T,
     LIGHT_KIND, ceilingHeight, lights, aimUp, lightAt, pinchPoint, LightMarker, ROUND_W, STRIP_W };
 })(typeof module !== 'undefined' ? (module.exports = require('./ns.js')) : (globalThis.MUMR = globalThis.MUMR || {}));
