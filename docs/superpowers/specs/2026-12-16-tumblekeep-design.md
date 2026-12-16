@@ -1,0 +1,186 @@
+# Tumblekeep: a boulder siege on a table (design)
+
+Working title. An original game with its own name, pieces and look. It uses a common game idea: you fortify your side while the other
+side's boulder is already rolling at you. Nothing is taken from any existing game's content (names, art, characters, levels, music, piece
+lists).
+
+## Why
+
+Marek wants a game that is fun to play with friends in the same room: competitive, quick, loud. The marble-run idea was a good demo but
+felt finicky. So this game's building has to be quick and forgiving, and the fun is in the race between building and smashing.
+
+## Goals
+
+- 2 to 4 players at one table, two sides. With 4, two players share a side (one boulder, one purse).
+- No turns: both sides build defences and roll boulders at the same time.
+- You steer your rolling boulder with a joystick: a gentle push that corrects its line, or rocks it free when it is stuck.
+- You build obstacles in the lane your opponent's boulder comes down.
+- It plays on a real table the engine knows, or on a virtual table the game brings.
+- First to break the other side's gate wins. Then everything resets for the next match.
+
+## Non-goals (for now)
+
+- Bots or a single-player campaign. One player alone can practise: their boulder rolls at an empty side.
+- Several maps or courses. There is one course, fitted to the table.
+- A finished look and sound. Milestone 1 uses plain shapes. The look is decided later, with Marek.
+
+## Anti-goals (a failure even if it works)
+
+- Anything per page (Rule 1). Every boulder, piece, joystick, tray, table and score is shared and physical.
+- Finicky building: pieces that fall over, need exact aim, or cost more time to place than they are worth.
+- A boulder anyone can pick up and carry, or stop dead with a hand for free.
+- Copying an existing game's content.
+
+## Constraints
+
+- Rule 1 (CLAUDE.md, docs/ARCHITECTURE.md). The host simulates. The pages draw what it sends. Placed things and choices live in the
+  Document. Geometry is worked out in the common frame from `S.doc.room`.
+- Hands and controllers both work (docs/GUIDE.md section 4). A controller is never drawn as a hand.
+- Apps stay small, and the engine does the work. If a general piece is missing (for example a "pick a table" helper), it goes into the
+  engine, not the app.
+- Headset frame time: the host runs the physics, and the pages only draw.
+
+## Approaches considered
+
+| | How | For | Against |
+|---|---|---|---|
+| A | Everything is engine props (hosted, Jolt), like the lab's pile | Smallest app, quickest first playable | Props are boxes only. A round boulder, a hinged log and a shooting tower each need engine changes. Generic grabbing lets anyone carry a boulder away |
+| **B (picked)** | The game's own referee on the PC host, like Jenga: one Jolt world with both lanes, boulders, pieces and everybody's hands. It applies the rules and sends the bodies. The pages draw | Full control over how the boulder rolls and how the joystick feels. Spheres, hinges, rules. Jenga proves pinch and place on Jolt with hands works | More code than A |
+| C | Pieces are props while carried, then become Document entries that the host simulates | Carrying for free | Two lives per piece, kept in step by hand. Saves less than it looks |
+
+Marek picked B (2026-12-16). Why: a boulder game lives or dies on how the boulder rolls and the joystick feels, and B gives full control there.
+
+## The game
+
+### Phases
+
+1. **Setup.** The table is picked (below). Players join a side. A side is the end of the table you stand nearer when the match starts, and
+   the side's colour shows on your wrist card and your hands' outline for everyone.
+2. **Match.** Building, rolling and steering all run at once until one gate breaks.
+3. **Over.** The winner is shown on the shared board. "Again" resets the course (same table, same sides).
+
+### Picking the table
+
+- In Setup, every real table top in `S.doc.room` that is big enough glows faintly in the room (drawn in `app.common`). A table too small
+  for the shortest course glows red and cannot be picked.
+- Anyone points at a table and pinches (or pulls the trigger) to pick it. The choice goes into the Document, so everyone sees the same
+  table light up.
+- **Virtual table:** a button on the shared board puts a plain wooden table in front of whoever pressed it. Its pose lives in the
+  Document. Anyone can drag it by its edge in Setup. Its top is added to the room as the app's own slab (room.js supports `thick` for an
+  app's slab), so the physics and the hands treat it like a real table. It is also the fallback when there is no room scan or no table
+  big enough.
+- The table is locked during a match.
+- The host fits the course to the table (below) and keeps the result in the Document, like Jenga's `place.arr`. Every page, the PC view
+  and the host's physics use that one result.
+
+### The course
+
+- A flat table needs a slope. There are **two lanes side by side**, each a raised ramp over the table that runs downhill from one side's
+  start to the other side's gate. Lane A runs from side A's start down to side B's gate. Lane B runs the other way.
+- Course length follows the table's long side minus margins, clamped to a minimum and maximum (starting values 0.8 m and 1.6 m). The two
+  lanes together take most of the table's width (starting value about 0.2 m per lane plus a low rail between them).
+- Each lane starts about 0.15 m above the table top and ends at table height in front of the gate (starting values).
+- Each lane has a low rail on both sides, so a boulder only leaves the lane on purpose (thrown by a ramp) or when it is going very fast.
+  A boulder that leaves the lane is lost, and a new one starts building.
+- Each lane has three zones, from start to gate: the **start pad** (the boulder builds up there, nobody can build), the **build zone**
+  (the defender builds here, about the middle 70%), and the **gate apron** (a strip in front of the gate where nobody can build).
+
+### The boulder
+
+- One boulder per side. It **builds up for about 20 seconds** on its start pad: visibly growing or assembling, so everyone can see when
+  it will be ready.
+- **Launch:** once it is ready, push your joystick forward and it rolls off the pad.
+- The boulder is a sphere (starting value 4 to 5 cm across) with **health**. Hitting pieces costs health according to how hard it hits.
+  Crossbow bolts chip it. Its look shows the damage (cracks, chips).
+- **Hands:** everyone can touch it (Rule 1), but it is too heavy to pick up and is only shoved. The referee caps how much a hand can push
+  it per second. A hand that touches the **other** side's boulder goes numb for about 3 seconds: it cannot pinch, so it cannot build or
+  steer, and it shows a frost tint everyone sees. Touching your own boulder costs nothing.
+- When it reaches the gate, or loses all its health, or leaves the lane, it breaks, and a new one starts building on the pad.
+
+### The joystick
+
+- One joystick per side: a small stick standing next to the start pad, at that side's end of the table. It is a shared, physical thing:
+  pinch its knob and tilt it. Anyone can grab anyone's stick. That is allowed, and part of the fun.
+- A controller's thumbstick tilts that player's own side's stick. The stick visibly tilts for everyone, the same as with a hand.
+- Tilting it pushes **that side's rolling boulder** sideways or back (forward launches it when it is ready). Everyone sees an arrow on the
+  boulder showing the push.
+- The push is gentle: a steady force, like tilting the lane under the boulder. It is capped (starting value about 0.3 g sideways), so it
+  can correct the boulder's line but cannot stop it dead. **Holding one direction builds it up** from about 30% to 100% over about
+  1.5 s. A quick flick is gentle, and holding it back long enough rocks a stuck boulder free.
+
+### Gold and pieces
+
+- Each side has a purse: it starts with some gold, earns a little every second, and earns more for damage its boulder does (pieces
+  wrecked, gate hits).
+- Each side has a **tray** at its end of the table (a shared, physical shelf) holding one of each piece it can afford. Pieces it cannot
+  afford are greyed out for everyone.
+- **Placing:** pinch a piece from your tray, carry it, and let go over the build zone of the lane coming at you. The gold is paid when
+  it lands. The piece snaps to the lane surface, to a grid (about 2 cm) and to turns of 45 degrees, so it always stands. It shows green
+  where it can go and red where it cannot. Let go on red, and it goes back to the tray for free.
+- You cannot place within a short distance (starting value 15 cm) ahead of a boulder that is rolling, so nobody drops a wall straight
+  onto it.
+- Pieces (starting set, each original to this game):
+  - **Wall:** a short stack of bricks across part of the lane. Cheap. The bricks are separate bodies, so a fast boulder bursts through and
+    scatters them, and a slow one stops.
+  - **Ramp:** an angled wedge that throws the boulder sideways or up. It can kick it over the rail if placed well.
+  - **Swinging log:** a hinged log over the lane that swings across it. Hits the boulder hard.
+  - **Crossbow tower:** stands on the lane edge and shoots a bolt at a boulder in range every second or so. Each bolt chips health.
+    The tower itself can be knocked over.
+
+### The gate and winning
+
+- Each side has a gate at the bottom of the lane coming at it.
+- A boulder hitting the gate does damage according to its speed and its remaining health. Starting values: about three good hits break a
+  gate, fewer if a fast, whole boulder gets through.
+- The first side to break the other's gate wins.
+
+## How it is built (approach B)
+
+- `apps/tumblekeep/` made with `node tools/new-app.js Tumblekeep`, a PC host module, and later the PC view and the webcam page.
+- **The host's referee** (like apps/jenga `referee.js`) runs one Jolt world: the table top and the lanes (static), the boulders
+  (spheres), the pieces (bricks, wedges, hinged log, towers, bolts), the joysticks (a pivoting knob) and everybody's hands (kinematic
+  spheres, as the engine's physics does). It applies the rules every tick and sends the bodies in one packet (one Body token, like
+  Jenga's `jenga` token).
+- **The Document** holds: the phase, the table choice (a real table's plane, or the virtual table's pose), the fitted course, the sides
+  and who is on them, the purses, the gates' health, the score. Placing a piece is a request to the host (`body.ask`). The host decides
+  if it fits and pays for it.
+- **The pages** draw everything in `app.common` from the packet and the Document. The shared board (`boards`) has Virtual table, Start,
+  Again, and the score. Players do not need a personal menu beyond the wrist menu the engine already gives.
+- **Pure logic in plain files**, tested in Node: fitting the course to a table, the rules (gold, damage, phases, the no-build zones),
+  the joystick force curve.
+- **Engine first:** if a part is useful to other apps (listing table tops big enough for a footprint, a virtual table as an app slab,
+  pointing to pick a table), it goes into the engine with its own test, and the game uses it.
+
+## Milestones
+
+1. **Feel test.** Pick a real or virtual table. One course with both lanes. One boulder per side that builds up and respawns. The
+   joysticks. The wall piece, with snapping and the green/red check. Gate hits are only counted, with no gold yet. Rehearsed in two
+   browser tabs, then Marek tries it on a headset. Then we tune the boulder, the joystick and the placing before going further.
+2. **The whole game.** Gold, the tray, the other three pieces, boulder health, numb hands, gate damage, winning, Again. Sides with up to
+   four players.
+3. **For an evening with friends.** The PC view and the webcam page, sounds, the look (decided with Marek then), and a short how-to on
+   the shared board.
+
+## Testing
+
+- Node: the course fitted to tables of several sizes and shapes (and refused when too small), the rules, the joystick curve, and a game
+  with two pretend headsets (engine/test/hubfake.js): pick a table, place a wall, launch, steer, hit the gate.
+- Two browser tabs with `&room=demo`: the table glow and pick, the virtual table, placing, launching and steering with a pretend hand and
+  a pretend controller.
+- Headsets: Milestone 1 is not done until Marek has played it on one.
+
+## Calls made while writing this (Claude's, for Marek to check)
+
+- The name Tumblekeep is a working title.
+- Forward on the joystick while the boulder rolls pushes it forward, with the same cap as sideways.
+- Numb hands are enforced by the host: the referee ignores that hand's pinches. Pages only draw the frost.
+- If the room is uploaded again during a match, the host keeps the table whose top is nearest the old one. If none is left, the match
+  pauses and goes back to Setup.
+- Launching is by the joystick rather than a separate lever or a hand push, so there is one less thing to reach for.
+
+## Left to the builder
+
+- Every "starting value" above: tune it in play.
+- How the boulder builds up visually, the exact piece shapes, and the colours of the two sides (plain shapes in Milestone 1).
+- How the referee caps a hand's push on a boulder in Jolt, and how bolts aim.
+- Packet layout, file split, and how much of Jenga's referee and net code can be reused or moved into the engine.
