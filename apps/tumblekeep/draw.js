@@ -66,7 +66,7 @@ export function createDraw({ THREE, parent }) {
     for (const f of c.fixtures) { const g = f.kind === 'gate' ? `gate${f.side}` : f.kind; (groups[g] = groups[g] || []).push(f); }
     const m4 = new THREE.Matrix4(), sc = new THREE.Vector3();
     for (const [g, list] of Object.entries(groups)) {
-      const m = g === 'floor' ? M.floor : g === 'rail' ? M.rail : g === 'plaza' ? M.plaza : M.side[+g.slice(4)];
+      const m = g === 'floor' ? M.floor : g === 'rail' || g === 'rim' ? M.rail : g === 'plaza' ? M.plaza : M.side[+g.slice(4)];
       const inst = new THREE.InstancedMesh(BOX, m, list.length);
       list.forEach((f, i) => { sc.set(f.size[0], f.size[2], f.size[1]); m4.compose(v3(f.p), q3(f.q), sc); inst.setMatrixAt(i, m4); });
       inst.instanceMatrix.needsUpdate = true; courseG.add(inst);

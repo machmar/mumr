@@ -82,3 +82,22 @@ test('the two lanes keep apart (lane plus both rails), except at open spots and 
     assert.ok(worst >= need, `${m.id}: lanes ${worst.toFixed(3)} m apart, need ${need}`);
   }
 });
+
+test('each map has its own smallest table, and on every table from that up its lanes keep apart (review #2)', () => {
+  for (const m of T.MAPS) {
+    const min = T.minTable(m.id);
+    assert.strictEqual(T.fitCourse({ cx: 0, cy: 0, hx: min.l / 2 - 0.01, hy: min.w / 2, ang: 0, z: 0.74 }, m.id), null, `${m.id}: under its minimum`);
+    for (const k of [1, 1.15, 1.4]) {
+      const t = { cx: 0, cy: 0, hx: (min.l / 2) * k, hy: (min.w / 2) * k, ang: 0, z: 0.74 }, c = T.fitCourse(t, m.id), need = T.C.LANE_W + 2 * T.C.RAIL_T - 0.004;
+      const pts = (l) => (l.side ? l.main.concat(l.side) : l.main), inOpen = (p) => c.open.some((o) => Math.hypot(p[0] - o.p[0], p[1] - o.p[1]) < o.r + 0.03);
+      let worst = Infinity;
+      for (const p of pts(c.lanes[0])) for (const q of pts(c.lanes[1])) if (!inOpen(p) && !inOpen(q) && Math.abs(p[2] - q[2]) <= 0.045) worst = Math.min(worst, Math.hypot(p[0] - q[0], p[1] - q[1]));
+      assert.ok(worst >= need, `${m.id} on ${(2 * t.hx).toFixed(2)} x ${(2 * t.hy).toFixed(2)}: ${worst.toFixed(3)} m`);
+    }
+  }
+});
+test('the fork\'s plazas have a rim, open where the lanes come in (review #3)', () => {
+  const c = T.fitCourse(TABLE, 'fork');
+  assert.ok(c.plazas.length >= 2, 'the middle plaza and the side routes\' crossing');
+  assert.ok(c.fixtures.filter((f) => f.kind === 'rim' && f.size[0] > 0.1).length >= 2, 'a rim along both long edges of the middle plaza (the lanes come in at its ends)');
+});

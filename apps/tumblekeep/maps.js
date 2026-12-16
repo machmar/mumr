@@ -8,21 +8,23 @@
 //   lanes meet on the level { x, y, r }.
 (function (T) {
   const MAPS = [
-    { id: 's', label: 'The S', sym: 'rot', round: 10,
+    { id: 's', label: 'The S', sym: 'rot', round: 10, min: { l: 1.4, w: 0.7 },
       main: [['M', 15, 6], ['H', 55], ['C', 75, 6, 75, 40, 95, 40], ['C', 115, 40, 115, 78, 135, 78], ['H', 176]] },
-    { id: 'crossing', label: 'The crossing', sym: 'rot', round: 10,
+    { id: 'crossing', label: 'The crossing', sym: 'rot', round: 10, min: { l: 1.1, w: 0.55 },
       main: [['M', 15, 28], ['C', 55, 28, 55, 85, 95, 85], ['C', 135, 85, 135, 28, 175, 28]] },
     { id: 'switchbacks', label: 'Switchbacks', sym: 'rot', round: 12,
       main: [['M', 15, 10], ['H', 165], ['V', 70], ['H', 64]] },
-    { id: 'spiral', label: 'The double spiral', sym: 'rot', round: 6,
+    { id: 'spiral', label: 'The double spiral', sym: 'rot', round: 6, min: { l: 1.2, w: 0.6 },
       main: [['M', 8, 60], ['V', 8], ['H', 167], ['V', 87], ['H', 38], ['V', 48], ['H', 132]] },
     { id: 'fork', label: 'The fork', sym: 'mirror', round: 8,
       main: [['M', 25, 32, 1], ['L', 72.3, 54.1, 0.5], ['L', 117.7, 75.3, 0.5], ['L', 157, 93.6, 0]],
       side: [['M', 55, 46, 0.683], ['L', 130, 10], ['H', 170], ['Q', 186, 10, 186, 26], ['V', 69, 0.683], ['L', 157, 93.6, 0]],
-      plazas: [{ x: 95, y: 64.7, w: 52, h: 36, z: 0.5 }],
+      plazas: [{ x: 95, y: 64.7, w: 52, h: 36, z: 0.5 }, { x: 95, y: 26.8, w: 26, h: 18, z: 0.683 }],
       open: [{ x: 95, y: 64.7, r: 34 }, { x: 95, y: 26.8, r: 12 }] },
   ];
   const byId = (id) => MAPS.find((m) => m.id === id) || MAPS[0];
+  // the smallest table a map fits on with its lanes kept apart (lane and both rails)
+  const minTable = (id) => byId(id).min || { l: 1.0, w: 0.5 };
 
   // a path's points in frame units, each [x, y, h | undefined]; curves sampled every `step` frame units, sharp corners rounded
   function samplePath(cmds, round = 0, step = 3) {
@@ -65,5 +67,5 @@
     return out;
   }
 
-  Object.assign(T, { MAPS, mapById: byId, samplePath });
+  Object.assign(T, { MAPS, mapById: byId, minTable, samplePath });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.TUMBLE = globalThis.TUMBLE || {}));

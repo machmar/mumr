@@ -9,7 +9,7 @@
   const K = need('course');
   const R = { BUILD_S: 20, STUCK_S: 6, STUCK_V: 0.02, G_CAP: 0.3 * 9.81, RAMP: [0.3, 1.5], GRID: 0.01, TURN: Math.PI / 4, AHEAD: 0.12,
     GOLD_START: 60, GOLD_RATE: 2, COST: { fixed: 25, loose: 10 }, REWARD_HIT: 15, REWARD_WEAR: 4,
-    BOULDER_HP: 100, IMPACT_MIN: 0.25, IMPACT_K: 50, GATE_HP: 100, GATE_K: 30, NUMB_S: 3, BLOCK_HP: 100 };
+    BOULDER_HP: 100, BOULDER_R: 0.015, IMPACT_MIN: 0.25, IMPACT_K: 50, GATE_HP: 100, GATE_K: 30, NUMB_S: 3, BLOCK_HP: 100 };
   // the blocks' sizes (m): a fixed block lies across the lane at turn 0; a loose one is a cube
   const BLOCK = { fixed: [0.016, 0.05, 0.03], loose: [0.025, 0.025, 0.025] };
   const boulder = (nowS) => ({ state: 'building', since: nowS, hp: R.BOULDER_HP });
@@ -23,7 +23,7 @@
     setTable(t) { if (this.s.phase !== 'setup') return false; this.s.table = t ? Object.assign({}, t) : null; return this._touch(); }
     setMap(id) { if (this.s.phase !== 'setup' || !K.MAPS.some((m) => m.id === id)) return false; this.s.map = id; return this._touch(); }
     resetBoulders(nowS) { this.s.boulders = [boulder(nowS), boulder(nowS)]; return this._touch(); }
-    toSetup(why) { Object.assign(this.s, { phase: 'setup', table: null, winner: null, say: why || '' }); return this._touch(); }
+    toSetup(why) { Object.assign(this.s, { phase: 'setup', table: null, winner: null, say: why || '', boulders: [boulder(0), boulder(0)] }); return this._touch(); }
     // slots: the players here; sideOf(slot) -> 0 | 1
     start(slots, sideOf, nowS) {
       if (this.s.phase !== 'setup' || !this.s.table) return false;
@@ -51,10 +51,11 @@
       b.state = 'rolling'; b.since = nowS; return this._touch();
     }
     // the boulder of side k broke without reaching the gate: 'lost' (off the course), 'stuck', 'worn' (no health left)
-    broke(k, why, nowS) { if (this.s.phase !== 'match') return false; this.s.boulders[k] = boulder(nowS); return this._touch(); }
+    // (always back to building, also after the match: a boulder still rolling at the end must not roll again and again)
+    broke(k, why, nowS) { this.s.boulders[k] = boulder(nowS); return this._touch(); }
     // the boulder of side k reached the other side's gate at `speed` (m/s): the damage, by its speed and its health; -> the damage
     gateHit(k, speed, nowS) {
-      if (this.s.phase !== 'match') return 0;
+      if (this.s.phase !== 'match') { this.s.boulders[k] = boulder(nowS); this._touch(); return 0; }
       const b = this.s.boulders[k], dmg = Math.max(0, speed) * (b.hp / R.BOULDER_HP) * R.GATE_K, g = 1 - k;
       this.s.gates[g] = Math.max(0, this.s.gates[g] - dmg);
       this.s.hits[k]++; this.s.gold[k] += R.REWARD_HIT;
@@ -90,12 +91,14 @@
     if (here.d > K.C.LANE_W / 2 + 0.01 || Math.abs(at[2] - here.z) > 0.12) return { ok: false, why: 'lane' };
     if (here.s < K.C.BUILD[0] || here.s > K.C.BUILD[1]) return { ok: false, why: 'zone' };
     if (rolling) { const b = K.locate(course, k, rolling); if (b.side === here.side && b.at <= here.at && here.at - b.at <= R.AHEAD) return { ok: false, why: 'ahead' }; }
+    const near = rolling ? R.BOULDER_R + Math.max(...BLOCK[kind]) / 2 + 0.02 : 0;
     const laneYaw = Math.atan2(here.dir[1], here.dir[0]), turn = Math.round((yaw - laneYaw) / R.TURN) * R.TURN;
     const l = course.lanes[k], P = here.side ? l.side : l.main, cum = here.side ? l.cumSide : l.cumMain;
     const c = K.along(P, cum, Math.round(here.at / R.GRID) * R.GRID), there = K.locate(course, k, c);
     const room = here.open ? K.C.LANE_W / 2 : Math.max(0, K.C.LANE_W / 2 - half(kind, turn)[1] - 0.003);
     const off = Math.max(-room, Math.min(room, Math.round(here.sd / R.GRID) * R.GRID)), n = [-there.dir[1], there.dir[0]];
     const p = [there.x + n[0] * off, there.y + n[1] * off, there.z];
+    if (rolling && Math.hypot(p[0] - rolling[0], p[1] - rolling[1]) < near) return { ok: false, why: 'boulder' };      // (never on or against a boulder, before or behind it)
     const Q = (typeof module !== 'undefined' ? require('../../engine/client/index.js') : globalThis.MUMR).physics.quat;
     const q = Q.normalize(K.mul(K.mul(Q.fromAxisAngle([0, 0, 1], Math.atan2(there.dir[1], there.dir[0])), Q.fromAxisAngle([0, 1, 0], Math.atan2(-there.grade, 1))), Q.fromAxisAngle([0, 0, 1], turn)));
     return { ok: true, p, q, turn, s: there.s };

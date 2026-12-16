@@ -45,7 +45,8 @@
 
   function fitCourse(table, mapId) {
     if (!table || ![table.cx, table.cy, table.hx, table.hy, table.ang, table.z].every(Number.isFinite)) return null;
-    if (2 * table.hx < MIN_TABLE.l - 1e-9 || 2 * table.hy < MIN_TABLE.w - 1e-9) return null;
+    const min = MP.minTable(mapId);
+    if (2 * table.hx < min.l - 1e-9 || 2 * table.hy < min.w - 1e-9) return null;
     const map = MP.mapById(mapId), c = { table: Object.assign({}, table), map: map.id, len: 2 * table.hx };
     const sx = (table.hx - C.MARGIN) / 95, sy = (table.hy - C.MARGIN) / 57.5;
     const frame = (p) => [(p[0] - 95) * sx, (57.5 - p[1]) * sy, p[2]];                     // the picture's frame -> the course frame (h kept)
@@ -72,10 +73,11 @@
       const p = frame([pz.x, pz.y, 0]);
       for (const q of map.sym === 'mirror' && Math.abs(p[0]) < 1e-6 ? [p] : [p, flip(p)]) {
         const at = toCommon(c, [q[0], q[1], pz.z * C.RISE - C.FLOOR_T / 2]), size = [pz.w * sx, pz.h * sy, C.FLOOR_T];
-        c.plazas.push({ p: toCommon(c, [q[0], q[1], pz.z * C.RISE]), size });
+        c.plazas.push({ p: toCommon(c, [q[0], q[1], pz.z * C.RISE]), size, u: q[0], v: q[1], z: pz.z * C.RISE });
         c.fixtures.push({ kind: 'plaza', size, p: at, q: Q.fromAxisAngle([0, 0, 1], table.ang) });
       }
     }
+    for (const pz of c.plazas) addRim(c, pz);
     // the gates: side k's gate at the end of the lane coming at it (lane 1 - k)
     c.gates = [null, null];
     c.lanes.forEach((l, j) => {
@@ -107,6 +109,31 @@
     }
   }
 
+  // a plaza's rim: a low wall round its edge, open where a lane comes in or goes out (rim pieces of 1 cm, joined into runs)
+  function addRim(c, pz) {
+    const hx = pz.size[0] / 2, hy = pz.size[1] / 2, step = 0.01, gap = C.LANE_W / 2 + C.RAIL_T + 0.005;
+    const paths = c.lanes.flatMap((l) => [l.main, l.side].filter(Boolean));
+    const blocked = (p) => paths.some((P) => { const n = nearest(P, cumLen(P), p); return n.d < gap && Math.abs(n.z - pz.z - c.table.z) < 0.015; });
+    const edges = [[[-hx, -hy], [hx, -hy]], [[hx, -hy], [hx, hy]], [[hx, hy], [-hx, hy]], [[-hx, hy], [-hx, -hy]]];
+    for (const [a, b] of edges) {
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / step)), runs = [];
+      let run = null;
+      for (let i = 0; i < n; i++) {
+        const f = (i + 0.5) / n, lu = a[0] + (b[0] - a[0]) * f, lv = a[1] + (b[1] - a[1]) * f, p = toCommon(c, [pz.u + lu, pz.v + lv, pz.z]);
+        if (blocked(p)) { run = null; continue; }
+        if (!run) runs.push(run = { from: i, to: i }); else run.to = i;
+      }
+      const ang = c.table.ang + Math.atan2(b[1] - a[1], b[0] - a[0]);
+      for (const r of runs) {
+        const f = ((r.from + r.to + 1) / 2) / n, lu = a[0] + (b[0] - a[0]) * f, lv = a[1] + (b[1] - a[1]) * f;
+        c.fixtures.push({ kind: 'rim', size: [((r.to - r.from + 1) * L) / n, C.RAIL_T, C.RAIL_H + C.FLOOR_T], p: toCommon(c, [pz.u + lu, pz.v + lv, pz.z + (C.RAIL_H - C.FLOOR_T) / 2]), q: Q.fromAxisAngle([0, 0, 1], ang) });
+      }
+    }
+  }
+  // is a point (common) over a plaza's floor? -> the plaza or null
+  function plazaAt(c, p) {
+    return c.plazas.find((pz) => { const l = fromCommon(c, p); return Math.abs(l[0] - pz.u) <= pz.size[0] / 2 && Math.abs(l[1] - pz.v) <= pz.size[1] / 2; }) || null;
+  }
   // the nearest point of a path: { i, t, d, z, at (distance along) }; a point at another height (a bridge over) counts as further away
   function nearest(P, cum, p) {
     let best = null;
@@ -136,5 +163,5 @@
   // where side k's boulder (radius r) waits on its start pad
   function padAt(c, k, r) { const l = c.lanes[k], p = along(l.main, l.cumMain, Math.min(0.04, l.length * 0.03)); return [p[0], p[1], p[2] + r + 0.002]; }
 
-  Object.assign(T, { C, MIN_TABLE, MAPS: MP.MAPS, padAt, fitCourse, toCommon, fromCommon, locate, along, mul });
+  Object.assign(T, { C, MIN_TABLE, MAPS: MP.MAPS, minTable: MP.minTable, plazaAt, padAt, fitCourse, toCommon, fromCommon, locate, along, mul });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.TUMBLE = globalThis.TUMBLE || {}));

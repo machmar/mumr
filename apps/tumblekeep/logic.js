@@ -21,7 +21,9 @@
     const map = (MP.MAPS.find((m) => m.id === s.map) || MP.MAPS[0]).label, rows = [];
     if (s.phase === 'setup') {
       rows.push([{ id: 'map', label: 'Map', value: map }, { id: 'virtual', label: 'Virtual table', value: s.table ? 'move it here' : 'put one here' }]);
-      rows.push([s.table ? { id: 'start', label: 'Start', value: 'stand at your end' } : { id: 'pick', label: 'Or a real table', value: 'point at one, pinch', off: true }]);
+      const min = MP.minTable(s.map), small = s.table && (2 * s.table.hx < min.l - 1e-9 || 2 * s.table.hy < min.w - 1e-9);
+      rows.push([!s.table ? { id: 'pick', label: 'Or a real table', value: 'point at one, pinch', off: true }
+        : small ? { id: 'small', label: 'Table too small', value: `this map needs ${min.l} x ${min.w} m`, off: true } : { id: 'start', label: 'Start', value: 'stand at your end' }]);
     } else {
       const score = `${SIDES[0].label} ${Math.round(s.gates[0])} : ${Math.round(s.gates[1])} ${SIDES[1].label}`;
       rows.push([{ id: 'score', label: s.phase === 'over' ? `${SIDES[s.winner].label} wins` : 'Gates', value: score, off: true }, { id: 'again', label: 'Again', value: s.phase === 'over' ? 'a new match' : 'start over' }]);

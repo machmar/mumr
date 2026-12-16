@@ -155,3 +155,48 @@ t('a fast boulder that hits the gate does the damage its speed says, however it 
     assert.ok(dmg >= 22, `${map}: ${dmg.toFixed(1)} damage at about 1 m/s`);
   }
 });
+
+// ---- the review's findings (Milestone 2)
+t('after a win, the other boulder still rolling does not come back again and again (review #1)', () => {
+  const ref = started('s');
+  run(ref, 20.2);
+  launch(ref, 1);
+  ref.rules.s.phase = 'over'; ref.rules.s.winner = 0; ref.rules._touch();
+  run(ref, 12);
+  assert.ok(ref.breaks.filter((b) => b.k === 1).length <= 1, JSON.stringify(ref.breaks));
+  assert.strictEqual(ref.boulderBody(1), null);
+});
+t('two boulders meeting head-on on the fork\'s plaza: neither is called lost while it is still on the plaza (review #3)', () => {
+  const ref = started('fork'), c = ref.course;
+  run(ref, 20.2);
+  launch(ref, 0); launch(ref, 1);
+  for (const k of [0, 1]) {
+    const l = c.lanes[k], pz = c.plazas[0], at = K.locate(c, k, pz.p).at - 0.12, p = K.along(l.main, l.cumMain, at), q = K.along(l.main, l.cumMain, at + 0.01), b = ref.boulderBody(k);
+    const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], n = Math.hypot(...d);
+    b.p = [p[0], p[1], p[2] + 0.016]; b.v = d.map((x) => (x / n) * 0.5); b.w = [0, 0, 0]; ref.world.wake(b);
+  }
+  until(ref, 15, () => ref.breaks.length >= 2);
+  const pz = c.plazas[0];
+  for (const b of ref.breaks) if (b.why === 'lost') assert.ok(Math.hypot(b.p[0] - pz.p[0], b.p[1] - pz.p[1]) > Math.min(...pz.size) / 2, `lost on the plaza: ${JSON.stringify(b)}`);
+});
+t('a hand that goes numb while carrying a block puts it back on the tray, unplaced and unpaid (review #4)', () => {
+  const ref = started('s'), c = ref.course;
+  launch(ref, 0);
+  const tray = add(c.trays[1].fixed, [0, 0, TRAY.H]), gold = ref.rules.s.gold[1];
+  run(ref, 0.3, (s) => [hand('p1-right', 1, s < 0.1 ? tray : onLane(c, 0, 0.5), true)]);
+  const b = ref.boulderBody(0);
+  run(ref, 0.2, () => [hand('p1-right', 1, b.p.slice(), true)]);
+  run(ref, 0.2);
+  assert.strictEqual(ref.blocks.length, 0);
+  assert.ok(ref.rules.s.gold[1] >= gold - 0.5);
+});
+t('many changes to the blocks in one tick rebuild the static world once (review #5)', () => {
+  const ref = started('crossing');
+  run(ref, 0.1);
+  let builds = 0; const orig = ref.world._buildRoom.bind(ref.world);
+  ref.world._buildRoom = (...a) => { const r = orig(...a); if (r) builds++; return r; };
+  const at = ref.course.fixtures.find((f) => f.kind === 'floor');
+  for (let i = 0; i < 10; i++) { ref.blocks.push({ id: 900 + i, kind: 'fixed', side: 1, hp: 100, size: [0.016, 0.05, 0.03], p: at.p.map((v, j) => v + (j === 2 ? 0.03 + i * 0.001 : 0)), q: at.q }); ref.refreshFixtures(); }
+  run(ref, 1 / 60);
+  assert.strictEqual(builds, 1);
+});

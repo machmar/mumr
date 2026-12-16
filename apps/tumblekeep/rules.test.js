@@ -88,3 +88,24 @@ test('sideOf: the nearer end', () => {
   const c = T.fitCourse(TABLE, 's');
   assert.strictEqual(R.sideOf(c, [-1.2, 0]), 0); assert.strictEqual(R.sideOf(c, [1.2, 0.3]), 1);
 });
+
+// ---- the review's findings (Milestone 2)
+test('after the match is over, a boulder that breaks or reaches a gate goes back to building; Setup resets the boulders (review #1)', () => {
+  const r = started();
+  r.s.boulders[1] = { state: 'rolling', since: 0, hp: 100 };
+  r.s.phase = 'over'; r.s.winner = 0;
+  r.gateHit(1, 1, 5);
+  assert.strictEqual(r.s.boulders[1].state, 'building'); assert.strictEqual(r.s.hits[1], 0, 'no score after the end');
+  r.s.boulders[1] = { state: 'rolling', since: 0, hp: 100 };
+  r.broke(1, 'lost', 6); assert.strictEqual(r.s.boulders[1].state, 'building');
+  r.s.boulders[0] = { state: 'rolling', since: 0, hp: 100 };
+  r.toSetup('gone'); assert.ok(r.s.boulders.every((b) => b.state === 'building'));
+});
+test('placeBlock refuses a block right next to the other boulder, before or behind it, on either route (review #4)', () => {
+  for (const m of ['s', 'fork']) {
+    const c = T.fitCourse(TABLE, m), l = c.lanes[1], mid = T.along(l.main, l.cumMain, l.length * 0.5);
+    const behind = T.along(l.main, l.cumMain, l.length * 0.5 + 0.03);
+    assert.ok(!R.placeBlock(c, 0, 'fixed', mid, 0, behind).ok, `${m}: a boulder 3 cm past`);
+    assert.ok(R.placeBlock(c, 0, 'fixed', mid, 0, T.along(l.main, l.cumMain, l.length * 0.5 + 0.2)).ok, `${m}: a boulder 20 cm past is fine`);
+  }
+});

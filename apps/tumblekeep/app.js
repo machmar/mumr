@@ -100,7 +100,7 @@ app = await createApp({
   bodies: () => [{ token: T.TOKEN, type: 'tumble', policy: 'host', slowEvery: 0, adapter: T.pageAdapter(stream) }],
   setup: ({ common }) => { draw = createDraw({ THREE, parent: common }); },
   draw: (a, now) => {
-    const s = state(), tables = s && s.phase === 'setup' ? M.room.tables(serverRoom(), T.MIN_TABLE) : [], snap = stream.at(now);
+    const s = state(), tables = s && s.phase === 'setup' ? M.room.tables(serverRoom(), T.minTable(s.map)) : [], snap = stream.at(now);
     if (s && s.phase === 'setup') pickTables(a, now, s, tables);
     draw.update({ state: s, course: courseOf(s), snap, tables, pointed, now, hands: handsCommon(a) });
     sound.update(s, snap, Math.min(0.1, (now - lastFrame) / 1000));

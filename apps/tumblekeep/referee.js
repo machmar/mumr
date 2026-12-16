@@ -61,7 +61,7 @@
       const ok = {
         table: () => {
           if (ph !== 'setup') return false;
-          const t = M.room.tables(this.realRoom(), K.MIN_TABLE).find((x) => x.id === a.id && x.ok);
+          const t = M.room.tables(this.realRoom(), K.minTable(s.map)).find((x) => x.id === a.id && x.ok);
           return !!t && r.setTable(Object.assign({}, t, { virtual: false }));
         },
         // a new virtual table, or the one there is moved to where it is asked for
@@ -88,7 +88,15 @@
       for (const b of this.blocks) if (b.body) this.world.remove(b.body);
       this.blocks = []; this.refreshFixtures();
     }
-    refreshFixtures() { this.world.setFixtures(this.course ? this.course.fixtures.concat(this.blocks.filter((b) => b.kind === 'fixed')) : []); }
+    // the static world (the course's fixtures, the fixed blocks, the room) is rebuilt at most once a tick, just before the step: a rebuild of a
+    // few hundred statics costs milliseconds, and several in one tick without a step between ran Jolt out of tree nodes (the host died)
+    refreshFixtures() { this.fixDirty = true; }
+    applyWorld() {
+      if (!this.fixDirty && !this.roomDirty) return;
+      this.world.fixtures = this.course ? this.course.fixtures.concat(this.blocks.filter((b) => b.kind === 'fixed')) : [];
+      this.world.setRoom(this.roomFor());
+      this.fixDirty = false; this.roomDirty = false;
+    }
 
     // ---- one host tick: dt seconds, nowMs, everybody's hands (common frame)
     step(dt, nowMs, hands) {
@@ -100,6 +108,7 @@
       this.rules.tick(this.t, dt);
       if (this.course) { this.boulderSteps(dt); this.handPush(dt, hands); }
       const before = this.boulders.map((b) => (b ? b.v.slice() : null));
+      this.applyWorld();
       this.world.setHands(hands.map((h) => ({ id: h.id, spheres: this.ghostOf(h.id) !== null || this.stickOf(h.id) !== null || this.nearBoulder(h, 0.06) ? [] : M.physics.handLite(h, 0.012, 0.02), plate: null })), this.t);
       this.world.step(dt);
       if (this.course) { this.wear(dt, before); this.dropLoose(); this.checkBoulders(dt); }
@@ -113,7 +122,7 @@
       this.realAt = real;
       const tb = this.rules.s.table;
       if (tb && !tb.virtual) {
-        const near = M.room.tables(real, K.MIN_TABLE).filter((x) => x.ok).map((x) => ({ x, d: Math.hypot(x.cx - tb.cx, x.cy - tb.cy) })).sort((a, b) => a.d - b.d)[0];
+        const near = M.room.tables(real, K.minTable(this.rules.s.map)).filter((x) => x.ok).map((x) => ({ x, d: Math.hypot(x.cx - tb.cx, x.cy - tb.cy) })).sort((a, b) => a.d - b.d)[0];
         const same = near && near.d <= 0.05 && Math.abs(near.x.hx - tb.hx) <= 0.05 && Math.abs(near.x.hy - tb.hy) <= 0.05 && Math.abs(Math.sin(near.x.ang - tb.ang)) <= 0.05;
         if (same) { /* the same table: the course and the game on it stay */ }
         else if (near && near.d <= 0.3) {
@@ -132,7 +141,7 @@
         this.roomKey = null;
       }
       const rk = `${tb && tb.virtual ? JSON.stringify(tb) : ''}`;
-      if (this.roomKey !== rk || this.roomObj !== this.realAt) { this.roomKey = rk; this.roomObj = this.realAt; this.world.setRoom(this.roomFor()); }
+      if (this.roomKey !== rk || this.roomObj !== this.realAt) { this.roomKey = rk; this.roomObj = this.realAt; this.roomDirty = true; }
     }
     ghostOf(id) { const k = this.ghosts.findIndex((g) => g && g.hand === id); return k < 0 ? null : k; }
     stickOf(id) { const k = this.sticks.findIndex((st) => st.hand === id); return k < 0 ? null : k; }
@@ -161,6 +170,10 @@
     useHands(dt, hands) {
       const s = this.rules.s, numb = (id) => this.rules.isNumb(id, this.t);
       const grips = this.grips.update(hands), gripOf = (id) => grips.find((g) => g.id === id && g.kind === 'pinch' && !numb(id));
+      for (let k = 0; k < 2; k++) {
+        const gh = this.ghosts[k];
+        if (gh && numb(gh.hand)) { this.ghosts[k] = null; if (gh.free) this.rules.reward(k, Ru.T.COST.loose); this.rules.say('A numb hand drops its block: back to the tray'); }
+      }
       for (const st of this.sticks) if (st.hand !== null && !gripOf(st.hand)) { st.hand = null; st.tilt = [0, 0]; }
       for (let k = 0; k < 2; k++) { const gh = this.ghosts[k]; if (gh && !gripOf(gh.hand)) this.letGo(k); }
       for (const g of grips) {
@@ -214,7 +227,7 @@
     letGo(k) {
       const gh = this.ghosts[k], r = this.placing(k);
       this.ghosts[k] = null;
-      const why = { lane: 'A block goes on the lane coming at you', zone: 'Not on the start pad or the strip before the gate', ahead: 'Not right in front of a rolling boulder' }[r.why];
+      const why = { lane: 'A block goes on the lane coming at you', zone: 'Not on the start pad or the strip before the gate', ahead: 'Not right in front of a rolling boulder', boulder: 'Not on top of a boulder' }[r.why];
       if (!r.ok) { if (gh.free) this.rules.reward(k, Ru.T.COST.loose); this.rules.say(`${why}: back to the tray`); return false; }
       if (!gh.free && !this.rules.pay(k, gh.kind)) { this.rules.say(`Not enough gold for a ${gh.kind} block`); return false; }
       const size = Ru.BLOCK[gh.kind], up = Q.rotate(r.q, [0, 0, 1]), p = r.p.map((v, i) => v + up[i] * (size[2] / 2 + 0.001));
@@ -230,6 +243,7 @@
     boulderSteps(dt) {
       const s = this.rules.s;
       for (let k = 0; k < 2; k++) {
+        if (s.phase !== 'match') { if (this.boulders[k]) { this.world.remove(this.boulders[k]); this.boulders[k] = null; } continue; }
         const st = s.boulders[k].state;
         if (st === 'building') { if (this.boulders[k]) { this.world.remove(this.boulders[k]); this.boulders[k] = null; } continue; }
         const pad = K.padAt(this.course, k, BALL.r);
@@ -283,7 +297,7 @@
     }
     breakBoulder(k, why) {
       const b = this.boulders[k];
-      this.breaks.push({ k, why, t: this.t });
+      this.breaks.push({ k, why, t: this.t, p: b ? b.p.slice() : null });
       if (b) this.world.remove(b);
       this.boulders[k] = null; this.still[k] = 0;
       this.rules.broke(k, why, this.t);
@@ -297,11 +311,12 @@
         const at = K.locate(c, k, b.p), l = c.lanes[k], L = at.side ? l.sideLength : l.length, speed = len(b.v);
         if (at.s > 1 - (BALL.r + 0.012) / L && at.d < K.C.LANE_W) {
           const dmg = this.rules.gateHit(k, Math.max(speed, this.speed[k]), this.t);
-          this.breaks.push({ k, why: 'gate', t: this.t }); this.world.remove(b); this.boulders[k] = null; this.still[k] = 0;
+          this.breaks.push({ k, why: 'gate', t: this.t, p: b.p.slice() }); this.world.remove(b); this.boulders[k] = null; this.still[k] = 0;
           this.life(`tumblekeep: ${SIDE[k]} boulder broke: gate (${dmg.toFixed(0)} damage, gate at ${Math.round(this.rules.s.gates[1 - k])})`);
           continue;
         }
-        if ((!at.open && at.d > K.C.LANE_W / 2 + 0.03) || at.d > 0.2 || b.p[2] < c.table.z - 0.03) { this.breakBoulder(k, 'lost'); continue; }
+        const pz = K.plazaAt(c, b.p);                     // (on a plaza it may roll anywhere: lost only when it drops off the floor)
+        if (pz ? b.p[2] < pz.p[2] - 0.03 : (!at.open && at.d > K.C.LANE_W / 2 + 0.03) || at.d > 0.15 || b.p[2] < c.table.z - 0.03) { this.breakBoulder(k, 'lost'); continue; }
         this.still[k] = speed < Ru.T.STUCK_V && !this.grinding[k] ? this.still[k] + dt : 0;
         if (this.still[k] >= Ru.T.STUCK_S) { this.breakBoulder(k, 'stuck'); continue; }
         this.speed[k] = speed;
