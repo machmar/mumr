@@ -52,22 +52,21 @@
     const frame = (p) => [(p[0] - 95) * sx, (57.5 - p[1]) * sy, p[2]];                     // the picture's frame -> the course frame (h kept)
     const flip = map.sym === 'mirror' ? (p) => [-p[0], p[1], p[2]] : (p) => [-p[0], -p[1], p[2]];
     const path = (cmds) => fillHeights(MP.samplePath(cmds, map.round).map(frame)).map((p) => [p[0], p[1], p[2] * C.RISE]);
-    const oMain = path(map.main), oSide = map.side ? path(map.side) : null;
+    // a side route is cut into pieces of at most 3 cm, so the floor inside its main route's lane can be left out piece by piece
+    const fine = (P) => { const out = [P[0]]; for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.03); for (let j = 1; j <= n; j++) out.push(a.map((v, m) => v + ((b[m] - v) * j) / n)); } return out; };
+    const oMain = path(map.main), oSide = map.side ? fine(path(map.side)) : null;
     const lanes = [[oMain, oSide], [oMain.map(flip), oSide ? oSide.map(flip) : null]];
     // open spots (no rails): the map's, both lanes', and where a side route leaves and joins its main route
     c.open = [];
     for (const o of map.open || []) { const p = frame([o.x, o.y, 0]); for (const q of map.sym === 'mirror' && Math.abs(p[0]) < 1e-6 ? [p] : [p, flip(p)]) c.open.push({ p: toCommon(c, q), r: o.r * (sx + sy) / 2 }); }
     c.lanes = lanes.map(([mn, sd], k) => {
       const main = mn.map((p) => toCommon(c, p)), side = sd ? sd.map((p) => toCommon(c, p)) : null;
-      if (side) { c.open.push({ p: side[0], r: C.LANE_W * 1.3 }); c.open.push({ p: side[side.length - 1], r: C.LANE_W * 1.3 }); }
       const cm = cumLen(main), cs = side ? cumLen(side) : null;
       return { side: k, main, cumMain: cm, length: cm[cm.length - 1], sidePath: side, cumSide: cs, sideLength: cs ? cs[cs.length - 1] : 0, sJoin: 0 };
     });
     for (const l of c.lanes) { l.side = l.sidePath; delete l.sidePath; }
     c.lanes.forEach((l, k) => { if (l.side) l.sJoin = locateMain(c, k, l.side[0]).s; });
     c.fixtures = [];
-    const inOpen = (p) => c.open.some((o) => Math.hypot(p[0] - o.p[0], p[1] - o.p[1]) < o.r);
-    c.lanes.forEach((l, k) => { for (const P of [l.main, l.side]) if (P) addTrack(c, P, k, inOpen); });
     c.plazas = [];
     for (const pz of map.plazas || []) {
       const p = frame([pz.x, pz.y, 0]);
@@ -77,6 +76,19 @@
         c.fixtures.push({ kind: 'plaza', size, p: at, q: Q.fromAxisAngle([0, 0, 1], table.ang) });
       }
     }
+    // the tracks after the plazas: a rail is left out only over a plaza's floor, or inside the lane's other route (where the fork's side
+    // route leaves and joins its main route); an open circle bigger than the floor under it left gaps boulders fell through (first headset run)
+    c.lanes.forEach((l, k) => {
+      for (const [P, other] of [[l.main, l.side], [l.side, l.main]]) {
+        if (!P) continue;
+        const cum = other ? cumLen(other) : null;
+        const skip = (p) => !!plazaAt(c, p) || (!!other && (() => { const n = nearest(other, cum, p); return n.d < C.LANE_W / 2 + C.RAIL_T && Math.abs(n.z - p[2]) < 0.04; })());
+        // the side route's floor is left out where it lies inside its main route's lane: flat over a main route that keeps sloping down, it
+        // stood up as a ledge in the main lane and turned boulders onto the side route, where they stopped (first headset run's fix)
+        const under = P === l.side ? (p) => { const n = nearest(l.main, l.cumMain, p); return n.d < C.LANE_W / 2; } : () => false;
+        addTrack(c, P, k, skip, under);
+      }
+    });
     for (const pz of c.plazas) addRim(c, pz);
     // the gates: side k's gate at the end of the lane coming at it (lane 1 - k)
     c.gates = [null, null];
@@ -95,13 +107,13 @@
   }
 
   // a path's floors and rails: one box a segment (curves are short segments), tilted to its slope; no rail inside an open spot
-  function addTrack(c, P, k, inOpen) {
+  function addTrack(c, P, k, inOpen, noFloor = () => false) {
     for (let i = 0; i < P.length - 1; i++) {
       const a = P[i], b = P[i + 1], d = sub(b, a), L = Math.hypot(d[0], d[1]);
       if (L < 1e-6) continue;
       const q = Q.normalize(mul(Q.fromAxisAngle([0, 0, 1], Math.atan2(d[1], d[0])), Q.fromAxisAngle([0, 1, 0], Math.atan2(-d[2], L))));
       const n = Q.rotate(q, [0, 0, 1]), mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], len3 = Math.hypot(L, d[2]);
-      c.fixtures.push({ kind: 'floor', side: k, size: [len3 + C.EXT, C.LANE_W, C.FLOOR_T], p: mid.map((v, j) => v - n[j] * C.FLOOR_T / 2), q });
+      if (!noFloor(mid)) c.fixtures.push({ kind: 'floor', side: k, size: [len3 + C.EXT, C.LANE_W, C.FLOOR_T], p: mid.map((v, j) => v - n[j] * C.FLOOR_T / 2), q });
       for (const s of [-1, 1]) {
         const o = Q.rotate(q, [0, s * (C.LANE_W + C.RAIL_T) / 2, 0]), p = mid.map((v, j) => v + o[j] + n[j] * (C.RAIL_H - C.FLOOR_T) / 2);
         if (!inOpen(p)) c.fixtures.push({ kind: 'rail', side: k, size: [len3 + C.EXT * 0.5, C.RAIL_T, C.RAIL_H + C.FLOOR_T], p, q });

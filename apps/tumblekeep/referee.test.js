@@ -200,3 +200,32 @@ t('many changes to the blocks in one tick rebuild the static world once (review 
   run(ref, 1 / 60);
   assert.strictEqual(builds, 1);
 });
+
+// ---- the first Milestone 2 headset run (2026-12-17): boulders lost at the fork's split and before its plaza, blocks worn in one hit
+t('the fork with blocks on it: a knocked boulder stays on the course (no gap without rails at the split or before the plaza)', () => {
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const whys = [];
+  for (let n = 0; n < 6; n++) {
+    const ref = started('fork'), c = ref.course, l = c.lanes[0];
+    run(ref, 20.2);
+    for (let i = 0; i < 6; i++) {
+      const s = 0.12 + rnd() * 0.75, p = K.along(l.main, l.cumMain, l.length * s), n = K.locate(c, 0, p).dir, off = (rnd() - 0.5) * 0.06;
+      ref.ghosts[1] = { hand: 'x', kind: rnd() < 0.8 ? 'fixed' : 'loose', p: [p[0] - n[1] * off, p[1] + n[0] * off, p[2] + 0.03], yaw: rnd() * 6.28, free: true };
+      ref.letGo(1); run(ref, 2 / 60);
+    }
+    launch(ref, 0);
+    until(ref, 12, () => ref.breaks.length > 0);
+    whys.push(ref.breaks.length ? ref.breaks[0].why : 'none');
+    made.forEach((x) => x.destroy()); made = [];
+  }
+  assert.ok(whys.filter((w) => w === 'lost').length <= 1, whys.join(', '));
+});
+t('a fixed block takes a few good hits to wear away, not one', () => {
+  const ref = started('s'), c = ref.course;
+  carry(ref, 1, c.trays[1].fixed, onLane(c, 0, 0.5));
+  const blk = ref.blocks[0], b = (launch(ref, 0), ref.boulderBody(0)), l = c.lanes[0];
+  const at = K.locate(c, 0, blk.p).at - 0.06, p = K.along(l.main, l.cumMain, at), q = K.along(l.main, l.cumMain, at + 0.01), d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], n = Math.hypot(...d);
+  b.p = [p[0], p[1], p[2] + 0.016]; b.v = d.map((x) => (x / n) * 1.0); ref.world.wake(b);
+  run(ref, 0.5);
+  assert.ok(ref.blocks.includes(blk) && blk.hp > 50, `after one hit at 1 m/s: ${ref.blocks.includes(blk) ? blk.hp.toFixed(0) : 'gone'}`);
+});

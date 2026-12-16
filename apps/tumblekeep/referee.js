@@ -11,7 +11,7 @@
   const TRAY = { H: 0.03, REACH: 0.045 };
   const BALL = { r: 0.015, density: 2500, push: 0.15 };                   // push: m/s it leaves the pad with
   const HAND_ACC = 1;                                                     // m/s^2: how hard a hand pushes a rolling boulder (it is heavy)
-  const WEAR = { IMPACT_K: 120, GRIND: 10, TOUCH: 0.004 };                // block health lost per m/s of knock, per second of grinding; contact distance
+  const WEAR = { IMPACT_K: 35, GRIND: 10, TOUCH: 0.004 };                 // (120 wore a block away in one hit: the first headset run)                // block health lost per m/s of knock, per second of grinding; contact distance
   const PICK = 0.03;                                                      // m: how near a pinch must be to a loose block lying off the lanes
   const VIRTUAL = { hx: 0.7, hy: 0.35, z: 0.74 };
   const SIDE = ['orange', 'blue'];

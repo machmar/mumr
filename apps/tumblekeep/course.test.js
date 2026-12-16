@@ -101,3 +101,26 @@ test('the fork\'s plazas have a rim, open where the lanes come in (review #3)', 
   assert.ok(c.plazas.length >= 2, 'the middle plaza and the side routes\' crossing');
   assert.ok(c.fixtures.filter((f) => f.kind === 'rim' && f.size[0] > 0.1).length >= 2, 'a rim along both long edges of the middle plaza (the lanes come in at its ends)');
 });
+
+test('no lane loses a rail over thin air: a rail is left out only over a plaza or where the lane\'s other route runs (the fork\'s split)', () => {
+  for (const m of T.MAPS) {
+    const c = T.fitCourse(TABLE, m.id), rails = c.fixtures.filter((f) => f.kind === 'rail' || f.kind === 'rim');
+    c.lanes.forEach((l, k) => {
+      for (const [P, other] of [[l.main, l.side], [l.side, l.main]]) {
+        if (!P) continue;
+        for (let i = 0; i < P.length - 1; i++) {
+          const a = P[i], b = P[i + 1], mid = a.map((v, j) => (v + b[j]) / 2), d = [b[0] - a[0], b[1] - a[1]], L = Math.hypot(...d);
+          if (L < 0.005 || T.plazaAt(c, mid)) continue;
+          for (const s of [-1, 1]) {
+            const r = [mid[0] - (d[1] / L) * s * (T.C.LANE_W + T.C.RAIL_T) / 2, mid[1] + (d[0] / L) * s * (T.C.LANE_W + T.C.RAIL_T) / 2];
+            if (T.plazaAt(c, [r[0], r[1], mid[2]])) continue;
+            const inOther = other && other.some((q, j) => j < other.length - 1 && Math.hypot(q[0] - r[0], q[1] - r[1]) < T.C.LANE_W);
+            if (inOther) continue;
+            const has = rails.some((f) => Math.hypot(f.p[0] - r[0], f.p[1] - r[1]) < Math.max(f.size[0] / 2, 0.02) + 0.01);
+            assert.ok(has, `${m.id} lane ${k}: no rail at segment ${i} side ${s}`);
+          }
+        }
+      }
+    });
+  }
+});
