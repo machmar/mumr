@@ -1,37 +1,71 @@
-// The course fitted to a table (course.js): no THREE, no DOM.
+// The courses fitted to a table (course.js, maps.js): paths, both lanes equal, where a point is along a lane. No THREE, no DOM.
 const test = require('node:test');
 const assert = require('node:assert');
 const T = require('./course.js');
 
-test('a 1.4 x 0.7 table fits a course; a 0.9 x 0.4 one does not', () => {
-  assert.strictEqual(T.fitCourse({ cx: 0, cy: 0, hx: 0.45, hy: 0.2, ang: 0, z: 0.74 }), null);
-  const c = T.fitCourse({ cx: 2, cy: 1, hx: 0.7, hy: 0.35, ang: 0.5, z: 0.74 });
-  assert.ok(c.len >= T.C.LEN_MIN && c.len <= T.C.LEN_MAX);
-  assert.ok(Math.abs(c.len - (1.4 - 2 * T.C.END)) < 1e-6);
+const TABLE = { cx: 2, cy: 1, hx: 0.7, hy: 0.35, ang: 0.5, z: 0.74 };
+const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+
+test('every map fits a 1.4 x 0.7 table; a 0.9 x 0.4 table is refused', () => {
+  assert.ok(T.MAPS.length >= 5);
+  for (const m of T.MAPS) {
+    assert.strictEqual(T.fitCourse({ cx: 0, cy: 0, hx: 0.45, hy: 0.2, ang: 0, z: 0.74 }, m.id), null, m.id);
+    const c = T.fitCourse(TABLE, m.id);
+    assert.ok(c, m.id);
+    assert.strictEqual(c.map, m.id);
+    for (const f of c.fixtures) assert.ok(f.size.concat(f.p, f.q).every(Number.isFinite), `${m.id}: ${f.kind}`);
+    for (const k of [0, 1]) for (const p of [c.gates[k], c.sticks[k], c.trays[k].fixed, c.trays[k].loose]) assert.ok(p.every(Number.isFinite), m.id);
+  }
 });
-test('lane 0 runs down from side 0 to side 1, lane 1 the other way, both on the table', () => {
-  const c = T.fitCourse({ cx: 0, cy: 0, hx: 0.8, hy: 0.35, ang: 0, z: 0.7 });
-  const [a, b] = c.lanes;
-  assert.ok(a.from[0] < a.to[0] && a.from[2] === T.C.RISE && a.to[2] === 0);
-  assert.ok(b.from[0] > b.to[0]);
-  const top = T.toCommon(c, a.from);
-  assert.ok(Math.abs(top[2] - (0.7 + T.C.RISE)) < 1e-6);
-  assert.ok(Math.abs(T.along(c, 0, T.toCommon(c, a.to)) - 1) < 1e-6);
-  assert.ok(Math.abs(T.along(c, 1, T.toCommon(c, b.from))) < 1e-6);
+test('both lanes of every map are the same length, and start high and end at the table', () => {
+  for (const m of T.MAPS) {
+    const c = T.fitCourse(TABLE, m.id), [a, b] = c.lanes;
+    assert.ok(Math.abs(a.length - b.length) / a.length < 0.01, `${m.id}: ${a.length} vs ${b.length}`);
+    assert.ok(a.length > 1.0, `${m.id}: ${a.length} m`);
+    const first = a.main[0], last = a.main[a.main.length - 1];
+    assert.ok(Math.abs(first[2] - (TABLE.z + T.C.RISE)) < 1e-6 && Math.abs(last[2] - TABLE.z) < 1e-6, m.id);
+  }
 });
-test('a very long table is clamped to LEN_MAX', () => {
-  assert.strictEqual(T.fitCourse({ cx: 0, cy: 0, hx: 1.5, hy: 0.4, ang: 0, z: 0.7 }).len, T.C.LEN_MAX);
+test('locate: a point on the lane is found with s from 0 at its start to 1 at its gate', () => {
+  for (const m of T.MAPS) {
+    const c = T.fitCourse(TABLE, m.id);
+    for (const k of [0, 1]) {
+      const pts = c.lanes[k].main, mid = pts[Math.floor(pts.length / 2)];
+      assert.ok(T.locate(c, k, pts[0]).s < 0.01, m.id);
+      assert.ok(T.locate(c, k, pts[pts.length - 1]).s > 0.99, m.id);
+      const at = T.locate(c, k, [mid[0], mid[1], mid[2] + 0.015]);
+      assert.ok(at.s > 0.2 && at.s < 0.8 && at.d < 1e-6, `${m.id} lane ${k}: s ${at.s} d ${at.d}`);
+      assert.ok(Math.abs(Math.hypot(at.dir[0], at.dir[1]) - 1) < 1e-9);
+      const pad = T.padAt(c, k, 0.015), lp = T.locate(c, k, pad);
+      assert.ok(lp.d < 0.002 && lp.s < 0.06 && Math.abs(pad[2] - lp.z - 0.015) < 0.004, `${m.id}: pad`);
+    }
+  }
+});
+test('the fork: each lane has a side route that leaves its main route and ends at the same gate, and a plaza in the middle', () => {
+  const c = T.fitCourse(TABLE, 'fork');
+  for (const k of [0, 1]) {
+    const l = c.lanes[k], side = l.side;
+    assert.ok(side && side.length > 10);
+    const mainEnd = l.main[l.main.length - 1];
+    assert.ok(len(side[side.length - 1], mainEnd) < 0.01, 'the side route ends at the gate');
+    assert.ok(T.locate(c, k, side[0]).d < 0.005, 'it leaves from the main route');
+    const onSide = side[Math.floor(side.length / 2)], at = T.locate(c, k, [onSide[0], onSide[1], onSide[2] + 0.015]);
+    assert.ok(at.side && at.d < 1e-6 && at.s > 0.3 && at.s < 1, `side s ${at.s}`);
+  }
+  assert.ok(c.fixtures.some((f) => f.kind === 'plaza'));
+  assert.ok(c.open.length >= 2);
+});
+test('the crossing: where the lanes cross, the high one passes over the low one with room for a boulder', () => {
+  const c = T.fitCourse(TABLE, 'crossing'), [a, b] = c.lanes;
+  let found = 0;
+  for (let i = 0; i < a.main.length - 1; i++) for (let j = 0; j < b.main.length - 1; j++) {
+    const p = a.main[i], q = b.main[j];
+    if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.02) { found++; assert.ok(Math.abs(p[2] - q[2]) > 0.045, `heights ${p[2]} ${q[2]}`); }
+  }
+  assert.ok(found >= 2);
 });
 test('toCommon and fromCommon undo each other on a turned table', () => {
-  const c = T.fitCourse({ cx: 2, cy: 1, hx: 0.7, hy: 0.35, ang: 0.5, z: 0.74 });
+  const c = T.fitCourse(TABLE, 's');
   const back = T.fromCommon(c, T.toCommon(c, [0.3, -0.1, 0.05]));
   [0.3, -0.1, 0.05].forEach((v, i) => assert.ok(Math.abs(back[i] - v) < 1e-9));
-});
-test('fixtures: two floors, three rails, two gates, all finite; each side has a gate, a stick and a tray', () => {
-  const c = T.fitCourse({ cx: 0, cy: 0, hx: 0.8, hy: 0.35, ang: 0, z: 0.7 });
-  assert.strictEqual(c.fixtures.length, 7);
-  for (const f of c.fixtures) assert.ok(f.size.concat(f.p, f.q).every(Number.isFinite));
-  for (const k of [0, 1]) for (const p of [c.gates[k], c.sticks[k], c.trays[k]]) assert.ok(p.every(Number.isFinite));
-  assert.ok(c.gates[0][0] < 0 && c.gates[1][0] > 0, 'side 0 gate at its own (-x) end');
-  assert.ok(c.sticks[0][0] < 0 && c.sticks[1][0] > 0);
 });

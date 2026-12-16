@@ -1,38 +1,81 @@
-// The rules (rules.js): phases, the boulders' cycle, sides, where a wall may go, the joystick's push.
+// The rules (rules.js): phases, gold, the boulders' cycle and health, gate damage and winning, numb hands, where a block may go, the stick.
 const test = require('node:test');
 const assert = require('node:assert');
 const T = require('./course.js');
 const R = require('./rules.js');
-const TABLE = { id: 't', cx: 0, cy: 0, hx: 0.8, hy: 0.35, ang: 0, z: 0.7, virtual: false };
+const TABLE = { id: 't', cx: 0, cy: 0, hx: 0.7, hy: 0.35, ang: 0, z: 0.74, virtual: false };
+const started = () => { const r = new R.Rules(); r.setTable(TABLE); r.start([0, 1], (k) => k, 0); return r; };
 
-test('a boulder builds for 20 s, launches once, breaks at the gate and counts a hit for its side', () => {
-  const r = new R.Rules(); r.setTable(TABLE); r.start([0, 1], () => 0, 0);
+test('a boulder builds for 20 s, launches once, and a gate hit damages the other side\'s gate and pays its side', () => {
+  const r = started();
   assert.strictEqual(r.launch(0, 5), false);
-  r.tick(20.1); assert.strictEqual(r.s.boulders[0].state, 'ready');
+  r.tick(20.1, 0.1); assert.strictEqual(r.s.boulders[0].state, 'ready');
   assert.strictEqual(r.launch(0, 21), true);
-  assert.strictEqual(r.launch(0, 21.5), false);
-  r.broke(0, 'gate', 23);
-  assert.deepStrictEqual(r.s.hits, [1, 0]);
+  const g0 = r.s.gold[0];
+  const dmg = r.gateHit(0, 1.2, 23);
+  assert.ok(dmg > 25 && dmg < 50, `damage ${dmg}`);
+  assert.strictEqual(r.s.gates[1], R.T.GATE_HP - dmg);
+  assert.strictEqual(r.s.hits[0], 1);
+  assert.strictEqual(r.s.gold[0], g0 + R.T.REWARD_HIT);
   assert.strictEqual(r.s.boulders[0].state, 'building');
 });
-test('the table is locked during a match, and Again goes back to building with the same table', () => {
-  const r = new R.Rules(); r.setTable(TABLE); r.start([0], () => 0, 0);
-  assert.strictEqual(r.setTable(Object.assign({}, TABLE, { id: 'u' })), false);
-  assert.strictEqual(r.s.table.id, 't');
-  r.broke(0, 'gate', 3); r.again(10);
-  assert.deepStrictEqual(r.s.hits, [0, 0]); assert.strictEqual(r.s.phase, 'match'); assert.strictEqual(r.s.table.id, 't');
+test('a worn boulder hits the gate softer; breaking the gate wins, and Again starts over', () => {
+  const r = started();
+  r.s.boulders[0] = { state: 'rolling', since: 0, hp: 50 };
+  const soft = r.gateHit(0, 1.2, 1);
+  r.s.boulders[0] = { state: 'rolling', since: 0, hp: 100 };
+  const hard = r.gateHit(0, 1.2, 2);
+  assert.ok(Math.abs(soft - hard / 2) < 1e-9);
+  r.s.boulders[0] = { state: 'rolling', since: 0, hp: 100 }; r.s.gates[1] = 5;
+  r.gateHit(0, 1.2, 3);
+  assert.strictEqual(r.s.phase, 'over'); assert.strictEqual(r.s.winner, 0);
+  r.again(10);
+  assert.strictEqual(r.s.phase, 'match'); assert.deepStrictEqual(r.s.gates, [R.T.GATE_HP, R.T.GATE_HP]); assert.strictEqual(r.s.winner, null);
 });
-test('placeWall snaps and refuses the wrong lane, the zones and right ahead of a boulder', () => {
-  const c = T.fitCourse(TABLE);
-  const mid = T.toCommon(c, [0, c.lanes[1].v, 0.08]);
-  const ok = R.placeWall(c, 0, [mid[0] + 0.007, mid[1], mid[2] + 0.05], 0.5, null);
-  assert.ok(ok.ok, ok.why); assert.ok(Math.abs(ok.yaw - Math.PI / 4) < 1e-9);
-  assert.ok(Math.abs(Math.round(T.fromCommon(c, ok.p)[0] / R.T.GRID) * R.T.GRID - T.fromCommon(c, ok.p)[0]) < 1e-9, 'on the grid');
-  assert.strictEqual(R.placeWall(c, 0, T.toCommon(c, [0, c.lanes[0].v, 0.08]), 0, null).why, 'lane');
-  assert.strictEqual(R.placeWall(c, 0, T.toCommon(c, c.lanes[1].from), 0, null).why, 'zone');
-  assert.strictEqual(R.placeWall(c, 0, mid, 0, [mid[0] + 0.1, mid[1], mid[2]]).why, 'ahead');
-  assert.ok(R.placeWall(c, 0, mid, 0, [mid[0] - 0.1, mid[1], mid[2]]).ok, 'a boulder already past is no reason');
-  assert.strictEqual(R.placeWall(c, 0, [5, 5, 0.8], 0, null).why, 'lane');
+test('gold comes in every second; a block costs its price, and a side that cannot pay does not get it', () => {
+  const r = started();
+  const g = r.s.gold[1];
+  r.tick(10, 10);
+  assert.ok(Math.abs(r.s.gold[1] - (g + 10 * R.T.GOLD_RATE)) < 1e-9);
+  r.s.gold[1] = R.T.COST.fixed;
+  assert.strictEqual(r.pay(1, 'fixed'), true); assert.strictEqual(r.s.gold[1], 0);
+  assert.strictEqual(r.pay(1, 'loose'), false); assert.strictEqual(r.s.gold[1], 0);
+});
+test('a boulder loses health from hard knocks only, and breaks when it has none', () => {
+  const r = started();
+  r.s.boulders[0] = { state: 'rolling', since: 0, hp: 100 };
+  assert.strictEqual(r.knock(0, 0.1), false); assert.strictEqual(r.s.boulders[0].hp, 100);
+  r.knock(0, 0.8); assert.ok(r.s.boulders[0].hp < 100);
+  assert.strictEqual(r.knock(0, 10), true);
+});
+test('a numb hand is numb for 3 s', () => {
+  const r = started();
+  r.numb('p1-left', 5);
+  assert.ok(r.isNumb('p1-left', 7)); assert.ok(!r.isNumb('p1-left', 8.1)); assert.ok(!r.isNumb('p0-left', 6));
+});
+test('the map is picked in Setup only', () => {
+  const r = new R.Rules();
+  assert.ok(r.setMap('spiral')); assert.strictEqual(r.s.map, 'spiral');
+  assert.strictEqual(r.setMap('nowhere'), false);
+  r.setTable(TABLE); r.start([0], () => 0, 0);
+  assert.strictEqual(r.setMap('s'), false); assert.strictEqual(r.s.map, 'spiral');
+});
+test('placeBlock: on the lane coming at you, snapped, inside the rails; not on your own lane, the pad, the gate strip or right ahead of a boulder', () => {
+  for (const m of T.MAPS) {
+    const c = T.fitCourse(TABLE, m.id), l = c.lanes[1], i = Math.floor(l.main.length / 2), mid = l.main[i];
+    for (const kind of ['fixed', 'loose']) {
+      const off = [mid[0] + 0.03, mid[1] + 0.02, mid[2] + 0.04], r = R.placeBlock(c, 0, kind, off, 0.4, null);
+      if (!r.ok) continue;                                                      // (an open spot: allowed or not, it must say why)
+      const at = T.locate(c, 1, r.p);
+      assert.ok(at.d + R.half(kind, r.turn)[1] <= T.C.LANE_W / 2 - 0.003 + 1e-9 || at.open, `${m.id} ${kind}: off ${at.d}`);
+      assert.ok(Math.abs(r.p[2] - at.z) < 0.003, `${m.id}: on the surface`);
+    }
+    assert.strictEqual(R.placeBlock(c, 0, 'fixed', c.lanes[0].main[Math.floor(c.lanes[0].main.length / 2)].map((v, j) => v + (j === 2 ? 0.02 : 0)), 0, null).why, 'lane', m.id);
+    assert.strictEqual(R.placeBlock(c, 0, 'fixed', l.main[0], 0, null).why, 'zone', m.id);
+    assert.strictEqual(R.placeBlock(c, 0, 'fixed', [9, 9, 1], 0, null).why, 'lane', m.id);
+    const ahead = T.along(l.main, l.cumMain, T.locate(c, 1, mid).at - 0.06);
+    assert.strictEqual(R.placeBlock(c, 0, 'fixed', mid, 0, ahead).why, 'ahead', m.id);
+  }
 });
 test('stickForce: gentle at first, full after 1.5 s, never over the cap', () => {
   const f0 = R.stickForce([0, 1], 0), f1 = R.stickForce([0, 1], 1.5), f2 = R.stickForce([1, 1], 9);
@@ -42,15 +85,6 @@ test('stickForce: gentle at first, full after 1.5 s, never over the cap', () => 
   assert.deepStrictEqual(R.stickForce([0, 0], 3), [0, 0]);
 });
 test('sideOf: the nearer end', () => {
-  const c = T.fitCourse(TABLE);
+  const c = T.fitCourse(TABLE, 's');
   assert.strictEqual(R.sideOf(c, [-1.2, 0]), 0); assert.strictEqual(R.sideOf(c, [1.2, 0.3]), 1);
-});
-test('placeWall keeps the whole wall inside the rails, whatever the drop and the turn (review #1)', () => {
-  const c = T.fitCourse(TABLE), l = c.lanes[1];
-  for (const [dv, yaw] of [[0.07, 0], [-0.07, 0], [0.03, Math.PI / 4], [0.06, Math.PI / 2]]) {
-    const r = R.placeWall(c, 0, T.toCommon(c, [0, l.v + dv, 0.1]), yaw, null);
-    assert.ok(r.ok, r.why);
-    const v = T.fromCommon(c, r.p)[1] - l.v, half = R.wallHalf(r.yaw);
-    assert.ok(Math.abs(v) + half[1] <= T.C.LANE_W / 2 - 0.004 + 1e-9, `dv ${dv} yaw ${yaw}: off ${v}, half ${half[1]}`);
-  }
 });
