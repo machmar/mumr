@@ -45,3 +45,12 @@ test('sideOf: the nearer end', () => {
   const c = T.fitCourse(TABLE);
   assert.strictEqual(R.sideOf(c, [-1.2, 0]), 0); assert.strictEqual(R.sideOf(c, [1.2, 0.3]), 1);
 });
+test('placeWall keeps the whole wall inside the rails, whatever the drop and the turn (review #1)', () => {
+  const c = T.fitCourse(TABLE), l = c.lanes[1];
+  for (const [dv, yaw] of [[0.07, 0], [-0.07, 0], [0.03, Math.PI / 4], [0.06, Math.PI / 2]]) {
+    const r = R.placeWall(c, 0, T.toCommon(c, [0, l.v + dv, 0.1]), yaw, null);
+    assert.ok(r.ok, r.why);
+    const v = T.fromCommon(c, r.p)[1] - l.v, half = R.wallHalf(r.yaw);
+    assert.ok(Math.abs(v) + half[1] <= T.C.LANE_W / 2 - 0.004 + 1e-9, `dv ${dv} yaw ${yaw}: off ${v}, half ${half[1]}`);
+  }
+});

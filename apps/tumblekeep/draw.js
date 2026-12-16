@@ -11,7 +11,7 @@ export function createDraw({ THREE, parent }) {
   const mat = (colour, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: colour, roughness: 0.7, metalness: 0 }, o));
   const SIDE = A.SIDES.map((s) => s.colour);
   const M = { lane: mat(0xb9b2a5), rail: mat(0x6f6a62), wood: mat(0x8a6a48), stick: mat(0x333333), side: SIDE.map((c) => mat(c)), brick: SIDE.map((c) => mat(new THREE.Color(c).lerp(new THREE.Color(0xffffff), 0.35))),
-    ghost: SIDE.map((c) => mat(c, { transparent: true, opacity: 0.45 })), stone: SIDE.map((c) => mat(new THREE.Color(0x9a948a).lerp(new THREE.Color(c), 0.25), { roughness: 0.9 })) };
+    ghost: mat(0x3ccf6e, { transparent: true, opacity: 0.5 }), refused: mat(0xe04040, { transparent: true, opacity: 0.5 }), stone: SIDE.map((c) => mat(new THREE.Color(0x9a948a).lerp(new THREE.Color(c), 0.25), { roughness: 0.9 })) };
   const BOX = new THREE.BoxGeometry(1, 1, 1), BALL = new THREE.SphereGeometry(1, 24, 16), ROD = new THREE.CylinderGeometry(0.004, 0.004, 1, 8);
   // a box of size [x, y, z] (floor-plan axes) as a THREE mesh: THREE's x, y, z scale are its x, z, y
   const box = (size, m) => { const o = new THREE.Mesh(BOX, m); o.scale.set(size[0], size[2], size[1]); return o; };
@@ -83,11 +83,12 @@ export function createDraw({ THREE, parent }) {
   const building = [0, 1].map((k) => { const o = new THREE.Mesh(BALL, M.stone[k]); o.visible = false; root.add(o); return o; });
   function meshFor(it) {
     let o = bodies.get(it.i);
-    if (o && o.userData.kind !== it.kind) { root.remove(o); o = null; }
+    if (o && (o.userData.kind !== it.kind || o.userData.side !== it.side)) { root.remove(o); o = null; }
     if (!o) {
-      o = it.kind === 0 ? new THREE.Mesh(BALL, M.stone[it.side]) : box(it.kind === 1 ? T.BRICK.size : [3 * T.BRICK.size[0], T.BRICK.size[1], 2 * T.BRICK.size[2]], it.kind === 1 ? M.brick[it.side] : M.ghost[it.side]);
-      if (it.kind === 0) o.scale.setScalar(T.BALL.r);
-      o.userData.kind = it.kind; bodies.set(it.i, o); root.add(o);
+      if (it.kind === 0) { o = new THREE.Mesh(BALL, M.stone[it.side]); o.scale.setScalar(T.BALL.r); }
+      else if (it.kind === 1) o = box(T.BRICK.size, M.brick[it.side]);
+      else { o = new THREE.Group(); const w = box([3 * T.BRICK.size[0], T.BRICK.size[1], 2 * T.BRICK.size[2]], it.kind === 2 ? M.ghost : M.refused); w.position.y = T.BRICK.size[2]; o.add(w); }      // (a carried wall: p is where its foot is)
+      o.userData.kind = it.kind; o.userData.side = it.side; bodies.set(it.i, o); root.add(o);
     }
     return o;
   }

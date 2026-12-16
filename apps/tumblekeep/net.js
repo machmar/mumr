@@ -7,7 +7,7 @@
   const M = typeof module !== 'undefined' ? require('../../engine/client/index.js') : globalThis.MUMR;
   const Q = M.physics.quat;
   const TYPE = 24, TOKEN = 'tumble', HEAD = 9, ENTRY = 24, MAX = 255;
-  const KIND = { boulder: 0, brick: 1, ghost: 2 };
+  const KIND = { boulder: 0, brick: 1, ghost: 2, refused: 3 };        // ghost: a carried wall where it would land; refused: one that may not go here
   const STATE = { building: 0, ready: 1, rolling: 2 };
   const s8 = (v) => Math.max(-127, Math.min(127, Math.round((v || 0) * 127)));
 
@@ -35,7 +35,7 @@
     const items = [];
     for (let k = 0; k < n; k++) {
       const at = HEAD + k * ENTRY, kind = d.getUint8(at + 2);
-      if (kind > 2) return null;
+      if (kind > 3) return null;
       const p = [0, 1, 2].map((j) => d.getFloat32(at + 4 + j * 4, true)), q = [0, 1, 2, 3].map((j) => d.getInt16(at + 16 + j * 2, true) / 32767);
       if (!p.every(Number.isFinite)) return null;
       items.push({ i: d.getUint16(at, true), kind, side: d.getUint8(at + 3), p, q });

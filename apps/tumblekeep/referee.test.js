@@ -105,3 +105,61 @@ t('a virtual table: made where asked, moved in Setup, played on like a real one'
   assert.ok(Math.abs(ref.course.table.cx - 2.2) < 1e-9);
   assert.ok(Math.abs(M.room.support(ref.roomFor(), 2.2, 0.1, 2) - 0.74) < 1e-6, 'its top is in the physics room');
 });
+
+// ---- the review's findings (2026-12-16)
+const onLaneAt = (c, k, dv = 0) => K.toCommon(c, [0, c.lanes[k].v + dv, K.surface(c, k, 0) + 0.05]);
+const carryFor = (ref, slot, side, to, secs = 0.5, release = true) => { const tray = add(ref.course.trays[side], [0, 0, TRAY.H]); run(ref, secs, (s) => [hand(`p${slot}-right`, slot, s < 0.1 ? tray : to, !release || s < secs - 0.1)]); };
+const bricksOf = (ref) => ref.pack().items.filter((x) => x.kind === 1);
+t('a wall dropped off centre, or turned along the slope, stands still inside the rails (review #1)', () => {
+  const ref = started(), c = ref.course;
+  carryFor(ref, 0, 0, onLaneAt(c, 1, 0.07));
+  ref.ghosts[0] = { hand: 'x', p: K.toCommon(c, [-0.2, c.lanes[1].v, 0.12]), yaw: Math.PI / 2 }; ref.letGo(0);
+  const p0 = bricksOf(ref).map((b) => b.p.slice());
+  assert.strictEqual(p0.length, 12);
+  run(ref, 1);
+  const moved = Math.max(...bricksOf(ref).map((b, i) => Math.hypot(b.p[0] - p0[i][0], b.p[1] - p0[i][1], b.p[2] - p0[i][2])));
+  assert.ok(moved < 0.01, `a brick moved ${moved} m`);
+});
+t('a rescan that moves the table by a centimetre or two keeps the walls and the boulders (review #2)', () => {
+  const ref = started();
+  carryFor(ref, 0, 0, onLaneAt(ref.course, 1));
+  run(ref, 20.2);
+  ref.setRoom(tableRoom(0.02)); run(ref, 0.1);
+  assert.strictEqual(ref.walls[0].length, 1);
+  assert.strictEqual(ref.rules.s.boulders[0].state, 'ready');
+  assert.strictEqual(bricksOf(ref).length, 6);
+});
+t('a brick keeps its id when the other side builds (review #3)', () => {
+  const ref = started();
+  carryFor(ref, 1, 1, onLaneAt(ref.course, 0));
+  const ids = bricksOf(ref).filter((b) => b.side === 1).map((b) => b.i);
+  assert.strictEqual(ids.length, 6);
+  carryFor(ref, 0, 0, onLaneAt(ref.course, 1));
+  assert.deepStrictEqual(bricksOf(ref).filter((b) => b.side === 1).map((b) => b.i), ids);
+});
+t('a carried wall shows where it would land: snapped and ok over its lane, refused over the other (review #4)', () => {
+  const ref = started(), c = ref.course;
+  carryFor(ref, 0, 0, onLaneAt(c, 1, 0.07), 0.4, false);
+  let g = ref.pack().items.find((x) => x.kind === 2 || x.kind === 3);
+  assert.strictEqual(g.kind, 2);
+  assert.ok(Math.abs(K.fromCommon(c, g.p)[2] - K.surface(c, 1, K.fromCommon(c, g.p)[0])) < 0.03, 'on the lane, not at the hand');
+  carryFor(ref, 0, 0, onLaneAt(c, 0), 0.4, false);
+  g = ref.pack().items.find((x) => x.kind === 2 || x.kind === 3);
+  assert.strictEqual(g.kind, 3);
+});
+t('a hand held still in the lane slows a boulder but does not stop it (review #5)', () => {
+  const ref = started(), c = ref.course, l = c.lanes[0];
+  const block = K.toCommon(c, [0.1, l.v, K.surface(c, 0, 0.1) + 0.02]);
+  run(ref, 20.2);
+  pushStick(ref, [0.05, 0], 0.15);
+  for (let i = 0; i < 80 && ref.rules.s.hits[0] === 0; i++) run(ref, 0.1, () => [hand('p1-left', 1, block, false)]);
+  assert.strictEqual(ref.rules.s.hits[0], 1, `breaks: ${JSON.stringify(ref.breaks)}`);
+});
+t('grabbing the knob off centre does not move the stick (review #6)', () => {
+  const ref = started(), at = add(knob(ref, 0), [0.036, 0, 0]);
+  run(ref, 20.2);
+  run(ref, 0.3, () => [hand('p0-right', 0, at, true)]);
+  assert.strictEqual(ref.sticks[0].hand, 'p0-right');
+  assert.ok(Math.abs(ref.sticks[0].tilt[0]) < 0.05, `tilt ${ref.sticks[0].tilt}`);
+  assert.strictEqual(ref.rules.s.boulders[0].state, 'ready');
+});
