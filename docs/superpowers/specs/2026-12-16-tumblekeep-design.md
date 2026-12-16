@@ -225,6 +225,26 @@ What this means for the build (Claude's notes):
 - **Displays:** each side's display stands at its end of the table and the general one at the side, shared like the board (Rule 1). The
   board's map picker and Start move onto the general display.
 
+### The maps (decided 2026-12-16)
+
+![The five maps](2026-12-16-tumblekeep-maps.png)
+
+**The rule for every map: both lanes have the same length and the same difficulty.** Blue's lane is orange's lane turned half a turn
+about the table's middle, or mirrored, so the two are the same shape. The picture is drawn in `2026-12-16-tumblekeep-maps.svg`.
+
+1. **The S:** two equal S-curves side by side, corner to corner.
+2. **The crossing:** the lanes cross twice with jumps. Where one is high the other is low, and further on the heights have swapped.
+3. **Switchbacks:** two hooks, each lying inside the other. Each lane runs along an edge, turns, and ends at a gate in the middle.
+4. **The double spiral:** both lanes wind inward side by side and end at gates near the middle. (It replaces the ring, whose outer lap
+   was longer than the inner one.)
+5. **The fork:** each lane has a short route and a side route.
+   - The short routes run straight across and meet in a **plaza**: a wide flat area in the middle where many blocks can be placed. It is
+     a level crossing, so boulders can collide there.
+   - Each side route goes round the outside of the other side's start. It is **flat at first, then a straight ramp at 45 degrees
+     straight into the gate**. Both routes drop the same height, so a boulder on the side route arrives at nearly the speed of one that
+     went straight.
+   - The two side routes cross once, at the top, where both are flat: a level crossing, the same for both sides.
+
 ### Claude's suggestions from the log (for Marek to confirm)
 
 - **The course is too fast.** A boulder reached the gate 1.9 s after launch on a clear lane, and about 1 s once the walls were gone:
