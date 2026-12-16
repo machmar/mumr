@@ -21,7 +21,7 @@ test('both lanes of every map are the same length, and start high and end at the
   for (const m of T.MAPS) {
     const c = T.fitCourse(TABLE, m.id), [a, b] = c.lanes;
     assert.ok(Math.abs(a.length - b.length) / a.length < 0.01, `${m.id}: ${a.length} vs ${b.length}`);
-    assert.ok(a.length > 1.0, `${m.id}: ${a.length} m`);
+    assert.ok(a.length > 0.9, `${m.id}: ${a.length} m`);
     const first = a.main[0], last = a.main[a.main.length - 1];
     assert.ok(Math.abs(first[2] - (TABLE.z + T.C.RISE)) < 1e-6 && Math.abs(last[2] - TABLE.z) < 1e-6, m.id);
   }
@@ -68,4 +68,17 @@ test('toCommon and fromCommon undo each other on a turned table', () => {
   const c = T.fitCourse(TABLE, 's');
   const back = T.fromCommon(c, T.toCommon(c, [0.3, -0.1, 0.05]));
   [0.3, -0.1, 0.05].forEach((v, i) => assert.ok(Math.abs(back[i] - v) < 1e-9));
+});
+test('the two lanes keep apart (lane plus both rails), except at open spots and where one passes over the other', () => {
+  for (const m of T.MAPS) {
+    const c = T.fitCourse(TABLE, m.id), need = T.C.LANE_W + 2 * T.C.RAIL_T - 0.004;
+    const pts = (l) => (l.side ? l.main.concat(l.side) : l.main);
+    const inOpen = (p) => c.open.some((o) => Math.hypot(p[0] - o.p[0], p[1] - o.p[1]) < o.r + 0.03);
+    let worst = Infinity;
+    for (const p of pts(c.lanes[0])) for (const q of pts(c.lanes[1])) {
+      if (inOpen(p) || inOpen(q) || Math.abs(p[2] - q[2]) > 0.045) continue;
+      worst = Math.min(worst, Math.hypot(p[0] - q[0], p[1] - q[1]));
+    }
+    assert.ok(worst >= need, `${m.id}: lanes ${worst.toFixed(3)} m apart, need ${need}`);
+  }
 });

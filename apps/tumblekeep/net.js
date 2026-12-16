@@ -1,13 +1,14 @@
 // What moves, on the wire: both boulders, every brick and the walls being carried in ONE packet (type 24, the token 'tumble' held by the
 // host), and the page's side of it (engine stream.js). No THREE and no DOM.
 //   u8 n  4 x i8 sticks (side 0 forward, sideways, side 1 forward, sideways; x 127)  2 x u8 boulder states (0 building, 1 ready, 2 rolling)
-//   2 x u8 build (how far each boulder has built up, x 255), then n x ( u16 i  u8 kind  u8 side  3 x f32 position (m, common frame)
+//   2 x u8 build (how far each boulder has built up, x 255), then n x ( u16 i  u8 kind  u8 side + val << 1 (val 0..127: health, or a
+//   carried block's form)  3 x f32 position (m, common frame)
 //   4 x i16 orientation (x 32767) )
 (function (T) {
   const M = typeof module !== 'undefined' ? require('../../engine/client/index.js') : globalThis.MUMR;
   const Q = M.physics.quat;
   const TYPE = 24, TOKEN = 'tumble', HEAD = 9, ENTRY = 24, MAX = 255;
-  const KIND = { boulder: 0, brick: 1, ghost: 2, refused: 3 };        // ghost: a carried wall where it would land; refused: one that may not go here
+  const KIND = { boulder: 0, loose: 1, ghost: 2, refused: 3, fixed: 4 };   // ghost: a carried block where it would land; refused: one that may not go here
   const STATE = { building: 0, ready: 1, rolling: 2 };
   const s8 = (v) => Math.max(-127, Math.min(127, Math.round((v || 0) * 127)));
 
@@ -22,7 +23,7 @@
     }
     items.forEach((it, k) => {
       const at = HEAD + k * ENTRY, q = it.q, l = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
-      d.setUint16(at, it.i, true); b[at + 2] = it.kind | 0; b[at + 3] = it.side | 0;
+      d.setUint16(at, it.i, true); b[at + 2] = it.kind | 0; b[at + 3] = (it.side & 1) | (Math.max(0, Math.min(127, it.val | 0)) << 1);
       for (let j = 0; j < 3; j++) d.setFloat32(at + 4 + j * 4, it.p[j], true);
       for (let j = 0; j < 4; j++) d.setInt16(at + 16 + j * 2, Math.round((q[j] / l) * 32767), true);
     });
@@ -35,10 +36,11 @@
     const items = [];
     for (let k = 0; k < n; k++) {
       const at = HEAD + k * ENTRY, kind = d.getUint8(at + 2);
-      if (kind > 3) return null;
+      if (kind > 4) return null;
       const p = [0, 1, 2].map((j) => d.getFloat32(at + 4 + j * 4, true)), q = [0, 1, 2, 3].map((j) => d.getInt16(at + 16 + j * 2, true) / 32767);
       if (!p.every(Number.isFinite)) return null;
-      items.push({ i: d.getUint16(at, true), kind, side: d.getUint8(at + 3), p, q });
+      const sv = d.getUint8(at + 3);
+      items.push({ i: d.getUint16(at, true), kind, side: sv & 1, val: sv >> 1, p, q });
     }
     return { sticks: [0, 1].map((k) => [d.getInt8(1 + k * 2) / 127, d.getInt8(2 + k * 2) / 127]), boulders: [d.getUint8(5), d.getUint8(6)],
       build: [d.getUint8(7) / 255, d.getUint8(8) / 255], items };
