@@ -1,0 +1,64 @@
+// What moves, on the wire: both boulders, every brick and the walls being carried in ONE packet (type 24, the token 'tumble' held by the
+// host), and the page's side of it (engine stream.js). No THREE and no DOM.
+//   u8 n  4 x i8 sticks (side 0 forward, sideways, side 1 forward, sideways; x 127)  2 x u8 boulder states (0 building, 1 ready, 2 rolling)
+//   2 x u8 build (how far each boulder has built up, x 255), then n x ( u16 i  u8 kind  u8 side  3 x f32 position (m, common frame)
+//   4 x i16 orientation (x 32767) )
+(function (T) {
+  const M = typeof module !== 'undefined' ? require('../../engine/client/index.js') : globalThis.MUMR;
+  const Q = M.physics.quat;
+  const TYPE = 24, TOKEN = 'tumble', HEAD = 9, ENTRY = 24, MAX = 255;
+  const KIND = { boulder: 0, brick: 1, ghost: 2 };
+  const STATE = { building: 0, ready: 1, rolling: 2 };
+  const s8 = (v) => Math.max(-127, Math.min(127, Math.round((v || 0) * 127)));
+
+  function pack(o) {
+    const items = (o.items || []).slice(0, MAX), b = new Uint8Array(HEAD + items.length * ENTRY), d = new DataView(b.buffer);
+    b[0] = items.length;
+    for (let k = 0; k < 2; k++) {
+      const st = (o.sticks && o.sticks[k]) || [0, 0];
+      d.setInt8(1 + k * 2, s8(st[0])); d.setInt8(2 + k * 2, s8(st[1]));
+      b[5 + k] = (o.boulders && o.boulders[k]) | 0;
+      b[7 + k] = Math.max(0, Math.min(255, Math.round(((o.build && o.build[k]) || 0) * 255)));
+    }
+    items.forEach((it, k) => {
+      const at = HEAD + k * ENTRY, q = it.q, l = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
+      d.setUint16(at, it.i, true); b[at + 2] = it.kind | 0; b[at + 3] = it.side | 0;
+      for (let j = 0; j < 3; j++) d.setFloat32(at + 4 + j * 4, it.p[j], true);
+      for (let j = 0; j < 4; j++) d.setInt16(at + 16 + j * 2, Math.round((q[j] / l) * 32767), true);
+    });
+    return b;
+  }
+  function unpack(d) {
+    if (d.byteLength < HEAD) return null;
+    const n = d.getUint8(0);
+    if (d.byteLength !== HEAD + n * ENTRY) return null;
+    const items = [];
+    for (let k = 0; k < n; k++) {
+      const at = HEAD + k * ENTRY, kind = d.getUint8(at + 2);
+      if (kind > 2) return null;
+      const p = [0, 1, 2].map((j) => d.getFloat32(at + 4 + j * 4, true)), q = [0, 1, 2, 3].map((j) => d.getInt16(at + 16 + j * 2, true) / 32767);
+      if (!p.every(Number.isFinite)) return null;
+      items.push({ i: d.getUint16(at, true), kind, side: d.getUint8(at + 3), p, q });
+    }
+    return { sticks: [0, 1].map((k) => [d.getInt8(1 + k * 2) / 127, d.getInt8(2 + k * 2) / 127]), boulders: [d.getUint8(5), d.getUint8(6)],
+      build: [d.getUint8(7) / 255, d.getUint8(8) / 255], items };
+  }
+  // two states, f of the way from a to b: items with the same i move between their two places; the rest is the newer state's
+  function blend(a, b, f) {
+    if (!a || !b) return b || a;
+    const old = new Map(a.items.map((x) => [x.i, x]));
+    return Object.assign({}, b, {
+      sticks: b.sticks.map((s, k) => s.map((v, j) => a.sticks[k][j] + (v - a.sticks[k][j]) * f)),
+      items: b.items.map((y) => { const x = old.get(y.i); return x && x.kind === y.kind ? Object.assign({}, y, { p: x.p.map((v, j) => v + (y.p[j] - v) * f), q: Q.slerp(x.q, y.q, f) }) : y; }),
+    });
+  }
+  function register() { return M.wire.register({ type: TYPE, name: 'tumble', token: TOKEN, pack, unpack, blend }); }
+  if (!M.wire.spec(TYPE)) register();
+
+  // The body adapter of a page: it never simulates or claims anything, it only takes in what the host sends (as apps/jenga net.js).
+  const EMPTY = { sticks: [[0, 0], [0, 0]], boulders: [0, 0], build: [0, 0], items: [] };
+  const pageAdapter = (stream) => ({ reach: () => false, touching: () => false, pack: () => EMPTY, apply: (d, info) => { stream.feed(d, info); return true; }, settle: () => {}, do: () => false, moving: () => false });
+  const makeStream = (delay = 60) => new M.stream.Stream(delay, blend);
+
+  Object.assign(T, { TYPE, TOKEN, KIND, STATE, pack, unpack, blend, register, pageAdapter, makeStream });
+})(typeof module !== 'undefined' ? module.exports : (globalThis.TUMBLE = globalThis.TUMBLE || {}));
