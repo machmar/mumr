@@ -158,7 +158,8 @@ Marek picked B (2026-12-16). Why: a boulder game lives or dies on how the boulde
    browser tabs, then Marek tries it on a headset. Then we tune the boulder, the joystick and the placing before going further.
 2. **The whole game.** Gold (a cost per block), the tray, the two kinds of block and the other three pieces (see "After the first headset
    run" below), boulder health, numb hands, gate damage, winning, Again. The ready indicator and the steering arrow on the boulder, and
-   sound effects (moved up from Milestone 3). Sides with up to four players.
+   sound effects (moved up from Milestone 3). Courses as paths, about 4 times longer, with a map picker (the S and the crossing first).
+   Each side's display (stats, money) and the general display (map picker, Start, scores). Sides with up to four players.
 3. **For an evening with friends.** The PC view and the webcam page, sounds, the look (decided with Marek then), and a short how-to on
    the shared board.
 
@@ -202,6 +203,27 @@ as stuck, 3 lost off the course, no errors in the log. Marek: "the game has a hu
 - **Sound effects.**
 - **An indicator that the boulder is ready.**
 - **A steering arrow on top of the boulder**, pointing the way the stick is pushed.
+
+### Marek's notes, part 2: maps, menus and displays (decided)
+
+- **The ramp's size is about right, but the course is too short.** It should be about **4 times longer on the same table**. To fit, the
+  course winds across the table instead of running straight, and it can be built smaller (narrower lanes, a smaller boulder) where needed.
+- **A map picker** with several maps of different sizes and shapes, on the same menu as picking the table and Start. Two shapes he named:
+  - **The S:** both lanes snake across the table side by side in an S, each running downhill the opposite way.
+  - **The crossing:** the lanes cross in the middle twice, with jumps. Where one lane is high and the other low, the high one jumps over
+    the low one. Further on the heights have swapped, and the other lane jumps over.
+- **A menu altogether**, mainly for scores and stats.
+- **Each side of the table has its own display**, showing that side's stats and money.
+- **A general display at the side of the table** as well.
+
+What this means for the build (Claude's notes):
+- A course becomes a **path** per lane (a line of points with heights) instead of one straight ramp. The fixtures are short segments along
+  it, `along()` measures distance along the path, and placing, the zones and steering work in the path's own direction at that point.
+  A map is a path pair drawn in a unit square and fitted to the picked table, so every map works on any table that is big enough.
+- **Jumps need speed, while "slow the course" wants less.** They are tuned together: a steady roll on the long flat parts and a short
+  steep drop before each jump. A jump also needs a rule for a boulder that misses its landing (lost, like going over the rail).
+- **Displays:** each side's display stands at its end of the table and the general one at the side, shared like the board (Rule 1). The
+  board's map picker and Start move onto the general display.
 
 ### Claude's suggestions from the log (for Marek to confirm)
 
