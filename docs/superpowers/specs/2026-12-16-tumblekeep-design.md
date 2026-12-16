@@ -156,8 +156,9 @@ Marek picked B (2026-12-16). Why: a boulder game lives or dies on how the boulde
 1. **Feel test.** Pick a real or virtual table. One course with both lanes. One boulder per side that builds up and respawns. The
    joysticks. The wall piece, with snapping and the green/red check. Gate hits are only counted, with no gold yet. Rehearsed in two
    browser tabs, then Marek tries it on a headset. Then we tune the boulder, the joystick and the placing before going further.
-2. **The whole game.** Gold, the tray, the other three pieces, boulder health, numb hands, gate damage, winning, Again. Sides with up to
-   four players.
+2. **The whole game.** Gold (a cost per block), the tray, the two kinds of block and the other three pieces (see "After the first headset
+   run" below), boulder health, numb hands, gate damage, winning, Again. The ready indicator and the steering arrow on the boulder, and
+   sound effects (moved up from Milestone 3). Sides with up to four players.
 3. **For an evening with friends.** The PC view and the webcam page, sounds, the look (decided with Marek then), and a short how-to on
    the shared board.
 
@@ -184,3 +185,39 @@ Marek picked B (2026-12-16). Why: a boulder game lives or dies on how the boulde
 - How the boulder builds up visually, the exact piece shapes, and the colours of the two sides (plain shapes in Milestone 1).
 - How the referee caps a hand's push on a boulder in Jolt, and how bolts aim.
 - Packet layout, file split, and how much of Jenga's referee and net code can be reused or moved into the engine.
+
+## After the first headset run (2026-12-16)
+
+Two Quests, a virtual table, one match of about six minutes: 18 launches, 16 walls, 10 gate hits (orange 8, blue 2), 5 boulders broken
+as stuck, 3 lost off the course, no errors in the log. Marek: "the game has a huge potential".
+
+### Marek's notes (decided)
+
+- **Blocks have a lifespan, worn down by boulder hits, never by time.** Two kinds:
+  - **Fixed blocks:** attached to the ramp. They wear down and fall apart with each boulder hit. A hand cannot move or break them; only
+    a boulder can.
+  - **Loose blocks:** just placed. They slide, a hand can push them, and they can be pushed off.
+- **A block that falls off the table disappears.** One that falls off the ramp onto the table can be picked up and put back on the ramp.
+- **Each block costs something**, so nobody can spam them (the gold of Milestone 2).
+- **Sound effects.**
+- **An indicator that the boulder is ready.**
+- **A steering arrow on top of the boulder**, pointing the way the stick is pushed.
+
+### Claude's suggestions from the log (for Marek to confirm)
+
+- **The course is too fast.** A boulder reached the gate 1.9 s after launch on a clear lane, and about 1 s once the walls were gone:
+  too quick to steer or react. Slow it (less rise, rolling resistance, or a top speed) so a roll takes several seconds.
+- **The fixed limit of 8 walls broke the match.** Once blue had used all 8 and orange's boulders had knocked them loose, blue could not
+  defend: orange scored 6 hits in a row, each about 1 s after launch. A cost per block that refills (gold) fixes this; loose bricks lying
+  in the lane should also stop counting as a defence.
+- **Stuck is common:** 5 of 18 boulders. Holding the stick back did not free them from walls. With fixed blocks that wear down, a boulder
+  pressed against one should keep damaging it (grinding through) instead of breaking as stuck; the stuck timer then only matters where
+  nothing can be worn down. A stronger backing push is worth trying too.
+- **3 boulders went over the rail**, two of blue's in a row on orange's lane, probably knocked by loose bricks. Higher rails, or removing
+  bricks that leave the lane, would help.
+- **Dragging the virtual table:** its moves reached the host in bursts (35 in under half a second). Send one when the hand stops and one
+  on release, and let the host take only the newest.
+- **Pressing Virtual table again** jumped the table to in front of whoever pressed it. Once a table exists, the button should say "Move it
+  here", or ask first.
+- **Marek asked for the webcam page during the run.** Consider moving the PC view and webcam page from Milestone 3 into Milestone 2.
+- The six minor points from the code review still stand (README and the Milestone 1 session's final message).
