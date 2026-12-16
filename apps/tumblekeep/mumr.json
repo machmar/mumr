@@ -1,0 +1,7 @@
+{
+  "title": "MUMR tumblekeep",
+  "index": "index.html",
+  "bodies": ["block"],
+  "owned": { "16": "block" },
+  "host": "logic.js"
+}
