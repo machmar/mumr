@@ -264,7 +264,8 @@
         const b = this.rolling(k), v0 = before[k];
         this.grinding[k] = false;
         if (!b || !v0) continue;
-        const dv = len(sub(b.v, v0)), push = this.sticks[k].tilt[0] > 0.3 ? 2 : 1;
+        // a knock is the level speed lost in the step (a block, a rail head-on, the other boulder); a change of slope or a landing is not one
+        const dv = Math.max(0, Math.hypot(v0[0], v0[1]) - Math.hypot(b.v[0], b.v[1])), push = this.sticks[k].tilt[0] > 0.3 ? 2 : 1;
         for (const blk of this.blocks) {
           if (blk.kind !== 'fixed' || boxDist(b.p, blk) > BALL.r + WEAR.TOUCH) continue;
           this.grinding[k] = true;

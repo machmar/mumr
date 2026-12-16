@@ -1,11 +1,11 @@
-// The app's logic (logic.js) with two pretend headsets on the pretend server: the shared state and the board.
+// The app's logic (logic.js) with two pretend headsets on the pretend server: the shared state and the boards.
 const test = require('node:test');
 const assert = require('node:assert');
 const M = require('../../engine/client/index.js');
 const { Hub } = require('../../engine/test/hubfake.js');
 const A = require('./logic.js');
 
-const STATE = { phase: 'setup', table: { id: null, cx: 1, cy: 0, hx: 0.7, hy: 0.35, ang: 0, z: 0.74, virtual: true }, sides: {}, boulders: [], hits: [0, 0], say: '', rev: 1 };
+const STATE = { phase: 'setup', map: 'fork', table: { id: null, cx: 1, cy: 0, hx: 0.7, hy: 0.35, ang: 0, z: 0.74, virtual: true }, sides: {}, boulders: [], gates: [100, 100], gold: [60, 60], hits: [0, 0], winner: null, numb: {}, say: '', rev: 1 };
 
 test('the state goes to every page, and a virtual table stays when its maker leaves', () => {
   const hub = new Hub();
@@ -16,13 +16,24 @@ test('the state goes to every page, and a virtual table stays when its maker lea
   hub.leave(sa.me); hub.flush();
   assert.deepStrictEqual(sb.doc.tumble.table, STATE.table);
 });
-test('the board: Virtual table in Setup, Start once a table is picked, Again during a match, and the hits', () => {
-  const ids = (s) => A.board(s, {}).buttons.map((b) => b.id);
-  assert.ok(ids(Object.assign({}, STATE, { table: null })).includes('virtual'));
-  assert.ok(!ids(Object.assign({}, STATE, { table: null })).includes('start'));
-  assert.ok(ids(STATE).includes('start'));
-  const m = Object.assign({}, STATE, { phase: 'match', hits: [2, 1], sides: { 0: 0, 1: 1 } });
-  assert.ok(ids(m).includes('again') && !ids(m).includes('virtual'));
-  assert.ok(A.board(m, {}).buttons.some((b) => /2/.test(b.value) && /1/.test(b.value)));
+test('the general board: the map picker, the table button (Move it here once there is a table), Start, then the score and Again', () => {
+  const lay = (s) => A.board(s, {}), ids = (s) => lay(s).buttons.map((b) => b.id);
+  const none = Object.assign({}, STATE, { table: null });
+  assert.ok(lay(none).buttons.some((b) => b.id === 'virtual' && /put one here/i.test(b.value)));
+  assert.ok(lay(STATE).buttons.some((b) => b.id === 'virtual' && /move it here/i.test(b.value)));
+  assert.ok(lay(STATE).buttons.some((b) => b.id === 'map' && /fork/i.test(b.value)));
+  assert.ok(!ids(none).includes('start') && ids(STATE).includes('start'));
+  const m = Object.assign({}, STATE, { phase: 'match', gates: [80, 45], sides: { 0: 0, 1: 1 } });
+  assert.ok(ids(m).includes('again') && !ids(m).includes('map'));
+  assert.ok(lay(m).buttons.some((b) => /80/.test(b.value) && /45/.test(b.value)));
+  const over = Object.assign({}, m, { phase: 'over', winner: 1 });
+  assert.ok(lay(over).buttons.some((b) => /blue wins/i.test(b.value + b.label)));
   assert.ok(A.board(null, {}).buttons.length > 0, 'a board before the host has said anything');
+});
+test('each side\'s display: its gold, its gate, its boulder and its players', () => {
+  const s = Object.assign({}, STATE, { phase: 'match', sides: { 0: 0, 2: 0, 1: 1 }, gold: [73, 12], gates: [100, 64], boulders: [{ state: 'ready', hp: 100 }, { state: 'rolling', hp: 40 }] });
+  const text = (k) => A.sideBoard(s, k, {}).buttons.map((b) => `${b.label} ${b.value}`).join(' | ');
+  assert.match(text(0), /73/); assert.match(text(0), /ready/i); assert.match(text(0), /P1.*P3|P3.*P1/);
+  assert.match(text(1), /12/); assert.match(text(1), /64/); assert.match(text(1), /40/);
+  assert.ok(A.sideBoard(null, 0, {}).buttons.length > 0);
 });

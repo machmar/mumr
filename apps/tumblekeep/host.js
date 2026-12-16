@@ -24,7 +24,7 @@ module.exports = {
       step(dt, t, hands) {
         ref.step(dt, t * 1000, hands);
         steps++; most = Math.max(most, hands.length);
-        if (Date.now() - at >= 5000) { const s = ref.rules.s; life(`tumblekeep host: ${s.phase}, boulders ${s.boulders.map((b) => b.state).join('/')}, hits ${s.hits.join(':')}, walls ${ref.walls.map((w) => w.length).join('/')}, up to ${most} hands, ${steps} steps`); at = Date.now(); steps = 0; most = 0; }
+        if (Date.now() - at >= 5000) { const s = ref.rules.s; life(`tumblekeep host: ${s.phase}, boulders ${s.boulders.map((b) => b.state).join('/')}, hits ${s.hits.join(':')}, blocks ${ref.blocks.length}, up to ${most} hands, ${steps} steps`); at = Date.now(); steps = 0; most = 0; }
       },
     };
   },

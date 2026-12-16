@@ -52,7 +52,7 @@ for (const map of K.MAPS.map((m) => m.id)) {
     launch(ref, 0);
     assert.ok(until(ref, 40, () => ref.breaks.length > 0), `${map}: nothing happened`);
     assert.deepStrictEqual(ref.breaks.map((b) => b.why), ['gate'], `${map}: ${JSON.stringify(ref.breaks)}`);
-    assert.ok(ref.rules.s.gates[1] < Ru.T.GATE_HP);
+    assert.ok(ref.rules.s.gates[1] <= Ru.T.GATE_HP - 5, `${map}: the gate took only ${Ru.T.GATE_HP - ref.rules.s.gates[1]}`);   // (not a boulder worn away by the gate it hits)
     assert.strictEqual(ref.rules.s.hits[0], 1);
   });
 }
@@ -141,4 +141,17 @@ t('a virtual table: made where asked, moved by a drag, and Virtual table again m
   assert.ok(Math.abs(ref.course.table.cx + 1) < 1e-9);
   run(ref, 0.1);
   assert.ok(Math.abs(M.room.support(ref.roomFor(), -1, 0, 2) - 0.74) < 1e-6);
+});
+t('a fast boulder that hits the gate does the damage its speed says, however it bounces off the gate', () => {
+  for (const map of ['fork', 's']) {
+    const ref = started(map), c = ref.course, l = c.lanes[0];
+    launch(ref, 0);
+    const b = ref.boulderBody(0), at = l.length - 0.06, p = K.along(l.main, l.cumMain, at), q = K.along(l.main, l.cumMain, at + 0.01);
+    const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], n = Math.hypot(...d);
+    b.p = [p[0], p[1], p[2] + 0.016]; b.v = d.map((x) => (x / n) * 1.0); b.w = [0, 0, 0]; ref.world.wake(b);
+    until(ref, 3, () => ref.breaks.length > 0);
+    const dmg = Ru.T.GATE_HP - ref.rules.s.gates[1];
+    assert.deepStrictEqual(ref.breaks.map((x) => x.why), ['gate'], map);
+    assert.ok(dmg >= 22, `${map}: ${dmg.toFixed(1)} damage at about 1 m/s`);
+  }
 });

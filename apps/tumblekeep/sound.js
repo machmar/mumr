@@ -1,0 +1,72 @@
+// Tumblekeep's sounds, made on the spot with Web Audio (no files): each boulder rumbles with its speed, and the game's moments are read off
+// the shared state and the host's packet on every page alike: a launch whoosh, a knock thump, a gate boom, a block's click and crack, a
+// ready chime, a win jingle. A page may make no sound before a tap or a click (or entering the headset): start() is called then.
+export function createSound() {
+  let ctx = null, master = null, noise = null;
+  const rolls = [], last = { hits: 0, phase: null, states: [null, null], blocks: new Map(), p: [null, null], v: [0, 0] };
+  function start() {
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+    try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ctx = null; return; }
+    master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination);
+    noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    for (let k = 0; k < 2; k++) {
+      const src = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+      src.buffer = noise; src.loop = true; lp.type = 'lowpass'; lp.frequency.value = 180; g.gain.value = 0;
+      src.connect(lp); lp.connect(g); g.connect(master); src.start();
+      rolls.push({ g, lp });
+    }
+  }
+  const now = () => ctx.currentTime;
+  function tone(freq, dur, vol, type = 'sine', slide = 0) {
+    if (!ctx) return;
+    const o = ctx.createOscillator(), g = ctx.createGain(), t = now();
+    o.type = type; o.frequency.setValueAtTime(freq, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * slide), t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
+  }
+  function hiss(dur, vol, from, to, type = 'bandpass') {
+    if (!ctx) return;
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = now();
+    s.buffer = noise; f.type = type; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+  }
+  const fx = {
+    launch: () => hiss(0.5, 0.25, 300, 2400),
+    knock: (v) => tone(90, 0.22, Math.min(0.6, 0.2 + v * 0.3), 'sine', 0.5),
+    gate: () => { tone(55, 0.9, 0.7, 'sine', 0.4); hiss(0.6, 0.4, 900, 120, 'lowpass'); },
+    place: () => tone(660, 0.06, 0.2, 'square', 0.7),
+    crack: () => hiss(0.12, 0.3, 2500, 1200),
+    crumble: () => { hiss(0.35, 0.35, 1800, 300); tone(140, 0.2, 0.25, 'triangle', 0.5); },
+    ready: () => { tone(880, 0.25, 0.15); setTimeout(() => tone(1320, 0.35, 0.12), 120); },
+    win: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.4, 0.2, 'triangle'), i * 140)),
+  };
+  // every frame: state = doc.tumble, snap = the host's bodies now, dt in seconds
+  function update(state, snap, dt) {
+    if (!ctx || !state) return;
+    const hits = (state.hits || [0, 0]).reduce((a, b) => a + b, 0);
+    if (hits > last.hits) fx.gate();
+    last.hits = hits;
+    if (state.phase !== last.phase && state.phase === 'over') fx.win();
+    last.phase = state.phase;
+    for (let k = 0; k < 2; k++) {
+      const st = snap ? snap.boulders[k] : null;
+      if (last.states[k] === 0 && st === 1) fx.ready();
+      if (last.states[k] === 1 && st === 2) fx.launch();
+      last.states[k] = st;
+      const b = snap && snap.items.find((x) => x.kind === 0 && x.side === k), r = rolls[k];
+      let v = 0;
+      if (b && last.p[k] && dt > 0) v = Math.hypot(b.p[0] - last.p[k][0], b.p[1] - last.p[k][1], b.p[2] - last.p[k][2]) / dt;
+      if (b && st === 2 && last.v[k] - v > 0.35) fx.knock(last.v[k] - v);
+      last.p[k] = b ? b.p.slice() : null; last.v[k] = b ? v : 0;
+      if (r) { r.g.gain.setTargetAtTime(b && st === 2 ? Math.min(0.5, v * 0.5) : 0, now(), 0.05); r.lp.frequency.setTargetAtTime(120 + v * 400, now(), 0.05); }
+    }
+    const blocks = new Map();
+    for (const it of (snap && snap.items) || []) if (it.kind === 1 || it.kind === 4) blocks.set(it.i, it);
+    for (const [i, it] of blocks) { const was = last.blocks.get(i); if (!was) fx.place(); else if (it.kind === 4 && was.val - it.val >= 8) fx.crack(); }
+    for (const [i, was] of last.blocks) if (!blocks.has(i) && was.kind === 4) fx.crumble();
+    last.blocks = new Map([...blocks].map(([i, it]) => [i, { kind: it.kind, val: it.val }]));
+  }
+  return { start, update, fx, get on() { return !!ctx; } };
+}
