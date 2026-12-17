@@ -137,3 +137,13 @@ test('placeBlock: a block goes on either lane, never overlapping another block; 
   assert.ok(R.placeBlock(c, 0, 'loose', [own[0], own[1], own[2] + 0.03], 0, [], [], [{ p: r1.p }]).ok, 'a loose block may lie on ruins');
   assert.strictEqual(R.placeBlock(c, 0, 'fixed', [9, 9, 1], 0, []).why, 'lane');
 });
+test('a fixed block snaps onto the course from well above it, or from beside the lane (easier to place: second headset run)', () => {
+  const c = T.fitCourse(TABLE, 's'), l = c.lanes[1], p = T.along(l.main, l.cumMain, l.length * 0.5), d = T.locate(c, 1, p).dir, n = [-d[1], d[0]];
+  for (const [dz, off] of [[0.25, 0], [0.33, 0], [0.005, 0], [0.04, T.C.LANE_W / 2 + 0.035], [0.15, -(T.C.LANE_W / 2 + 0.03)]]) {
+    const r = R.placeBlock(c, 0, 'fixed', [p[0] + n[0] * off, p[1] + n[1] * off, p[2] + dz], 0, []);
+    assert.ok(r.ok, `${dz} m above, ${off.toFixed(3)} m aside: ${r.why}`);
+    assert.ok(T.locate(c, 1, r.p).d < T.C.LANE_W / 2, 'snapped onto the lane');
+  }
+  assert.strictEqual(R.placeBlock(c, 0, 'fixed', [p[0], p[1], p[2] + 0.6], 0, []).why, 'lane', 'not from 60 cm up');
+  assert.strictEqual(R.placeBlock(c, 0, 'fixed', [p[0] + n[0] * 0.2, p[1] + n[1] * 0.2, p[2] + 0.05], 0, []).why, 'lane', 'not from 20 cm aside');
+});

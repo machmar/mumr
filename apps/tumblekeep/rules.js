@@ -96,7 +96,10 @@
     const rolls = !rolling ? [] : Array.isArray(rolling[0]) ? rolling : [rolling];
     // either lane (second headset run: a block may go anywhere on the course, not only on the lane coming at you): the nearer one
     const cand = [0, 1].map((j) => ({ j, at: K.locate(course, j, at) })).sort((a, b) => a.at.d - b.at.d)[0], k = cand.j, here = cand.at;
-    if (here.d > K.C.LANE_W / 2 + 0.01 || Math.abs(at[2] - here.z) > 0.12) return { ok: false, why: 'lane' };
+    // generous: let go up to 40 cm above the course (it drops onto it), a little below it, or up to 4.5 cm beside the lane (it snaps
+    // onto it). Second headset run: a block let go a bit too high or too low was simply not placed
+    const up = at[2] - here.z;
+    if (here.d > K.C.LANE_W / 2 + 0.045 || up > 0.4 || up < -0.08) return { ok: false, why: 'lane' };
     if (here.s < K.C.BUILD[0] || here.s > K.C.BUILD[1]) return { ok: false, why: 'zone' };
     for (const rp of rolls) { const b = K.locate(course, k, rp); if (b.side === here.side && b.at <= here.at && here.at - b.at <= R.AHEAD) return { ok: false, why: 'ahead' }; }
     const near = R.BOULDER_R + Math.max(...BLOCK[kind]) / 2 + 0.02;
