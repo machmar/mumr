@@ -14,7 +14,8 @@ export function createDraw({ THREE, parent }) {
   const SIDE = A.SIDES.map((s) => s.colour), grey = new THREE.Color(0x3a3a3a);
   const M = { floor: mat(0xc9c2b4), rail: mat(0x6f6a62), plaza: mat(0xf0dfb8), wood: mat(0x8a6a48), stick: mat(0x333333), side: SIDE.map((c) => mat(c)),
     loose: SIDE.map((c) => mat(new THREE.Color(c).lerp(new THREE.Color(0xffffff), 0.4))), ghost: mat(0x3ccf6e, { transparent: true, opacity: 0.5 }),
-    refused: mat(0xe04040, { transparent: true, opacity: 0.5 }), rubble: mat(0x4a4540, { roughness: 1 }), frost: mat(0xbfe6ff, { transparent: true, opacity: 0.45 }), dim: mat(0x888888, { transparent: true, opacity: 0.5 }) };
+    refused: mat(0xe04040, { transparent: true, opacity: 0.6 }), rubble: mat(0x4a4540, { roughness: 1 }), held: SIDE.map((c) => mat(c, { transparent: true, opacity: 0.9 })),
+    mark: new THREE.LineBasicMaterial({ color: 0x3ccf6e }), frost: mat(0xbfe6ff, { transparent: true, opacity: 0.45 }), dim: mat(0x888888, { transparent: true, opacity: 0.5 }) };
   const BOX = new THREE.BoxGeometry(1, 1, 1), BALL = new THREE.SphereGeometry(1, 24, 16), ROD = new THREE.CylinderGeometry(0.004, 0.004, 1, 8);
   const box = (size, m) => { const o = new THREE.Mesh(BOX, m); o.scale.set(size[0], size[2], size[1]); return o; };
   const place = (o, p, q) => { o.position.copy(v3(p)); if (q) setQ(o, q); return o; };
@@ -106,7 +107,7 @@ export function createDraw({ THREE, parent }) {
   const rings = [0, 1].map((k) => { const o = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.003, 8, 32), mat(SIDE[k], { emissive: SIDE[k], emissiveIntensity: 0.6 })); o.rotation.x = Math.PI / 2; o.visible = false; root.add(o); return o; });
   const arrows = [0, 1].map((k) => { const g = new THREE.Group(), shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 1, 8), mat(SIDE[k])), head = new THREE.Mesh(new THREE.ConeGeometry(0.009, 0.018, 12), mat(SIDE[k]));
     g.add(shaft, head); g.visible = false; root.add(g); return { g, shaft, head }; });
-  const formOf = (it) => (it.kind === 2 || it.kind === 3 ? it.val : 0);           // (a carried block's shape: fixed or loose)
+  const formOf = (it) => (it.kind === 2 || it.kind === 3 || it.kind === 6 ? it.val : 0);           // (a carried block's shape: fixed or loose)
   function meshFor(it) {
     let o = bodies.get(it.i);
     if (o && (o.userData.kind !== it.kind || o.userData.side !== it.side || o.userData.form !== formOf(it))) { root.remove(o); o = null; }
@@ -118,7 +119,8 @@ export function createDraw({ THREE, parent }) {
         o = new THREE.Group();
         for (const [x, y, s] of [[-0.012, -0.01, 0.012], [0.008, 0.012, 0.01], [0.014, -0.008, 0.008], [-0.004, 0.004, 0.009]]) { const r = box([s, s * 1.3, s * 0.5], M.rubble); r.position.set(x, s * 0.25, -y); r.rotation.y = x * 90; o.add(r); }
       }
-      else o = box(it.val ? T.BLOCK.fixed : T.BLOCK.loose, it.kind === 2 ? M.ghost : M.refused);
+      else if (it.kind === 6) { o = new THREE.LineSegments(new THREE.EdgesGeometry(BOX), M.mark); const b = T.BLOCK.fixed; o.scale.set(b[0], b[2], b[1]); }   // (the snap outline)
+      else o = box(it.val ? T.BLOCK.fixed : T.BLOCK.loose, it.kind === 2 ? M.held[it.side] : M.refused);                                          // (a block in the hand)
       Object.assign(o.userData, { kind: it.kind, side: it.side, form: formOf(it), val: -1 });
       bodies.set(it.i, o); root.add(o);
     }

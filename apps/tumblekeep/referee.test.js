@@ -300,3 +300,18 @@ t('a held loose block keeps its place in the hand and turns with it (it felt not
   const hand1 = add(grab, [0, 0, 0.1]), off = [blk.body.p[0] - hand1[0], blk.body.p[1] - hand1[1], blk.body.p[2] - hand1[2]];
   assert.ok(Math.abs(Math.hypot(off[0], off[1]) - 0.008) < 0.006 && Math.abs(off[2] + 0.004) < 0.008, `kept its place in the hand: ${off.map((v) => v.toFixed(3))}`);
 });
+t('a carried fixed block is in the hand and turns with it; an outline on the course shows where it will snap', () => {
+  const ref = started('s'), c = ref.course, tray = add(c.trays[1].fixed, [0, 0, TRAY.H]), over = onLane(c, 0, 0.5, 0.1);
+  const turned = (a, p) => Object.assign(hand('p1-right', 1, p, true), { q: [0, 0, Math.sin(a / 2), Math.cos(a / 2)] });
+  run(ref, 0.1, () => [turned(0, tray)]);
+  const g0 = ref.pack().items.find((x) => x.kind === 2 || x.kind === 3);
+  run(ref, 0.5, (s) => [turned((Math.PI / 2) * Math.min(1, s / 0.3), s < 0.2 ? tray : over)]);
+  const items = ref.pack().items, inHand = items.find((x) => x.kind === 2 || x.kind === 3), mark = items.find((x) => x.kind === 6);
+  const yaw = (q) => Math.atan2(2 * (q[3] * q[2] + q[0] * q[1]), 1 - 2 * (q[1] * q[1] + q[2] * q[2]));
+  let dy = yaw(inHand.q) - yaw(g0.q); while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
+  assert.ok(Math.abs(dy - Math.PI / 2) < 0.1, `the block in the hand turned with it: ${dy.toFixed(2)}`);
+  assert.ok(Math.hypot(inHand.p[0] - over[0], inHand.p[1] - over[1], inHand.p[2] - over[2]) < 0.01, 'and is where the hand is');
+  assert.ok(mark && K.locate(c, 0, mark.p).d < K.C.LANE_W / 2 && Math.abs(mark.p[2] - K.locate(c, 0, mark.p).z) < 0.03, 'the outline lies on the course');
+  run(ref, 0.2);
+  assert.strictEqual(ref.blocks.filter((b) => b.kind === 'fixed').length, 1, 'placed where the outline was');
+});

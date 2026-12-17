@@ -199,7 +199,12 @@
         for (const j of [0, 1]) for (const kind of ['fixed', 'loose']) {
           if (len(sub(g.at, this.trayAt(j, kind))) > TRAY.REACH || (kind === 'fixed' && this.ghosts[j]) || this.holds.has(g.id)) continue;
           if (!this.rules.pay(j, kind)) { this.rules.say(`${['Orange', 'Blue'][j]} has not got the gold for a ${kind} block (${Ru.T.COST[kind]})`); continue; }
-          if (kind === 'fixed') this.ghosts[j] = { hand: g.id, kind, p: g.at.slice(), yaw: 0 };
+          if (kind === 'fixed') {
+            // a fixed block is carried in the hand, turning with it (it starts turned the way the hand points); an outline shows where it will snap
+            const src = hands.find((x) => x.id === g.id), hq = (src && M.physics.handQuat(src)) || null, f = hq ? Q.rotate(hq, [1, 0, 0]) : [1, 0, 0];
+            const q0 = Q.fromAxisAngle([0, 0, 1], Math.atan2(f[1], f[0]));
+            this.ghosts[j] = { hand: g.id, kind, p: g.at.slice(), q: q0, gq0: q0, hq0: hq, yaw: Math.atan2(f[1], f[0]) };
+          }
           else {
             const nb = { id: this.newId(), kind: 'loose', side: j, body: this.world.add(M.physics.makeBox({ size: Ru.BLOCK.loose.slice(), density: 400, friction: { s: 0.5, k: 0.4 }, restitution: 0.1, p: g.at.slice() })) };
             this.blocks.push(nb); this.holds.set(g.id, this.grip(g, nb, hands));
@@ -218,7 +223,8 @@
         if (gh) {
           const g = gripOf(gh.hand), src = hands.find((h) => h.id === gh.hand), hq = src && M.physics.handQuat(src);
           gh.p = g.at.slice();
-          if (hq) { const f = Q.rotate(hq, [1, 0, 0]); gh.yaw = Math.atan2(f[1], f[0]); }
+          if (hq && gh.hq0) gh.q = Q.normalize(K.mul(K.mul(hq, Q.conj(gh.hq0)), gh.gq0));
+          const f = Q.rotate(gh.q, [1, 0, 0]); gh.yaw = Math.atan2(f[1], f[0]);
         }
       }
       // a held loose block stays where it was taken in the hand and turns with the hand (second headset run: it kept its own turn and
@@ -362,9 +368,10 @@
       for (const b of this.blocks) items.push(b.kind === 'fixed' ? { i: b.id, kind: N.KIND.fixed, side: b.side, val: hp(b.hp, Ru.T.BLOCK_HP), p: b.p, q: b.q } : { i: b.id, kind: N.KIND.loose, side: b.side, val: 0, p: b.body.p, q: b.body.q });
       this.ghosts.forEach((g, k) => {
         if (!g || !this.course) return;
+        // the block in the hand, as the hand holds it (red where it may not go), and an outline on the course where it will snap
         const r = this.placing(k), size = Ru.BLOCK[g.kind];
-        const q = r.ok ? r.q : Q.fromAxisAngle([0, 0, 1], g.yaw), up = Q.rotate(q, [0, 0, 1]), p = (r.ok ? r.p : g.p).map((v, i) => v + (r.ok ? up[i] * size[2] / 2 : 0));
-        items.push({ i: 60001 + k, kind: r.ok ? N.KIND.ghost : N.KIND.refused, side: k, val: g.kind === 'fixed' ? 1 : 0, p, q });
+        items.push({ i: 60001 + k, kind: r.ok ? N.KIND.ghost : N.KIND.refused, side: k, val: g.kind === 'fixed' ? 1 : 0, p: g.p, q: g.q || Q.fromAxisAngle([0, 0, 1], g.yaw) });
+        if (r.ok) { const up = Q.rotate(r.q, [0, 0, 1]); items.push({ i: 60011 + k, kind: N.KIND.mark, side: k, val: 1, p: r.p.map((v, i) => v + up[i] * size[2] / 2), q: r.q }); }
       });
       return { sticks: this.sticks.map((st) => st.tilt.slice()), boulders: s.boulders.map((b) => N.STATE[b.state]), build: [0, 1].map((k) => this.rules.built(k, this.t)), items };
     }
