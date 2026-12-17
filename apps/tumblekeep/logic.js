@@ -24,10 +24,11 @@
       const min = MP.minTable(s.map), small = s.table && (2 * s.table.hx < min.l - 1e-9 || 2 * s.table.hy < min.w - 1e-9);
       rows.push([!s.table ? { id: 'pick', label: 'Or a real table', value: 'point at one, pinch', off: true }
         : small ? { id: 'small', label: 'Table too small', value: `this map needs ${min.l} x ${min.w} m`, off: true } : { id: 'start', label: 'Start', value: 'stand at your end' }]);
+      if (s.table && s.table.virtual) rows.push([{ id: 'lower', label: 'Lower', value: `${Math.round(s.table.z * 100)} cm` }, { id: 'raise', label: 'Higher', value: '+5 cm' }, { id: 'turnL', label: 'Turn', value: 'left' }, { id: 'turnR', label: 'Turn', value: 'right' }]);
     } else {
       const score = `${SIDES[0].label} ${Math.round(s.gates[0])} : ${Math.round(s.gates[1])} ${SIDES[1].label}`;
       rows.push([{ id: 'score', label: s.phase === 'over' ? `${SIDES[s.winner].label} wins` : 'Gates', value: score, off: true }, { id: 'again', label: 'Again', value: s.phase === 'over' ? 'a new match' : 'start over' }]);
-      rows.push([{ id: 'hits', label: 'Gate hits', value: `${s.hits[0]} : ${s.hits[1]}`, off: true }, { id: 'mapname', label: 'Map', value: map, off: true }]);
+      rows.push([{ id: 'hits', label: 'Gate hits', value: `${s.hits[0]} : ${s.hits[1]}`, off: true }, { id: 'end', label: 'End', value: 'change the map or table' }]);
     }
     return M.menus.grid({ w: 1024, title: 'Tumblekeep', note: s.say || info.note || '', rows });
   }

@@ -74,30 +74,22 @@ t('a fixed block costs gold, stands on the lane coming at you, and wears down un
 });
 t('a block let go on your own lane, or without the gold, goes back to the tray', () => {
   const ref = started('s'), c = ref.course;
-  carry(ref, 1, c.trays[1].fixed, onLane(c, 1, 0.4));
-  assert.strictEqual(ref.blocks.length, 0); assert.match(ref.rules.s.say, /lane/);
+  carry(ref, 1, c.trays[1].fixed, [9, 9, 1]);
+  assert.strictEqual(ref.blocks.length, 0); assert.match(ref.rules.s.say, /lane|course/);
   ref.rules.s.gold[1] = 3;
   carry(ref, 1, c.trays[1].loose, onLane(c, 0, 0.4));
   assert.strictEqual(ref.blocks.length, 0); assert.match(ref.rules.s.say, /gold/);
   assert.strictEqual(ref.pack().items.filter((x) => x.kind === 2 || x.kind === 3).length, 0, 'nothing left in the air');
 });
-t('a loose block pushed off the table vanishes; one lying on the table is picked up and put back for free', () => {
-  const ref = started('s'), c = ref.course;
-  carry(ref, 1, c.trays[1].loose, onLane(c, 0, 0.4));
+t('a loose block that falls off the table is gone', () => {
+  const ref = started('s'), c = ref.course, tray = add(c.trays[1].loose, [0, 0, TRAY.H]);
+  run(ref, 0.2, () => [hand('p1-right', 1, tray, true)]);
+  run(ref, 0.1);
   const blk = ref.blocks.find((b) => b.kind === 'loose');
-  assert.ok(blk && blk.body);
+  assert.ok(blk && blk.body, 'it rests on the shelf');
   blk.body.p = K.toCommon(c, [0, -c.table.hy + 0.02, 0.02]); blk.body.v = [0, -1, 0]; ref.world.wake(blk.body);
   run(ref, 1.5);
   assert.ok(!ref.blocks.includes(blk), 'off the table: gone');
-  carry(ref, 1, c.trays[1].loose, onLane(c, 0, 0.5));
-  const b2 = ref.blocks.find((b) => b.kind === 'loose'), gold = ref.rules.s.gold[1];
-  b2.body.p = K.toCommon(c, [0.05, -c.table.hy + 0.06, 0.0125]); b2.body.v = [0, 0, 0]; ref.world.wake(b2.body);
-  run(ref, 0.5);
-  const here = b2.body.p.slice();
-  run(ref, 0.6, (s) => [hand('p1-right', 1, s < 0.1 ? here : onLane(c, 0, 0.6), s < 0.5)]);
-  const back = ref.blocks.find((b) => b.kind === 'loose');
-  assert.ok(back && K.locate(c, 0, back.body.p).d < K.C.LANE_W / 2, 'back on the lane');
-  assert.ok(ref.rules.s.gold[1] > gold - 1, `for free: ${gold} -> ${ref.rules.s.gold[1]}`);          // (gold kept coming in meanwhile)
 });
 t('a hand on the other side\'s boulder goes numb and cannot take from a tray', () => {
   const ref = started('s'), c = ref.course;
@@ -228,4 +220,67 @@ t('a fixed block takes a few good hits to wear away, not one', () => {
   b.p = [p[0], p[1], p[2] + 0.016]; b.v = d.map((x) => (x / n) * 1.0); ref.world.wake(b);
   run(ref, 0.5);
   assert.ok(ref.blocks.includes(blk) && blk.hp > 50, `after one hit at 1 m/s: ${ref.blocks.includes(blk) ? blk.hp.toFixed(0) : 'gone'}`);
+});
+
+// ---- the second headset run (2026-12-17)
+const pinchPath = (ref, slot, pts, secs) => run(ref, secs, (s) => { const i = Math.min(pts.length - 1, Math.floor((s / secs) * pts.length)); return [hand(`p${slot}-right`, slot, pts[i], s < secs - 0.05)]; });
+t('a loose block from the tray is in the hand at once, paid for, and flies when thrown', () => {
+  const ref = started('s'), c = ref.course, tray = add(c.trays[1].loose, [0, 0, TRAY.H]), g = ref.rules.s.gold[1];
+  run(ref, 0.2, () => [hand('p1-right', 1, tray, true)]);
+  const blk = ref.blocks.find((b) => b.kind === 'loose');
+  assert.ok(blk && blk.body, 'a real block in the hand');
+  assert.ok(ref.rules.s.gold[1] <= g - Ru.T.COST.loose + 0.5, 'paid at pick-up');
+  assert.ok(ref.rules.s.events.some((e) => e.side === 1 && e.amount === -Ru.T.COST.loose));
+  run(ref, 0.2, (s) => [hand('p1-right', 1, add(tray, [0, 0, 1.5 * s]), s < 0.17)]);          // (thrown upwards, let go while still moving)
+  assert.ok(blk.body.v[2] > 0.3 || blk.body.p[2] > tray[2] + 0.08, `thrown up: v ${blk.body.v.map((v) => v.toFixed(2))}`);
+});
+t('a loose block on the course can be pinched and carried off, even while a boulder rolls; a frozen hand pushes nothing', () => {
+  const ref = started('s'), c = ref.course, tray = add(c.trays[1].loose, [0, 0, TRAY.H]);
+  run(ref, 0.2, () => [hand('p1-right', 1, tray, true)]);
+  run(ref, 0.3, () => [hand('p1-right', 1, onLane(c, 0, 0.6, 0.02), true)]);
+  run(ref, 0.5);
+  const blk = ref.blocks.find((b) => b.kind === 'loose'), at = blk.body.p.slice();
+  launch(ref, 0);
+  run(ref, 0.3, (s) => [hand('p0-left', 0, s < 0.1 ? at : add(at, [0.05, 0.05, 0.1]), true)]);
+  assert.ok(Math.hypot(blk.body.p[0] - at[0], blk.body.p[1] - at[1]) > 0.03 || blk.body.p[2] > at[2] + 0.05, 'moved by the pinch');
+  run(ref, 0.6);                                                          // (put down: let go and settle)
+  ref.rules.numb('p0-left', ref.t);
+  const before = blk.body.p.slice();
+  run(ref, 0.3, () => [hand('p0-left', 0, before, false)]);
+  assert.ok(Math.hypot(blk.body.p[0] - before[0], blk.body.p[1] - before[1], blk.body.p[2] - before[2]) < 0.02, 'a frozen hand moves nothing');
+});
+t('the stick steers in its own fixed directions (away from its player, and to their right), whichever way the track runs', () => {
+  const ref = started('spiral');
+  launch(ref, 0);
+  const b = ref.boulderBody(0), ax = ref.stickAxes(0), v0 = b.v.slice();
+  ref.sticks[0].tilt = [0, 1]; ref.sticks[0].heldS = 2;
+  ref.boulderSteps(0.1);
+  const dv = [b.v[0] - v0[0], b.v[1] - v0[1]];
+  assert.ok((dv[0] * ax.r[0] + dv[1] * ax.r[1]) / Math.hypot(...dv) > 0.99, `pushed to the player's right: ${dv}`);
+});
+t('a fixed block worn away leaves ruins: no fixed block can be placed there again', () => {
+  const ref = started('s'), c = ref.course;
+  carry(ref, 1, c.trays[1].fixed, onLane(c, 0, 0.5));
+  const blk = ref.blocks.find((b) => b.kind === 'fixed'); blk.hp = 1;
+  const b = (launch(ref, 0), ref.boulderBody(0)), l = c.lanes[0], at = K.locate(c, 0, blk.p).at - 0.05, p = K.along(l.main, l.cumMain, at);
+  b.p = [p[0], p[1], p[2] + 0.016]; b.v = K.locate(c, 0, p).dir.concat([0]).map((x) => x * 0.6); ref.world.wake(b);
+  until(ref, 3, () => !ref.blocks.includes(blk));
+  assert.strictEqual(ref.ruins.length, 1);
+  assert.ok(ref.pack().items.some((x) => x.kind === 5), 'the ruins are drawn for everybody');
+  carry(ref, 1, c.trays[1].fixed, add(ref.ruins[0].p, [0, 0, 0.03]));
+  assert.ok(!ref.blocks.some((x) => x.kind === 'fixed'), ref.rules.s.say);
+  assert.match(ref.rules.s.say, /ruin/i);
+});
+t('the virtual table is raised, lowered and turned from the board; End goes back to the map choice', () => {
+  const ref = referee({ planes: [] });
+  run(ref, 0.1);
+  ref.command('virtual', { cx: 0, cy: 0, ang: 0 });
+  assert.ok(ref.command('raise', { dz: 0.05 })); assert.ok(Math.abs(ref.rules.s.table.z - 0.79) < 1e-9);
+  assert.ok(ref.command('raise', { dz: -0.1 })); assert.ok(Math.abs(ref.rules.s.table.z - 0.69) < 1e-9);
+  assert.ok(ref.command('turn', { da: Math.PI / 12 })); assert.ok(Math.abs(ref.rules.s.table.ang - Math.PI / 12) < 1e-9);
+  run(ref, 0.1);
+  assert.ok(ref.command('start'));
+  assert.ok(ref.command('end'));
+  assert.strictEqual(ref.rules.s.phase, 'setup'); assert.ok(ref.rules.s.table);
+  assert.ok(ref.command('map', { id: 'fork' }));
 });

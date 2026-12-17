@@ -14,7 +14,7 @@ export function createDraw({ THREE, parent }) {
   const SIDE = A.SIDES.map((s) => s.colour), grey = new THREE.Color(0x3a3a3a);
   const M = { floor: mat(0xc9c2b4), rail: mat(0x6f6a62), plaza: mat(0xf0dfb8), wood: mat(0x8a6a48), stick: mat(0x333333), side: SIDE.map((c) => mat(c)),
     loose: SIDE.map((c) => mat(new THREE.Color(c).lerp(new THREE.Color(0xffffff), 0.4))), ghost: mat(0x3ccf6e, { transparent: true, opacity: 0.5 }),
-    refused: mat(0xe04040, { transparent: true, opacity: 0.5 }), frost: mat(0xbfe6ff, { transparent: true, opacity: 0.45 }), dim: mat(0x888888, { transparent: true, opacity: 0.5 }) };
+    refused: mat(0xe04040, { transparent: true, opacity: 0.5 }), rubble: mat(0x4a4540, { roughness: 1 }), frost: mat(0xbfe6ff, { transparent: true, opacity: 0.45 }), dim: mat(0x888888, { transparent: true, opacity: 0.5 }) };
   const BOX = new THREE.BoxGeometry(1, 1, 1), BALL = new THREE.SphereGeometry(1, 24, 16), ROD = new THREE.CylinderGeometry(0.004, 0.004, 1, 8);
   const box = (size, m) => { const o = new THREE.Mesh(BOX, m); o.scale.set(size[0], size[2], size[1]); return o; };
   const place = (o, p, q) => { o.position.copy(v3(p)); if (q) setQ(o, q); return o; };
@@ -63,7 +63,7 @@ export function createDraw({ THREE, parent }) {
     courseKey = key; courseG.clear();
     if (!c) return;
     const groups = {};
-    for (const f of c.fixtures) { const g = f.kind === 'gate' ? `gate${f.side}` : f.kind; (groups[g] = groups[g] || []).push(f); }
+    for (const f of c.fixtures) { if (f.kind === 'shelf') continue; const g = f.kind === 'gate' ? `gate${f.side}` : f.kind; (groups[g] = groups[g] || []).push(f); }     // (the shelves are drawn below with their posts)
     const m4 = new THREE.Matrix4(), sc = new THREE.Vector3();
     for (const [g, list] of Object.entries(groups)) {
       const m = g === 'floor' ? M.floor : g === 'rail' || g === 'rim' ? M.rail : g === 'plaza' ? M.plaza : M.side[+g.slice(4)];
@@ -114,6 +114,10 @@ export function createDraw({ THREE, parent }) {
       if (it.kind === 0) { o = new THREE.Mesh(BALL, mat(stone(it.side, it.val))); o.scale.setScalar(T.BALL.r); }
       else if (it.kind === 4) o = box(T.BLOCK.fixed, mat(SIDE[it.side]));
       else if (it.kind === 1) o = box(T.BLOCK.loose, M.loose[it.side]);
+      else if (it.kind === 5) {                                                     // (the ruins of a fixed block: low dark rubble)
+        o = new THREE.Group();
+        for (const [x, y, s] of [[-0.012, -0.01, 0.012], [0.008, 0.012, 0.01], [0.014, -0.008, 0.008], [-0.004, 0.004, 0.009]]) { const r = box([s, s * 1.3, s * 0.5], M.rubble); r.position.set(x, s * 0.25, -y); r.rotation.y = x * 90; o.add(r); }
+      }
       else o = box(it.val ? T.BLOCK.fixed : T.BLOCK.loose, it.kind === 2 ? M.ghost : M.refused);
       Object.assign(o.userData, { kind: it.kind, side: it.side, form: formOf(it), val: -1 });
       bodies.set(it.i, o); root.add(o);
@@ -139,7 +143,8 @@ export function createDraw({ THREE, parent }) {
       const tilt = (snap && snap.sticks[k]) || [0, 0], m = Math.hypot(tilt[0], tilt[1]);
       ar.g.visible = playing && snap.boulders[k] === 2 && !!boulder && m > 0.15;
       if (ar.g.visible) {
-        const d = T.locate(c, k, boulder.p).dir, w = [d[0] * tilt[0] + d[1] * tilt[1], d[1] * tilt[0] - d[0] * tilt[1]], L = 0.02 + 0.04 * Math.min(1, m);
+        const a = c.table.ang + (k ? Math.PI : 0), f = [Math.cos(a), Math.sin(a)], r = [Math.sin(a), -Math.cos(a)], L = 0.02 + 0.04 * Math.min(1, m);
+        const w = [f[0] * tilt[0] + r[0] * tilt[1], f[1] * tilt[0] + r[1] * tilt[1]];          // (the stick's own directions, as the host pushes)
         const base = [boulder.p[0], boulder.p[1], boulder.p[2] + T.BALL.r + 0.012], dir = new THREE.Vector3(w[0], 0, -w[1]).normalize();
         ar.g.position.copy(v3(base)); ar.g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
         ar.shaft.scale.set(1, L, 1); ar.shaft.position.y = L / 2; ar.head.position.y = L + 0.009;
@@ -154,7 +159,35 @@ export function createDraw({ THREE, parent }) {
     frost.forEach((o, i) => { o.visible = i < list.length; if (o.visible) { const p = list[i].points[0]; place(o, p); } });
   }
 
+  // ---- money popping up: '-25' out of the tray a block was taken from, '+30' over the side's shelf for a gain (state.events, numbered;
+  // only events newer than the first state this page saw, so a page that joins does not get a burst)
+  const pops = [];
+  let seenEvn = null;
+  function popText(text, colour) {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96;
+    const g = cv.getContext('2d'); g.font = 'bold 64px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 8; g.strokeStyle = 'rgba(0,0,0,0.6)'; g.strokeText(text, 128, 48); g.fillStyle = colour; g.fillText(text, 128, 48);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false }));
+    sp.scale.set(0.09, 0.034, 1); root.add(sp); return sp;
+  }
+  function drawPops(state, c, now) {
+    const evs = (state && state.events) || [], top = evs.length ? evs[evs.length - 1].n : 0;
+    if (seenEvn === null || !c) seenEvn = top;
+    for (const e of evs) if (e.n > seenEvn && c) {
+      const at = e.amount < 0 && c.trays[e.side][e.what] ? c.trays[e.side][e.what] : c.shelves[e.side].p;
+      const sp = popText(`${e.amount > 0 ? '+' : ''}${e.amount}`, e.amount < 0 ? '#ff7a6b' : '#ffd84a');
+      pops.push({ sp, from: [at[0], at[1], at[2] + 0.05], t0: now });
+    }
+    seenEvn = Math.max(seenEvn, top);
+    for (let i = pops.length - 1; i >= 0; i--) {
+      const p = pops[i], f = (now - p.t0) / 1500;
+      if (f >= 1) { root.remove(p.sp); p.sp.material.map.dispose(); p.sp.material.dispose(); pops.splice(i, 1); continue; }
+      place(p.sp, [p.from[0], p.from[1], p.from[2] + 0.12 * f]); p.sp.material.opacity = 1 - f * f;
+    }
+  }
+
   function update({ state, course, snap, tables, pointed, now, hands }) {
+    drawPops(state, course, now || 0);
     drawTables(tables || [], pointed, !!state && state.phase === 'setup');
     drawVirtual(state && state.table);
     drawCourse(course);

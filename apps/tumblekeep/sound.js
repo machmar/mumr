@@ -41,10 +41,16 @@ export function createSound() {
     crumble: () => { hiss(0.35, 0.35, 1800, 300); tone(140, 0.2, 0.25, 'triangle', 0.5); },
     ready: () => { tone(880, 0.25, 0.15); setTimeout(() => tone(1320, 0.35, 0.12), 120); },
     win: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.4, 0.2, 'triangle'), i * 140)),
+    pay: () => { tone(1320, 0.08, 0.18, 'square', 0.9); setTimeout(() => tone(880, 0.14, 0.16, 'square', 0.8), 70); },
+    gain: () => { tone(988, 0.08, 0.16, 'triangle'); setTimeout(() => tone(1480, 0.18, 0.16, 'triangle'), 80); },
   };
   // every frame: state = doc.tumble, snap = the host's bodies now, dt in seconds
   function update(state, snap, dt) {
     if (!ctx || !state) return;
+    const evs = state.events || [], top = evs.length ? evs[evs.length - 1].n : 0;
+    if (last.evn === undefined) last.evn = top;                           // (a page that starts its sound mid-match plays nothing old)
+    for (const e of evs) if (e.n > last.evn) (e.amount < 0 ? fx.pay : fx.gain)();
+    last.evn = Math.max(last.evn, top);
     const hits = (state.hits || [0, 0]).reduce((a, b) => a + b, 0);
     if (hits > last.hits) fx.gate();
     last.hits = hits;

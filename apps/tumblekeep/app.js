@@ -77,7 +77,9 @@ function sidePose(k) {
 }
 function press(id) {
   sound.start();
-  if (id === 'start' || id === 'again' || id === 'map') { hostBody().ask(id, {}); return; }
+  if (id === 'start' || id === 'again' || id === 'map' || id === 'end') { hostBody().ask(id, {}); return; }
+  if (id === 'raise' || id === 'lower') { hostBody().ask('raise', { dz: id === 'raise' ? 0.05 : -0.05 }); return; }
+  if (id === 'turnL' || id === 'turnR') { hostBody().ask('turn', { da: id === 'turnL' ? Math.PI / 12 : -Math.PI / 12 }); return; }
   if (id === 'virtual') {
     const hc = app.headCommon(), d = 1.2;                  // the table's long side away from this player: they stand at one end
     hostBody().ask('virtual', { cx: hc.x + Math.cos(hc.yaw) * d, cy: hc.y + Math.sin(hc.yaw) * d, ang: hc.yaw });

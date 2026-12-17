@@ -103,6 +103,8 @@
     c.shelves = [0, 1].map((k) => ({ p: end(k, 0), yaw: table.ang + (k ? Math.PI : 0), size: [C.SHELF, 0.32, 0.02] }));
     c.sticks = [0, 1].map((k) => end(k, 0.09));
     c.trays = [0, 1].map((k) => ({ fixed: end(k, -0.01), loose: end(k, -0.1) }));
+    // the shelves are solid: a loose block taken from a tray, or put down, rests on them
+    for (const sh of c.shelves) c.fixtures.push({ kind: 'shelf', size: sh.size, p: [sh.p[0], sh.p[1], sh.p[2] - sh.size[2] / 2], q: Q.fromAxisAngle([0, 0, 1], sh.yaw) });
     return c;
   }
 

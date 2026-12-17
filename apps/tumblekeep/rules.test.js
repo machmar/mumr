@@ -70,7 +70,6 @@ test('placeBlock: on the lane coming at you, snapped, inside the rails; not on y
       assert.ok(at.d + R.half(kind, r.turn)[1] <= T.C.LANE_W / 2 - 0.003 + 1e-9 || at.open, `${m.id} ${kind}: off ${at.d}`);
       assert.ok(Math.abs(r.p[2] - at.z) < 0.003, `${m.id}: on the surface`);
     }
-    assert.strictEqual(R.placeBlock(c, 0, 'fixed', c.lanes[0].main[Math.floor(c.lanes[0].main.length / 2)].map((v, j) => v + (j === 2 ? 0.02 : 0)), 0, null).why, 'lane', m.id);
     assert.strictEqual(R.placeBlock(c, 0, 'fixed', l.main[0], 0, null).why, 'zone', m.id);
     assert.strictEqual(R.placeBlock(c, 0, 'fixed', [9, 9, 1], 0, null).why, 'lane', m.id);
     const ahead = T.along(l.main, l.cumMain, T.locate(c, 1, mid).at - 0.06);
@@ -108,4 +107,33 @@ test('placeBlock refuses a block right next to the other boulder, before or behi
     assert.ok(!R.placeBlock(c, 0, 'fixed', mid, 0, behind).ok, `${m}: a boulder 3 cm past`);
     assert.ok(R.placeBlock(c, 0, 'fixed', mid, 0, T.along(l.main, l.cumMain, l.length * 0.5 + 0.2)).ok, `${m}: a boulder 20 cm past is fine`);
   }
+});
+
+// ---- the second headset run (2026-12-17)
+test('money: a slow trickle on its own, bigger bumps for gate hits and blocks worn away, every payment and gain recorded for the pages', () => {
+  const r = started(), g = r.s.gold[0];
+  r.tick(10, 10);
+  assert.ok(r.s.gold[0] - g <= 5, `10 s of trickle: ${r.s.gold[0] - g}`);
+  const n0 = r.s.evn;
+  assert.ok(r.pay(0, 'fixed'));
+  r.reward(0, R.T.REWARD_WEAR, 'wear');
+  assert.ok(R.T.REWARD_HIT >= 25 && R.T.REWARD_WEAR >= 10);
+  const ev = r.s.events.filter((e) => e.n > n0);
+  assert.deepStrictEqual(ev.map((e) => [e.side, e.amount, e.what]), [[0, -R.T.COST.fixed, 'fixed'], [0, R.T.REWARD_WEAR, 'wear']]);
+});
+test('End goes back to Setup keeping the table, so the map can be changed', () => {
+  const r = started();
+  assert.ok(r.endMatch());
+  assert.strictEqual(r.s.phase, 'setup'); assert.strictEqual(r.s.table.id, 't');
+  assert.ok(r.setMap('spiral'));
+});
+test('placeBlock: a block goes on either lane, never overlapping another block; a fixed one never on ruins', () => {
+  const c = T.fitCourse(TABLE, 's');
+  const own = T.along(c.lanes[0].main, c.lanes[0].cumMain, c.lanes[0].length * 0.5);
+  const r1 = R.placeBlock(c, 0, 'fixed', [own[0], own[1], own[2] + 0.03], 0, []);
+  assert.ok(r1.ok, `on its own lane: ${r1.why}`);
+  assert.strictEqual(R.placeBlock(c, 0, 'fixed', [own[0], own[1], own[2] + 0.03], 0, [], [{ p: r1.p, kind: 'fixed' }]).why, 'overlap');
+  assert.strictEqual(R.placeBlock(c, 0, 'fixed', [own[0], own[1], own[2] + 0.03], 0, [], [], [{ p: r1.p }]).why, 'ruins');
+  assert.ok(R.placeBlock(c, 0, 'loose', [own[0], own[1], own[2] + 0.03], 0, [], [], [{ p: r1.p }]).ok, 'a loose block may lie on ruins');
+  assert.strictEqual(R.placeBlock(c, 0, 'fixed', [9, 9, 1], 0, []).why, 'lane');
 });

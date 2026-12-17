@@ -160,8 +160,8 @@ Marek picked B (2026-12-16). Why: a boulder game lives or dies on how the boulde
    run" below), boulder health, numb hands, gate damage, winning, Again. The ready indicator and the steering arrow on the boulder, and
    sound effects (moved up from Milestone 3). Courses as paths, about 4 times longer, with a map picker (the S and the crossing first).
    Each side's display (stats, money) and the general display (map picker, Start, scores). Sides with up to four players.
-3. **For an evening with friends.** The PC view and the webcam page, sounds, the look (decided with Marek then), and a short how-to on
-   the shared board.
+3. **For an evening with friends.** The webcam page, the maps modelled in Blender (see "Later: the maps modelled in Blender"), the look
+   (decided with Marek then), and a short how-to on the shared board.
 
 ## Testing
 
@@ -244,6 +244,32 @@ about the table's middle, or mirrored, so the two are the same shape. The pictur
      straight into the gate**. Both routes drop the same height, so a boulder on the side route arrives at nearly the speed of one that
      went straight.
    - The two side routes cross once, at the top, where both are flat: a level crossing, the same for both sides.
+
+### The second headset run (2026-12-17): Marek's notes and what was done
+
+Done in code (tests in apps/tumblekeep/*.test.js):
+- **Ruins:** a fixed block worn away leaves ruins; no fixed block can be placed on them again (a loose one can).
+- **A heavy boulder** ("a god's view of the world, not a tabletop game"): about four times denser, a hand only nudges it, the stick's push
+  is gentler.
+- **Loose blocks are in the hand at once** when taken from a tray, and can be thrown. **Any loose block can be picked up with a pinch**,
+  anywhere and at any time, also while a boulder rolls. A frozen (numb) hand moves nothing.
+- **Blocks go anywhere on the course**, either lane, never overlapping another block.
+- **Paying at pick-up:** a coin sound, and the price pops out of the tray in red ('-25'); gains pop up in yellow ('+30').
+- **Money:** a slow trickle on its own (0.4 a second), bigger bumps for gate hits (30) and blocks worn away (12).
+- **The virtual table** can be raised, lowered and turned from the board (and dragged, as before).
+- **End** (during and after a match) goes back to Setup with the same table, to change the map or the table.
+- **The stick steers in its own directions** (away from its player, and to their right), no longer turning with the lane.
+- Fixed earlier the same day: boulders lost at the fork's split and before its plaza (rails left out over thin air), blocks worn away in
+  one hit, a PC view (`/view.html`).
+
+Not yet: lifting a loose block on a flat palm (a pinch does it for now).
+
+### Later: the maps modelled in Blender
+
+Model all five maps in Blender, as the look of the courses (tracks, rails, plazas, ramps, supports, the shelves), exported as glTF and loaded
+by the pages in place of the plain boxes. The physics keeps using the course's boxes (course.js), so the models must follow the same paths
+and heights: export the paths from `maps.js` and `course.js` (a script that writes each map's centre lines and heights for Blender) and build
+the models on them. One model per map, fitted to the table the same way as the course (scaled to the table's length and width).
 
 ### Claude's suggestions from the log (for Marek to confirm)
 

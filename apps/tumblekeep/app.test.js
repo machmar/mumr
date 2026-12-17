@@ -37,3 +37,10 @@ test('each side\'s display: its gold, its gate, its boulder and its players', ()
   assert.match(text(1), /12/); assert.match(text(1), /64/); assert.match(text(1), /40/);
   assert.ok(A.sideBoard(null, 0, {}).buttons.length > 0);
 });
+test('the board moves a virtual table up, down and round in Setup, and has End during and after a match', () => {
+  const ids = (s) => A.board(s, {}).buttons.map((b) => b.id);
+  for (const id of ['raise', 'lower', 'turnL', 'turnR']) assert.ok(ids(STATE).includes(id), id);
+  assert.ok(!ids(Object.assign({}, STATE, { table: Object.assign({}, STATE.table, { virtual: false }) })).includes('raise'), 'a real table does not move');
+  assert.ok(ids(Object.assign({}, STATE, { phase: 'match', sides: {} })).includes('end'));
+  assert.ok(ids(Object.assign({}, STATE, { phase: 'over', winner: 0, sides: {} })).includes('end'));
+});
