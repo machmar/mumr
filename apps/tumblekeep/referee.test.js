@@ -284,3 +284,19 @@ t('the virtual table is raised, lowered and turned from the board; End goes back
   assert.strictEqual(ref.rules.s.phase, 'setup'); assert.ok(ref.rules.s.table);
   assert.ok(ref.command('map', { id: 'fork' }));
 });
+t('a held loose block keeps its place in the hand and turns with it (it felt not really in the hand: second headset run)', () => {
+  const ref = started('s'), c = ref.course, tray = add(c.trays[1].loose, [0, 0, TRAY.H]);
+  run(ref, 0.2, () => [hand('p1-right', 1, tray, true)]);
+  run(ref, 0.5);                                                          // (put down on the shelf)
+  const blk = ref.blocks.find((b) => b.kind === 'loose'), at = blk.body.p.slice(), grab = add(at, [0.008, 0, 0.004]);
+  // a hand with its own turn (a controller-like source: q), turning a quarter turn about the vertical while lifting
+  const turned = (a, p, pinch) => Object.assign(hand('p1-right', 1, p, pinch), { q: [0, 0, Math.sin(a / 2), Math.cos(a / 2)] });
+  run(ref, 0.1, () => [turned(0, grab, true)]);
+  const q0 = blk.body.q.slice();
+  run(ref, 0.6, (s) => [turned((Math.PI / 2) * Math.min(1, s / 0.4), add(grab, [0, 0, 0.1 * Math.min(1, s / 0.4)]), true)]);
+  const yaw = (q) => Math.atan2(2 * (q[3] * q[2] + q[0] * q[1]), 1 - 2 * (q[1] * q[1] + q[2] * q[2]));
+  let dy = yaw(blk.body.q) - yaw(q0); while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
+  assert.ok(Math.abs(dy - Math.PI / 2) < 0.15, `turned with the hand: ${dy.toFixed(2)} rad`);
+  const hand1 = add(grab, [0, 0, 0.1]), off = [blk.body.p[0] - hand1[0], blk.body.p[1] - hand1[1], blk.body.p[2] - hand1[2]];
+  assert.ok(Math.abs(Math.hypot(off[0], off[1]) - 0.008) < 0.006 && Math.abs(off[2] + 0.004) < 0.008, `kept its place in the hand: ${off.map((v) => v.toFixed(3))}`);
+});

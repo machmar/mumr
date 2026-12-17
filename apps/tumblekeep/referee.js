@@ -193,7 +193,7 @@
         // a loose block anywhere (on the course, on the table, in flight) that no other hand holds
         const held = new Set([...this.holds.values()].map((h) => h.blk));
         const blk = this.blocks.find((b) => b.kind === 'loose' && !held.has(b) && len(sub(g.at, b.body.p)) <= PICK);
-        if (blk) { this.holds.set(g.id, { blk, prev: g.at.slice(), v: [0, 0, 0] }); continue; }
+        if (blk) { this.holds.set(g.id, this.grip(g, blk, hands)); continue; }
         if (s.phase !== 'match') continue;
         // a tray: paid for at once (the pages pop up the price); a fixed block is carried to its place, a loose one is in the hand
         for (const j of [0, 1]) for (const kind of ['fixed', 'loose']) {
@@ -202,7 +202,7 @@
           if (kind === 'fixed') this.ghosts[j] = { hand: g.id, kind, p: g.at.slice(), yaw: 0 };
           else {
             const nb = { id: this.newId(), kind: 'loose', side: j, body: this.world.add(M.physics.makeBox({ size: Ru.BLOCK.loose.slice(), density: 400, friction: { s: 0.5, k: 0.4 }, restitution: 0.1, p: g.at.slice() })) };
-            this.blocks.push(nb); this.holds.set(g.id, { blk: nb, prev: g.at.slice(), v: [0, 0, 0] });
+            this.blocks.push(nb); this.holds.set(g.id, this.grip(g, nb, hands));
             this.life(`tumblekeep: ${SIDE[j]} took a loose block`);
           }
         }
@@ -221,10 +221,14 @@
           if (hq) { const f = Q.rotate(hq, [1, 0, 0]); gh.yaw = Math.atan2(f[1], f[0]); }
         }
       }
+      // a held loose block stays where it was taken in the hand and turns with the hand (second headset run: it kept its own turn and
+      // jumped onto the pinch point, so it did not feel held)
       for (const [id, h] of this.holds) {
-        const g = gripOf(id), v = sub(g.at, h.prev).map((x) => x / Math.max(dt, 1e-3));
+        const g = gripOf(id), src = hands.find((x) => x.id === id), hq = src && M.physics.handQuat(src), v = sub(g.at, h.prev).map((x) => x / Math.max(dt, 1e-3));
         h.v = h.v.map((x, i) => x + (v[i] - x) * 0.5); h.prev = g.at.slice();
-        this.world.hold(h.blk.body, { p: g.at, q: h.blk.body.q, v: h.v }, { spring: 20, speed: 6, breakAway: 2 });
+        let q = h.bq0, off = h.off;
+        if (hq && h.hq0) { const turn = K.mul(hq, Q.conj(h.hq0)); q = Q.normalize(K.mul(turn, h.bq0)); off = Q.rotate(turn, h.off); }
+        this.world.hold(h.blk.body, { p: [g.at[0] + off[0], g.at[1] + off[1], g.at[2] + off[2]], q, v: h.v }, { spring: 30, speed: 8, breakAway: 2 });
       }
       // a controller's thumbstick moves its side's stick while no hand holds it (WebXR: pushed forward is negative y)
       for (const h of hands) {
@@ -240,6 +244,11 @@
         if (st.dir && d[0] * st.dir[0] + d[1] * st.dir[1] > Math.cos(Math.PI / 6)) st.heldS += dt; else { st.dir = d; st.heldS = 0; }
       }
       void sideOf;
+    }
+    // what a hand remembers when it takes a block: where the block sits from the pinch, and the hand's and the block's turns then
+    grip(g, blk, hands) {
+      const src = hands.find((x) => x.id === g.id);
+      return { blk, prev: g.at.slice(), v: [0, 0, 0], off: sub(blk.body.p, g.at), bq0: blk.body.q.slice(), hq0: (src && M.physics.handQuat(src)) || null };
     }
     newId() { const id = this.nextId; this.nextId = this.nextId >= 49000 ? 2 : this.nextId + 1; return id; }
     placing(k) {
