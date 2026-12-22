@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const N = require('./net.js');
 
-const O = { sticks: [[0.5, -1], [0, 0]], boulders: [2, 0], build: [1, 0.25], items: [
+const O = { sticks: [[0.5, -1], [0, 0]], boulders: [2, 0], build: [1, 0.25], pulls: [0.5, 0], drag: { slot: 1, cx: 1.5, cy: -0.25, ang: 0.5 }, items: [
   { i: 0, kind: 0, side: 0, p: [1, 2, 0.8], q: [0, 0, 0, 1] }, { i: 7, kind: 4, side: 1, val: 90, p: [1.1, 2, 0.75], q: [0, 0, 0.7071, 0.7071] }] };
 
 test('pack and unpack round-trip; a short or lying packet is refused', () => {
@@ -11,7 +11,8 @@ test('pack and unpack round-trip; a short or lying packet is refused', () => {
   assert.strictEqual(u.items.length, 2); assert.strictEqual(u.items[1].i, 7); assert.strictEqual(u.items[1].kind, 4); assert.strictEqual(u.items[1].side, 1); assert.strictEqual(u.items[1].val, 90);
   assert.ok(Math.abs(u.items[0].p[2] - 0.8) < 1e-6 && Math.abs(u.items[1].q[3] - 0.7071) < 1e-3);
   assert.ok(Math.abs(u.sticks[0][1] + 1) < 0.01 && Math.abs(u.sticks[0][0] - 0.5) < 0.01);
-  assert.ok(Math.abs(u.build[1] - 0.25) < 0.01); assert.deepStrictEqual(u.boulders, [2, 0]);
+  assert.ok(Math.abs(u.build[1] - 0.25) < 0.01); assert.deepStrictEqual(u.boulders, [2, 0]); assert.ok(Math.abs(u.pulls[0] - 0.5) < 0.01 && u.pulls[1] === 0);
+  assert.deepStrictEqual(u.drag, O.drag); assert.strictEqual(N.unpack(new DataView(N.pack(Object.assign({}, O, { drag: null })).buffer)).drag, null);
   assert.strictEqual(N.unpack(new DataView(new ArrayBuffer(3))), null);
   const b = N.pack(O); b[0] = 9;                                         // says 9 items, has 2
   assert.strictEqual(N.unpack(new DataView(b.buffer)), null);

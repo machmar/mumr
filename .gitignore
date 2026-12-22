@@ -6,3 +6,9 @@ node_modules/
 .claude/
 /DemoVideos
 apps/lookout/state/
+# other people's pictures, kept on this PC only (apps/tumblekeep/STYLE.md links to them)
+apps/tumblekeep/art/refs/
+# Blender's own backups
+*.blend1
+# the kit with its detailed versions and raw bakes (models/build.py makes it)
+*-full.blend

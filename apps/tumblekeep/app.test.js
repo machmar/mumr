@@ -37,10 +37,20 @@ test('each side\'s display: its gold, its gate, its boulder and its players', ()
   assert.match(text(1), /12/); assert.match(text(1), /64/); assert.match(text(1), /40/);
   assert.ok(A.sideBoard(null, 0, {}).buttons.length > 0);
 });
-test('the board moves a virtual table up, down and round in Setup, and has End during and after a match', () => {
+test('the board moves a virtual table up and down in Setup (fists move and turn it), and has End during and after a match', () => {
   const ids = (s) => A.board(s, {}).buttons.map((b) => b.id);
-  for (const id of ['raise', 'lower', 'turnL', 'turnR']) assert.ok(ids(STATE).includes(id), id);
+  for (const id of ['raise', 'lower']) assert.ok(ids(STATE).includes(id), id);
   assert.ok(!ids(Object.assign({}, STATE, { table: Object.assign({}, STATE.table, { virtual: false }) })).includes('raise'), 'a real table does not move');
   assert.ok(ids(Object.assign({}, STATE, { phase: 'match', sides: {} })).includes('end'));
   assert.ok(ids(Object.assign({}, STATE, { phase: 'over', winner: 0, sides: {} })).includes('end'));
+});
+test('Game settings: a page of the general board for everybody; the board says how many are changed, also in a match', () => {
+  const R = require('./rules.js'), r = new R.Rules(), s = Object.assign({}, STATE, { set: r.s.set, page: 'main' }), by = (st, id) => A.board(st, {}).buttons.find((b) => b.id === id);
+  assert.match(by(s, 'settings').value, /all normal/);
+  r.set('weight', 22); r.set('height', 0.5);
+  assert.match(by(s, 'settings').value, /2 changed/); assert.match(by(Object.assign({}, s, { phase: 'match' }), 'settings').value, /2 changed/);
+  const p = Object.assign({}, s, { page: 'settings' });
+  for (const x of R.SETTINGS) assert.ok(by(p, `set:${x.id}`), x.id);
+  assert.match(by(p, 'set:weight').value, /colossal/); assert.ok(by(p, 'normal') && by(p, 'main'));
+  assert.ok(!by(p, 'set:height').off && by(Object.assign({}, p, { phase: 'match' }), 'set:height').off && !by(Object.assign({}, p, { phase: 'match' }), 'set:weight').off);
 });

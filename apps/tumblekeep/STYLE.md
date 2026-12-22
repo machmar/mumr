@@ -1,0 +1,184 @@
+# Tumblekeep's look: Sleeping giants
+
+**Marek chose this on 2026-12-19 as the default for everything in Tumblekeep.** Anything new that a player sees or hears (a map, a piece, a
+board, an effect, a sound, the PC view, the webcam page) is designed from this page. If it needs something this page does not cover, design
+it to fit, show Marek a picture, and add it here once he agrees.
+
+He chose the theme from the pictures below. The details on this page were written by Claude to match them: follow them by default, and change
+them when Marek says so.
+
+It covers Tumblekeep only. The engine's shared menus (the wrist menu, the wrist card) keep their own plain design, and other apps have theirs.
+
+**The idea in one line:** two huge stone giants have slept so long that forests grow on them, and the boulders roll along the cliffs between them.
+
+| The whole map | The giant | The gate |
+|---|---|---|
+| ![The S map between two sleeping giants](art/whole-map.jpg) | ![A giant's face with a moss beard](art/giant.jpg) | ![The stone gate with its eye](art/gate.jpg) |
+
+These are concept pictures of the S map, made from its real paths and heights. They show the look, not finished models. The scene that made
+them is `art/concept/giants.py`; its materials and shapes are a good starting point for the real models.
+
+## What the gates protect
+
+(Marek, 2026-12-19.) **Each side guards the life of its own giant.** The giant sleeps with its life, a glowing stone in its side's colour,
+inside its head, and its ear is the way in. The gate closes the way to the ear.
+
+| From behind the gate to the ear | Inside the head |
+|---|---|
+| ![A boulder on the short track behind a broken gate, rolling at the giant's ear](art/ear.jpg) | ![The head cut open: the ear, the hollow and the glowing stone](art/inside.jpg) |
+
+1. The gate stands where `course.js` puts it. Behind it a **short track** curves to the giant's **ear**, which lies off to the side.
+2. While the gate holds, the life's glow shows in the ear and through the eye on the gate. It beats like a slow heart, faster as the gate weakens.
+3. When the gate breaks, the doors fall, and the boulder that broke them goes on **in its player's control**. They may roll into the ear, or wait.
+4. When a boulder goes into the ear it hits the life stone, and the stone shatters. Light bursts from the giant's eyes, mouth and ears, all of that side's runes go dark one after another from the gate
+   outward, and the giant cracks and settles into a plain hill of rocks. That is the end of the match. **Again** puts it back together.
+
+So the match is won in the ear, not at the gate (Marek, 2026-12-20). The rules are in the design doc, "Gameplay, revised 2026-12-20".
+Nothing of this ending is built yet. The gore stays out of it: a giant is stone and light, nothing else.
+
+**Room behind the gates** on the 1.4 x 0.7 m table: about 15 cm to the table's edge on the S and the crossing, 22 cm (but narrow) on the
+switchbacks, 28 cm (narrow) on the fork, and only 9 cm deep and 6 cm wide on the spiral as it is today (about 30 x 15 cm once it is turned inside out). Where the track has no room to curve, it runs straight
+into the ear, and the ear may be all of the giant that shows there. Both sides always get the same.
+
+## Five rules
+
+1. **Make it feel huge.** The player is a god looking down on a world, not someone with a board game. Put something tiny (a pine, a step, a
+   bird) next to something big. No toys, no plastic, no game-board edges.
+2. **It is old, and asleep.** Worn edges, moss on what faces up, nothing freshly cut. Things move slowly until the game wakes them.
+3. **Play comes first.** Lanes, blocks, boulders and gates must be readable at a glance from above at arm's length. Scenery is darker and
+   greener than the lanes, and never hides a lane.
+4. **Only the sides glow.** Orange and blue light belongs to the two sides and always means "this is theirs". Nothing else glows orange or blue. Two other
+   lights exist, both small: gold is gold, and a ward's box is red, which here always means "not here".
+5. **What looks solid is where the physics is.** Rolling surfaces, walls and gates match `course.js` exactly (Rule 1 of the engine).
+
+## Colours
+
+| What | Colour | Second tone | Surface |
+|---|---|---|---|
+| Giants' stone | `#95938b` | `#73736e` | matt, rough 0.9, fine bumps |
+| Lane slabs (the lightest large surface) | `#bcb5a6` | `#a19b91` | matt, rough 0.85 |
+| Walls, gates, fixed blocks | `#9b9790` | `#807e79` | matt, rough 0.9 |
+| Basalt columns | `#595b5d` | `#73716e` | rough 0.75 |
+| Moss on top faces | `#3c5d24` | `#537e34` | fully matt |
+| Beard and hanging moss | `#3f5927` | | fully matt |
+| Ground | `#385521` | | fully matt |
+| Pines | `#244529` | | fully matt |
+| Bone (loose pieces) | `#e1d7bf` | | rough 0.6 |
+| Orange side | `#d9822b` | glow `#ff6500` | the glow is emissive |
+| Blue side | `#2b8cd9` | glow `#006fff` | the glow is emissive |
+
+The side colours come from `SIDES` in `logic.js`; change them there only. Keep the glow dim enough to stay orange and blue: too bright and it
+turns white. Never tell the sides apart by colour alone: give each its own runes as well.
+
+## How each thing looks
+
+| Thing | Look |
+|---|---|
+| **Lane** | Worn slabs, two across, with thin gaps and no lips a boulder could seem to catch on |
+| **Lane walls** | Rough kerb stones with **one unbroken line** of the side's colour along the top, and a rune on every third stone. |
+| **What carries the lanes** | Basalt columns, six-sided, at uneven heights, mossy on top. Bridges are natural stone arches |
+| **Plaza** | A round of fitted slabs with a worn ring of runes, in plain stone because both sides use it |
+| **Gate** | Two stone doors under a heavy lintel, with a round eye in the **defender's** colour, lit by the giant's life behind it. Damage cracks the stone, and the light comes through the cracks. The seven dots in its lintel, front and back, are its health: they go out one by one like broken lights |
+| **Track behind the gate** | The lane's slabs, narrower, with low kerbs; it ends level with the ear's floor |
+| **Ear** | Big and clearly an ear: rolled rim, lobe, a round hole about 5 cm wide for the 3 cm boulder, a glow deep inside |
+| **Life stone** | A rough crystal in the side's colour in a hollow of the head, the brightest thing on that side |
+| **Boulder** | A carved stone marble with two glowing bands in its side's colour, cut into ten uneven sections that fail like broken lights, in no order: flicker, back for a moment, dead. Cracks grow and chips fall |
+| **Making the boulder** | A stone hand rises beside the pad and rolls it from rubble like a ball of clay, draws the bands with a fingertip, and cocks its finger behind it |
+| **The flick** | A small stone copy of that hand beside the stick, and the big one behind the boulder. Both reach in from the side, thumb up, hinged on a stone post right beside the track (no arm), the index finger's tip glowing in its side's colour. Pull that finger back: both swing back on their hinge like a spring, with a glowing band to your fingers; let go, and they whip forward (a plain stand-in today, `hand.js`: hand and post are to be remade in Blender, textured, fitting the place, and never going through the track) |
+| **Swinging trunk** | A mossy tree trunk on two root ropes between stone posts |
+| **Moss bed** | A thick, soft mat of moss across the lane, with torn patches where boulders passed |
+| **Gold from the sky** | A small glowing nugget with a thin gold streak, a soft chime and a puff of dust; a bigger one is worth more |
+| **Ward** | A long box of very faint red light with bright thin edges and a ceiling, exactly as big as the space no block may enter; a block that touches it bursts into flying pieces with a red flash |
+| **Shooter** | A carved stone owl on a pedestal beside the lane, spitting pebbles; a stone sling at the end of its side route |
+| **Fixed block** | A standing stone with a rune in its owner's colour |
+| **Loose block** | Bones, round rocks: lighter in colour and clearly not attached |
+| **Ruins** | The stump of the standing stone and its broken pieces, with no glow left |
+| **Shelf** | A flat mossy ledge at the end of the table |
+| **Stick** | A small standing stone with the side's colour at its tip |
+| **Trays** | Shallow stone bowls |
+| **Numb hand** | Moss runs over it from the palm, the fingers stay stuck in their shape, then after 10 s the moss cracks and falls off (today: frost, 3 s) |
+| **Boards and side displays** | A dark slate slab with light, plain, large text. Carving only on the frame. Legible before pretty |
+| **Gold** | Old gold coins, `#ffd84a`; prices in red, as today |
+| **Scenery** | Giants, pines, grass tufts, small standing stones. Nobody else lives here: no houses, no people |
+
+Not built yet, and only proposals until Marek sees them: the hand that makes the boulder, the owl, the ramp as a tilted slab, the swinging trunk,
+the moss bed, the map features in the design doc, and the PC and webcam views with morning mist in place of a plain background.
+
+## The giants on each map
+
+Each giant belongs to the side whose gate is nearest its head: that gate guards its ear. The bodies lie wherever the lanes leave room. Both sides get the same amount of giant in the same place, using the map's own symmetry.
+
+| Map | Where the giants are (proposals, except the S) |
+|---|---|
+| The S | One in each empty corner, face up, its head by its own gate, a hand resting on its belly |
+| The crossing | Heads at the two ends behind the gates; the arms reach to the middle and make the arches |
+| Switchbacks | One inside each hook, on its side, the ear in line with the gate |
+| The double spiral | A mountain 60 cm high, with the starts on top, and (Marek's idea) a turning stone screw that carries each new boulder up from its foot: a head and ear at its foot behind each gate, the bodies part of the slopes |
+| The fork | Heads at the two ends, with the plaza resting on their joined hands |
+
+## Movement
+
+Slow and heavy. The giants breathe (about one breath in 6 s, under 2 mm at table size, and never moving a lane), and their eyelids twitch at
+hard hits. The gate's eye follows the nearest boulder and squeezes shut when hit. The life stone beats. A side's giant opens its eyes once, when it dies. Anything that
+moves is worked out from the shared game state and shared time, so everybody sees the same thing at once.
+
+## Sound
+
+Wind, birds far away, deep slow stone rumbles, a giant's breathing. Hits are stone on stone with a low thud under them. A hard gate hit gets a
+grumble. The life's heartbeat is a low thump, heard only when the gate is weak. The end is a crack, a long breath out, and settling rock. No metal clangs and no electronic beeps. Coins may ring. Sounds are made in `sound.js`, like the ones there now.
+
+## Limits: light models, detail in the textures
+
+(Marek, 2026-12-20.) Everything has to run on a standalone headset, next to a camera view of the room. So **keep the geometry plain and put the
+detail in textures**. Geometry is for what changes the outline from above or at the edge of the table; everything else is painted or baked.
+
+| In the geometry | In the textures |
+|---|---|
+| The giant's big forms: head, nose, ear, hands, chest | Wrinkles, cracks, bumps, the gaps between strands of beard |
+| Lane surfaces and walls as plain strips | Slab joints, worn edges, chips, carved runes |
+| Column tops and the front faces that show | Stone grain, moss, the dark gaps between columns |
+| A few pines of some 30 triangles, instanced | Grass, gravel, small plants (no grass blades as geometry) |
+
+Starting limits for a whole map, scenery included (guesses until measured on a headset):
+
+- **50,000 triangles and 15 draw calls.** Most of the triangles go to the two giants, which are one mesh drawn twice.
+- **Two materials at most for the still parts**, each with a 2048 x 2048 colour texture, with soft contact shadows baked in, and a 1024 x 1024
+  normal map (it looks the same as 2048 and takes a quarter of the memory: the headset unpacks every texture in full). Folds and places where things touch (a hand on the chest, under the brows, joints between stones) are darker, but
+  soft and never black, and on a face only lightly: a first try with near-black folds was too much (Marek, 2026-12-20; `art/s-shade.jpg`). Share the stone, moss and slab textures between the maps. No 4K textures.
+- **No lights of its own and no see-through layers.** Glow is an emissive colour or texture. Bake no sunlight or cast shadows from a direction:
+  the table can be turned and stands in a real room.
+- **Delete what nobody can see:** undersides, hidden column sides, whatever is inside the hills.
+- **Separate, named parts for what moves or changes:** gate doors, eye, life stone, eyelids, each side's glowing lines. Everything else is joined.
+- All the model files and textures one map needs stay under about 8 MB.
+
+**It fits every table.** The page builds the lanes, walls, columns and ground for the table in use, with repeating textures; giants, gates
+and trees are whole pieces that are placed but never stretched. How it works: the design doc, "Later: the maps modelled in Blender".
+
+How to get there: make a detailed version, bake its detail onto a light one, and ship only the light one. The concept scene is far too heavy to
+ship (its two giants alone are about 480,000 quads), but it is a good source to bake from.
+
+- **Open question:** the scenery has no physics yet, so hands and loose blocks pass through a giant. Big scenery needs simple solid shapes,
+  worked out from shared data. Until it has them, keep it away from where hands work.
+
+## References
+
+Local copies are in `art/refs/`, with `board.jpg` showing the main ones beside the concept. Git ignores that folder, because the repo is
+public and the pictures belong to other people. On another computer, use the links. Take ideas from them; do not copy them into the game.
+
+| Picture | What to take from it |
+|---|---|
+| `mud-maid.jpg`, `mud-maid-snow.jpg`: [Mud Maid](https://mymodernmet.com/wp/wp-content/uploads/2020/06/mudmaid-lost-gardens-heligian-1.jpg), Lost Gardens of Heligan | The sleeping pose, and plants as clothes and hair |
+| `apennine-colossus.jpg`: [Apennine Colossus](https://sb.ecobnb.net/app/uploads/sites/3/2016/06/demidoff-870x490.jpg), Tuscany | A body that is half mountain, a beard like dripping rock |
+| `moss-lady.jpg`: [Moss Lady](https://www.vmcdn.ca/f/files/glaciermedia/import/lmp-all/785906-VKA-Moss09667.jpg;w=1200;h=892;mode=crop), Victoria | Only a face and a hand above ground is enough |
+| `giants-causeway.jpg`, `giants-causeway-tops.jpg`: [Giant's Causeway](https://commons.wikimedia.org/wiki/Category:Giant%27s_Causeway) | The columns, and their uneven stepped tops |
+| `shadow-of-the-colossus.jpg`: [Shadow of the Colossus](https://static0.thegamerimages.com/wordpress/wp-content/uploads/2022/04/SOTC-Valus-Quadratus-Gaius-Phaedra(2).jpg?w=1600&h=900&fit=crop) | Weight and size; buildings as part of a body |
+| `childs-fantasy.jpg`: ["Child's Fantasy"](https://images3.alphacoders.com/128/thumb-1920-1282192.jpg) | A friendly giant, and clear shapes and colours |
+| `rune-stone.jpg`, `rune-glow.jpg`: [carved stone](https://static.vecteezy.com/system/resources/thumbnails/077/159/003/small/ancient-stone-with-carvings-in-mystical-forest-symbol-of-history-and-mystery-photo.jpeg), [glowing rune](https://i.redd.it/81a16sj3c5x31.jpg) | Runes cut into worn stone, and light coming out of the cut |
+
+## Making something new
+
+1. Look at the three pictures above and the references that fit.
+2. Say in one line what it is in the giants' world ("a ramp is a tilted slab").
+3. Build it with the colours and surfaces above. Use a side's glow only if it belongs to that side.
+4. Check it from above at arm's length on the darkest and the lightest part of a map, in a real room: can you tell what it is and whose it is?
+5. Show Marek a picture next to `art/whole-map.jpg`. When he agrees, add it to the table above.

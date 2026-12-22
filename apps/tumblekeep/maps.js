@@ -5,22 +5,25 @@
 //   h: the height there as a fraction of the course's rise (1 at the start, 0 at the gate); points without one are interpolated by length.
 //   round: the radius (frame units) the sharp corners of straight runs are rounded with. side: the fork's side route (it starts on the main
 //   route and ends at the gate). plazas: flat open floors { x, y, w, h (frame units), z (height fraction) }. open: spots without rails, where
-//   lanes meet on the level { x, y, r }.
+//   lanes meet on the level { x, y, r }. rise: its own [share of the lanes' length, most (m)] (course.js C.RISE).
+//   giant: the table's corner side 0's giant lies in (-1 or 1 along the table and across it); the other's is its twin.
+//   clean: how fast (u, rules.js) a boulder that is steered well and meets no block arrives at the gate (between a simulated roll with the stick and one without, 2026-12-22).
+//   Every map has another last bend, and a clean run counts the same at every gate.
 (function (T) {
   const MAPS = [
-    { id: 's', label: 'The S', sym: 'rot', round: 10, min: { l: 1.4, w: 0.7 },
+    { id: 's', label: 'The S', sym: 'rot', round: 10, clean: 1.2, min: { l: 1.4, w: 0.7 }, giant: [-1, -1],
       main: [['M', 15, 6], ['H', 55], ['C', 75, 6, 75, 40, 95, 40], ['C', 115, 40, 115, 78, 135, 78], ['H', 176]] },
-    { id: 'crossing', label: 'The crossing', sym: 'rot', round: 10, min: { l: 1.1, w: 0.55 },
+    { id: 'crossing', label: 'The crossing', sym: 'rot', round: 10, clean: 1, min: { l: 1.1, w: 0.55 },
       main: [['M', 15, 28], ['C', 55, 28, 55, 85, 95, 85], ['C', 135, 85, 135, 28, 175, 28]] },
-    { id: 'switchbacks', label: 'Switchbacks', sym: 'rot', round: 12,
+    { id: 'switchbacks', label: 'Switchbacks', sym: 'rot', round: 12, clean: 1.3,
       main: [['M', 15, 10], ['H', 165], ['V', 70], ['H', 64]] },
-    { id: 'spiral', label: 'The double spiral', sym: 'rot', round: 6, min: { l: 1.2, w: 0.6 },
-      main: [['M', 8, 60], ['V', 8], ['H', 167], ['V', 87], ['H', 38], ['V', 48], ['H', 132]] },
-    { id: 'fork', label: 'The fork', sym: 'mirror', round: 8,
-      main: [['M', 25, 32, 1], ['L', 72.3, 54.1, 0.5], ['L', 117.7, 75.3, 0.5], ['L', 157, 93.6, 0]],
-      side: [['M', 55, 46, 0.683], ['L', 130, 10], ['H', 170], ['Q', 186, 10, 186, 26], ['V', 69, 0.683], ['L', 157, 93.6, 0]],
-      plazas: [{ x: 95, y: 64.7, w: 52, h: 36, z: 0.5 }, { x: 95, y: 26.8, w: 26, h: 18, z: 0.683 }],
-      open: [{ x: 95, y: 64.7, r: 34 }, { x: 95, y: 26.8, r: 12 }] },
+    { id: 'spiral', label: 'The double spiral', sym: 'rot', round: 6, clean: 0.8, min: { l: 1.2, w: 0.6 }, rise: [0.175, 0.6],
+      main: [['M', 58, 67], ['H', 152], ['V', 28], ['H', 23], ['V', 107], ['H', 182], ['V', 55]] },      // (a mountain: from the middle down to the table's ends)
+    { id: 'fork', label: 'The fork', sym: 'mirror', round: 8, clean: 1.2,
+      main: [['M', 25, 38, 1], ['L', 68, 43], ['L', 81.5, 53.2, 0.5], ['L', 108.5, 76.2, 0.5], ['L', 122, 84.5], ['H', 168, 0]],
+      side: [['M', 55, 41.5, 0.745], ['L', 71, 35.2, 0.6], ['L', 95, 25.8, 0.55], ['L', 130, 10], ['H', 170], ['Q', 186, 10, 186, 26], ['V', 40], ['C', 186, 60, 161.5, 52, 161.5, 70, 0.12], ['L', 161.5, 80], ['Q', 161.5, 84.5, 168, 84.5, 0]],
+      plazas: [{ x: 95, y: 64.7, w: 27, h: 42, z: 0.5 }, { x: 95, y: 25.8, w: 26, h: 18, z: 0.55 }],
+      open: [{ x: 95, y: 64.7, r: 34 }, { x: 95, y: 25.8, r: 12 }] },
   ];
   const byId = (id) => MAPS.find((m) => m.id === id) || MAPS[0];
   // the smallest table a map fits on with its lanes kept apart (lane and both rails)

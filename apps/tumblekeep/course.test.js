@@ -23,7 +23,7 @@ test('both lanes of every map are the same length, and start high and end at the
     assert.ok(Math.abs(a.length - b.length) / a.length < 0.01, `${m.id}: ${a.length} vs ${b.length}`);
     assert.ok(a.length > 0.9, `${m.id}: ${a.length} m`);
     const first = a.main[0], last = a.main[a.main.length - 1];
-    assert.ok(Math.abs(first[2] - (TABLE.z + T.C.RISE)) < 1e-6 && Math.abs(last[2] - TABLE.z) < 1e-6, m.id);
+    assert.ok(Math.abs(first[2] - (TABLE.z + c.rise)) < 1e-6 && Math.abs(last[2] - TABLE.z) < 1e-6, m.id);
   }
 });
 test('locate: a point on the lane is found with s from 0 at its start to 1 at its gate', () => {
@@ -123,4 +123,36 @@ test('no lane loses a rail over thin air: a rail is left out only over a plaza o
       }
     });
   }
+});
+
+// ---- how a roll feels (2026-12-20)
+test('a course rises by 15% of its lanes\' length, at most 50 cm, the spiral 60 cm; low: half of it', () => {
+  const t = { cx: 0, cy: 0, hx: 0.7, hy: 0.35, ang: 0, z: 0.74 }, cm = Object.fromEntries(T.MAPS.map((m) => [m.id, Math.round(T.fitCourse(t, m.id).rise * 100)]));
+  assert.ok(cm.s === 19 && cm.spiral === 60 && cm.switchbacks === 30 && cm.crossing >= 19 && cm.crossing <= 20 && cm.fork >= 14 && cm.fork <= 17, JSON.stringify(cm));
+  for (const m of T.MAPS) {
+    assert.ok(Math.abs(T.fitCourse(t, m.id, 0.5).rise - T.fitCourse(t, m.id).rise / 2) < 1e-9);
+    const s = { table: t, map: m.id, set: { height: 0.5 } }; assert.strictEqual(T.courseOf(s).rise, T.fitCourse(t, m.id, 0.5).rise);
+  }
+  assert.strictEqual(T.courseOf(null), null); assert.strictEqual(T.courseOf({ table: null }), null);
+});
+test('the spiral is a mountain: both lanes start in the middle and end at the table\'s ends', () => {
+  const c = T.fitCourse(TABLE, 'spiral');
+  c.lanes.forEach((l, k) => { const a = T.fromCommon(c, l.main[0]), b = T.fromCommon(c, l.main[l.main.length - 1]); assert.ok(Math.abs(a[0]) < 0.3 && b[0] * (k ? -1 : 1) > 0.55, `${a} -> ${b}`); });
+});
+test('behind every gate a track leads to an ear: on the table, at least 4 cm long, clear of every lane at its height, on every table size', () => {
+  for (const m of T.MAPS) for (const k of [1, 1.15, 1.4]) {
+    const min = T.minTable(m.id), c = T.fitCourse({ cx: 0, cy: 0, hx: (min.l / 2) * k, hy: (min.w / 2) * k, ang: 0, z: 0 }, m.id);
+    c.tracks.forEach((t, side) => {
+      const g = c.gates[side]; assert.ok(t.length >= 0.04 && Math.hypot(t.P[0][0] - g[0], t.P[0][1] - g[1]) < 0.02, `${m.id} x${k}: ${t.length}`);
+      for (const p of t.P) {
+        assert.ok(Math.abs(p[0]) <= c.table.hx && Math.abs(p[1]) <= c.table.hy, `${m.id} x${k}: off the table`);
+        for (const l of c.lanes) for (const P of [l.main, l.side]) for (const q of P || []) if (l !== c.lanes[1 - side] && q[2] < 0.045) assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) > T.C.LANE_W / 2 + T.C.TRACK.half, `${m.id} x${k}: in a lane`);
+      }
+      const e = t.P[t.P.length - 1]; assert.ok(T.onTrack(c, side, e).left < 1e-9 && T.onTrack(c, side, t.P[0]).left > 0.039);
+    });
+  }
+});
+test('the stick, the small hand and the two trays on a shelf are far enough apart for a pinch to mean one of them', () => {
+  const c = T.fitCourse(TABLE, 's'), d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  for (const k of [0, 1]) { const all = [c.flicks[k], c.sticks[k], c.trays[k].fixed, c.trays[k].loose]; for (let i = 0; i < 4; i++) for (let j = 0; j < i; j++) assert.ok(d(all[i], all[j]) > 0.0735); }
 });

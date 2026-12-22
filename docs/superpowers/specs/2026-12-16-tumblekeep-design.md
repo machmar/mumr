@@ -22,7 +22,8 @@ felt finicky. So this game's building has to be quick and forgiving, and the fun
 
 - Bots or a single-player campaign. One player alone can practise: their boulder rolls at an empty side.
 - Several maps or courses. There is one course, fitted to the table.
-- A finished look and sound. Milestone 1 uses plain shapes. The look is decided later, with Marek.
+- A finished look and sound. Milestone 1 uses plain shapes. The look was decided on 2026-12-19: "Sleeping giants",
+  `apps/tumblekeep/STYLE.md`.
 
 ## Anti-goals (a failure even if it works)
 
@@ -51,6 +52,8 @@ felt finicky. So this game's building has to be quick and forgiving, and the fun
 Marek picked B (2026-12-16). Why: a boulder game lives or dies on how the boulder rolls and the joystick feels, and B gives full control there.
 
 ## The game
+
+> Partly replaced on 2026-12-20: see "Gameplay, revised 2026-12-20" below. Where the two differ, the newer one counts.
 
 ### Phases
 
@@ -132,7 +135,320 @@ Marek picked B (2026-12-16). Why: a boulder game lives or dies on how the boulde
 - Each side has a gate at the bottom of the lane coming at it.
 - A boulder hitting the gate does damage according to its speed and its remaining health. Starting values: about three good hits break a
   gate, fewer if a fast, whole boulder gets through.
-- The first side to break the other's gate wins.
+- The first side to break the other's gate wins (as built today). Planned: behind the gate is the sleeping giant's ear, and inside its head the stone that
+  is its life. The side that rolls a boulder into the ear wins (`apps/tumblekeep/STYLE.md`, "What the gates protect").
+
+## Gameplay, revised 2026-12-20
+
+**This section wins over anything older in this document.** It is design only: none of it is built unless it says so. *(M)* marks what Marek
+decided; the rest are Claude's proposals to fill the gaps, for Marek to check. All numbers are starting values.
+
+### A round
+
+1. **Build up, 40 s** *(M; was 20 s)*. The giant makes the boulder (below), and you place blocks.
+2. **Launch:** one hand on the stick, and the other pulls back the giant's finger and lets go: the boulder is flicked off the pad.
+3. **Roll:** at least 30 s with three or four stops on the way *(M)*; a clear lane stays fast. Steer, pick up gold, choose a route.
+4. **The gate.** A boulder that does not break it is used up, and the next one starts building. About three good hits break a gate.
+5. **The gate falls, and the roll goes on** *(M)*. The boulder that broke it is still whole and fully in its player's control, on the track
+   to the giant's ear. The player may go in at once, wait, or tease.
+6. **The match is won when a boulder goes into the ear**, not when the gate breaks.
+
+After a gate has fallen:
+- It stays open. If that boulder is lost, the next one can roll straight through.
+- The flat track behind the gate is warded (below): no blocks there. The "stuck" timer does not run there, so waiting is allowed.
+- Waiting has its own price: the other side keeps rolling at you. If both gates are open, the first boulder in an ear wins.
+
+### The boulder is made by the giant's hand
+
+*(M, 2026-12-20: "I love this".)* A stone hand rises beside the pad and **rolls the boulder between finger and thumb, like a ball of clay**. How far it is
+can be read from across the table:
+
+| Time | What you see |
+|---|---|
+| 0 to 8 s | The hand scoops up rubble and moss: a rough lump |
+| 8 to 28 s | It rolls and presses; chips fall, and the lump gets rounder and bigger |
+| 28 to 38 s | A fingertip draws the bands, and they light up patch by patch |
+| 38 to 40 s | The hand blows the dust off, sets the boulder on the pad and cocks its finger behind it: ready, with the ring as now |
+
+It then waits, as long as the player likes.
+
+### The flick
+
+*(M: the player starts the roll, with the other hand, while the first keeps the stick. He approved this way of doing it.)* Beside the stick on your shelf stands a **small stone hand, a copy of
+the giant's**. Its finger is the trigger:
+
+1. While the boulder is being made, the small hand makes the same movements as the big one, so it also shows how far it is.
+2. Ready: both hands cock their finger. **Pinch the small finger, pull it back, let go.** The big finger follows yours live, and flicks when you do.
+3. **How far you pull is how hard it flicks:** from a soft nudge to a strong start. Because the boulder gathers speed so slowly, a full pull is a real
+   head start, but it also arrives faster at the first bend or block.
+4. Put the finger back gently without letting go, and nothing happens.
+
+- Why a small copy on the shelf: the pad may be up to half a metre high and far from the stick, and the two hands have to work at once.
+- With controllers: hold the trigger on the small finger, pull, let go. The thumbstick of the other one steers.
+- With only one free hand: flick first, then take the stick. The boulder starts slowly enough.
+- Anyone can pull anyone's finger, like the sticks (Rule 1). At the far end of the table that is a cheeky trick, and allowed.
+- The stick alone no longer launches.
+
+### A boulder that feels heavy
+
+*(M)* **It builds up momentum much more slowly, and holds much more of it.** It takes long to get going and long to stop, so a crash means something. A clear track
+may still be fast. **With three or four stops on the way, a roll takes at least 30 s.**
+
+Being four times denser (as built) did not do this: on a slope a heavy and a light ball roll equally fast. What does it:
+
+- The boulder is pulled down the slope about **16 times more weakly** than a normal ball, while it keeps its full mass. So every second of rolling is worth more,
+  and every stop costs a long time to make up for.
+- It has almost no rolling resistance: what it has, it keeps. On the level it rolls on and on, and a short rise does not stop it once it is moving.
+- A crash is counted from its momentum. It ploughs loose blocks along in front of it, and a fixed block takes about 4 s to grind through from a standstill.
+- The stick is just as slow: it has to be stronger than the steepest climb, but it builds up over seconds. You steer ahead of time, like a ship.
+- The weaker pull also counts in the air, so it falls and jumps slowly, as truly huge things seem to. (To be tried: normal loose blocks fall at normal speed beside it.)
+- Low rumble, dust, pebbles jumping. The table and the view do not shake.
+
+Worked out on paper for a 1.4 x 0.7 m table, with the new heights below (four full stops, each with 4 s of grinding):
+
+| Map | Clear track | With four stops | Top speed |
+|---|---|---|---|
+| S | 6 s | 30 s | 41 cm/s |
+| Crossing | 6 s | 30 s | 41 cm/s |
+| Switchbacks | 8 s | 33 s | 51 cm/s |
+| Spiral | 10 s | 39 s | 66 cm/s |
+| Fork, short route | 6 s | 28 s | 36 cm/s |
+
+- Gate damage is set again for these speeds: still about three good hits.
+- The "stuck" rule (6 s without moving breaks the boulder) must wait longer, about 15 s, and never while it grinds or the player rocks it.
+
+### The boulder's health is its light
+
+*(M.)* The glowing bands are cut into **ten uneven sections**, and they **fail like broken lights, not like a countdown** *(M)*: long and short ones, in no order, anywhere on the
+boulder. One flickers, comes back for a moment, flickers again and dies; a hard crash can take two at once. Every boulder is cut differently. You can tell roughly
+how much is left, not count it. (The pattern comes from the boulder's number, so everybody sees the same.) At 70%, 40% and 15% the cracks get longer and wider and small chips break off. A worn boulder hits
+the gate softer, as now.
+
+### Hands
+
+- **Your own boulder:** a hand nudges it a little, as now.
+- **Theirs:** nothing happens if it just rolls past or brushes fingers or the back of the hand *(M)*. Only the **palm** counts, held on it for
+  about 0.2 s: that is on purpose. For a controller, its front counts as the palm.
+- **Then the hand is overgrown** *(M)*: moss runs over it from the palm, and the fingers stay stuck in the shape they had. It still follows the
+  wrist, but can take or push nothing. After **10 s** *(M; was 3 s)* the moss cracks and falls off. Everybody sees the same. (It replaces the frost.)
+
+### Gold falls from the sky
+
+*(M: no more gold for gate hits or for wearing blocks away.)* Gold lands on the tracks like small **meteorites**, and a boulder picks it up by rolling over it.
+
+- **Two or three a minute** for the whole table, at uneven moments. Each lane gets the same number, taken in turns at random.
+- **Noticeable, not a nuisance:** a faint glint on the spot 2 s before, a thin gold streak for about a second, one soft chime, a puff of dust.
+- It lies there until a boulder takes it: at most two on a lane. It never lands on a block, on ruins, or where a boulder is about to pass.
+- It lands left or right of the middle, so fetching it means steering.
+- Only boulders take gold; hands cannot. **Either side's boulder** can take any of it, where the lanes meet or after a fall into the other lane.
+- **The sum differs every time, and whoever is behind is luckier.** The size of the nugget shows how much it is:
+
+| Sum | Chance when level | Chance when far behind | Chance when far ahead |
+|---|---|---|---|
+| 10 (small) | 50% | 20% | 70% |
+| 20 (medium) | 35% | 35% | 25% |
+| 40 (large) | 15% | 45% | 5% |
+
+"Far behind" is a gate with at least 50 health less than the other; in between, the chances slide. A lane's luck is that of the side that rolls on it.
+
+- You see where their gold lies, so you can put a block in front of it.
+- **The slow trickle stays** *(M)*: 0.4 a second, 24 a minute, so a side that cannot reach its gold can still buy a block a minute.
+
+### Blocks
+
+- **Every block is a real thing from the moment you grab it** *(M)*, the fixed kind too: it has weight, bumps into things, and can be thrown. The gold is spent at the grab.
+- **Throwing one onto the track works**, if you dare *(M)*. A fixed block takes root where it lands on a lane, straightens up and stands.
+- **A fixed block that misses the track is gone, and so is the gold** *(M)*. It crumbles on the table or the floor. So does one that lands where none may stand.
+- Proposal: putting a block back into its tray pays it back, so a wrong grab costs nothing.
+- **A loose block that misses just lies there** *(M)*, and anyone can pick it up and put it anywhere, at any time, also during a roll. (One that falls off the table is gone, as now.)
+- **Both kinds may go on either lane** *(M; built)*, also the one your own boulder rolls on. You only hurt yourself, and that is fine.
+- **Ruins** *(M; built)*: a fixed block that is worn away leaves ruins, and no fixed block can ever stand on that spot again in this match. A loose one can lie there.
+
+### Wards: places where nothing can be put
+
+*(M: "like a laser box".)* In this world they are **wards**: two to four small standing stones with a thin, pale shimmer between them. A block that touches
+the shimmer **bursts at the edge**, whether carried or thrown, and its gold is gone. Boulders and empty hands pass through. The light is white, because orange
+and blue belong to the sides. Where they stand:
+
+- **On the uphill side of every valley** *(M)*: whoever is climbing out has only the stick, and one block there would end the roll for good. The downhill side and the bottom stay open.
+- **In front of each gate, at a fair distance** *(M)*: the last 20 cm of the lane (proposal), so a boulder that got through everything gets a clean run at the gate. On a lane shorter
+  than 1 m it is the last fifth. (Today it is the last tenth, without anything to show it.)
+- Behind the gates, on the track to the ear.
+- At the pads, the kicks and their landings, and round dew pools (proposals).
+
+Not too many: at least half of every lane must stay open for building.
+
+### The shooter, on pedestals
+
+*(M.)* The shooter (a carved stone owl that spits pebbles) stands only on **pedestals: two or three fixed places beside each lane**, the same for both sides.
+
+- You buy it (proposal: 60 gold) and set it on a free pedestal beside the lane coming at you.
+- It shoots a passing boulder about every 1.5 s. One whole pass costs the boulder about a quarter of its health.
+- **Each pedestal has a side route**: a short spur leading off the track to a sling. A player can steer the boulder into it, and the sling hurls it at the
+  owl. The boulder is always lost.
+- **The owl loses as much health as the boulder had.** A whole boulder destroys it; a damaged one leaves it cracked and shooting more slowly.
+- Proposal: while a pedestal is empty a stone flap closes its spur, so nobody rolls in by accident.
+
+### More things to buy
+
+| Piece | Price | What it does |
+|---|---|---|
+| **Swinging trunk** *(M)* | 40 *(M)* | A tree trunk on two ropes between posts on both sides of the lane, swinging across it like a pendulum. Pass at the right moment, or it knocks you into the wall. Put it across any free stretch of lane; it stays put, wears with each crash, and leaves ruins |
+| **Moss bed** *(M)* | 15 *(M)* | A soft mat as wide as the lane, about 8 cm long, that brakes a boulder. Against something this slow to speed up, that hurts. Each pass tears some of it away; after three it is gone |
+| **Ramp** | 30 (proposal) | A wedge that throws a boulder up or to the side. To be tried with the slow boulder first |
+| **Shooter** *(M)* | 60 (proposal) | The owl above, only on pedestals |
+
+### Game settings
+
+*(M: a new section in the menu. "Next boulder" was his idea; the other 13 are Claude's, and he approved the list on 2026-12-20.)* A **Game settings** button on the general
+board, beside the map and the table, opens them as a page of their own. They are one for the whole table: anyone can change them, everybody sees the same (Rule 1), and they
+stay for the next match. The defaults are in bold.
+
+| Group | Setting | Choices | What it changes | Built in step |
+|---|---|---|---|---|
+| Pace | Next boulder *(M)* | **After the roll** / Right after the flick | When the giant's hand starts on your next boulder | 1 |
+| | Build-up time | 20 s / 30 s / **40 s** / 60 s | How long the hand needs for a boulder | 1 |
+| | Boulder weight | Light / **Heavy** / Colossal | How slowly it gathers speed: pulled 4, 16 or 32 times more weakly than a normal ball. The stick's strength goes with it | 1 |
+| | Gate strength | Short match (2 good hits) / **Normal (3)** / Long (5) | How much a gate takes | 1 |
+| Gold | Starting gold | 30 / **60** / 120 | What each side begins with | 2 |
+| | Slow trickle | Off / **Normal** / Double | 0, 0.4 or 0.8 gold a second | 2 |
+| | Meteorites | Off / Few / **Normal** / Gold rain | 0, 1, 2 to 3 or 6 a minute | 2 |
+| | Help for whoever is behind | Off / **On** | Off: the chances of a large nugget are always those of a level match | 2 |
+| Rules | Mossy hand | Off / 5 s / **10 s** | How long the hand stays overgrown. Off: the palm may touch their boulder, and still only nudges it | 2 |
+| | Shooters | Off / **On** | Off: no owl in the tray, and the pedestals and their side routes are closed | 4 |
+| | Map features | Off / **On** | Off: plain lanes. Valleys and drops become an even slope, kicks become bridges, the millstone stands still | 3 |
+| | Head start | **None** / Orange / Blue | That side's gate is half as strong again | 1 |
+| Table | Course height | Low (half) / **Normal** | For sitting or small players. Rolls take about 1.4 times as long | 1 |
+| | Sounds | Quiet / **Normal** / Loud | The game's loudness on every headset | 1 |
+
+**Back to normal**, at the bottom, resets all of them. Once something is changed, the general board shows how many settings are not at their default, also during a match.
+
+When a change counts:
+- **Only before a match:** course height, map features, starting gold, head start. During a match they are shown greyed out.
+- **During a match too,** from each side's next boulder: next boulder, build-up time, boulder weight.
+- **At once:** the rest. A gate keeps the share of its strength it had. Switching shooters off leaves the owls already standing.
+
+"Next boulder: right after the flick":
+- The build-up runs while you are still rolling, so after a 30 s roll you wait about 10 s instead of 40.
+- A side still rolls only one boulder at a time. If the next one is ready early, it waits in the hand and its finger does not move until the last one is gone.
+
+Things to watch:
+- "Far behind" for the gold is measured as a share of the gate's full strength, so it stays fair with every gate strength and with a head start.
+- With a low course the lanes of the crossing are only about 5 cm apart where they cross. The boulder fits, a hand hardly does; nothing can be placed there anyway.
+- Every mix cannot be tested. The defaults are what the game is balanced for, and the others are for fun.
+
+Left out on purpose: block prices (easy to break the balance), the stick's strength on its own (it has to match the weight), and a switch for each map feature (too many buttons).
+
+### Fifteen map features
+
+*(M, 2026-12-20: approved, with two changes: the moss bed and the swinging trunk are things you buy, not parts of a map.)* Both lanes of a map always get the same ones, in the
+same places.
+
+| | Feature | What it does to play |
+|---|---|---|
+| 1 | **Valley** *(M)* | The lane dips and climbs. Come in too slowly and you sit at the bottom, rocking out with the stick |
+| 2 | **Kick** *(M)* | A small ramp over a gap. Too slow, and you drop into the lane below |
+| 3 | **Big drop** | A third of the height in one fall. Thrilling, but landing crooked costs health |
+| 4 | **Breathing belly** | The lane runs over the giant's belly, which slowly rises and sinks: a hill at one moment, nearly flat at the next |
+| 5 | **Snore** | Every few seconds the giant breathes out across the lane and pushes boulders and loose blocks sideways. You hear it coming |
+| 6 | **Banked bend** | Fast boulders ride high on the outside; slow ones stay inside, where the defender builds |
+| 7 | **Moss bed** (bought) | Soft ground that brakes; see above |
+| 8 | **Dew pool** | A glowing puddle off the best line. Rolling through gives one or two sections of light back, once per boulder |
+| 9 | **Bare ridge** | A stretch without walls: the shortest way, and you can fall off |
+| 10 | **Millstone** | A round slab turning slowly where lanes meet. It carries boulders round, so nobody stops there, and you choose when to leave. **You can build on it** *(M)*: the blocks ride round with it, so a wall is sometimes in the way and sometimes not |
+| 11 | **Swinging trunk** (bought) | A matter of timing; see above |
+| 12 | **Crumbling bridge** | A short cut that cracks with each pass and is gone after the third, for the rest of the match |
+| 13 | **Seesaw slab** | Tips under the boulder. Blocks on it change which way it leans |
+| 14 | **Hollow log** | A tunnel nobody can build in. The defender sees only a glow moving through, and must guess which of two ends it takes |
+| 15 | **Pressure stone** | Roll over it and a flap opens or closes on the *other* lane: spend a moment helping your own defence |
+
+### A character for each map
+
+| Map | Features | What it is about |
+|---|---|---|
+| **The S** | Valley, banked bends | The map to learn on: speed and a clean line |
+| **The crossing** | Kicks, snore | Nerve: be fast enough, or fall |
+| **Switchbacks** | Big drop, breathing belly | Timing |
+| **The double spiral** | Half a metre high; dew pool, hollow log | A long siege: keeping the boulder alive |
+| **The fork** | Millstone plaza, crumbling bridge, pressure stone | Choosing a route, and a fight in the middle |
+
+**The crossing's kicks** *(M)*. The lanes cross twice, and at each one is about 10 cm above the other (with the new height, on a 1.4 x 0.7 m table); which one is on top swaps. The upper lane has a
+small kick over a short gap:
+
+1. Fast enough: you fly over and go on.
+2. Too slow: you drop into the **other side's lane**, which runs down to your own gate.
+3. The way back: hold the stick and **roll uphill along their lane to the other crossing**. There it is their lane that is on top, so you drop through the gap
+   back into yours.
+4. If you roll down to your own gate instead, the boulder is lost. Proposal: it does no damage.
+
+*(M confirmed this reading.)* The gaps are warded, and the landing must be safe at every speed.
+
+**The fork's plaza is too big, and boulders stop on it** *(M)*. It is 36 x 19 cm on a 1.4 x 0.7 m table, and flat. Proposal: about half as long
+(18 to 20 cm), a steeper run up to it, and the millstone in the middle so that nothing can come to rest. It stays the shared space where both sides can build, also on the millstone *(M)*, and collide.
+
+### How high
+
+*(M: "maybe even almost 50 cm, is it too much?")* For the long map it is right, for the short ones too much. What matters is how steep it gets. *(M agreed, 2026-12-20.)*
+
+| Map (1.4 x 0.7 m table) | Lane | Slope at 50 cm | Rise |
+|---|---|---|---|
+| S | 1.26 m | 40%, a slide | 19 cm |
+| Crossing | 1.30 m | 38% | 20 cm |
+| Switchbacks | 1.98 m | 25% | 30 cm |
+| **Spiral** | 3.44 m | **15%** | **50 cm**, since 2026-12-22 **60 cm** (17%) *(M: "so that it really feels like a huge mountain")* |
+| Fork, short route | 0.98 m | 51% | 15 cm |
+
+**Rule: 15% of the lane's length, at most 50 cm.** (Today it is 15 cm on every map, 4% to 22% steep.) All maps then feel equally steep, and loose blocks stay where they are put.
+The fork's side route is longer, so it is flatter.
+
+**The spiral is turned inside out for this** *(M agreed)*. Today the lanes start high on the outside and end in the middle: with 50 cm that is a deep pit, and nobody sees their own gate.
+Started **in the middle and ending at the table's ends**, it becomes a mountain with two roads winding down. Both lanes stay equal. It also solves the giants there: behind each gate
+there is then a strip about 30 x 15 cm for the giant's head and ear, instead of 6 x 9 cm.
+
+- On a 74 cm table the top is at 1.24 m: chest height when standing, eye height when sitting. The virtual table can be lowered to 50 cm.
+- The far side of the mountain is hidden from each player. That is part of the siege, but the gate and the pad must be visible from both ends.
+- Where one lane passes over another, at least 8 cm must be free for hands and blocks.
+
+### Where this could go wrong
+
+- **Waiting.** 40 s of building up and a 30 s roll make a round over a minute, and three good hits a match of some 5 to 8 minutes. There must be enough to do while
+  waiting. If it drags, there is a setting for it: "Next boulder" under Game settings.
+- **Slow must not feel sluggish.** The stick answers late by design, so it has to show at once that it heard you: the arrow, the sound, the stone leaning.
+- **Features and length fight for the same table.** Two or three features a map is the most that fits; the smallest tables may get fewer.
+- **Physics has to follow:** valleys, kicks and moving parts mean the course is no longer only still boxes. Moving parts run on the host, from shared time (Rule 1).
+- **The Blender kit** builds lanes as plain strips. Features need their own pieces, so settle the maps before modelling the other four.
+
+### The order to build it in
+
+**Step 1 is built (2026-12-20)**, tested in Node and played with one pretend hand in a browser, not yet on a headset. What came out differently from the paper:
+- **Times**, with a simulated player who steers well: the S 7 s clear and 29 s with four fixed blocks, the crossing 6 and 31, switchbacks 6 and 39, the spiral 15 and 56.
+  On the fork such a player finds a way round: 13 s. To get there a fixed block holds for 6 to 7 s instead of 4.
+- **Weight** changes the boulder's mass and not its push: light, heavy and colossal all lean on things equally hard, but speed up 4, 16 and 32 times more slowly than a normal ball.
+- **Crashes are counted against the course's own top speed**, and a gate hit against a clean run on that map, so three good hits are three good hits on every map, height and weight.
+- **While it goes up off the surface** (after hitting a wall) the boulder is pulled normally: pulled weakly it nearly climbed over the walls. To look at again with the kicks.
+- **The spiral is turned inside out already**: with 50 cm it would have been a pit. It still needs its features and its look.
+- **The fork** got a new last stretch: both routes join before the gate, because the side route came back where the track to the ear has to be. A boulder that is not steered
+  can still come to rest on its plaza, until the millstone is there.
+- The four maps without giants have a plain ring for an ear. The gate's doors swing open; the giant's end (STYLE.md) is not built, the board says who won.
+- A loose block let go on the way to an ear is gone at once (the first ward, still without its shimmer).
+
+Each step ends with a headset run. **The settings come with the things they control**, not all at once, so every one works from the day it appears.
+
+1. **How a roll feels.** The slow, heavy boulder with the flick; 40 s; the new heights; no forced ending; the smaller plaza. The **Game settings page with its first seven**:
+   next boulder, build-up time, boulder weight, gate strength, head start, course height, sounds. They are here first because they let Marek try other values in the headset
+   without a change to the code.
+2. **Gold and hands.** Gold from the sky; blocks real from the grab; palm only, with moss; the boulder's failing light and cracks. Settings: starting gold, slow trickle,
+   meteorites, help for whoever is behind, mossy hand.
+3. **The maps.** Valley and kicks, the spiral turned inside out, then the rest of the features map by map, and wards. Setting: map features.
+   Only after this does Blender do the look of the other four maps.
+   **The barrier box before a gate goes on over the gate** *(M, 2026-12-22)*: today it stops at the gate and starts again right behind it. It should be one box from the lane to the
+   ear, the gate inside it, with no split.
+   **No sharp corners** *(M)*: on the switchbacks and the spiral the walls' boxes run into each other in tight corners; the real walls run round them cleanly, in the look and in the physics.
+4. **More to build with.** Moss bed and swinging trunk; the owl with its pedestals and slings; the ramp; the hand that makes the boulder. Setting: shooters.
+   **The hand is remade in Blender here** *(M, 2026-12-22: he likes where the hands stand, not the hand and its post)*: one model for the big hand and the small one, with textures like
+   the giants', a post or hinge that fits the place, and at no moment of its movement going through the track, its walls or the columns. It replaces `hand.js`'s simple shapes.
+
+Then Milestone 3. (Until step 4 a plain stand-in shows the boulder being made, with the small hand on the shelf already working.)
 
 ## How it is built (approach B)
 
@@ -160,8 +476,9 @@ Marek picked B (2026-12-16). Why: a boulder game lives or dies on how the boulde
    run" below), boulder health, numb hands, gate damage, winning, Again. The ready indicator and the steering arrow on the boulder, and
    sound effects (moved up from Milestone 3). Courses as paths, about 4 times longer, with a map picker (the S and the crossing first).
    Each side's display (stats, money) and the general display (map picker, Start, scores). Sides with up to four players.
+   **Still open in this milestone:** the gameplay as revised on 2026-12-20, in the four steps of "The order to build it in". It replaces the other three pieces named here.
 3. **For an evening with friends.** The webcam page, the maps modelled in Blender (see "Later: the maps modelled in Blender"), the look
-   (decided with Marek then), and a short how-to on the shared board.
+   ("Sleeping giants", `apps/tumblekeep/STYLE.md`), and a short how-to on the shared board.
 
 ## Testing
 
@@ -235,7 +552,8 @@ about the table's middle, or mirrored, so the two are the same shape. The pictur
 1. **The S:** two equal S-curves side by side, corner to corner.
 2. **The crossing:** the lanes cross twice with jumps. Where one is high the other is low, and further on the heights have swapped.
 3. **Switchbacks:** two hooks, each lying inside the other. Each lane runs along an edge, turns, and ends at a gate in the middle.
-4. **The double spiral:** both lanes wind inward side by side and end at gates near the middle. (It replaces the ring, whose outer lap
+4. **The double spiral:** both lanes wind inward side by side and end at gates near the middle. (From 2026-12-20, planned: the other way round, starting high in the
+   middle and winding down to gates at the table's ends. The picture still shows the old direction.) (It replaces the ring, whose outer lap
    was longer than the inner one.)
 5. **The fork:** each lane has a short route and a side route.
    - The short routes run straight across and meet in a **plaza**: a wide flat area in the middle where many blocks can be placed. It is
@@ -264,12 +582,73 @@ Done in code (tests in apps/tumblekeep/*.test.js):
 
 Not yet: lifting a loose block on a flat palm (a pinch does it for now).
 
+### The third headset run (2026-12-22): Marek's notes
+
+He played alone on the S, on a virtual table. *(All of it is his; what was done about it stands behind it.)*
+
+- **Moving the table is horrible:** it lags, and a pinch at its edge takes it by accident. Only a **fist inside the table** should move it; with a second fist it should also turn, between the
+  two hands. No turn buttons on the board. (Built: `tabledrag.js`.)
+- **He could not tell which colour he was** (issue 8). He played the orange end for a whole match while the game had him as blue.
+- **Blocks go through the scenery.** (Built: giants, columns, trees and stones are solid.)
+- **A hole in the columns at the start of each track.** (Fixed.)
+- **The place where no block may be** needs a clear, see-through boundary, and a block that crosses it explodes; it just disappeared. Then: a box with a ceiling, the walls much
+  fainter, the bright edges good. (Built, red; he likes it.)
+- **The flick** should be springy and much more animated, and pulling further must always do something. Pulled 70 cm back it should be about ten times as strong: **still down the
+  ramp**, but so fast that when it hits something it can bounce up and may fly off. (Built: up to 12 cm as before, then it grows to ten times at 70 cm. A first version that shot the
+  ball into the air was wrong.)
+- **The hands that flick come from the side**, not from below, and hinge on something right beside the track, without an arm. (Built: on a stone post. He likes where they stand; the hand and the post themselves have to be remade: see step 4.)
+- **Blocks break from impact**, not from how long the boulder touches them: a stuck boulder has to be pulled back with the stick and hit again. **Above some speed a block breaks at
+  the first hit.** (Built: from the speed of a clear roll down the whole course on; the boulder keeps half its speed.)
+- **The stick was not responsive at all**, and the boulder just felt slow. (Built: full push within 0.4 s, 0.75 of the boulder's own pull.)
+- **Boulder weights:** what is pulled 8 times more weakly feels light to him; heavy should be heavier, colossal a bit more than the first heavy (16). A colossal one should move blocks
+  a lot, a heavy one not that much. (Built: 7, 14 and 22 times weaker, and the mass grows faster than that.)
+- **No friction at all on the walls**: a clear track should give a super fast boulder. (Built; the walls also turn it without taking speed.)
+- **His hand froze** when he moved a block the boulder was stuck on. (Built: only a palm held on their boulder for 0.2 s.)
+- **Loose blocks** felt too heavy, wedged on a corner, could hardly be picked up, and later stood at weird angles. He wants to lift them on an open palm from below, through the track.
+  (Built; he says they feel correct now, and the palm works. About 1 in 20 can still stop a boulder that nobody steers.)
+- **The gate's health** belongs in the gate: the coloured dots it has already count down. No bar and no lamps over it. (Built.)
+- **Fixed blocks may stand closer together**: half a block's thickness apart. (Built: 8 mm.)
+- He asked whether the hand that makes the boulder still comes. Yes: step 4.
+- **The picture is smooth on his Quest Pro** ("I'd say perfect, not laggy at all") with the S in its full look: about 41,000 triangles, two 2048 colour and two 1024 normal textures.
+  So the other maps may have the same detail, and STYLE.md's limits hold.
+- **A ready boulder also rolls off when the stick is pushed far enough**; the flick stays. (Built: past 60%; not by a stick still held from the last roll, nor while somebody pulls the finger.)
+- **The fork, another design** *(M)*: each gate points towards the player it belongs to, so the short road runs straight at it and the long road comes down across its front and
+  skims it. (Built. Only the speed into a gate counts now, so a skim does about 15 to 30 damage and a clean straight hit about 50. Before, the long road came in sideways and sent
+  his boulder up the other lane. Not tried on a headset yet.)
+- **A boulder may roll anywhere on the course**, also into the other side's lane; it just disappeared there. (Built. At its own gate it stops and does no damage.)
+- **It climbed too easily.** (A bug: walls also gave back what the slope took. Fixed.)
+- **The double spiral: 10 cm higher**, 60 cm, so that it feels like a huge mountain. (Built.)
+- **The double spiral, an idea for its design** *(M)*: a **spiral conveyor**, something like a turning stone screw, carries the boulder up the mountain to its start when it has been made,
+  instead of it being flicked up there. Open: whether the player still flicks it off at the top (Claude's proposal: yes, so that the start plays the same on every map).
+
+The numbers of "A boulder that feels heavy", "The flick" and "Wards" further up are replaced by these. His wish of 30 s for a roll with three or four stops now depends on how well the
+player rams: a simulated one needs about 20 to 25 s on the S.
+
 ### Later: the maps modelled in Blender
 
-Model all five maps in Blender, as the look of the courses (tracks, rails, plazas, ramps, supports, the shelves), exported as glTF and loaded
-by the pages in place of the plain boxes. The physics keeps using the course's boxes (course.js), so the models must follow the same paths
-and heights: export the paths from `maps.js` and `course.js` (a script that writes each map's centre lines and heights for Blender) and build
-the models on them. One model per map, fitted to the table the same way as the course (scaled to the table's length and width).
+(Started 2026-12-19. The look is "Sleeping giants", the default for everything in the game: `apps/tumblekeep/STYLE.md`.)
+
+**Every table size gets the full look** (Marek, 2026-12-20). A finished model of a whole map would fit one table only: the paths stretch with
+the table, but lane width, walls and rise do not. So Blender makes a **kit**, and the page puts each map together on the table in use:
+
+| Built by the page for each table | Made in Blender, placed whole, never stretched |
+|---|---|
+| Lane floors and walls with the side's line, plazas, the track from the gate to the ear: strips along the paths of `fitCourse()` | The giant (with ear, hollow head, eyelids), the life stone |
+| The basalt columns under the lanes: six-sided, only the sides that show, their height set by the lanes above them | The gate (frame, doors, eye), shelf, stick, trays |
+| The ground, cut to the table | Pines and standing stones |
+
+- The textures for both halves of this table come from Blender. Those for strips and ground repeat along their length, at a fixed size in centimetres.
+- **The physics stays as it is:** the boxes of `course.js`. The strips use the same paths, widths and rail gaps.
+- **Where things stand:** the gate, shelf, stick and trays as `fitCourse()` says. The giant is tied to the **corner of the table** nearest its gate,
+  and the track grows to reach its ear. Checked on the S with nine tables from 1.4 x 0.7 to 2.4 x 1.0 and 1.5 x 1.5 m: tied to the
+  corner the giant stays clear of the lanes, tied to the gate it ends up inside them on wide tables.
+- **Each map's giant is sized for the smallest table that map allows** (`minTable` in `maps.js`): 1.4 x 0.7 m for the S, 1.0 x 0.5 m for the
+  switchbacks and the fork. It is shaped to clear the lanes there, not cut off by them: on a bigger table a cut would show.
+- Every page must build the same thing from the shared table (Rule 1): no plain `Math.random()`, only numbers worked out from the position.
+- Blue's half is orange's by the map's own symmetry, as in `course.js`.
+- **Built for the S (2026-12-20)**, in `land.js`, `model.js` and `models/`. Everything that stands still is joined into one mesh, so a map is 4 draw
+  calls: 41,400 triangles on 1.4 x 0.7 m, 48,200 on 2.4 x 1.0 m, 52,500 on 3.0 x 1.2 m. Not tried on a headset yet. Still to do for the others:
+  the giants' places (`GIANTS` in `land.js`), plazas, side routes and a mirrored giant for the fork, tight corners on the spiral and switchbacks.
 
 ### Claude's suggestions from the log (for Marek to confirm)
 

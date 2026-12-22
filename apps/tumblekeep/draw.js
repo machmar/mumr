@@ -1,8 +1,12 @@
-// Tumblekeep's drawing (THREE, in the engine's common-frame group): the tables that can be picked, the virtual table, the course (its floors,
-// rails, plazas and gates as instanced boxes), each side's shelf with its stick and trays, the boulders (building up, ready with a ring,
+// Tumblekeep's drawing (THREE, in the engine's common-frame group): the tables that can be picked, the virtual table, the course (the land of
+// the sleeping giants, land.js and model.js; on a map that has none yet, and until the kit is loaded, its floors, rails, plazas and gates as
+// instanced boxes), each side's shelf with its stick and trays, the boulders (building up, ready with a ring,
 // rolling with the steering arrow), the fixed blocks by wear, the loose blocks, a block being carried (green where it may go, red where not),
 // and the frost on numb hands. Plain shapes. It draws only what the shared state and the host's packet say (Rule 1).
 //   inside `common`, common (x, y, z) is THREE (x, z, -y), a quaternion [qx, qy, qz, qw] is THREE (qx, qz, -qy, qw)
+import { loadKit } from './model.js';
+import { createHands } from './hand.js';
+
 const T = window.TUMBLE, A = window.APP;
 
 export function createDraw({ THREE, parent }) {
@@ -52,35 +56,103 @@ export function createDraw({ THREE, parent }) {
     g.position.set(t.cx, 0, -t.cy); g.rotation.y = t.ang; virt.add(g);
   }
 
-  // ---- the course: one instanced mesh a kind of fixture (a few hundred boxes), the shelves, the trays
+  // ---- the course: its land, or one instanced mesh a kind of fixture (a few hundred boxes) and the shelves; the trays' blocks
   const courseG = new THREE.Group(); root.add(courseG);
   const sticks = [0, 1].map((k) => { const g = new THREE.Group(), rod = new THREE.Mesh(ROD, M.stick), knob = new THREE.Mesh(BALL, M.side[k]), base = new THREE.Mesh(BALL, M.stick); knob.scale.setScalar(0.012); base.scale.set(0.02, 0.006, 0.02); g.add(rod, knob, base); root.add(g); return { g, rod, knob, base }; });
   const trays = [0, 1].map(() => ({ fixed: null, loose: null }));
-  let courseKey = null;
+  const hands3d = createHands(THREE); root.add(hands3d.group);
+  const gateBox = [null, null], fell = [null, null];                        // a plain map's gates; when each gate fell (this page's clock), null: it stands
+  let courseKey = null, kit = null, land = null, landKey = null;
+  loadKit(THREE).then((k) => { kit = k; courseKey = null; for (const s of [0, 1]) { const st = sticks[s]; st.g.remove(st.rod, st.knob, st.base); st.stone = k.stick(s); st.g.add(st.stone); } }, (e) => console.error('tumblekeep: the kit did not load, plain boxes instead', e));
+  // the land fits a table's size: it is built anew for another size or map, and only put in its place when the table is moved or turned
+  function drawLand(c) {
+    const key = c && kit ? JSON.stringify([c.table.hx, c.table.hy, c.map, c.height]) : null;
+    if (key !== landKey) {
+      landKey = key; if (land) { root.remove(land); land.dispose(); land = null; }
+      const L = key && T.landscape(c.table, c.map, c.height);
+      if (L) { land = kit.land(L); root.add(land); }
+    }
+    if (land) { land.position.copy(v3([c.table.cx, c.table.cy, c.table.z])); land.rotation.y = c.table.ang; }
+    return !!land;
+  }
   function drawCourse(c) {
-    const key = c ? JSON.stringify([c.table, c.map]) : null;
+    const key = c ? JSON.stringify([c.table, c.map, c.height]) : null;
     courseG.visible = !!c; for (const st of sticks) st.g.visible = !!c;
     if (key === courseKey) return;
-    courseKey = key; courseG.clear();
+    courseKey = key; courseG.clear(); gateBox[0] = gateBox[1] = null;
+    const landed = drawLand(c);
     if (!c) return;
     const groups = {};
-    for (const f of c.fixtures) { if (f.kind === 'shelf') continue; const g = f.kind === 'gate' ? `gate${f.side}` : f.kind; (groups[g] = groups[g] || []).push(f); }     // (the shelves are drawn below with their posts)
+    if (!landed) for (const f of c.fixtures) { if (f.kind === 'shelf') continue; const g = f.kind === 'gate' ? `gate${f.side}` : f.kind; (groups[g] = groups[g] || []).push(f); }     // (the shelves are drawn below with their posts)
     const m4 = new THREE.Matrix4(), sc = new THREE.Vector3();
     for (const [g, list] of Object.entries(groups)) {
-      const m = g === 'floor' ? M.floor : g === 'rail' || g === 'rim' ? M.rail : g === 'plaza' ? M.plaza : M.side[+g.slice(4)];
+      const m = g === 'floor' || g === 'trackfloor' ? M.floor : g === 'rail' || g === 'rim' || g === 'kerb' || g === 'stop' ? M.rail : g === 'plaza' ? M.plaza : M.side[+g.slice(4)];
       const inst = new THREE.InstancedMesh(BOX, m, list.length);
       list.forEach((f, i) => { sc.set(f.size[0], f.size[2], f.size[1]); m4.compose(v3(f.p), q3(f.q), sc); inst.setMatrixAt(i, m4); });
       inst.instanceMatrix.needsUpdate = true; courseG.add(inst);
+      if (g.startsWith('gate')) gateBox[+g.slice(4)] = inst;
     }
+    // (a map without giants yet: each track ends at a plain ring in its side's colour, the ear)
+    if (!landed) for (const k of [0, 1]) { const P = c.tracks[k].P, e = P[P.length - 1], b = P[P.length - 2], ear = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.007, 8, 24), M.side[k]); place(ear, [e[0], e[1], e[2] + 0.02]); ear.rotation.y = Math.atan2(e[1] - b[1], e[0] - b[0]) + Math.PI / 2; courseG.add(ear); }
     for (const k of [0, 1]) {
-      const sh = c.shelves[k], g = new THREE.Group(), top = box(sh.size, M.wood); top.position.y = -0.01; g.add(top);
-      const post = box([0.04, 0.04, c.table.z - 0.02], M.wood); post.position.y = -(c.table.z) / 2; g.add(post);
-      g.position.copy(v3(sh.p)); g.rotation.y = sh.yaw; courseG.add(g);
+      const sh = c.shelves[k];
+      if (!landed) {
+        const g = new THREE.Group(), top = box(sh.size, M.wood); top.position.y = -0.01; g.add(top);
+        const post = box([0.04, 0.04, c.table.z - 0.02], M.wood); post.position.y = -(c.table.z) / 2; g.add(post);
+        g.position.copy(v3(sh.p)); g.rotation.y = sh.yaw; courseG.add(g);
+      }
       const fixed = box(T.BLOCK.fixed, M.side[k]), loose = box(T.BLOCK.loose, M.loose[k]);
       place(fixed, [c.trays[k].fixed[0], c.trays[k].fixed[1], c.trays[k].fixed[2] + T.BLOCK.fixed[2] / 2]).rotation.y = sh.yaw;
       place(loose, [c.trays[k].loose[0], c.trays[k].loose[1], c.trays[k].loose[2] + T.BLOCK.loose[2] / 2]).rotation.y = sh.yaw;
       courseG.add(fixed, loose); trays[k] = { fixed, loose };
     }
+  }
+  // how much of each gate is left: the seven dots it has in its lintel (the kit's `marks`; the same on its back, for the player behind it) go out one by
+  // one like broken lights; the last one still lit is dimmer the less there is left
+  const LAMPS = 7, lampM = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true }), OUT = new THREE.Color(0x1c1a18), GLOW = A.SIDES.map((x) => new THREE.Color(x.glow));
+  let lamps = null, lampKey = null; const shown = [0, 1].map(() => ({ left: 1, from: 1, t0: -1e9 }));
+  function drawLamps(c, state, now) {
+    const key = c ? JSON.stringify([c.table, c.map, c.height]) : null;
+    if (key !== lampKey) {
+      lampKey = key; if (lamps) { root.remove(lamps); lamps.geometry.dispose(); lamps = null; }
+      if (c) {
+        const p = [], idx = [], w = 0.0036, h = 0.0048, X = T.C.GATE_T / 2 + 0.0008, Z = T.C.GATE_H / 2;
+        for (const k of [0, 1]) {
+          const f = c.fixtures.find((x) => x.kind === 'gate' && x.side === k), q = q3(f.q), at = v3(f.p), pt = (x, y, z) => { const v = new THREE.Vector3(x, z, -y).applyQuaternion(q).add(at); p.push(v.x, v.y, v.z); };
+          for (let i = 0; i < LAMPS; i++) {
+            const y = (i - (LAMPS - 1) / 2) * 0.011, z = 0.045 - Z;
+            for (const face of [-X, X].map((x) => [[x, y - w / 2, z], [x, y, z + h / 2], [x, y + w / 2, z], [x, y, z - h / 2]])) { const n = p.length / 3; for (const v of face) pt(...v); idx.push(n, n + 1, n + 2, n, n + 2, n + 3); }
+          }
+        }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(p.length), 3)); g.setIndex(idx);
+        lampM.side = THREE.DoubleSide; lamps = new THREE.Mesh(g, lampM); root.add(lamps);
+      }
+    }
+    if (!lamps) return;
+    const a = lamps.geometry.attributes.color, col = new THREE.Color();
+    for (const k of [0, 1]) {
+      const left = state && state.phase !== 'setup' ? Math.max(0, Math.min(1, state.gates[k] / 100)) : 1, s = shown[k];
+      if (left !== s.left) { s.from = s.left; s.left = left; s.t0 = now; }
+      const t = (now - s.t0) / 900, dying = t < 1 && s.from > left;
+      for (let i = 0; i < LAMPS; i++) {
+        const full = Math.max(0, Math.min(1, left * LAMPS - i)), was = Math.max(0, Math.min(1, s.from * LAMPS - i)), blink = Math.sin(now / 23 + i * 2.7) * Math.sin(now / 57 + i) > 0.1 * i % 0.3;
+        const on = full > 0.02 ? 0.35 + 0.65 * full : dying && was > 0.02 && blink ? 1 - t : 0;
+        col.copy(OUT).lerp(GLOW[k], on);
+        for (let n = 0; n < 8; n++) a.setXYZ((k * LAMPS + i) * 8 + n, col.r, col.g, col.b);
+      }
+    }
+    a.needsUpdate = true;
+  }
+  // a gate that has fallen: its doors swing open (a plain map's gate is simply gone). One that was down already when this page came is open at once
+  function drawGates(state, now) {
+    for (const k of [0, 1]) {
+      const down = !!state && state.phase !== 'setup' && state.gates[k] <= 0;
+      if (!down) fell[k] = null; else if (fell[k] === null) fell[k] = drawGates.seen ? now : -1e9;
+      if (gateBox[k]) gateBox[k].visible = !down;
+      const f = down ? Math.min(1, (now - fell[k]) / 700) : 0;
+      if (land && land.userData[`open${k}`] !== f) { land.userData[`open${k}`] = f; land.open(k, f * f * (3 - 2 * f)); }
+    }
+    if (state) drawGates.seen = true;
   }
   // a tray's block is greyed out while its side cannot pay for it
   function drawTrays(state) {
@@ -95,6 +167,7 @@ export function createDraw({ THREE, parent }) {
       const a = c.table.ang + (k ? Math.PI : 0), f = [Math.cos(a), Math.sin(a)], r = [Math.sin(a), -Math.cos(a)], t = (tilts && tilts[k]) || [0, 0], b = c.sticks[k];
       const lean = 0.03, kp = [b[0] + (f[0] * t[0] + r[0] * t[1]) * lean, b[1] + (f[1] * t[0] + r[1] * t[1]) * lean, b[2] + T.STICK.H];
       const st = sticks[k], p0 = v3(b), p1 = v3(kp), mid = p0.clone().add(p1).multiplyScalar(0.5), d = p1.clone().sub(p0);
+      if (st.stone) { st.stone.position.copy(p0); st.stone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); continue; }
       st.base.position.copy(p0); st.knob.position.copy(p1);
       st.rod.position.copy(mid); st.rod.scale.set(1, d.length(), 1); st.rod.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
     }
@@ -136,7 +209,7 @@ export function createDraw({ THREE, parent }) {
     for (const [i, o] of bodies) if (!seen.has(i)) { root.remove(o); bodies.delete(i); }
     for (const k of [0, 1]) {
       const playing = !!(c && state && state.phase === 'match' && snap), b = building[k], ring = rings[k], ar = arrows[k];
-      b.visible = playing && snap.boulders[k] === 0;
+      b.visible = playing && (snap.boulders[k] === 0 || (snap.boulders[k] === 2 && snap.build[k] > 0.05));      // (the next one, while the last still rolls: a setting)
       if (b.visible) { place(b, T.padAt(c, k, T.BALL.r)); b.scale.setScalar(T.BALL.r * (0.3 + 0.7 * snap.build[k])); }
       const boulder = snap && snap.items.find((x) => x.kind === 0 && x.side === k);
       ring.visible = playing && snap.boulders[k] === 1 && !!boulder;
@@ -188,15 +261,74 @@ export function createDraw({ THREE, parent }) {
     }
   }
 
-  function update({ state, course, snap, tables, pointed, now, hands }) {
+  // ---- the barriers no block may cross: a long box round the last stretch before each gate and the way to the ear, of very faint red walls and a
+  // ceiling, with bright edges. It is exactly as big as the space where a block bursts (course.js inWard)
+  const wardM = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+  let ward = null, wardKey = null;
+  function drawWards(c, now) {
+    const key = c ? JSON.stringify([c.table, c.map, c.height]) : null;
+    if (key !== wardKey) {
+      wardKey = key; if (ward) { root.remove(ward); ward.geometry.dispose(); ward = null; }
+      if (c) {
+        const p = [], col = [], idx = [], H = T.C.WARD.h, RED = [1, 0.06, 0.12];
+        const quad = (a, b, z0, z1, f0, f1) => { const k = p.length / 3; for (const [q, z, f] of [[a, z0, f0], [b, z0, f0], [b, z1, f1], [a, z1, f1]]) { p.push(q[0], q[2] + z, -q[1]); col.push(...RED, f); } idx.push(k, k + 1, k + 2, k, k + 2, k + 3); };
+        const line = (a, b, z) => quad(a, b, z - 0.0008, z + 0.0008, 0.95, 0.95), lid = (a, b, d, e) => { const k = p.length / 3; for (const q of [a, b, d, e]) { p.push(q[0], q[2] + H, -q[1]); col.push(...RED, 0.05); } idx.push(k, k + 1, k + 2, k, k + 2, k + 3); };
+        // from the top of a wall (z0 over the floor) up to the ceiling
+        const side = (a, b, z0) => { quad(a, b, z0, H, 0.1, 0.05); line(a, b, H); line(a, b, z0 + 0.001); };
+        for (const k of [0, 1]) {
+          const l = c.lanes[1 - k], from = l.length - c.wards[k], cuts = [from, ...l.cumMain.filter((x) => x > from + 0.004)], P = cuts.map((x) => T.along(l.main, l.cumMain, x)), W = T.way(P), y = T.C.LANE_W / 2 + T.C.RAIL_T / 2;
+          for (let i = 0; i < P.length - 1; i++) { const q = (n, s) => W.at(W.cum[n], s * y, 0); for (const s of [1, -1]) side(q(i, s), q(i + 1, s), T.C.RAIL_H); lid(q(i, 1), q(i + 1, 1), q(i + 1, -1), q(i, -1)); }
+          side(W.at(0, y, 0), W.at(0, -y, 0), 0.001);                                             // (across the lane, where it begins)
+          const V = T.trackWay(c.tracks[k].P), e = (T.C.TRACK.half + T.C.TRACK.wall) / 2;
+          for (let i = 0; i < V.P.length - 1; i++) { const q = (n, s) => V.at(V.cum[n], s * e, 0); for (const s of [1, -1]) side(q(i, s), q(i + 1, s), T.C.TRACK.top); lid(q(i, 1), q(i + 1, 1), q(i + 1, -1), q(i, -1)); }
+        }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx);
+        ward = new THREE.Mesh(g, wardM); ward.renderOrder = 2; root.add(ward);
+      }
+    }
+    wardM.opacity = 0.85 + 0.15 * Math.sin(now / 400);
+  }
+  // a block that burst on one: its pieces fly, the same on every page (their ways come from the burst's number), with a red flash
+  const shards = new THREE.InstancedMesh(BOX, new THREE.MeshBasicMaterial({ color: 0xffffff }), 6 * 18); shards.frustumCulled = false; shards.count = 0; root.add(shards);
+  const flying = []; let seenBurst = null;
+  function drawBursts(state, now) {
+    const list = (state && state.bursts) || [], top = list.length ? list[list.length - 1].n : 0;
+    if (seenBurst === null) seenBurst = state ? (state.evn || 0) : null;
+    for (const b of list) if (seenBurst !== null && b.n > seenBurst) flying.push({ b, t0: now });
+    if (seenBurst !== null) seenBurst = Math.max(seenBurst, top);
+    while (flying.length && (now - flying[0].t0 > 900 || flying.length > 6)) flying.shift();
+    let n = 0; const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), red = new THREE.Color(0xff2036), c = new THREE.Color();
+    for (const { b, t0 } of flying) {
+      const t = (now - t0) / 1000, r = (i, j) => { const x = Math.sin(b.n * 12.9898 + i * 78.233 + j * 37.719) * 43758.5453; return x - Math.floor(x); };
+      for (let i = 0; i < 18; i++) {
+        const a = r(i, 1) * 6.283, v = 0.15 + 0.35 * r(i, 2), up = 0.3 + 0.6 * r(i, 3), s = (0.004 + 0.006 * r(i, 4)) * Math.max(0, 1 - t / 0.9);
+        m.compose(v3([b.p[0] + Math.cos(a) * v * t, b.p[1] + Math.sin(a) * v * t, b.p[2] + up * t - 1.6 * t * t]), q.setFromEuler(e.set(t * 14 * r(i, 5), t * 14 * r(i, 6), 0)), new THREE.Vector3(s, s, s * 1.4));
+        shards.setMatrixAt(n, m); shards.setColorAt(n, c.set(SIDE[b.side] || 0xffffff).lerp(red, Math.max(0, 1 - t * 2.5))); n++;
+      }
+    }
+    shards.count = n; if (n) { shards.instanceMatrix.needsUpdate = true; shards.instanceColor.needsUpdate = true; }
+  }
+  // held: where somebody's fists have the virtual table now ({ cx, cy, ang }), or null: all of it moves as one, nothing is built again
+  function hold(t, held) {
+    const on = !!(t && held), a = on ? held.ang - t.ang : 0, c = Math.cos(a), s = Math.sin(a);
+    root.rotation.y = a;
+    if (on) root.position.set(held.cx - (t.cx * c - t.cy * s), 0, -(held.cy - (t.cx * s + t.cy * c))); else root.position.set(0, 0, 0);
+  }
+  function update({ state, course, snap, tables, pointed, now, hands, held }) {
+    hold(state && state.table, held);
     drawPops(state, course, now || 0);
     drawTables(tables || [], pointed, !!state && state.phase === 'setup');
     drawVirtual(state && state.table);
     drawCourse(course);
+    drawGates(state, now || 0);
+    drawWards(course, now || 0);
+    drawLamps(course, state, now || 0);
+    drawBursts(state, now || 0);
+    hands3d.update(course, snap && snap.pulls, snap && snap.boulders, now || 0);
     drawTrays(state);
     drawSticks(course, snap && snap.sticks);
     drawBodies(course, snap, state, now || 0);
     drawFrost(state, hands);
   }
-  return { root, update };
+  return { root, update, land: () => land };
 }

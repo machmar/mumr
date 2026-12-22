@@ -25,7 +25,7 @@ const toV = (x, y, z) => new THREE.Vector3(x, z, -y);
 const info = await fetch('/info').then((r) => r.json()).catch(() => ({ build: 0 }));
 const feed = M.worldfeed.WorldFeed.connect(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, { build: info.build, name: 'PC view', session: A.session });
 let course = null, courseKey = null;
-const courseOf = (s) => { const k = JSON.stringify(s && [s.table, s.map]); if (k !== courseKey) { courseKey = k; course = s && s.table ? T.fitCourse(s.table, s.map) : null; } return course; };
+const courseOf = (s) => { const k = JSON.stringify(s && [s.table, s.map, s.set && s.set.height]); if (k !== courseKey) { courseKey = k; course = T.courseOf(s); } return course; };
 
 // each player: a cone for the head (pointing where they look) and a dot on every hand joint, in the player's colour
 const drawn = new Map(), mtx = new THREE.Matrix4();
@@ -63,7 +63,7 @@ function frame() {
   }
   for (const [slot, o] of [...drawn]) if (!here.has(slot)) { world.remove(o.head, o.dots); drawn.delete(slot); }
   const smp = feed.sample(T.TOKEN, null, at);
-  draw.update({ state: s, course: courseOf(s), snap: smp ? smp.data : null, tables: [], pointed: null, now: performance.now(), hands });
+  draw.update({ state: s, held: smp && smp.data.drag, course: courseOf(s), snap: smp ? smp.data : null, tables: [], pointed: null, now: performance.now(), hands });
   const st = feed.status();
   hud.textContent = `${feed.ready ? 'connected' : 'waiting for the server'}, ${st.players} player(s)` +
     (s ? `\n${s.phase}, map ${s.map}, gates orange ${Math.round(s.gates[0])} : ${Math.round(s.gates[1])} blue, gold ${s.gold.join(' : ')}${s.phase === 'over' ? `, ${['orange', 'blue'][s.winner]} wins` : ''}` : '\nno game state yet (is the host running?)');

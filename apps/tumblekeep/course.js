@@ -3,7 +3,12 @@
 // (on a shelf just beyond its end of the table). Worked out from the table (shared data, common frame), so the host's physics and every
 // page get the same course (Rule 1). No THREE, no DOM.
 //   The course frame: u along the table's long side (side 0's end at u < 0), v across, z up from the table top.
-//   fitCourse(table, mapId) -> null (too small) | { table, map, lanes: [{ main, side, sJoin, length }], fixtures, gates, sticks, trays, shelves, open, plazas }
+//   fitCourse(table, mapId, height = 1) -> null (too small) | { table, map, height, rise, lanes: [{ main, side, sJoin, length }], fixtures, gates, sticks, flicks,
+//     trays, shelves, open, plazas, tracks, wards }: tracks[k]: from behind side k's gate to its giant's ear { P, cum, length, r (its tightest bend) }
+//   courseOf(s): the course of the shared state (doc.tumble): its table, its map and the course height of its settings
+//   inWard(course, p) -> the side whose gate's barrier the point is inside, or null: from wards[k] (m before the gate; the lane's last 20 cm, or a fifth of a
+//     short lane) to the ear, WARD.h high. No block may be there: one that touches it bursts
+//   onTrack(course, k, p) -> { d (off the track's middle line), left (m from there to the ear) }
 //   locate(course, k, p) -> { s (0..1 along lane k), d (off its centre line; sd signed, left +), dir (level, common), z (its surface), grade (rise per
 //     metre), at (metres along its path), x, y (the centre line's point), side (on the side route), open (in an open spot or a plaza) }
 //   padAt(course, k, r), toCommon(course, [u, v, z]), fromCommon(course, [x, y, z])
@@ -12,11 +17,12 @@
   const M = node ? require('../../engine/client/index.js') : globalThis.MUMR;
   const MP = node ? require('./maps.js') : T;
   const Q = M.physics.quat;
-  const C = { RISE: 0.15, LANE_W: 0.08, RAIL_T: 0.01, RAIL_H: 0.025, FLOOR_T: 0.01, GATE_T: 0.015, GATE_H: 0.05, MARGIN: 0.05, SHELF: 0.14, EXT: 0.012,
-    BUILD: [0.12, 0.9] };
+  const C = { RISE: [0.15, 0.5], LANE_W: 0.08, RAIL_T: 0.01, RAIL_H: 0.025, FLOOR_T: 0.01, GATE_T: 0.015, GATE_H: 0.05, MARGIN: 0.05, SHELF: 0.14, EXT: 0.012,
+    BUILD: 0.12, WARD: { len: 0.2, h: 0.09 }, TRACK: { half: 0.028, wall: 0.037, top: 0.016 } };      // RISE: a course rises by 15% of its lanes' length, at most 50 cm (a map may have its own)
   const MIN_TABLE = { l: 1.0, w: 0.5 };
   const mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
     a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
+  const lerp = (a, b, f) => a + (b - a) * f;
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 
   function toCommon(c, p) { const t = c.table, co = Math.cos(t.ang), s = Math.sin(t.ang); return [t.cx + p[0] * co - p[1] * s, t.cy + p[0] * s + p[1] * co, t.z + p[2]]; }
@@ -43,18 +49,46 @@
     return P[P.length - 1].slice();
   }
 
-  function fitCourse(table, mapId) {
+  // a path with exact sides: points beside it lie on the lines the rails' boxes stand on (mitred corners)
+  function way(P, before = 0) {
+    P = P.map((p) => p.slice());
+    if (before) { const d = P[0].map((v, j) => v - P[1][j]), l = Math.hypot(...d); P[0] = P[0].map((v, j) => v + (d[j] / l) * before); }
+    const n = P.slice(1).map((b, i) => { const x = b[0] - P[i][0], y = b[1] - P[i][1], l = Math.hypot(x, y) || 1; return [-y / l, x / l]; });
+    const m = P.map((_, i) => { const a = n[Math.max(0, i - 1)], b = n[Math.min(n.length - 1, i)], x = a[0] + b[0], y = a[1] + b[1], k = x * b[0] + y * b[1]; return [x / k, y / k]; });
+    const cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1], P[i][2] - P[i - 1][2]));
+    const at = (d, y, h, low = -9) => { let i = 0; while (i < P.length - 2 && cum[i + 1] < d) i++; const f = (d - cum[i]) / (cum[i + 1] - cum[i]); return [0, 1].map((j) => lerp(P[i][j], P[i + 1][j], f) + lerp(m[i][j], m[i + 1][j], f) * y).concat(Math.max(low, lerp(P[i][2], P[i + 1][2], f) + h)); };
+    return { P, m, n, cum, len: cum[cum.length - 1], at };
+  }
+  // ---- the track behind a gate, to the ear of the giant it protects: level, narrower than a lane, with low kerbs; at its start as wide as the lane
+  function trackWay(P) { const W = way(P), at = W.at, w = C.LANE_W / 2 / C.TRACK.half - 1; W.at = (d, y, ...a) => at(d, y * (1 + w * Math.max(0, 1 - d / 0.04)), ...a); return W; }
+  // from a the way da, round to b arriving against db: of all its curves the one with the widest bend
+  function bend(a, da, b, db, room) {
+    let best = null;
+    const L = Math.hypot(a[0] - b[0], a[1] - b[1]), N = 20;
+    for (let i = 1; i <= 14; i++) for (let j = 1; j <= 14; j++) {
+      const h = (i / 14) * (0.06 + L), k = (j / 14) * L * 0.9, Q = [a, [a[0] + da[0] * h, a[1] + da[1] * h], [b[0] + db[0] * k, b[1] + db[1] * k], b], P = [];
+      for (let s = 0; s <= N; s++) { const t = s / N, u = 1 - t, w = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t]; P.push([0, 1].map((x) => w[0] * Q[0][x] + w[1] * Q[1][x] + w[2] * Q[2][x] + w[3] * Q[3][x]).concat(0)); }
+      if (!P.every((p) => room(p))) continue;
+      let r = 9;
+      for (let s = 1; s < N; s++) { const v = [P[s][0] - P[s - 1][0], P[s][1] - P[s - 1][1]], w = [P[s + 1][0] - P[s][0], P[s + 1][1] - P[s][1]], lv = Math.hypot(...v), lw = Math.hypot(...w), t = Math.abs(Math.atan2(v[0] * w[1] - v[1] * w[0], v[0] * w[0] + v[1] * w[1])); r = Math.min(r, (lv + lw) / 2 / Math.max(t, 1e-6)); }
+      if (!best || r > best.r) best = { r, P };
+    }
+    return best;
+  }
+
+  function fitCourse(table, mapId, height = 1) {
     if (!table || ![table.cx, table.cy, table.hx, table.hy, table.ang, table.z].every(Number.isFinite)) return null;
     const min = MP.minTable(mapId);
     if (2 * table.hx < min.l - 1e-9 || 2 * table.hy < min.w - 1e-9) return null;
-    const map = MP.mapById(mapId), c = { table: Object.assign({}, table), map: map.id, len: 2 * table.hx };
+    const map = MP.mapById(mapId), c = { table: Object.assign({}, table), map: map.id, height, len: 2 * table.hx };
     const sx = (table.hx - C.MARGIN) / 95, sy = (table.hy - C.MARGIN) / 57.5;
     const frame = (p) => [(p[0] - 95) * sx, (57.5 - p[1]) * sy, p[2]];                     // the picture's frame -> the course frame (h kept)
     const flip = map.sym === 'mirror' ? (p) => [-p[0], p[1], p[2]] : (p) => [-p[0], -p[1], p[2]];
-    const path = (cmds) => fillHeights(MP.samplePath(cmds, map.round).map(frame)).map((p) => [p[0], p[1], p[2] * C.RISE]);
-    // a side route is cut into pieces of at most 3 cm, so the floor inside its main route's lane can be left out piece by piece
+    const flat = MP.samplePath(map.main, map.round).map(frame), [per, most] = map.rise || C.RISE, RISE = c.rise = height * Math.min(most, per * flat.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - flat[i][0], p[1] - flat[i][1]), 0));
+    const path = (cmds) => fillHeights(MP.samplePath(cmds, map.round).map(frame)).map((p) => [p[0], p[1], p[2] * RISE]);
+    // both routes of a lane with a side route are cut into pieces of at most 3 cm, so rails and floor can be left out piece by piece where they meet
     const fine = (P) => { const out = [P[0]]; for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.03); for (let j = 1; j <= n; j++) out.push(a.map((v, m) => v + ((b[m] - v) * j) / n)); } return out; };
-    const oMain = path(map.main), oSide = map.side ? fine(path(map.side)) : null;
+    const oMain = map.side ? fine(path(map.main)) : path(map.main), oSide = map.side ? fine(path(map.side)) : null;
     const lanes = [[oMain, oSide], [oMain.map(flip), oSide ? oSide.map(flip) : null]];
     // open spots (no rails): the map's, both lanes', and where a side route leaves and joins its main route
     c.open = [];
@@ -71,8 +105,8 @@
     for (const pz of map.plazas || []) {
       const p = frame([pz.x, pz.y, 0]);
       for (const q of map.sym === 'mirror' && Math.abs(p[0]) < 1e-6 ? [p] : [p, flip(p)]) {
-        const at = toCommon(c, [q[0], q[1], pz.z * C.RISE - C.FLOOR_T / 2]), size = [pz.w * sx, pz.h * sy, C.FLOOR_T];
-        c.plazas.push({ p: toCommon(c, [q[0], q[1], pz.z * C.RISE]), size, u: q[0], v: q[1], z: pz.z * C.RISE });
+        const at = toCommon(c, [q[0], q[1], pz.z * RISE - C.FLOOR_T / 2]), size = [pz.w * sx, pz.h * sy, C.FLOOR_T];
+        c.plazas.push({ p: toCommon(c, [q[0], q[1], pz.z * RISE]), size, u: q[0], v: q[1], z: pz.z * RISE });
         c.fixtures.push({ kind: 'plaza', size, p: at, q: Q.fromAxisAngle([0, 0, 1], table.ang) });
       }
     }
@@ -82,7 +116,7 @@
       for (const [P, other] of [[l.main, l.side], [l.side, l.main]]) {
         if (!P) continue;
         const cum = other ? cumLen(other) : null;
-        const skip = (p) => !!plazaAt(c, p) || (!!other && (() => { const n = nearest(other, cum, p); return n.d < C.LANE_W / 2 + C.RAIL_T && Math.abs(n.z - p[2]) < 0.04; })());
+        const skip = (p) => !!plazaAt(c, p) || (!!other && (() => { const n = nearest(other, cum, p); return n.d < C.LANE_W / 2 + C.RAIL_T * 0.4 && Math.abs(n.z - p[2]) < 0.04; })());      // (where both run as one, both keep their rails)
         // the side route's floor is left out where it lies inside its main route's lane: flat over a main route that keeps sloping down, it
         // stood up as a ledge in the main lane and turned boulders onto the side route, where they stopped (first headset run's fix)
         const under = P === l.side ? (p) => { const n = nearest(l.main, l.cumMain, p); return n.d < C.LANE_W / 2; } : () => false;
@@ -90,6 +124,8 @@
       }
     });
     for (const pz of c.plazas) addRim(c, pz);
+    // a stop at each lane's start, where the giant's hand stands: a boulder that backs up to ram a block must not roll out there
+    c.lanes.forEach((l, k) => { const a = l.main[0], b = l.main[1], d = Math.atan2(b[1] - a[1], b[0] - a[0]); c.fixtures.push({ kind: 'stop', side: k, size: [0.008, C.LANE_W + 2 * C.RAIL_T, 0.045], p: [a[0] - Math.cos(d) * 0.004, a[1] - Math.sin(d) * 0.004, a[2] + 0.0125], q: Q.fromAxisAngle([0, 0, 1], d) }); });
     // the gates: side k's gate at the end of the lane coming at it (lane 1 - k)
     c.gates = [null, null];
     c.lanes.forEach((l, j) => {
@@ -98,15 +134,61 @@
       c.gates[1 - j] = g;
       c.fixtures.push({ kind: 'gate', side: 1 - j, size: [C.GATE_T, C.LANE_W + 2 * C.RAIL_T, C.GATE_H], p: g, q: Q.fromAxisAngle([0, 0, 1], Math.atan2(u[1], u[0])) });
     });
-    // each side's shelf just beyond its end of the table: the stick, the tray of fixed blocks and the tray of loose ones
+    c.tracks = [0, 1].map((k) => addEarTrack(c, map, k, lanes[1 - k][0], lanes.flat().filter(Boolean)));
+    c.wards = [0, 1].map((k) => Math.min(C.WARD.len, c.lanes[1 - k].length / 5));
+    // the walls have no friction at all, so a boulder that rolls along one keeps its speed, and a clear track is a very fast one (they gripped like the floor: headset run 2026-12-22)
+    for (const f of c.fixtures) if (f.kind === 'rail' || f.kind === 'rim' || f.kind === 'kerb') f.friction = 0;
+    // each side's shelf just beyond its end of the table: the small hand that flicks, the stick, the tray of fixed blocks and the tray of loose ones
     const end = (k, v) => { const u = -(table.hx + C.SHELF / 2), q = k ? [-u, -v, 0] : [u, v, 0]; return toCommon(c, q); };
     c.shelves = [0, 1].map((k) => ({ p: end(k, 0), yaw: table.ang + (k ? Math.PI : 0), size: [C.SHELF, 0.32, 0.02] }));
-    c.sticks = [0, 1].map((k) => end(k, 0.09));
-    c.trays = [0, 1].map((k) => ({ fixed: end(k, -0.01), loose: end(k, -0.1) }));
+    c.flicks = [0, 1].map((k) => end(k, 0.109));             // (its post stands 4.4 cm further out, just on the shelf)
+    c.sticks = [0, 1].map((k) => end(k, 0.031));
+    c.trays = [0, 1].map((k) => ({ fixed: end(k, -0.046), loose: end(k, -0.12) }));
     // the shelves are solid: a loose block taken from a tray, or put down, rests on them
     for (const sh of c.shelves) c.fixtures.push({ kind: 'shelf', size: sh.size, p: [sh.p[0], sh.p[1], sh.p[2] - sh.size[2] / 2], q: Q.fromAxisAngle([0, 0, 1], sh.yaw) });
     return c;
   }
+
+  // side k's track: on a map whose giants lie there, round into the ear (models/kit.js knows where it is); else straight on, as far as there is
+  // room (shortcut: until that map gets its giants). P: the lane that comes at the gate, lanes: every route (course frame) -> { P, cum, length, r }
+  function addEarTrack(c, map, k, P, lanes) {
+    const { half, wall, top } = C.TRACK, hx = c.table.hx - wall - 0.002, hy = c.table.hy - wall - 0.002, s = k ? -1 : 1;
+    const e = P[P.length - 1], b = P[P.length - 2], l = Math.hypot(e[0] - b[0], e[1] - b[1]), u = [(e[0] - b[0]) / l, (e[1] - b[1]) / l], a = [e[0] + u[0] * C.GATE_T, e[1] + u[1] * C.GATE_T];
+    const onTable = (p) => Math.abs(p[0]) <= hx && Math.abs(p[1]) <= hy;
+    let t;
+    if (map.giant) {
+      const g = (node ? require('./models/kit.js') : T).KIT.giant, ear = [0, 1].map((j) => s * (map.giant[j] * (j ? c.table.hy : c.table.hx) + g.ear[j] + g.out[j] * 0.016));
+      t = bend(a, u, ear, [g.out[0] * s, g.out[1] * s], onTable);
+    } else {
+      const line = (L) => [0, 1, 2, 3, 4, 5, 6].map((i) => [a[0] + (u[0] * L * i) / 6, a[1] + (u[1] * L * i) / 6, 0]);
+      const free = (p) => onTable(p) && lanes.every((Q) => Q === P || Q.every((q) => q[2] > 0.07 || (q[0] - a[0]) * u[0] + (q[1] - a[1]) * u[1] <= 0 ||          // (what lies before the gate is not in the way)
+        Math.hypot(q[0] - p[0], q[1] - p[1]) > C.LANE_W / 2 + C.RAIL_T + wall));
+      let L = 0.14; while (L > 0.05 && !line(L).slice(1).every(free)) L -= 0.01;
+      t = { P: line(L), r: 9 };
+    }
+    const W = trackWay(t.P);
+    const box = (kind, A, B, w, z0, z1) => { const d = [B[0] - A[0], B[1] - A[1]]; c.fixtures.push({ kind, side: k, size: [Math.hypot(...d) + 0.002, w, z1 - z0], p: toCommon(c, [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (z0 + z1) / 2]), q: Q.fromAxisAngle([0, 0, 1], c.table.ang + Math.atan2(d[1], d[0])) }); };
+    box('trackfloor', e, a, C.LANE_W, -C.FLOOR_T, 0);                                       // (under the gate, between its posts)
+    for (const r of [1, -1]) { const o = [-u[1] * r * (C.LANE_W + C.RAIL_T) / 2, u[0] * r * (C.LANE_W + C.RAIL_T) / 2]; box('kerb', [e[0] + o[0], e[1] + o[1]], [a[0] + o[0], a[1] + o[1]], C.RAIL_T, -C.FLOOR_T, C.RAIL_H); }
+    for (let i = 0; i < W.P.length - 1; i++) {
+      const d = [W.cum[i], W.cum[i + 1]];
+      box('trackfloor', W.at(d[0], 0, 0), W.at(d[1], 0, 0), 2 * C.TRACK.half, -C.FLOOR_T, 0);
+      for (const r of [1, -1]) box('kerb', W.at(d[0], (r * (half + wall)) / 2, 0), W.at(d[1], (r * (half + wall)) / 2, 0), wall - half, -C.FLOOR_T, top);
+    }
+    const Pc = t.P.map((p) => toCommon(c, p)), cum = cumLen(Pc);
+    return { P: Pc, cum, length: cum[cum.length - 1], r: t.r };
+  }
+  function onTrack(c, k, p) { const t = c.tracks[k], n = nearest(t.P, t.cum, p); return { d: n.d, left: t.length - n.at }; }
+  function inWard(c, p) {
+    for (const k of [0, 1]) {
+      const l = c.lanes[1 - k], t = onTrack(c, k, p), h = p[2] - c.table.z;
+      if (t.d < C.TRACK.wall && h > -0.02 && h < C.WARD.h) return k;
+      const n = locateMain(c, 1 - k, p), left = l.length - n.at;                             // (the main route's end only, as it is drawn: a side route may be built on until it joins)
+      if (left < c.wards[k] && n.d < C.LANE_W / 2 + C.RAIL_T && p[2] - n.z > -0.02 && p[2] - n.z < C.WARD.h) return k;
+    }
+    return null;
+  }
+  const courseOf = (s) => (s && s.table ? fitCourse(s.table, s.map, s.set && s.set.height) : null);
 
   // a path's floors and rails: one box a segment (curves are short segments), tilted to its slope; no rail inside an open spot
   function addTrack(c, P, k, inOpen, noFloor = () => false) {
@@ -175,7 +257,7 @@
     return r;
   }
   // where side k's boulder (radius r) waits on its start pad
-  function padAt(c, k, r) { const l = c.lanes[k], p = along(l.main, l.cumMain, Math.min(0.04, l.length * 0.03)); return [p[0], p[1], p[2] + r + 0.002]; }
+  function padAt(c, k, r) { const l = c.lanes[k], p = along(l.main, l.cumMain, 0.021); return [p[0], p[1], p[2] + r + 0.002]; }
 
-  Object.assign(T, { C, MIN_TABLE, MAPS: MP.MAPS, minTable: MP.minTable, plazaAt, padAt, fitCourse, toCommon, fromCommon, locate, along, mul });
+  Object.assign(T, { C, MIN_TABLE, MAPS: MP.MAPS, minTable: MP.minTable, plazaAt, padAt, fitCourse, courseOf, onTrack, inWard, way, trackWay, toCommon, fromCommon, locate, along, mul });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.TUMBLE = globalThis.TUMBLE || {}));

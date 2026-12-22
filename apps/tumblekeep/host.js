@@ -16,7 +16,7 @@ module.exports = {
     session.on('synced', () => ref.joined(false));
     const body = new M.body.Body(session, { token: N.TOKEN, type: 'tumble', policy: 'host', every: 22, adapter: {
       reach: () => false, touching: () => false, pack: () => ref.pack(), apply: () => false, settle: () => {},
-      do: (what, args) => ref.command(what, args), moving: () => ref.moving(),
+      do: (what, args, from) => ref.command(what, args, from), moving: () => ref.moving(),
     } });
     let at = Date.now(), steps = 0, most = 0;
     return {

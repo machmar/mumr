@@ -1,6 +1,6 @@
 // Tumblekeep on createApp: the page draws the host's game (draw.js), plays its sounds (sound.js) and sends requests; it simulates nothing.
 // The PC host plays the game (host.js, referee.js). What a page does itself: point at a table and pinch to pick it, the boards' buttons,
-// dragging the virtual table.
+// holding the virtual table in their fists.
 //   node tools/run.js tumblekeep --http      two tabs: /?name=A&frame=0,0,0&room=demo and /?name=B&frame=1,0.5,40&room=demo&ctrl=1
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -16,19 +16,18 @@ const state = () => (app && app.S.doc.tumble) || null;
 const serverRoom = () => (app && app.S.doc.room ? app.S.doc.room.data : null);
 const hostBody = () => app.bodies[0];
 const hostHere = () => !!app && (app.S.hostHere || app.S.isHost);
-const MINE = new Set(['left', 'right']);                     // (this page's own hands: the others' pages send their own requests)
+const MINE = new Set(['left', 'right', 'mouse']);                     // (this page's own hands: the others' pages send their own requests)
 
 // the course, fitted from the shared table and map exactly as the host fits it
 function courseOf(s) {
-  const key = JSON.stringify(s && [s.table, s.map]);
-  if (key !== courseKey) { courseKey = key; course = s && s.table ? T.fitCourse(s.table, s.map) : null; }
+  const key = JSON.stringify(s && [s.table, s.map, s.set && s.set.height]);
+  if (key !== courseKey) { courseKey = key; course = T.courseOf(s); }
   return course;
 }
 
 // ---- picking a table: point at one (the ray from this page's pointing hands, in the common frame), then pinch or pull the trigger
 const aimed = new Map();
 let pointed = null;
-const drag = { hand: null, from: null, table: null, sent: 0, last: null };
 function pickTables(a, now, s, tables) {
   pointed = null;
   for (const g of a.gestures || []) {
@@ -41,24 +40,21 @@ function pickTables(a, now, s, tables) {
     const last = aimed.get(g.id);
     if (g.kind === 'pinch' && g.start && last && now - last.at < 600) { hostBody().ask('table', { id: last.id }); aimed.delete(g.id); app.life(`tumblekeep: asked for table ${last.id}`); }
   }
-  // the virtual table: a pinch near its edge drags it (Setup only); the last move is sent when the pinch opens
-  const tb = s.table;
-  if (!tb || !tb.virtual) { drag.hand = null; return; }
-  for (const g of a.gestures || []) {
-    if (!MINE.has(g.id) || !g.at) continue;
-    const p = a.toCommon(g.at);
-    if (drag.hand === null && g.kind === 'pinch' && g.start) {
-      const c = Math.cos(tb.ang), sn = Math.sin(tb.ang), dx = p[0] - tb.cx, dy = p[1] - tb.cy, u = Math.abs(dx * c + dy * sn), v = Math.abs(-dx * sn + dy * c);
-      const edge = u <= tb.hx + 0.06 && v <= tb.hy + 0.06 && (u >= tb.hx - 0.08 || v >= tb.hy - 0.08) && Math.abs(p[2] - tb.z) < 0.15;
-      if (edge) Object.assign(drag, { hand: g.id, from: p, table: Object.assign({}, tb), sent: 0, last: null });
-    }
-    if (drag.hand === g.id) {
-      const want = { cx: drag.table.cx + p[0] - drag.from[0], cy: drag.table.cy + p[1] - drag.from[1], ang: drag.table.ang };
-      if (g.kind !== 'pinch') { if (drag.last) hostBody().ask('move', drag.last); drag.hand = null; continue; }
-      drag.last = want;
-      if (now - drag.sent >= 100) { drag.sent = now; hostBody().ask('move', want); drag.last = null; }
-    }
-  }
+}
+// ---- the virtual table in somebody's fists (tabledrag.js): the page of whoever holds it draws it where their hands are, at once; the others see it
+// where the host says it is. Let go, it is asked for there, and stays drawn there until the host has laid the course again
+const drag = new T.TableDrag();
+let sentAt = 0, asked = null;
+function heldTable(a, now, s, snap) {
+  const tb = s && s.phase === 'setup' ? s.table : null, theirs = snap && snap.drag && snap.drag.slot !== a.S.me ? snap.drag : null;
+  // (a hand at a panel means the panel, never the table: headset run 2026-12-22)
+  const panels = [mainPose(), sidePose(0), sidePose(1)].filter(Boolean), atPanel = (p) => panels.some((b) => Math.hypot(p[0] - b.x, p[1] - b.y, p[2] - b.h) < 0.32);
+  const fists = (a.gestures || []).filter((g) => g.kind === 'fist' && g.at).map((g) => ({ id: g.id, at: a.toCommon(g.at), start: g.start && !theirs, mine: MINE.has(g.id) })).map((f) => (f.start && atPanel(f.at) ? Object.assign(f, { start: false }) : f));
+  const pose = drag.update(tb, fists), done = drag.take();
+  if (pose && now - sentAt >= 40) { sentAt = now; hostBody().ask('drag', pose); }
+  if (done && tb) { hostBody().ask('move', done); asked = { pose: done, until: now + 1500 }; }
+  if (asked && (now > asked.until || !tb || Math.hypot(tb.cx - asked.pose.cx, tb.cy - asked.pose.cy) + Math.abs(tb.ang - asked.pose.ang) < 1e-6)) asked = null;
+  return pose || (asked && asked.pose) || (tb && theirs) || null;
 }
 
 // ---- the boards: the general one beside the table, each side's display at its end turned to the player there (common frame)
@@ -77,9 +73,10 @@ function sidePose(k) {
 }
 function press(id) {
   sound.start();
-  if (id === 'start' || id === 'again' || id === 'map' || id === 'end') { hostBody().ask(id, {}); return; }
+  if (id === 'start' || id === 'again' || id === 'map' || id === 'end' || id === 'normal') { hostBody().ask(id, {}); return; }
+  if (id === 'settings' || id === 'main') { hostBody().ask('page', { id }); return; }
+  if (id.startsWith('set:')) { hostBody().ask('set', { id: id.slice(4) }); return; }
   if (id === 'raise' || id === 'lower') { hostBody().ask('raise', { dz: id === 'raise' ? 0.05 : -0.05 }); return; }
-  if (id === 'turnL' || id === 'turnR') { hostBody().ask('turn', { da: id === 'turnL' ? Math.PI / 12 : -Math.PI / 12 }); return; }
   if (id === 'virtual') {
     const hc = app.headCommon(), d = 1.2;                  // the table's long side away from this player: they stand at one end
     hostBody().ask('virtual', { cx: hc.x + Math.cos(hc.yaw) * d, cy: hc.y + Math.sin(hc.yaw) * d, ang: hc.yaw });
@@ -104,7 +101,7 @@ app = await createApp({
   draw: (a, now) => {
     const s = state(), tables = s && s.phase === 'setup' ? M.room.tables(serverRoom(), T.minTable(s.map)) : [], snap = stream.at(now);
     if (s && s.phase === 'setup') pickTables(a, now, s, tables);
-    draw.update({ state: s, course: courseOf(s), snap, tables, pointed, now, hands: handsCommon(a) });
+    draw.update({ state: s, held: heldTable(a, now, s, snap), course: courseOf(s), snap, tables, pointed, now, hands: handsCommon(a) });
     sound.update(s, snap, Math.min(0.1, (now - lastFrame) / 1000));
     lastFrame = now;
   },
