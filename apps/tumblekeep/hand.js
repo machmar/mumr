@@ -22,24 +22,30 @@ export function createHands(THREE) {
   const post = mergeGeometries([new THREE.CylinderGeometry(0.0085, 0.0095, 1, 6).toNonIndexed().translate(0, 0.5, 0)]), PIN = 0.011; post.computeVertexNormals();
   const finger = mergeGeometries([limb(V(0, 0, 0), V(0.001, 0.011, 0), 0.0039), limb(V(0.001, 0.011, 0), V(0.0025, 0.0195, 0), 0.0035)]);
   const tip = new THREE.SphereGeometry(0.0046, 10, 7).translate(0.003, 0.0215, 0);
-  const stone = new THREE.MeshStandardMaterial({ color: 0x95938b, roughness: 0.9, metalness: 0 });
-  const group = new THREE.Group(), bodies = new THREE.InstancedMesh(body, stone, 4), fingers = new THREE.InstancedMesh(finger, stone, 4), tips = new THREE.InstancedMesh(tip, new THREE.MeshBasicMaterial({ color: 0xffffff }), 4), posts = new THREE.InstancedMesh(post, stone, 4), all = [bodies, fingers, tips, posts];
-  const LAY = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2), REACH = KNUCKLE + 0.0215;      // REACH: from the wrist to the fingertip
-  for (let i = 0; i < 4; i++) tips.setColorAt(i, new THREE.Color(window.APP.SIDES[i % 2].glow));
+  const stone = new THREE.MeshStandardMaterial({ color: 0x95938b, roughness: 0.9, metalness: 0 }), white = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  // the same hand for the other side of a track, seen in a mirror: a real copy, turned the right way out
+  const mirrored = (g) => { const m = g.clone().scale(1, 1, -1), x = m.index.array; for (let k = 0; k < x.length; k += 3) { const t = x[k]; x[k] = x[k + 1]; x[k + 1] = t; } const n = m.attributes.normal; for (let k = 0; k < n.count; k++) n.setXYZ(k, g.attributes.normal.getX(k), g.attributes.normal.getY(k), -g.attributes.normal.getZ(k)); return m; };
+  const group = new THREE.Group(), many = (g, m) => new THREE.InstancedMesh(g, m, 4), kinds = [false, true].map((mir) => { const f = mir ? mirrored : (g) => g; return { bodies: many(f(body), stone), fingers: many(f(finger), stone), tips: many(f(tip), white) }; });
+  const posts = many(post, stone), all = [posts, ...kinds.flatMap((k) => Object.values(k))];
+  for (const k of kinds) for (let i = 0; i < 4; i++) k.tips.setColorAt(i, new THREE.Color(window.APP.SIDES[i % 2].glow));
   for (const m of all) { m.frustumCulled = false; group.add(m); }
+  const NONE = new THREE.Matrix4().makeScale(0, 0, 0);
+  const LAY = [1, -1].map((s) => new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), (s * Math.PI) / 2)), REACH = KNUCKLE + 0.0215;      // REACH: from the wrist to the fingertip
   // the band: from the fingertip to the fingers that pull it, only on the small hands
   const bandM = new THREE.MeshBasicMaterial({ color: 0xffffff }), band = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 6), bandM, 2); band.frustumCulled = false; group.add(band);
   for (const k of [0, 1]) band.setColorAt(k, new THREE.Color(window.APP.SIDES[k].glow));
   // each side's hands bend on a spring: `x` follows how far the finger is pulled (1: all the way), swings past and trembles when it is let go
   const spring = [0, 1].map(() => ({ x: 0, v: 0, was: 0, pull: 0 })), m4 = new THREE.Matrix4(), lean = new THREE.Matrix4(), rot = new THREE.Quaternion(), tipAt = V(0, 0, 0);
   let last = null;
-  // p: where the fingertip is at rest; foot: the height its post stands on
-  function set(i, p, yaw, size, x, foot) {
-    const l = REACH * size; p = [p[0] - Math.sin(yaw) * l, p[1] + Math.cos(yaw) * l, p[2] + INDEX * size];
+  // p: where the fingertip is at rest; foot: the height its post stands on; side: 1: it reaches in from the left, -1: from the right
+  function set(i, p, yaw, size, x, foot, side = 1) {
+    const l = REACH * size * side, mir = side < 0 ? 1 : 0, { bodies, fingers, tips } = kinds[mir];
+    for (const m of Object.values(kinds[1 - mir])) m.setMatrixAt(i, NONE);
+    p = [p[0] - Math.sin(yaw) * l, p[1] + Math.cos(yaw) * l, p[2] + INDEX * size];
     const top = p[2] + PIN * size; m4.compose(V(p[0], foot, -p[1]), rot.setFromAxisAngle(UP, yaw), V(size, top - foot, size)); posts.setMatrixAt(i, m4);
     // the whole hand leans back from its wrist, and the index finger bends further: both go on to the very end of the pull
-    m4.compose(V(p[0], p[2], -p[1]), rot.setFromAxisAngle(UP, yaw).multiply(LAY), V(size, size, size)); m4.multiply(lean.makeRotationZ(0.62 * x)); bodies.setMatrixAt(i, m4);
-    m4.multiply(lean.makeRotationZ(0.95 * x).setPosition(0, KNUCKLE, INDEX)); fingers.setMatrixAt(i, m4); tips.setMatrixAt(i, m4);
+    m4.compose(V(p[0], p[2], -p[1]), rot.setFromAxisAngle(UP, yaw).multiply(LAY[mir]), V(size, size, size)); m4.multiply(lean.makeRotationZ(0.62 * x)); bodies.setMatrixAt(i, m4);
+    m4.multiply(lean.makeRotationZ(0.95 * x).setPosition(0, KNUCKLE, INDEX * side)); fingers.setMatrixAt(i, m4); tips.setMatrixAt(i, m4);
     tipAt.set(0.003, 0.0215, 0).applyMatrix4(m4);
   }
   function update(c, pulls, states, now) {
@@ -56,7 +62,8 @@ export function createHands(THREE) {
       for (let n = 0; n < 5; n++) { const h = dt / 5; s.v += (stiff * (target - s.x) - damp * s.v) * h; s.x += s.v * h; }
       s.x = Math.max(-1.1, Math.min(1.15, s.x));
       const P = c.lanes[k].main, d = [P[1][0] - P[0][0], P[1][1] - P[0][1]], l = Math.hypot(...d), at = T.padAt(c, k, T.BALL.r), back = T.BALL.r + 0.016, yaw = c.table.ang + (k ? Math.PI : 0);
-      set(2 + k, [at[0] - (d[0] / l) * back, at[1] - (d[1] / l) * back, at[2] + 0.004], Math.atan2(d[1], d[0]), BIG, s.x, c.table.z);
+      // (from the side where its post can stand on the table; on a table too small for either, the post ends above the road)
+      const hg = c.hinges[k]; set(2 + k, [at[0] - (d[0] / l) * back, at[1] - (d[1] / l) * back, at[2] + 0.004], Math.atan2(d[1], d[0]), BIG, s.x, hg.clear ? c.table.z : at[2] - 0.045, hg.side);
       const f = c.flicks[k]; set(k, [f[0], f[1], f[2] + T.FLICK.H], yaw, SMALL, s.x, f[2]);
       const q = pull * T.FLICK.SPAN + 0.004, to = V(f[0] - Math.cos(yaw) * q, f[2] + T.FLICK.H, -(f[1] - Math.sin(yaw) * q)), e = to.clone().sub(tipAt), len = e.length(), w = pull > 0.01 ? 0.0026 - 0.0016 * pull : 0;
       band.setMatrixAt(k, m4.compose(tipAt.clone().add(to).multiplyScalar(0.5), rot.setFromUnitVectors(UP, e.normalize()), V(w, w ? len : 0, w)));      // (thinner the further it is stretched)

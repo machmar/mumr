@@ -54,7 +54,7 @@
       this.rules = new Ru.Rules(); this.world = new opts.Engine({ floor: true });
       this.grips = new M.grab.Grips(); this.t = 0; this.lastRev = -1;
       this.course = null; this.tableKey = null; this.realAt = undefined; this.roomKey = null; this.roomObj = undefined;
-      this.boulders = [null, null]; this.still = [0, 0]; this.speed = [0, 0]; this.off = [0, 0]; this.touch = [0, 1].map(() => ({ blk: null, v: [0, 0], took: 0 })); this.blast = [false, false]; this.armed = [false, false]; this.blocks = []; this.ghosts = [null, null]; this.breaks = [];
+      this.boulders = [null, null]; this.still = [0, 0]; this.speed = [0, 0]; this.off = [0, 0]; this.touch = [0, 1].map(() => ({ blk: null, v: [0, 0], took: 0 })); this.blast = [false, false]; this.onRoad = [false, false]; this.armed = [false, false]; this.blocks = []; this.ghosts = [null, null]; this.breaks = [];
       this.sticks = [0, 1].map(() => ({ hand: null, off: [0, 0, 0], tilt: [0, 0], dir: null, heldS: 0, pad: null }));
       this.flicks = [0, 1].map(() => ({ hand: null, from: 0, pull: 0 }));
       this.seen = new Map(); this.nextId = 2; this.ruins = []; this.holds = new Map(); this.palms = new Map(); this.shut = new Map(); this.lastGrips = []; this.drag = null;      // drag: { slot, cx, cy, ang, at } the virtual table in somebody's fists; holds: hand id -> { blk, prev, v } a loose block in a hand
@@ -325,7 +325,7 @@
       if (!b || !this.rules.launch(k, this.t)) return false;
       const u = flickOf(pull * FLICK.SPAN), at = K.locate(this.course, k, b.p), v = u * this.full(k);
       b.v = [at.dir[0] * v, at.dir[1] * v, at.grade * v]; b.w = [-b.v[1] / BALL.r, b.v[0] / BALL.r, 0];               // (it rolls from the start: sliding first cost it a third of its speed)
-      this.still[k] = 0; this.off[k] = 0; this.blast[k] = u > BLAST.FAST; this.world.wake(b);
+      this.still[k] = 0; this.off[k] = 0; this.blast[k] = this.onRoad[k] = u > BLAST.FAST; this.world.wake(b);
       this.life(`tumblekeep: ${SIDE[k]} flicked, ${Math.round(pull * FLICK.SPAN * 100)} cm, ${u.toFixed(1)} u${this.blast[k] ? ': a blast' : ''}`);
       return true;
     }
@@ -377,6 +377,8 @@
           const at = this.spot(k, b.p), up = b.v[2] - at.grade * (b.v[0] * at.dir[0] + b.v[1] * at.dir[1]);
           const fast = Math.hypot(b.v[0], b.v[1], b.v[2]) / this.full(k);
           if (this.blast[k] && fast < BLAST.FAST / 2 && b.p[2] - at.z < BALL.r + 0.01) this.blast[k] = false;
+          // until its first hit a blasted boulder follows the road, also over an edge (on the fork's straight road it flew off the plaza and over the gate)
+          if (this.blast[k] && this.onRoad[k]) { const to = this.spot(k, [b.p[0] + b.v[0] * dt, b.p[1] + b.v[1] * dt, b.p[2]]); if (to.d < K.C.LANE_W / 2) b.v[2] = Math.min(b.v[2], (to.z + BALL.r - b.p[2]) / dt); }
           b.gravity = this.blast[k] ? BLAST.AIR : up > 0 && b.p[2] - at.z - BALL.r > 0.003 ? 1 : 1 / s.boulders[k].weight;
           // the stick pushes in its own directions (away from its player, to their right), not the lane's: on a winding lane those turned (second headset run)
           const f = Ru.stickForce(stick.tilt, stick.heldS).map((v) => v * this.pull(k)), ax = this.stickAxes(k);
@@ -405,6 +407,7 @@
         // a wall turns the boulder and does not stop it: what it lost against one, and against nothing else, it gets back in its new direction, rolling
         // (without this a clear track cost it half its speed in the bends: headset run 2026-12-22). Head-on it stops, as it should
         const s0 = Math.hypot(v0[0], v0[1]), s1 = Math.hypot(b.v[0], b.v[1]), at = this.spot(k, b.p);
+        if (s1 < 0.95 * s0) this.onRoad[k] = false;
         // the fixed block it touches, or hit somewhere on its way through this step: a fast one has long bounced off again when the step is over (a full
         // flick did nothing to the block before it: headset run 2026-12-22)
         const way = Array.from({ length: 9 }, (_, i) => v0.at.map((p, j) => p + (v0[j] * dt * i) / 8)), met = this.blocks.find((x) => x.kind === 'fixed' && boxDist(b.p, x) <= BALL.r + WEAR.TOUCH)

@@ -461,9 +461,30 @@ t('the flick grows ten times as strong when the finger is pulled 70 cm back; the
   for (const cm of [40, 50, 60, 70]) {
     const ref = started('s'); build(ref, 0); const l = ref.course.lanes[0]; ref.flick(0, cm / 70); let straight = true;
     for (let i = 0; i < 60 * 10 && !ref.breaks.length; i++) { run(ref, 1 / 60); const b = ref.boulderBody(0); if (!b) continue; assert.ok(b.p.every(Number.isFinite)); const at = K.locate(ref.course, 0, b.p); if (at.at < l.length * 0.12 && b.p[2] - at.z > 0.03) straight = false; }
-    assert.ok(straight, `${cm} cm: it stays on the ramp until it hits something`); ends[ref.breaks[0] ? ref.breaks[0].why : 'none'] = 1;
+    assert.ok(straight, `${cm} cm: it stays on the ramp until it hits something`);
+    // (after a wild bounce it may come to rest against a wall: then a push of the stick down the lane gets it rolling again)
+    if (!ref.breaks.length) {
+      const p0 = ref.boulderBody(0).p.slice(), d = K.locate(ref.course, 0, p0).dir, ax = ref.stickAxes(0); let far = 0;
+      for (let i = 0; i < 120 && ref.boulderBody(0); i++) { ref.sticks[0].tilt = [d[0] * ax.f[0] + d[1] * ax.f[1], d[0] * ax.r[0] + d[1] * ax.r[1]]; run(ref, 1 / 60); const b = ref.boulderBody(0); if (b) far = Math.max(far, Math.hypot(b.p[0] - p0[0], b.p[1] - p0[1])); }
+      assert.ok(far > 0.1, `${cm} cm: it rests, and the stick moves it only ${(far * 100).toFixed(1)} cm`);
+    }
+    ends[ref.breaks[0] ? ref.breaks[0].why : 'rest'] = 1;
   }
-  assert.ok(!ends.none, JSON.stringify(ends)); console.log('      hard flicks on the S end:', Object.keys(ends).join(', '));
+  console.log('      hard flicks on the S end:', Object.keys(ends).join(', '));
+});
+t('a hard flick down the fork\'s straight road crosses the plaza and hits the gate: it does not take off at the plaza\'s edge and fly over (one hit too hard may bounce off the floor)', () => {
+  for (const cm of [30, 35, 40, 45]) {
+    const ref = started('fork'); build(ref, 0); ref.flick(0, cm / 70); let up = 0;
+    for (let i = 0; i < 60 * 5 && !ref.breaks.length; i++) { run(ref, 1 / 60); const b = ref.boulderBody(0); if (b) up = Math.max(up, b.p[2] - K.locate(ref.course, 0, b.p).z - 0.015); }
+    assert.strictEqual(ref.breaks[0] && ref.breaks[0].why, 'gate', `${cm} cm, ${(up * 100).toFixed(1)} cm up`);
+    made.forEach((x) => x.destroy()); made = [];
+  }
+});
+t('an unsteered boulder rolls down the fork to the gate on a small table too: the roads meet on the plaza without a wall in the way', () => {
+  for (const [hx, hy] of [[0.6, 0.3]]) for (const cm of [4, 14]) {
+    const ref = started('fork', { planes: [M.room.tablePlane(Object.assign({}, TABLE, { hx, hy }))] }); build(ref, 0); ref.flick(0, cm / 70); until(ref, 8, () => ref.breaks.length > 0);
+    assert.strictEqual(ref.breaks[0] && ref.breaks[0].why, 'gate', `${2 * hx} m, ${cm} cm`); made.forEach((x) => x.destroy()); made = [];
+  }
 });
 t('a hard flick (30 cm) on every map: nothing breaks, whatever the boulder does', () => {
   for (const m of K.MAPS.map((x) => x.id)) { const ref = started(m); launch(ref, 0, 0.3 / FLICK.EASY); until(ref, 30, () => ref.breaks.length > 0); for (const b of ref.boulders) if (b) assert.ok(b.p.every(Number.isFinite), m); }

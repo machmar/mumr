@@ -88,7 +88,10 @@
     const path = (cmds) => fillHeights(MP.samplePath(cmds, map.round).map(frame)).map((p) => [p[0], p[1], p[2] * RISE]);
     // both routes of a lane with a side route are cut into pieces of at most 3 cm, so rails and floor can be left out piece by piece where they meet
     const fine = (P) => { const out = [P[0]]; for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.03); for (let j = 1; j <= n; j++) out.push(a.map((v, m) => v + ((b[m] - v) * j) / n)); } return out; };
-    const oMain = map.side ? fine(path(map.main)) : path(map.main), oSide = map.side ? fine(path(map.side)) : null;
+    // a ramp both routes start on: [from x, to x, from height, to height] of the picture, level across the table; each route has a point where it ends
+    const R = c.ramp = map.ramp ? { u0: (map.ramp[0] - 95) * sx, u1: (map.ramp[1] - 95) * sx, z0: map.ramp[2] * RISE, z1: map.ramp[3] * RISE } : null;
+    const onRamp = (P) => { if (!R) return P; const i = P.findIndex((p) => p[0] >= R.u1 - 1e-9), a = P[i - 1], b = P[i], f = (R.u1 - a[0]) / (b[0] - a[0]); return P.slice(0, i).concat(f < 1 - 1e-6 ? [a.map((v, j) => lerp(v, b[j], f))] : [], P.slice(i)).map((p, j) => (j <= i ? [p[0], p[1], rampZ(R, p[0])] : p)); };
+    const oMain = map.side ? onRamp(fine(path(map.main))) : path(map.main), oSide = map.side ? onRamp(fine(path(map.side))) : null;
     const lanes = [[oMain, oSide], [oMain.map(flip), oSide ? oSide.map(flip) : null]];
     // open spots (no rails): the map's, both lanes', and where a side route leaves and joins its main route
     c.open = [];
@@ -120,10 +123,12 @@
         // the side route's floor is left out where it lies inside its main route's lane: flat over a main route that keeps sloping down, it
         // stood up as a ledge in the main lane and turned boulders onto the side route, where they stopped (first headset run's fix)
         const under = P === l.side ? (p) => { const n = nearest(l.main, l.cumMain, p); return n.d < C.LANE_W / 2; } : () => false;
-        addTrack(c, P, k, skip, under);
+        const ramp = (p) => !!R && fromCommon(c, p)[0] * (k ? -1 : 1) < R.u1;
+        addTrack(c, P, k, skip, (p) => ramp(p) || under(p));
       }
     });
     for (const pz of c.plazas) addRim(c, pz);
+    if (R) for (const k of [0, 1]) addRamp(c, k);
     // a stop at each lane's start, where the giant's hand stands: a boulder that backs up to ram a block must not roll out there
     c.lanes.forEach((l, k) => { const a = l.main[0], b = l.main[1], d = Math.atan2(b[1] - a[1], b[0] - a[0]); c.fixtures.push({ kind: 'stop', side: k, size: [0.008, C.LANE_W + 2 * C.RAIL_T, 0.045], p: [a[0] - Math.cos(d) * 0.004, a[1] - Math.sin(d) * 0.004, a[2] + 0.0125], q: Q.fromAxisAngle([0, 0, 1], d) }); });
     // the gates: side k's gate at the end of the lane coming at it (lane 1 - k)
@@ -142,6 +147,7 @@
     const end = (k, v) => { const u = -(table.hx + C.SHELF / 2), q = k ? [-u, -v, 0] : [u, v, 0]; return toCommon(c, q); };
     c.shelves = [0, 1].map((k) => ({ p: end(k, 0), yaw: table.ang + (k ? Math.PI : 0), size: [C.SHELF, 0.32, 0.02] }));
     c.flicks = [0, 1].map((k) => end(k, 0.109));             // (its post stands 4.4 cm further out, just on the shelf)
+    c.hinges = [0, 1].map((k) => hingeOf(c, k));
     c.sticks = [0, 1].map((k) => end(k, 0.031));
     c.trays = [0, 1].map((k) => ({ fixed: end(k, -0.046), loose: end(k, -0.12) }));
     // the shelves are solid: a loose block taken from a tray, or put down, rests on them
@@ -205,6 +211,20 @@
     }
   }
 
+  // the ramp both routes start on (a mirrored map's): strips across the table, each as wide as the routes there and what lies between them, so no edge stands up
+  const rampZ = (R, u) => R.z0 + (R.z1 - R.z0) * Math.min(1, (u - R.u0) / (R.u1 - R.u0));
+  function addRamp(c, k) {
+    const R = c.ramp, s = k ? -1 : 1, l = c.lanes[k], from = R.u0 - 0.015, n = Math.ceil((R.u1 - from) / 0.03), w = (R.u1 - from) / n, tilt = Math.atan2(R.z0 - R.z1, R.u1 - R.u0);
+    const routes = [l.main, l.side].map((P) => P.map((p) => fromCommon(c, p)).map((p) => [p[0] * s, p[1]]));
+    const edges = (P, u) => { let i = 0; while (i < P.length - 2 && P[i + 1][0] < u) i++; const g = (P[i + 1][1] - P[i][1]) / (P[i + 1][0] - P[i][0]), v = P[i][1] + g * (u - P[i][0]), h = (C.LANE_W / 2) * Math.hypot(1, g); return [v - h, v + h]; };
+    const q = Q.normalize(mul(Q.fromAxisAngle([0, 0, 1], c.table.ang + (k ? Math.PI : 0)), Q.fromAxisAngle([0, 1, 0], tilt))), up = Q.rotate(q, [0, 0, 1]);
+    for (let i = 0; i < n; i++) {
+      const a = from + i * w, b = a + w, both = routes.map((P) => { const A = edges(P, a), B = edges(P, b); return [Math.min(A[0], B[0]), Math.max(A[1], B[1])]; }).sort((x, y) => x[0] - y[0]);
+      const spans = both[1][0] - both[0][1] < 2 * C.RAIL_T ? [[both[0][0], Math.max(both[0][1], both[1][1])]] : both;
+      for (const [v0, v1] of spans) c.fixtures.push({ kind: 'floor', side: k, size: [w / Math.cos(tilt) + (i < n - 1 ? C.EXT : 0), v1 - v0, C.FLOOR_T], p: toCommon(c, [s * (a + b) / 2, (v0 + v1) / 2, rampZ(R, (a + b) / 2)]).map((v, j) => v - up[j] * C.FLOOR_T / 2), q });
+    }
+  }
+
   // a plaza's rim: a low wall round its edge, open where a lane comes in or goes out (rim pieces of 1 cm, joined into runs)
   function addRim(c, pz) {
     const hx = pz.size[0] / 2, hy = pz.size[1] / 2, step = 0.01, gap = C.LANE_W / 2 + C.RAIL_T + 0.005;
@@ -245,18 +265,28 @@
     }
     return best;
   }
-  function locateMain(c, k, p) { const l = c.lanes[k], n = nearest(l.main, l.cumMain, p); return Object.assign(n, { s: n.at / l.length, side: false }); }
+  // (on the ramp the floor beside a route is not as high as the route's nearest point)
+  function flush(c, k, n, p) { if (c.ramp) { const s = k ? -1 : 1, u = fromCommon(c, p)[0] * s; if (fromCommon(c, [n.x, n.y, 0])[0] * s < c.ramp.u1) n.z = c.table.z + rampZ(c.ramp, u); } return n; }
+  function locateMain(c, k, p) { const l = c.lanes[k], n = flush(c, k, nearest(l.main, l.cumMain, p), p); return Object.assign(n, { s: n.at / l.length, side: false }); }
   function locate(c, k, p) {
     const l = c.lanes[k];
     let r = locateMain(c, k, p);
     if (l.side) {
-      const n = nearest(l.side, l.cumSide, p);
+      const n = flush(c, k, nearest(l.side, l.cumSide, p), p);
       if (n.score < r.score) r = Object.assign(n, { s: l.sJoin + (n.at / l.sideLength) * (1 - l.sJoin), side: true });
     }
     r.open = c.open.some((o) => Math.hypot(p[0] - o.p[0], p[1] - o.p[1]) < o.r) || c.plazas.some((pz) => Math.hypot(p[0] - pz.p[0], p[1] - pz.p[1]) < Math.max(...pz.size) / 2);
     return r;
   }
   // where side k's boulder (radius r) waits on its start pad
+  // the big hand at lane k's start hinges on a post beside the track (6.6 cm to the side and 3.1 cm behind the boulder: hand.js): on the left, or on the
+  // right where a road runs under the left one. side: 1 left, -1 right; clear: the post can go all the way down to the table
+  function hingeOf(c, k) {
+    const P = c.lanes[k].main, d = [P[1][0] - P[0][0], P[1][1] - P[0][1]], l = Math.hypot(...d), at = padAt(c, k, 0.015), need = C.LANE_W / 2 + C.RAIL_T + 0.0143;
+    const room = (s) => { const q = [at[0] - (d[0] * 0.031 + d[1] * 0.066 * s) / l, at[1] - (d[1] * 0.031 - d[0] * 0.066 * s) / l]; let m = Infinity; for (const n of c.lanes) for (const R of [n.main, n.side || []]) for (const p of R) if (p[2] < at[2] - 0.03) m = Math.min(m, Math.hypot(p[0] - q[0], p[1] - q[1])); return m; };
+    const left = room(1), right = room(-1), side = left < need && right > left ? -1 : 1;
+    return { side, clear: (side > 0 ? left : right) >= need };
+  }
   function padAt(c, k, r) { const l = c.lanes[k], p = along(l.main, l.cumMain, 0.021); return [p[0], p[1], p[2] + r + 0.002]; }
 
   Object.assign(T, { C, MIN_TABLE, MAPS: MP.MAPS, minTable: MP.minTable, plazaAt, padAt, fitCourse, courseOf, onTrack, inWard, way, trackWay, toCommon, fromCommon, locate, along, mul });

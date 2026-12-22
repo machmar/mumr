@@ -19,11 +19,12 @@
       main: [['M', 15, 10], ['H', 165], ['V', 70], ['H', 64]] },
     { id: 'spiral', label: 'The double spiral', sym: 'rot', round: 6, clean: 0.8, min: { l: 1.2, w: 0.6 }, rise: [0.175, 0.6],
       main: [['M', 58, 67], ['H', 152], ['V', 28], ['H', 23], ['V', 107], ['H', 182], ['V', 55]] },      // (a mountain: from the middle down to the table's ends)
-    { id: 'fork', label: 'The fork', sym: 'mirror', round: 8, clean: 1.2,
-      main: [['M', 25, 38, 1], ['L', 68, 43], ['L', 81.5, 53.2, 0.5], ['L', 108.5, 76.2, 0.5], ['L', 122, 84.5], ['H', 168, 0]],
-      side: [['M', 55, 41.5, 0.745], ['L', 71, 35.2, 0.6], ['L', 95, 25.8, 0.55], ['L', 130, 10], ['H', 170], ['Q', 186, 10, 186, 26], ['V', 40], ['C', 186, 60, 161.5, 52, 161.5, 70, 0.12], ['L', 161.5, 80], ['Q', 161.5, 84.5, 168, 84.5, 0]],
-      plazas: [{ x: 95, y: 64.7, w: 27, h: 42, z: 0.5 }, { x: 95, y: 25.8, w: 26, h: 18, z: 0.55 }],
-      open: [{ x: 95, y: 64.7, r: 34 }, { x: 95, y: 25.8, r: 12 }] },
+    { id: 'fork', label: 'The fork', sym: 'mirror', round: 8, clean: 1.6, min: { l: 1.2, w: 0.6 },
+      main: [['M', 25, 34, 1], ['L', 70, 55.9, 0.5], ['L', 120, 80.2, 0.5], ['L', 173, 106, 0]],      // (one straight line from the start over the plaza to the gate)
+      side: [['M', 25, 34, 1], ['L', 62, 34], ['L', 70, 32, 0.5], ['L', 95, 25.8, 0.5], ['L', 126, 8.5], ['H', 162], ['Q', 179, 8.5, 178, 24], ['C', 177, 38, 159.5, 44, 159, 61], ['C', 158.6, 74, 164.5, 83, 168, 93.5, 0.1], ['Q', 170.3, 101.5, 173, 106, 0]],
+      plazas: [{ x: 95, y: 68.1, w: 50, h: 36, z: 0.5 }, { x: 95, y: 25.8, w: 50, h: 18, z: 0.5 }],
+      open: [{ x: 95, y: 68.1, r: 34 }, { x: 95, y: 25.8, r: 26 }],
+      ramp: [25, 70, 1, 0.5] },       // (one sloping floor from the start to both plazas: its left wall leads into the long road, its right wall straight to the gate)
   ];
   const byId = (id) => MAPS.find((m) => m.id === id) || MAPS[0];
   // the smallest table a map fits on with its lanes kept apart (lane and both rails)

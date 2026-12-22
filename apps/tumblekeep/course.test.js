@@ -156,3 +156,11 @@ test('the stick, the small hand and the two trays on a shelf are far enough apar
   const c = T.fitCourse(TABLE, 's'), d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   for (const k of [0, 1]) { const all = [c.flicks[k], c.sticks[k], c.trays[k].fixed, c.trays[k].loose]; for (let i = 0; i < 4; i++) for (let j = 0; j < i; j++) assert.ok(d(all[i], all[j]) > 0.0735); }
 });
+test('the big hands\' posts stand on the table, clear of every road: on the fork blue\'s hand hinges on the right', () => {
+  for (const m of T.MAPS) { const c = T.fitCourse(TABLE, m.id); if (c) assert.ok(c.hinges.every((h) => h.clear), m.id); }
+  assert.deepStrictEqual(T.fitCourse(TABLE, 'fork').hinges.map((h) => h.side), [1, -1]);
+  assert.deepStrictEqual(T.fitCourse(TABLE, 's').hinges.map((h) => h.side), [1, 1]);
+});
+test('the fork\'s starts point straight at the gate', () => {
+  for (const l of T.fitCourse(TABLE, 'fork').lanes) { const P = l.main, a = P[0], e = P[P.length - 1], n = Math.hypot(e[0] - a[0], e[1] - a[1]); for (const p of P) assert.ok(Math.abs((p[0] - a[0]) * (e[1] - a[1]) - (p[1] - a[1]) * (e[0] - a[0])) / n < 0.002); }
+});

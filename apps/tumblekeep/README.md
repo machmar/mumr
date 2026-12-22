@@ -22,7 +22,7 @@ the ear, and the Game settings page. Marek tried step 1 on a headset on 2026-12-
 ## How it plays
 
 1. **Setup**, on the general board beside the table: **Map** picks the map (the S, the crossing, switchbacks, the double spiral, the fork).
-   Point at a real table big enough (at least 1.0 x 0.5 m, outlined white) and pinch, or press **Virtual table** (pressed again: the table
+   Point at a real table big enough (at least 1.0 x 0.5 m, for some maps more; outlined white) and pinch, or press **Virtual table** (pressed again: the table
    moves to in front of you). Make a fist inside it to move it; with a second fist it turns too.
 2. **Start**, standing at your end: the end you are nearer is your side (orange or blue). Your side's display stands at your corner: gold,
    your gate's health, your boulder, the prices, the players.
@@ -46,7 +46,7 @@ the ear, and the Game settings page. Marek tried step 1 on a headset on 2026-12-
 
 ## What to try on the headset
 
-Not tried yet: the fork as it is now (each gate faces its own player), two players at once, a real table, controllers (the thumbstick's direction), "Next
+Not tried yet: two players at once, a real table, controllers (the thumbstick's direction), "Next
 boulder: right after the flick", a low course. Starting values to tune are constants at the top of `course.js` (sizes, rise, the red box), `rules.js`
 (gold, costs, damage, the settings) and `referee.js` (blocks, the boulder's weight, the flick).
 

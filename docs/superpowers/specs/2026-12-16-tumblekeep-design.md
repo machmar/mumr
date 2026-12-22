@@ -612,9 +612,20 @@ He played alone on the S, on a virtual table. *(All of it is his; what was done 
 - **The picture is smooth on his Quest Pro** ("I'd say perfect, not laggy at all") with the S in its full look: about 41,000 triangles, two 2048 colour and two 1024 normal textures.
   So the other maps may have the same detail, and STYLE.md's limits hold.
 - **A ready boulder also rolls off when the stick is pushed far enough**; the flick stays. (Built: past 60%; not by a stick still held from the last roll, nor while somebody pulls the finger.)
-- **The fork, another design** *(M)*: each gate points towards the player it belongs to, so the short road runs straight at it and the long road comes down across its front and
-  skims it. (Built. Only the speed into a gate counts now, so a skim does about 15 to 30 damage and a clean straight hit about 50. Before, the long road came in sideways and sent
-  his boulder up the other lane. Not tried on a headset yet.)
+- **The fork, another design** *(M, shown with his hands over the table; "that's perfect")*: each gate stands in the corner of the table at the end of the player it belongs to. The
+  short road runs to it from the plaza in one straight diagonal and hits it head-on. The long road comes down on the inside and meets the short one right in front of the gate, so it
+  only skims it. (Built. Only the speed into a gate counts, so a skim does about 20 to 30 damage and a clean straight hit about 50. Before, the long road came in sideways and sent
+  his boulder up the other lane.)
+  **Approved by Marek the same evening** after a whole match on it ("the map is fully approved"). This is the shape to model in Blender; `maps.js` has the numbers:
+  - The start points straight at the gate: start, plaza and gate are one straight line, so a boulder crosses the plaza at full speed without steering.
+  - The start ramp is a triangle: one sloping floor whose left wall leads into the long road and whose right wall leads straight to the gate. The player chooses by steering. A gentle
+    roll gets into the long road easily, a pull of 30 cm or more hardly ever does.
+  - The long road comes further in at the ends of the table and passes a little under the start.
+  - The big hand hinges on the right where a road runs under its left (blue's here), so that its post stands on the table.
+  - It needs a table of 1.2 x 0.6 m (before: 1 x 0.5 m).
+  - **To model smooth** *(M)*: the transitions from the start ramp to the plaza and to the long road, and from the plaza to its ramps down. They have hard edges until then.
+- **A boulder hit too hard may bounce off the floor** *(M)*, also where it catches on a seam between two floor pieces; that is not to be fixed. (Built: until its first hit a hard
+  flicked boulder follows the road over an edge, so it does not fly off the plaza over the gate.)
 - **A boulder may roll anywhere on the course**, also into the other side's lane; it just disappeared there. (Built. At its own gate it stops and does no damage.)
 - **It climbed too easily.** (A bug: walls also gave back what the slope took. Fixed.)
 - **The double spiral: 10 cm higher**, 60 cm, so that it feels like a huge mountain. (Built.)
@@ -643,7 +654,7 @@ the table, but lane width, walls and rise do not. So Blender makes a **kit**, an
   and the track grows to reach its ear. Checked on the S with nine tables from 1.4 x 0.7 to 2.4 x 1.0 and 1.5 x 1.5 m: tied to the
   corner the giant stays clear of the lanes, tied to the gate it ends up inside them on wide tables.
 - **Each map's giant is sized for the smallest table that map allows** (`minTable` in `maps.js`): 1.4 x 0.7 m for the S, 1.0 x 0.5 m for the
-  switchbacks and the fork. It is shaped to clear the lanes there, not cut off by them: on a bigger table a cut would show.
+  switchbacks, 1.2 x 0.6 m for the fork. It is shaped to clear the lanes there, not cut off by them: on a bigger table a cut would show.
 - Every page must build the same thing from the shared table (Rule 1): no plain `Math.random()`, only numbers worked out from the position.
 - Blue's half is orange's by the map's own symmetry, as in `course.js`.
 - **Built for the S (2026-12-20)**, in `land.js`, `model.js` and `models/`. Everything that stands still is joined into one mesh, so a map is 4 draw
