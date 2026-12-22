@@ -24,6 +24,18 @@ t('free fall from 1 m takes sqrt(2h/g) within 2%', () => {
   near(at, Math.sqrt(2 / G), Math.sqrt(2 / G) * 0.02, 'fall time');
 });
 
+t('a body with its own gravity (gravity: 1/16) falls that much more slowly, and others as usual', () => {
+  const w = worldWith([], { floor: false }), slow = w.add(M.physics.makeBall({ r: 0.02, p: [0, 0, 1] })), usual = w.add(M.physics.makeBall({ r: 0.02, p: [1, 0, 1] }));
+  slow.gravity = 1 / 16;
+  for (let i = 0; i < 24; i++) w.step(1 / 60);
+  const a = 1 - slow.p[2], b = 1 - usual.p[2];
+  assert.ok(Math.abs(a * 16 / b - 1) < 0.03, `${a} and ${b}`);
+});
+t('more still boxes than the system was made for: it gets a bigger one, and what lies on them stays there', () => {
+  const b = cube({ p: [0, 0, 0.5] }), W = worldWith([b], { maxBodies: 128 });
+  W.fixtures = Array.from({ length: 700 }, (_, i) => ({ size: [0.2, 0.2, 0.2], p: [((i % 30) - 15) * 0.2, (Math.floor(i / 30) - 12) * 0.2, 0.1], q: [0, 0, 0, 1] })); W.setRoom(null);
+  run(W, 3); near(b.p[2], 0.2 + H, 0.005, 'on the boxes'); assert.ok(W.cap >= 765, `${W.cap}`);
+});
 t('a dropped cube rests on a face on the floor, and sleeps', () => {
   const b = cube({ p: [0, 0, 0.5] }), W = worldWith([b]);
   run(W, 3);

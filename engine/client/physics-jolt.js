@@ -124,7 +124,18 @@ async function load() {
     _applyGravity() { this.v1.Set(0, 0, -this.gravity); this.sys.SetGravity(this.v1); this._g = this.gravity; }
     _quat(q) { return new J.Quat(q[0], q[1], q[2], q[3]); }
     // ---- shapes, cached by size (to the millimetre); the cache holds a reference (a shape no body uses any more would be freed under it)
-    _box(hx, hy, hz) {
+    // round: how far the edges are cut off (m): a small box with sharp ones catches on every tiny ridge between two boxes it slides over (a rounding of
+    // Jolt's own, its convex radius, does not help). Keep it under a tenth of the box, or the box can come to rest on the cut
+    _box(hx, hy, hz, round = 0) {
+      if (round) {
+        const key = `r${[hx, hy, hz, round].map((v) => Math.round(v * 1e5)).join(':')}`; let s = this._shapes.get(key);
+        if (!s) {
+          const hs = new J.ConvexHullShapeSettings(); hs.mMaxConvexRadius = 0;
+          for (const a of [-1, 1]) for (const b of [-1, 1]) for (const c of [-1, 1]) for (const k of [0, 1, 2]) { const q = [a * hx, b * hy, c * hz]; for (let m = 0; m < 3; m++) if (m !== k) q[m] -= Math.sign(q[m]) * round; this.v1.Set(q[0], q[1], q[2]); hs.mPoints.push_back(this.v1); }
+          s = hs.Create().Get(); s.AddRef(); J.destroy(hs); this._shapes.set(key, s);
+        }
+        return s;
+      }
       const key = `b${Math.round(hx * 1000)}:${Math.round(hy * 1000)}:${Math.round(hz * 1000)}`;
       let s = this._shapes.get(key);
       if (!s) { this.v1.Set(hx, hy, hz); s = new J.BoxShape(this.v1, 0.0, null); s.AddRef(); this._shapes.set(key, s); }
@@ -133,10 +144,10 @@ async function load() {
     _ball(r) { const key = `s${Math.round(r * 1000)}`; let s = this._shapes.get(key); if (!s) { s = new J.SphereShape(r, null); s.AddRef(); this._shapes.set(key, s); } return s; }
     _pill(len, r) { const key = `c${Math.round(len * 1000)}:${Math.round(r * 1000)}`; let s = this._shapes.get(key); if (!s) { s = new J.CapsuleShape(len / 2, r, null); s.AddRef(); this._shapes.set(key, s); } return s; }
     // ---- the room: the floor, and the walls, tables and solid objects of room.js as static bodies (rebuilt when the room's numbers change)
-    _static(shape, p, q) {
+    _static(shape, p, q, friction = 0.4) {
       this.rv.Set(p[0], p[1], p[2]); const rot = this._quat(q);
       const cs = new J.BodyCreationSettings(shape, this.rv, rot, J.EMotionType_Static, STATIC);
-      cs.mFriction = 0.4; cs.mRestitution = 0;
+      cs.mFriction = friction; cs.mRestitution = 0;
       const id = this._mk(cs, J.EActivation_DontActivate);
       J.destroy(cs); J.destroy(rot);
       this._statics.push(id);
@@ -145,6 +156,9 @@ async function load() {
       const walls = room ? M.room.walls(room) : [], blocks = room ? M.room.blocks(room) : [], mm = (v) => Math.round(v * 1000), fx = this.fixtures || [];
       const sig = JSON.stringify([this.floor, walls.map((w) => [w.x0, w.y0, w.x1, w.y1, w.lo, w.hi].map(mm)), blocks.map((k) => [k.lo, k.hi, k.pts.map((q) => [mm(q[0]), mm(q[1])])]), fx.map((f) => f.size.concat(f.p).map(mm).concat(f.q.map((v) => Math.round(v * 1e4))))]);
       if (!force && sig === this._roomSig) return false;
+      // more still things than the system has room for: a bigger one (Jolt itself does not check, and reads past its memory)
+      const need = walls.length + blocks.length + fx.length + this.bodies.length + 65;
+      if (need > this.cap) { while (this.cap * 2 < need) this.cap *= 2; this.room = room; this._grow(); return true; }
       this._roomSig = sig;
       for (const id of this._statics) this._kill(id, true);
       this._statics = [];
@@ -162,10 +176,10 @@ async function load() {
         this._static(shape, [0, 0, 0], [0, 0, 0, 1]);
         shape.Release();
       }
-      for (const f of fx) this._static(this._box(f.size[0] / 2, f.size[1] / 2, f.size[2] / 2), f.p, f.q);
+      for (const f of fx) this._static(this._box(f.size[0] / 2, f.size[1] / 2, f.size[2] / 2), f.p, f.q, f.friction);
       return true;
     }
-    // static boxes of the app's own (turned any way; the room planes are only level tops and upright walls): [{ size, p, q }]
+    // static boxes of the app's own (turned any way; the room planes are only level tops and upright walls): [{ size, p, q, friction (0.4) }]
     setFixtures(list) { this.fixtures = (list || []).filter((f) => f && fin(f.size) && fin(f.p) && fin(f.q)); if (this._buildRoom(this.room, false)) for (const b of this.bodies) this.wake(b); }
     setRoom(room) {
       this.room = room || null;
@@ -179,7 +193,7 @@ async function load() {
     }
     _create(b) {
       this._clean(b);
-      const shape = b.ball ? this._ball(b.ball) : this._box(b.size[0] / 2, b.size[1] / 2, b.size[2] / 2);
+      const shape = b.ball ? this._ball(b.ball) : this._box(b.size[0] / 2, b.size[1] / 2, b.size[2] / 2, b.round);
       this.rv.Set(b.p[0], b.p[1], b.p[2]); const rot = this._quat(b.q);
       const cs = new J.BodyCreationSettings(shape, this.rv, rot, J.EMotionType_Dynamic, MOVING);
       cs.mFriction = b.friction.k; cs.mRestitution = b.restitution; cs.mAngularDamping = b.angularDamping; cs.mLinearDamping = 0;
@@ -229,7 +243,7 @@ async function load() {
       else if (b.asleep && !c.asleep) this.bi.DeactivateBody(id);
       else if (!b.asleep && (moved || fast)) this.bi.ActivateBody(id);
       c.asleep = !!b.asleep;
-      const gf = b.held ? 0 : 1;
+      const gf = b.held ? 0 : b.gravity === undefined ? 1 : b.gravity;          // (gravity: a body's own share of the world's, 1 if not given)
       if (gf !== c.gf) { this.bi.SetGravityFactor(id, gf); c.gf = gf; }
       if (b.held) this.bi.ActivateBody(id);
     }
