@@ -266,6 +266,9 @@ the gate softer, as now.
 
 ### Wards: places where nothing can be put
 
+**Built (M, 2026-12-23), and it wins over the list below:** the wards have the shapes and places of the red boxes from before (before each gate, and from behind it to the ear); none is added and none removed.
+New are the look, two small standing stones with a pale shimmer between them in place of the red light, and that the box goes on over the gate in one piece. A box on the start pads was tried and taken out again.
+
 *(M: "like a laser box".)* In this world they are **wards**: two to four small standing stones with a thin, pale shimmer between them. A block that touches
 the shimmer **bursts at the edge**, whether carried or thrown, and its gold is gone. Boulders and empty hands pass through. The light is white, because orange
 and blue belong to the sides. Where they stand:
@@ -450,7 +453,7 @@ Each step ends with a headset run. **The settings come with the things they cont
    - A hand that is overgrown drops what it holds, and that is not paid back.
 3. **The maps.** Valley and kicks, the spiral turned inside out, then the rest of the features map by map, and wards. Setting: map features.
    Only after this does Blender do the look of the other four maps.
-   **The barrier box before a gate goes on over the gate** *(M, 2026-12-22)*: today it stops at the gate and starts again right behind it. It should be one box from the lane to the
+   **The barrier box before a gate goes on over the gate** *(M, 2026-12-22; built 2026-12-23)*: before, it stopped at the gate and started again right behind it. Now it is one box from the lane to the
    ear, the gate inside it, with no split.
    **Clean walls in the spiral's corners** *(M)*: the walls' boxes run into each other there; the real walls run round them cleanly, in the look and in the physics. The corners themselves stay
    square *(M, 2026-12-22: "I like them like this more. It makes more sense for this map")*. (Built 2026-12-23: `squareWalls` in `course.js`.) The switchbacks have no tight corners any more.

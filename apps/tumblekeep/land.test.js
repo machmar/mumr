@@ -197,9 +197,20 @@ test('columns that hang under a lane leave an arch open: over the ground, over e
     for (const e of L.columns) if (Math.hypot(e.x - mid[0], e.y - mid[1]) < 0.03) assert.ok(e.foot > z / 2, `${label}: the arch under the start is shut`);
   });
 });
+test('two small standing stones mark where every ward begins, each on the wall beside the road, solid, and no higher than the ward', () => {
+  every((L, t, label) => {
+    const c = L.course, S = T.solids(L, c), inside = (b, p) => Q.rotate(Q.conj(b.q), p.map((v, j) => v - b.p[j])).every((v, j) => Math.abs(v) <= b.size[j] / 2 + 1e-6), stones = L.place.filter((p) => p.ward !== undefined);
+    assert.deepStrictEqual(stones.map((p) => p.ward), [0, 0, 1, 1], label);
+    for (const p of stones) {
+      const l = c.lanes[1 - p.ward], n = K.locate(c, 1 - p.ward, [p.x, p.y, p.z]); assert.ok(Math.abs(l.length - n.at - c.wards[p.ward]) < 0.02 && n.d > C.LANE_W / 2, `${label}: where the ward begins`);
+      assert.ok(c.fixtures.some((f) => f.kind === 'rail' && inside(f, [p.x, p.y, p.z - 0.003])), `${label}: on a wall`); assert.ok(C.RAIL_H + 0.1 * p.s <= C.WARD.h + 1e-9, label);
+      assert.ok(S.some((b) => inside(b, [p.x, p.y, p.z + 0.09 * p.s])), `${label}: solid`);
+    }
+  });
+});
 test('nothing stands in a lane or grows up through it', () => {
   every((L, t, label) => {
-    for (const p of L.place) if (p.part === 'pine' || p.part === 'stone') for (const k of [0, 1]) { const n = K.locate(L.course, k, [p.x, p.y, p.z]); assert.ok(n.d > C.LANE_W / 2 + C.RAIL_T || n.z < p.z - 0.02 || p.z + 0.1 * p.s < n.z - C.FLOOR_T, `${label}: a ${p.part}`); }      // (or it is lower than the lane over it)
+    for (const p of L.place) if (p.part === 'pine' || p.part === 'stone') for (const k of [0, 1]) { const n = K.locate(L.course, k, [p.x, p.y, p.z]); assert.ok(n.d > C.LANE_W / 2 + (p.ward === undefined ? C.RAIL_T : 0) || n.z < p.z - 0.02 || p.z + 0.1 * p.s < n.z - C.FLOOR_T, `${label}: a ${p.part}`); }      // (or it is lower than the lane over it)
     for (const p of L.place) if (p.part === 'pine') for (const e of L.columns) assert.ok(Math.hypot(p.x - e.x, p.y - e.y) > KIT.column.r || p.z > e.h - 0.001 || p.z + 0.1 * p.s < (e.foot || 0), `${label}: a pine in a column`);
   });
 });

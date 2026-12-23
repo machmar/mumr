@@ -266,24 +266,30 @@ export function createDraw({ THREE, parent }) {
     }
   }
 
-  // ---- the barriers no block may cross: a long box round the last stretch before each gate and the way to the ear, of very faint red walls and a
-  // ceiling, with bright edges. It is exactly as big as the space where a block bursts (course.js inWard)
+  // ---- the wards no block may cross: a long box round the last stretch before each gate, over the gate, and round the way to the ear: a thin, pale shimmer between small standing
+  // stones (land.js), with fine bright edges. It is exactly as big as the space where a block bursts (course.js inWard)
   const wardM = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+  const drift = { value: 0 };                                                                    // (slow bands of light that rise through it)
+  wardM.onBeforeCompile = (s) => {
+    s.uniforms.drift = drift; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float drift;\nvarying vec3 vAt;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat along = vAt.x + vAt.z, wave = sin(vAt.y * 190.0 - drift * 1.1 + 2.2 * sin(along * 26.0 + drift * 0.35)) * sin(along * 61.0 - drift * 0.5);\nif (vColor.a < 0.5) diffuseColor.a *= 0.75 + 0.9 * smoothstep(0.1, 0.9, wave);');
+  };
   let ward = null, wardKey = null;
   function drawWards(c, now) {
     const key = c ? JSON.stringify([c.table, c.map, c.height]) : null;
     if (key !== wardKey) {
       wardKey = key; if (ward) { root.remove(ward); ward.geometry.dispose(); ward = null; }
       if (c) {
-        const p = [], col = [], idx = [], H = T.C.WARD.h, RED = [1, 0.06, 0.12];
-        const quad = (a, b, z0, z1, f0, f1) => { const k = p.length / 3; for (const [q, z, f] of [[a, z0, f0], [b, z0, f0], [b, z1, f1], [a, z1, f1]]) { p.push(q[0], q[2] + z, -q[1]); col.push(...RED, f); } idx.push(k, k + 1, k + 2, k, k + 2, k + 3); };
-        const line = (a, b, z) => quad(a, b, z - 0.0008, z + 0.0008, 0.95, 0.95), lid = (a, b, d, e) => { const k = p.length / 3; for (const q of [a, b, d, e]) { p.push(q[0], q[2] + H, -q[1]); col.push(...RED, 0.05); } idx.push(k, k + 1, k + 2, k, k + 2, k + 3); };
+        const p = [], col = [], idx = [], H = T.C.WARD.h, PALE = [0.88, 0.94, 0.92];
+        const quad = (a, b, z0, z1, f0, f1) => { const k = p.length / 3; for (const [q, z, f] of [[a, z0, f0], [b, z0, f0], [b, z1, f1], [a, z1, f1]]) { p.push(q[0], q[2] + z, -q[1]); col.push(...PALE, f); } idx.push(k, k + 1, k + 2, k, k + 2, k + 3); };
+        const line = (a, b, z) => quad(a, b, z - 0.0008, z + 0.0008, 0.95, 0.95), lid = (a, b, d, e) => { const k = p.length / 3; for (const q of [a, b, d, e]) { p.push(q[0], q[2] + H, -q[1]); col.push(...PALE, 0.07); } idx.push(k, k + 1, k + 2, k, k + 2, k + 3); };
         // from the top of a wall (z0 over the floor) up to the ceiling
-        const side = (a, b, z0) => { quad(a, b, z0, H, 0.1, 0.05); line(a, b, H); line(a, b, z0 + 0.001); };
+        const side = (a, b, z0) => { quad(a, b, z0, H, 0.3, 0.1); line(a, b, H); line(a, b, z0 + 0.001); };
         for (const k of [0, 1]) {
-          const l = c.lanes[1 - k], from = l.length - c.wards[k], cuts = [from, ...l.cumMain.filter((x) => x > from + 0.004)], P = cuts.map((x) => T.along(l.main, l.cumMain, x)), W = T.way(P), y = T.C.LANE_W / 2 + T.C.RAIL_T / 2;
+          const l = c.lanes[1 - k], from = l.length - c.wards[k], cuts = [from, ...l.cumMain.filter((x) => x > from + 0.004)], P = cuts.map((x) => T.along(l.main, l.cumMain, x)).concat([c.tracks[k].P[0]]), W = T.way(P), y = T.C.LANE_W / 2 + T.C.RAIL_T / 2;
           for (let i = 0; i < P.length - 1; i++) { const q = (n, s) => W.at(W.cum[n], s * y, 0); for (const s of [1, -1]) side(q(i, s), q(i + 1, s), T.C.RAIL_H); lid(q(i, 1), q(i + 1, 1), q(i + 1, -1), q(i, -1)); }
-          side(W.at(0, y, 0), W.at(0, -y, 0), 0.001);                                             // (across the lane, where it begins)
+          side(W.at(0, y, 0), W.at(0, -y, 0), 0.001);                                             // (across the lane, where it begins; it goes on over the gate, to where the way to the ear begins)
           const V = T.trackWay(c.tracks[k].P), e = (T.C.TRACK.half + T.C.TRACK.wall) / 2;
           for (let i = 0; i < V.P.length - 1; i++) { const q = (n, s) => V.at(V.cum[n], s * e, 0); for (const s of [1, -1]) side(q(i, s), q(i + 1, s), T.C.TRACK.top); lid(q(i, 1), q(i + 1, 1), q(i + 1, -1), q(i, -1)); }
         }
@@ -291,7 +297,7 @@ export function createDraw({ THREE, parent }) {
         ward = new THREE.Mesh(g, wardM); ward.renderOrder = 2; root.add(ward);
       }
     }
-    wardM.opacity = 0.85 + 0.15 * Math.sin(now / 400);
+    drift.value = (now / 1000) % 1e4;
   }
   // a block that burst on one, or a fixed one that missed the course: its pieces fly
   let seenBurst = null;

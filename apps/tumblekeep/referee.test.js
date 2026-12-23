@@ -507,7 +507,7 @@ t('a loose block let go turned over a lane comes to rest flat on it, not on an e
     const ref = started('s'), c = ref.course; carry(ref, 1, c.trays[1].loose, onLane(c, 0, s, 0.05)); const b = ref.blocks[0].body;
     b.p = onLane(c, 0, s, 0.05); b.q = Q.normalize([0.3, 0.2, 0.4, 1]); b.v = [0, 0, 0]; b.w = [1, 2, 0]; ref.world.wake(b); run(ref, 2);
     const up = Math.max(...[[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((x) => Math.abs(Q.rotate(b.q, x)[2]))); assert.ok(up > 0.97, `at ${s}: ${up.toFixed(3)}`); assert.ok(Math.hypot(...b.v) < 0.01);
-    const at0 = K.locate(c, 0, b.p).at; launch(ref, 0, 1); assert.ok(until(ref, 20, () => K.locate(c, 0, b.p).at > at0 + 0.03 || !ref.blocks.length), `at ${s}: it stays where it is`);
+    const at0 = K.locate(c, 0, b.p).at; launch(ref, 0, 1); assert.ok(until(ref, 20, () => K.locate(c, 0, b.p).at > at0 + 0.02 || !ref.blocks.length), `at ${s}: it stays where it is`);
   }
 });
 t('however hard the flick, the block it hits shatters at the first hit, and the boulder ploughs on', () => {

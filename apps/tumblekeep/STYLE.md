@@ -49,7 +49,7 @@ into the ear, and the ear may be all of the giant that shows there. Both sides a
 3. **Play comes first.** Lanes, blocks, boulders and gates must be readable at a glance from above at arm's length. Scenery is darker and
    greener than the lanes, and never hides a lane.
 4. **Only the sides glow.** Orange and blue light belongs to the two sides and always means "this is theirs". Nothing else glows orange or blue. Two other
-   lights exist, both small: gold is gold, and a ward's box is red, which here always means "not here".
+   lights exist, both small: gold is gold, and a ward shimmers pale white. (A block that may not stand somewhere is still shown red in the hand.)
 5. **What looks solid is where the physics is.** Rolling surfaces, walls and gates match `course.js` exactly (Rule 1 of the engine).
 
 ## Colours
@@ -89,7 +89,7 @@ turns white. Never tell the sides apart by colour alone: give each its own runes
 | **Swinging trunk** | A mossy tree trunk on two root ropes between stone posts |
 | **Moss bed** | A thick, soft mat of moss across the lane, with torn patches where boulders passed |
 | **Gold from the sky** | A small glowing nugget with a thin gold streak, a soft chime and a puff of dust; a bigger one is worth more (built 2026-12-23) |
-| **Ward** | A long box of very faint red light with bright thin edges and a ceiling, exactly as big as the space no block may enter; a block that touches it bursts into flying pieces with a red flash |
+| **Ward** | Two small standing stones on the road's walls, and from between them a long box of thin, pale shimmer, with fine bright edges and a ceiling, over the gate and on to the ear, in one piece: exactly as big as the space no block may enter. Slow bands of light rise through it. A block that touches it bursts into flying pieces with a pale flash |
 | **Shooter** | A carved stone owl on a pedestal beside the lane, spitting pebbles; a stone sling at the end of its side route |
 | **Fixed block** | A standing stone with a rune in its owner's colour |
 | **Loose block** | Bones, round rocks: lighter in colour and clearly not attached |

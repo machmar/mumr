@@ -313,6 +313,9 @@
       put('door_left', ...at(KIT.gate.left), yaw); put('door_right', ...at(KIT.gate.right), yaw); put('eye', ...at(KIT.gate.eye), yaw, 1, k); for (const p of place.slice(-3)) p.gate = k;
       const t = c.tracks[k], W = K.trackWay(t.P.map((v) => [v[0], v[1], FLOOR])); W.r = t.r; strips(stone, W, NARROW, () => true, FLOOR);
       for (const r of [1, -1]) line(1 - k, W, r * (q.half + q.wall) / 2, q.top + 0.0003, 0.0014);
+      // the ward's two standing stones, on the walls where it begins (draw.js draws the shimmer that hangs between them)
+      const lane = K.way(P), d = lane.len - c.wards[k];
+      for (const r of [1, -1]) { const v = r * (C.LANE_W + C.RAIL_T) / 2, p = lane.at(d, v, C.RAIL_H - 0.001), a = lane.at(d - 0.004, v, 0); put('stone', p[0], p[1], p[2], Math.atan2(p[1] - a[1], p[0] - a[0]), 0.3); place[place.length - 1].ward = k; }
       return W;
     });
 
@@ -416,7 +419,7 @@
 
     const posts = PO.posts(c);
     // pines and a few standing stones where there is room: they say how big the giants are
-    const grid = 0.065, wi = Math.floor(hx / grid), wj = Math.floor(hy / grid), often = 0.6 * Math.sqrt(Math.min(1, 0.245 / (hx * hy)));      // (a bigger table has more of them, but thinner spread: the whole map stays light)
+    const grid = 0.065, wi = Math.floor(hx / grid), wj = Math.floor(hy / grid), often = 0.6 * Math.min(1, 0.245 / (hx * hy)) ** 0.53;      // (a bigger table has more of them, but thinner spread: the whole map stays light)
     for (let i = -wi; i <= wi; i++) for (let j = -wj; j <= wj; j++) {
       const t = mirror ? [-i, j] : [-i, -j];
       if (i > t[0] || (i === t[0] && j >= t[1])) continue;
@@ -507,7 +510,7 @@
       box((a + b) / 2, (lo + hi) / 2, (b - a) / 2, (hi - lo) / 2, h, 0, foot);
     }
     for (const w of L.screws || []) box(w.x, w.y, w.r + 0.002, w.r + 0.002, w.z1 - 0.001, w.yaw);      // (the whole shaft: nothing gets into a screw)
-    for (const p of L.place) if (S[p.part] && p.part !== 'giant' && p.z === 0) box(p.x, p.y, S[p.part][0] * p.s, S[p.part][1] * p.s, S[p.part][2] * p.s, p.yaw);
+    for (const p of L.place) if (S[p.part] && p.part !== 'giant' && (p.z === 0 || p.ward !== undefined)) box(p.x, p.y, S[p.part][0] * p.s, S[p.part][1] * p.s, p.z + S[p.part][2] * p.s, p.yaw, p.z);
     return out;
   }
 

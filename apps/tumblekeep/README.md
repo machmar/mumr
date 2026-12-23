@@ -36,7 +36,7 @@ boulders whose lights fail. Not yet: steps 3 and 4 and the webcam page.
      none may stand or when it misses the course; its gold is then gone. It stands fast, as close as 8 mm to the next one. Only a hit breaks it, not leaning on it: at full speed the first one, else
      pull the boulder back and ram it again.
    - **Loose** (10 gold): slides. Take it with a pinch or a fist, or lift it on an open palm, also from below through the course.
-   - The red box before each gate and on the way to the ear: a block that touches it bursts, and its gold is gone.
+   - The ward, a pale shimmer between two small standing stones, from before each gate, over it, to the ear: a block that touches it bursts, and its gold is gone.
    **Gold** comes in slowly by itself, and **falls from the sky** two or three times a minute: a glint on a lane for 2 s, then a nugget of 10, 20 or 40, a bit beside the lane's
    middle. Any boulder that rolls over it has it; hands cannot take it. The side whose gate is worse off gets bigger ones.
 5. A hand only nudges a boulder. A **palm** held on the other side's boulder is overgrown with moss for 10 s: it drops what it holds and can take nothing. Hard knocks wear the
@@ -51,7 +51,7 @@ boulders whose lights fail. Not yet: steps 3 and 4 and the webcam page.
 
 Not tried yet: two players at once, a real table, controllers (the thumbstick's direction), "Next
 boulder: right after the flick", a low course, and all of step 2: how fixed blocks feel in the hand and when thrown, how often gold falls and whether it is worth steering for, the moss
-on a real hand (the engine keeps real hands in front of everything, so it only shows where it is thicker than the hand). Starting values to tune are constants at the top of `course.js` (sizes, rise, the red box), `rules.js`
+on a real hand (the engine keeps real hands in front of everything, so it only shows where it is thicker than the hand). Starting values to tune are constants at the top of `course.js` (sizes, rise, the ward), `rules.js`
 (gold and meteorites, costs, damage, the settings) and `referee.js` (blocks, the boulder's weight, the flick).
 
 ## Files

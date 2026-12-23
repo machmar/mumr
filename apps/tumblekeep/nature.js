@@ -61,14 +61,14 @@ export function createNature(THREE, root) {
     dust: { count: 12, life: 700, v: 0.09, up: 0.16, s: 0.005, from: 0xbcb5a6 }, moss: { count: 22, life: 1000, v: 0.12, up: 0.12, s: 0.013, from: 0x537e34, to: 0x3c5d24, wide: 0.05 },
     life: { count: 26, life: 1300, v: 0.42, up: 0.75, s: 0.009, glow: true }, rubble: { count: 7, life: 900, v: 0.13, up: 0.3, s: 0.009, from: 0x95938b, to: 0x73736e, wide: 0.04 } };
   const MOST = 300, shards = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), MOST); shards.frustumCulled = false; shards.count = 0; root.add(shards);
-  let flying = []; const red = col(0xff2036), to = new THREE.Color();
+  let flying = []; const pale = col(0xf2fbf7), to = new THREE.Color();
   function fly(kind, p, n, side, now) { flying.push({ k: KINDS[kind], kind, p, n, t0: now, from: col(KINDS[kind].glow ? SIDES[side].glow : KINDS[kind].from === undefined ? SIDES[side].colour : KINDS[kind].from) }); }
   function drawFlying(now) {
     flying = flying.filter((f) => now - f.t0 < f.k.life); let i = 0;
     for (const { k, kind, p, n, t0, from } of flying) for (let j = 0; j < k.count && i < MOST; j++) {
       const t = (now - t0) / 1000, a = rnd(n, j, 1) * 6.283, v = k.v * (0.4 + 0.6 * rnd(n, j, 2)), up = k.up * (0.5 + rnd(n, j, 3)), s = k.s * (0.5 + 0.7 * rnd(n, j, 4)) * Math.max(0, 1 - (now - t0) / k.life), w = (k.wide || 0) * (rnd(n, j, 7) - 0.3);
       m4.compose(v3([p[0] + Math.cos(a) * (v * t + w), p[1] + Math.sin(a) * (v * t + w), p[2] + up * t - 1.6 * t * t]), rot.setFromEuler(euler.set(t * 14 * rnd(n, j, 5), t * 14 * rnd(n, j, 6), 0)), size.set(s, s, s * 1.4));
-      tint.copy(from); if (kind === 'burst') tint.lerp(red, Math.max(0, 1 - t * 2.5)); else if (k.to) tint.lerp(to.set(k.to), rnd(n, j, 8)); shards.setMatrixAt(i, m4); shards.setColorAt(i++, tint);
+      tint.copy(from); if (kind === 'burst') tint.lerp(pale, Math.max(0, 1 - t * 2.5)); else if (k.to) tint.lerp(to.set(k.to), rnd(n, j, 8)); shards.setMatrixAt(i, m4); shards.setColorAt(i++, tint);
     }
     shards.count = i; if (i) { shards.instanceMatrix.needsUpdate = true; shards.instanceColor.needsUpdate = true; }
   }
