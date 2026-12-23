@@ -6,7 +6,7 @@ const R = require('./rules.js');
 const TABLE = { id: 't', cx: 0, cy: 0, hx: 0.7, hy: 0.35, ang: 0, z: 0.74, virtual: false };
 const started = () => { const r = new R.Rules(); r.setTable(TABLE); r.start([0, 1], (k) => k, 0); return r; };
 
-test('a boulder builds for 40 s, launches once, and a gate hit damages the other side\'s gate and pays its side', () => {
+test('a boulder builds for 40 s, launches once, and a gate hit damages the other side\'s gate, for no gold', () => {
   const r = started();
   assert.strictEqual(r.launch(0, 5), false);
   r.tick(39.9, 0.1); assert.strictEqual(r.s.boulders[0].state, 'building');
@@ -17,7 +17,7 @@ test('a boulder builds for 40 s, launches once, and a gate hit damages the other
   assert.ok(dmg > 100 / 3 + 3 && dmg < 50, `a good hit: ${dmg}`);
   assert.strictEqual(r.s.gates[1], R.T.GATE_HP - dmg);
   assert.strictEqual(r.s.hits[0], 1);
-  assert.strictEqual(r.s.gold[0], g0 + R.T.REWARD_HIT);
+  assert.strictEqual(r.s.gold[0], g0);
   assert.strictEqual(r.s.boulders[0].state, 'building');
 });
 test('a worn boulder hits the gate softer; the one that breaks it rolls on whole, and wins in the ear; Again starts over', () => {
@@ -39,7 +39,7 @@ test('gold comes in every second; a block costs its price, and a side that canno
   const r = started();
   const g = r.s.gold[1];
   r.tick(10, 10);
-  assert.ok(Math.abs(r.s.gold[1] - (g + 10 * R.T.GOLD_RATE)) < 1e-9);
+  assert.ok(Math.abs(r.s.gold[1] - (g + 10 * r.s.set.trickle)) < 1e-9);
   r.s.gold[1] = R.T.COST.fixed;
   assert.strictEqual(r.pay(1, 'fixed'), true); assert.strictEqual(r.s.gold[1], 0);
   assert.strictEqual(r.pay(1, 'loose'), false); assert.strictEqual(r.s.gold[1], 0);
@@ -51,10 +51,13 @@ test('a boulder loses health from hard knocks only, and breaks when it has none'
   r.knock(0, 0.8); assert.ok(r.s.boulders[0].hp < 100);
   assert.strictEqual(r.knock(0, 10), true);
 });
-test('a numb hand is numb for 3 s', () => {
+test('a mossy hand is overgrown for 10 s, or as the setting says; with the setting off it never is', () => {
   const r = started();
-  r.numb('p1-left', 5);
-  assert.ok(r.isNumb('p1-left', 7)); assert.ok(!r.isNumb('p1-left', 8.1)); assert.ok(!r.isNumb('p0-left', 6));
+  r.numb('p1-left', 5, [[0, 0, 0]]);
+  assert.ok(r.isNumb('p1-left', 14)); assert.ok(!r.isNumb('p1-left', 15.1)); assert.ok(!r.isNumb('p0-left', 6)); assert.deepStrictEqual(r.view().numb['p1-left'].shape, [[0, 0, 0]]);
+  r.tick(15.1, 0.1); assert.deepStrictEqual(r.s.numb, {});
+  r.set('moss', 5); r.numb('p1-left', 20); assert.ok(r.isNumb('p1-left', 24)); assert.ok(!r.isNumb('p1-left', 25.1)); r.tick(26, 0.1);
+  r.set('moss', 0); assert.ok(!r.numb('p1-left', 30)); assert.ok(!r.isNumb('p1-left', 30.1));
 });
 test('the map is picked in Setup only', () => {
   const r = new R.Rules();
@@ -114,16 +117,15 @@ test('placeBlock refuses a block right next to the other boulder, before or behi
 });
 
 // ---- the second headset run (2026-12-17)
-test('money: a slow trickle on its own, bigger bumps for gate hits and blocks worn away, every payment and gain recorded for the pages', () => {
+test('money: a slow trickle on its own, every payment and gain recorded for the pages', () => {
   const r = started(), g = r.s.gold[0];
   r.tick(10, 10);
   assert.ok(r.s.gold[0] - g <= 5, `10 s of trickle: ${r.s.gold[0] - g}`);
   const n0 = r.s.evn;
   assert.ok(r.pay(0, 'fixed'));
-  r.reward(0, R.T.REWARD_WEAR, 'wear');
-  assert.ok(R.T.REWARD_HIT >= 25 && R.T.REWARD_WEAR >= 10);
+  r.reward(0, 20, 'gold');
   const ev = r.s.events.filter((e) => e.n > n0);
-  assert.deepStrictEqual(ev.map((e) => [e.side, e.amount, e.what]), [[0, -R.T.COST.fixed, 'fixed'], [0, R.T.REWARD_WEAR, 'wear']]);
+  assert.deepStrictEqual(ev.map((e) => [e.side, e.amount, e.what]), [[0, -R.T.COST.fixed, 'fixed'], [0, 20, 'gold']]);
 });
 test('End goes back to Setup keeping the table, so the map can be changed', () => {
   const r = started();
@@ -218,4 +220,63 @@ test('the crossing: a block may stand anywhere but in the barriers and on the st
       if (!gap) assert.ok(on.at + e <= J.lip + 1e-6 || on.at - e >= J.land - 1e-6, `${label}: part of it over the gap`);
     }
   }
+});
+
+// ---- step 2: gold from the sky (2026-12-23)
+const seeded = (a) => () => { a = (a * 16807) % 2147483647; return a / 2147483647; };
+const spot = () => [0, 0, 1];
+test('the gold settings: starting gold only before a match, the trickle and the meteorites at once', () => {
+  const r = new R.Rules(); r.setTable(TABLE);
+  assert.ok(r.set('gold', 120)); r.start([0, 1], (k) => k, 0); assert.deepStrictEqual(r.s.gold, [120, 120]); assert.ok(!r.set('gold', 30));
+  r.set('trickle', 0); r.tick(10, 10); assert.deepStrictEqual(r.s.gold, [120, 120]);
+  r.set('trickle', 0.8); r.tick(20, 10); assert.deepStrictEqual(r.s.gold, [128, 128]);
+});
+test('meteorites: as many a minute as the setting says, at uneven moments, both lanes alike, and none on "off"', () => {
+  for (const [rate, least, most] of [[0, 0, 0], [1, 8, 12], [2.5, 21, 29], [6, 52, 68]]) {
+    const r = new R.Rules({ random: seeded(7) }); r.setTable(TABLE); r.set('meteor', rate); r.start([0, 1], (k) => k, 0);
+    const lanes = [0, 0], at = [];
+    for (let t = 0; t < 600; t += 0.1) { r.sky(t, 0.1, spot); for (const n of r.s.nuggets) { lanes[n.lane]++; at.push(t); } r.s.nuggets = []; }
+    const n = lanes[0] + lanes[1]; assert.ok(n >= least && n <= most, `${rate} a minute: ${n} in ten minutes`); assert.ok(Math.abs(lanes[0] - lanes[1]) <= 1, lanes.join());
+    if (n > 9) { const gaps = at.slice(1).map((x, i) => x - at[i]); assert.ok(Math.max(...gaps) > 1.5 * Math.min(...gaps), 'uneven'); }
+  }
+});
+test('a nugget glints for 2 s before it lies there, only a lying one can be taken, once, and at most two lie on a lane', () => {
+  const r = new R.Rules({ random: seeded(3) }); r.setTable(TABLE); r.set('meteor', 6); r.start([0, 1], (k) => k, 0);
+  let t = 0; while (!r.s.nuggets.length) r.sky(t += 0.1, 0.1, spot);
+  const n = r.s.nuggets[0], g = r.s.gold[1];
+  assert.ok(!n.down); assert.ok(!r.take(1, n.n), 'still falling'); r.sky(t + 1.9, 0, spot); assert.ok(!n.down); r.sky(t + 2.01, 0, spot); assert.ok(n.down);
+  assert.ok(r.take(1, n.n)); assert.strictEqual(r.s.gold[1], g + n.sum); assert.deepStrictEqual(r.s.events[r.s.events.length - 1], { n: r.s.evn, side: 1, amount: n.sum, what: 'gold', p: [0, 0, 1] }); assert.ok(!r.take(1, n.n), 'gone');
+  for (let i = 0; i < 3000; i++) r.sky(t += 0.1, 0.1, spot);
+  assert.deepStrictEqual([0, 1].map((k) => r.s.nuggets.filter((x) => x.lane === k).length), [2, 2]);
+  r.again(t); assert.deepStrictEqual(r.s.nuggets, []);
+});
+test('no free spot: the gold waits until there is one, and looks for it once a second', () => {
+  const r = new R.Rules({ random: seeded(3) }); r.setTable(TABLE); r.set('meteor', 6); r.start([0, 1], (k) => k, 0);
+  let asked = 0; for (let t = 0; t < 30; t += 0.1) r.sky(t, 0.1, () => { asked++; return null; });
+  assert.ok(asked > 10 && asked <= 26, `asked ${asked} times`); assert.strictEqual(r.s.nuggets.length, 0); for (let t = 30; t < 31.2; t += 0.1) r.sky(t, 0.1, spot); assert.strictEqual(r.s.nuggets.length, 1, 'and only one');
+});
+test('whoever is behind is luckier with the size of the gold; not with the help switched off', () => {
+  const mean = (gates, help, lane) => { const r = new R.Rules({ random: seeded(11) }); r.setTable(TABLE); r.set('help', help); r.start([0, 1], (k) => k, 0); r.s.gates = gates; let sum = 0; for (let i = 0; i < 4000; i++) sum += r.sum(lane); return sum / 4000; };
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 0.8, `${a} for ${b}`);
+  near(mean([100, 100], 1, 0), 18); near(mean([30, 100], 1, 0), 27); near(mean([30, 100], 1, 1), 14); near(mean([75, 100], 1, 0), 22.5); near(mean([30, 100], 0, 0), 18);
+});
+test('gold comes down beside the middle of a lane where a boulder can fetch it: in no start or red zone, over no gap, on no block, ruins or other gold, and not before a boulder', () => {
+  for (const m of T.MAPS) for (const height of [0.5, 1, 1.5]) {
+    const c = T.fitCourse(TABLE, m.id, height), random = seeded(5);
+    for (const k of [0, 1]) for (let i = 0; i < 60; i++) {
+      const p = R.goldSpot(c, k, random), at = T.locate(c, k, p), j = c.jumps[k]; assert.ok(p, m.id);
+      assert.ok(at.d > 0.02 && at.d < 0.032, `${m.id}: ${at.d} off the middle`); assert.ok(at.s >= T.C.BUILD && T.inWard(c, [p[0], p[1], p[2] + 0.01]) === null && Math.abs(p[2] - at.z) < 0.003); assert.ok(!j || at.side || at.at < j.from || at.at > j.land);
+    }
+  }
+  const c = T.fitCourse(TABLE, 's'), l = c.lanes[0], P = (s) => T.along(l.main, l.cumMain, l.length * s), all = (o) => Array.from({ length: 150 }, () => R.goldSpot(c, 0, Math.random, o)).filter(Boolean), away = (list, q, d) => assert.ok(list.length > 20 && list.every((p) => Math.hypot(p[0] - q[0], p[1] - q[1]) > d));
+  const mid = P(0.5);
+  away(all({ blocks: [{ p: mid, kind: 'loose' }] }), mid, 0.03); away(all({ ruins: [{ p: mid }] }), mid, 0.03); away(all({ nuggets: [{ p: mid }] }), mid, 0.1);
+  const ahead = all({ rolls: [{ p: mid, v: [0.1, 0, 0] }] }); assert.ok(ahead.length > 20 && ahead.every((p) => { const d = (T.locate(c, 0, p).s - 0.5) * l.length; return d < 0.001 || d > 0.25; }), 'not where one is about to pass');
+});
+test('no fixed block goes on top of gold', () => {
+  const c = T.fitCourse(TABLE, 's'), l = c.lanes[0], mid = T.along(l.main, l.cumMain, l.length * 0.5);
+  assert.strictEqual(R.placeBlock(c, 1, 'fixed', mid, 0, null, [], [], [{ p: mid }]).why, 'gold'); assert.ok(R.placeBlock(c, 1, 'fixed', mid, 0, null, [], [], [{ p: T.along(l.main, l.cumMain, l.length * 0.5 + 0.06) }]).ok);
+});
+test('every boulder has its own number, for its pattern', () => {
+  const r = started(), seen = new Set(r.s.boulders.map((b) => b.n)); r.broke(0, 'worn', 1); seen.add(r.s.boulders[0].n); assert.strictEqual(seen.size, 3);
 });

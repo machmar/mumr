@@ -1,9 +1,9 @@
 // Tumblekeep's sounds, made on the spot with Web Audio (no files): each boulder rumbles with its speed, and the game's moments are read off
 // the shared state and the host's packet on every page alike: a launch whoosh, a knock thump, a gate boom, a block's click and crack, a
-// ready chime, a gate falling, a win jingle. A setting makes the game quieter or louder for everybody. A page may make no sound before a tap or a click (or entering the headset): start() is called then.
+// ready chime, a gate falling, a giant's end. A setting makes the game quieter or louder for everybody. A page may make no sound before a tap or a click (or entering the headset): start() is called then.
 export function createSound() {
   let ctx = null, master = null, noise = null;
-  const rolls = [], last = { hits: 0, phase: null, states: [null, null], blocks: new Map(), p: [null, null], v: [0, 0] };
+  const rolls = [], ends = [], last = { hits: 0, phase: null, states: [null, null], blocks: new Map(), p: [null, null], v: [0, 0] };
   function start() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
     try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ctx = null; return; }
@@ -43,7 +43,13 @@ export function createSound() {
     ready: () => { tone(880, 0.25, 0.15); setTimeout(() => tone(1320, 0.35, 0.12), 120); },
     fall: () => { tone(40, 1.6, 0.8, 'sine', 0.5); hiss(1.4, 0.5, 1400, 90, 'lowpass'); setTimeout(() => hiss(0.8, 0.35, 700, 80, 'lowpass'), 450); },
     burst: () => { hiss(0.3, 0.55, 4200, 500, 'highpass'); tone(190, 0.28, 0.5, 'sawtooth', 0.25); hiss(0.5, 0.3, 900, 200); },
-    win: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.4, 0.2, 'triangle'), i * 140)),
+    chime: () => { tone(1568, 0.9, 0.09); setTimeout(() => tone(2349, 1.1, 0.05), 90); hiss(0.25, 0.08, 900, 300); },      // (gold came down)
+    moss: () => { hiss(0.7, 0.16, 500, 1500, 'bandpass'); tone(110, 0.5, 0.12, 'triangle', 0.6); },
+    // a giant dies (ending.js END: the same moments): its life breaks, one long breath out, it cracks all over, falls and settles
+    end: () => { const at = (s, f) => ends.push(setTimeout(f, s * 1000)); hiss(0.18, 0.6, 5200, 900, 'highpass'); tone(2093, 0.5, 0.1, 'triangle', 0.4); tone(62, 1.2, 0.8, 'sine', 0.5);
+      at(0.6, () => { hiss(3.2, 0.5, 420, 90, 'lowpass'); hiss(2.8, 0.12, 900, 300); tone(58, 3, 0.35, 'triangle', 0.55); });
+      [1.3, 1.75, 2.1, 2.5, 2.75, 3.1, 3.35, 3.6].forEach((s, i) => at(s, () => { hiss(0.1 + 0.03 * i, 0.25 + 0.03 * i, 2600 - 180 * i, 700); tone(120 - 6 * i, 0.16, 0.25, 'triangle', 0.5); }));
+      at(4, () => { tone(36, 2.6, 0.9, 'sine', 0.6); hiss(2.8, 0.7, 1100, 80, 'lowpass'); }); [4.5, 4.8, 5.1, 5.35, 5.7, 6.1, 6.5].forEach((s, i) => at(s, () => { hiss(0.3, 0.42 - 0.05 * i, 900 - 60 * i, 110, 'lowpass'); tone(85 - 4 * i, 0.2, 0.32 - 0.04 * i, 'sine', 0.5); })); },
     pay: () => { tone(1320, 0.08, 0.18, 'square', 0.9); setTimeout(() => tone(880, 0.14, 0.16, 'square', 0.8), 70); },
     gain: () => { tone(988, 0.08, 0.16, 'triangle'); setTimeout(() => tone(1480, 0.18, 0.16, 'triangle'), 80); },
   };
@@ -56,15 +62,19 @@ export function createSound() {
     if (last.evn === undefined) last.evn = state.evn || top;                           // (a page that starts its sound mid-match plays nothing old)
     for (const e of evs) if (e.n > last.evn) (e.amount < 0 ? fx.pay : fx.gain)();
     const br = state.bursts || [], bt = br.length ? br[br.length - 1].n : 0;
-    if (bt > last.evn) fx.burst();
+    for (const b of br) if (b.n > last.evn) (b.kind === 'crumble' ? fx.crumble : fx.burst)();
     last.evn = Math.max(last.evn, top, bt);
+    const gold = (state.nuggets || []).filter((n) => n.down).map((n) => n.n), numb = Object.keys(state.numb || {}).length;
+    if (last.gold && gold.some((n) => !last.gold.includes(n))) fx.chime();
+    if (last.numb !== undefined && numb !== last.numb) fx.moss();                          // (it grows over a hand, or falls off)
+    last.gold = gold; last.numb = numb;
     const hits = (state.hits || [0, 0]).reduce((a, b) => a + b, 0);
     if (hits > last.hits) fx.gate();
     last.hits = hits;
     const down = state.phase === 'setup' ? 0 : (state.gates || []).filter((g) => g <= 0).length;
     if (last.down !== undefined && down > last.down) fx.fall();
     last.down = down;
-    if (state.phase !== last.phase && state.phase === 'over') fx.win();
+    if (state.phase !== last.phase) { ends.splice(0).forEach(clearTimeout); if (last.phase && state.phase === 'over') fx.end(); }
     last.phase = state.phase;
     for (let k = 0; k < 2; k++) {
       const st = snap ? snap.boulders[k] : null;

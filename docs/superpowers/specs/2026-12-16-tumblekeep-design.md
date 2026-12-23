@@ -432,7 +432,7 @@ there is then a strip about 30 x 15 cm for the giant's head and ear, instead of 
 - **The spiral is turned inside out already**: with 50 cm it would have been a pit. It still needs its features and its look.
 - **The fork** got a new last stretch: both routes join before the gate, because the side route came back where the track to the ear has to be. A boulder that is not steered
   can still come to rest on its plaza, until the millstone is there.
-- The four maps without giants have a plain ring for an ear. The gate's doors swing open; the giant's end (STYLE.md) is not built, the board says who won.
+- The four maps without giants have a plain ring for an ear. The gate's doors swing open; the giant's end (STYLE.md) is built since 2026-12-23 (`ending.js`, `wake.js`).
 - A loose block let go on the way to an ear is gone at once (the first ward, still without its shimmer).
 
 Each step ends with a headset run. **The settings come with the things they control**, not all at once, so every one works from the day it appears.
@@ -442,6 +442,12 @@ Each step ends with a headset run. **The settings come with the things they cont
    without a change to the code.
 2. **Gold and hands.** Gold from the sky; blocks real from the grab; palm only, with moss; the boulder's failing light and cracks. Settings: starting gold, slow trickle,
    meteorites, help for whoever is behind, mossy hand.
+   **Built 2026-12-23**, tested in Node and looked at in a browser, not yet on a headset. Claude's calls, for Marek to check:
+   - A fixed block let go slowly within 8 cm over a free spot is put down where its outline is; higher or faster, it falls and takes root where it lands.
+   - "Paid back in its tray" counts for both kinds, but only until the block has been let go for the first time, so nobody sells used ones. One whose hand is only lost from the
+     headset's sight is put down where its outline is, or paid back.
+   - No fixed block may stand on gold. A lane that already has two nuggets loses its turn. Gold keeps clear of the open spots and the crossing's gap.
+   - A hand that is overgrown drops what it holds, and that is not paid back.
 3. **The maps.** Valley and kicks, the spiral turned inside out, then the rest of the features map by map, and wards. Setting: map features.
    Only after this does Blender do the look of the other four maps.
    **The barrier box before a gate goes on over the gate** *(M, 2026-12-22)*: today it stops at the gate and starts again right behind it. It should be one box from the lane to the
@@ -544,7 +550,7 @@ What this means for the build (Claude's notes):
 - **Jumps need speed, while "slow the course" wants less.** They are tuned together: a steady roll on the long flat parts and a short
   steep drop before each jump. A jump also needs a rule for a boulder that misses its landing (lost, like going over the rail).
 - **Displays:** each side's display stands at its end of the table and the general one at the side, shared like the board (Rule 1). The
-  board's map picker and Start move onto the general display.
+  board's map picker and Start move onto the general display. (Since 2026-12-23 they stand on something: `stand.js`, STYLE.md.)
 
 ### The maps (decided 2026-12-16)
 

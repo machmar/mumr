@@ -2,11 +2,12 @@
 // fitCourse() for exactly this table, and where each ready-made piece of the kit (models/kit.glb) stands. Nothing is ever stretched: a bigger
 // table gets longer lanes, more columns and more ground. All of it is worked out from the table and the map alone, so every page builds the
 // same land (Rule 1): no Math.random(), only `chance`, worked out from a place in a grid. It is only the look: the physics is course.js.
-//   landscape(table, mapId, height) -> null (this map has no giants yet: draw.js keeps its plain boxes) | { stone, glow: [orange, blue], place, giants, course }
+//   landscape(table, mapId, height) -> null (this map has no giants yet: draw.js keeps its plain boxes) | { stone, bare, glow: [orange, blue], place, giants, course }
 //     in metres, in the table's own frame (x along its long side, z up from its top), so it does not change when the table is moved or turned
 //     stone: { p, n, t, c, i }: points, normals, places in the texture, shade, triangles. glow: { p, c, i }, a brightness a point
 //     roads: every road as places along it [x, y, z], 6 mm apart: both lanes, then their side routes, then the plazas (a grid of places)
 //     columns: the basalt columns [{ x, y, h, d, foot }]; foot: one that hangs from under a lane (`arches` in maps.js), how high its lower end is
+//     bare: the ground under the giants, seen only when one has fallen (ending.js)
 //     giants: [{ part, side, x, y, z, yaw, s, flip }]: flip: seen in a mirror (x -> -x), on a map whose halves are; the pieces of the map's own giants (models/<map>.glb): 'giant' lies on the table; the others (limbs()) are set into the land
 //     place: [{ part, x, y, z, yaw, s, glow, gate }]: pieces of the kit; glow: the side (0, 1) a shining piece belongs to; gate: the side whose
 //       gate's doors or eye it is (they move when the gate falls)
@@ -224,8 +225,10 @@
   }
 
   // the posts of the hands: the map's own columns, whole ones on top of each other; one that hangs under a road is broken off below
-  function postStone(c, o = list()) {
-    PO.posts(c).forEach((p, m) => {
+  const postStone = (c, o = list()) => pillars(PO.posts(c), o);
+  // columns: [{ x, y, r, yaw, top, foot, broken, v (which of the kit's) }]
+  function pillars(posts, o = list()) {
+    posts.forEach((p, m) => {
       const K6 = [0, 1, 2, 3, 4, 5], H = KIT.column, at = (k) => [p.x + p.r * Math.cos(p.yaw + (Math.PI / 3) * k), p.y + p.r * Math.sin(p.yaw + (Math.PI / 3) * k)], low = K6.map((k) => p.foot + (p.broken ? chance(k, m, 9) * Math.min(0.009, (p.top - p.foot) * 0.4) : 0));
       const flat = K6.map((k) => on(H.tops[p.v], p.r * Math.cos((Math.PI / 3) * k), p.r * Math.sin((Math.PI / 3) * k))), light = (z) => lerp(p.broken ? 0.6 : 0.5, 1, clamp((z - p.foot) / Math.min(0.06, p.top - p.foot)));
       quad(o, K6.map((k) => [...at(k), p.top]), [0, 0, 1], flat, 1);
@@ -292,7 +295,7 @@
       if (G.parts.cradle) { const pz = c.plazas[0]; giants.push({ part: 'cradle', side: k, x: 0, y: pz.v - pz.size[1] / 2, z: pz.z, yaw: 0, s: h.s, flip: h.flip }); }      // (their joined hands carry the plaza: made for the middle of its long edge, z from its floor)
       for (const q of giants) if (q.side === k) for (const t of G.parts[q.part].pines) {
         const [x, y] = outOf(q, t[0], t[1]), z = q.z + t[2] * q.s;
-        if (![0, 1].some((j) => { const n = K.locate(c, j, [x, y, z]); return n.d < WALL + 0.008 && n.z > z - 0.02; })) put('pine', x, y, z, t[4] + q.yaw, t[3]);      // (not up through a lane)
+        if (![0, 1].some((j) => { const n = K.locate(c, j, [x, y, z]); return n.d < WALL + 0.008 && n.z > z - 0.02; })) { put('pine', x, y, z, t[4] + q.yaw, t[3]); if (q.part === 'giant') place[place.length - 1].on = k; }      // (not up through a lane; on: the giant it falls with, ending.js)
       }
     }
     if (G.parts.round) c.plazas.forEach((pz, i) => giants.push({ part: 'round', side: i, x: pz.u, y: pz.v, z: pz.z, yaw: 0, s: roundOf(pz) }));
@@ -396,7 +399,7 @@
     const columnFar = (x, y) => { let b = 9; const i0 = Math.round(x / (1.5 * r)), j0 = Math.round(y / up); for (let i = i0 - 2; i <= i0 + 2; i++) for (let j = j0 - 2; j <= j0 + 2; j++) { const q_ = cols.get(key(i, j)); if (q_) b = Math.min(b, Math.hypot(q_.x - x, q_.y - y) - r); } return b; };
 
     // the ground, cut to the table: the kit's square over and over, darker where something stands on it, left out where nobody can see it
-    const cut = (h) => { const out = []; for (let v = 0; v < h - 1e-6; v += CELL) out.push(v); out.push(h); return out.slice(1).map((x) => -x).reverse().concat(out); };
+    const bare = list(), cut = (h) => { const out = []; for (let v = 0; v < h - 1e-6; v += CELL) out.push(v); out.push(h); return out.slice(1).map((x) => -x).reverse().concat(out); };
     const hidden = ends(12);                                       // (under a lane, but not under its open end)
     const xs = cut(hx), ys = cut(hy), tile = KIT.ground.size, spots = xs.map((x) => ys.map((y) => {
       const d = Math.min(...roads.map((D) => nearest(D, x, y)[0])), t = nearest(trackDots, x, y)[0], giant = giantFar(x, y), col = columnFar(x, y);
@@ -406,9 +409,9 @@
     const gap = (x0, y0, x1, y1) => { for (let i = Math.ceil((x0 - r) / (1.5 * r)); 1.5 * r * i < x1 + r; i++) for (let j = Math.ceil(y0 / up - 0.5 - 0.5 * odd(i)); (j + 0.5 * odd(i) - 0.5) * up < y1; j++) if (!cols.has(key(i, j))) return true; return false; };      // (the columns stand side by side without a slit: a place is covered when every one that reaches into it is there)
     for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < ys.length - 1; j++) {
       const S = [spots[i][j], spots[i + 1][j], spots[i + 1][j + 1], spots[i][j + 1]];
-      if (S.every((s) => s.under) || S.every((s) => s.giant < -0.03) || !gap(xs[i], ys[j], xs[i + 1], ys[j + 1])) continue;
+      const deep = S.every((s) => s.giant < -0.03); if (S.every((s) => s.under) || !gap(xs[i], ys[j], xs[i + 1], ys[j + 1])) continue;
       const at = (v) => Math.floor((v + 1e-9) / tile) * tile, ox = at(Math.min(S[0].p[0], S[1].p[0])), oy = at(Math.min(S[0].p[1], S[3].p[1]));
-      quad(stone, S.map((s) => s.p), [0, 0, 1], S.map((s) => on(KIT.ground.uv, s.p[0] - ox, s.p[1] - oy)), S.map((s) => s.dark));
+      quad(deep ? bare : stone, S.map((s) => s.p), [0, 0, 1], S.map((s) => on(KIT.ground.uv, s.p[0] - ox, s.p[1] - oy)), S.map((s) => s.dark));
     }
 
     const posts = PO.posts(c);
@@ -432,7 +435,7 @@
       put('pine', x, y, 0, yaw, s); put('pine', ...flip([x, y]), 0, mirror ? Math.PI - yaw : yaw + Math.PI, s);
     }
     if (screws.length) for (let i = place.length; i--;) { const p = place[i]; if (p.part === 'pine' && [...cols.values(), ...hung.values()].some((e) => Math.hypot(p.x - e.x, p.y - e.y) < r + 0.004 && p.z < e.h && p.z + 0.1 * p.s > (e.foot || 0))) place.splice(i, 1); }      // (a pine on the giant, where the mountain's rock stands on it)
-    return { map: c.map, course: c, stone, glow, place, giants, tracks, ways, roads, giantFar, screws, columns: [...cols.values(), ...hung.values()].map((e) => (shutIn.has(key(e.i, e.j)) && !e.foot ? Object.assign(e, { shut: true }) : e)) };
+    return { map: c.map, course: c, stone, bare, glow, place, giants, tracks, ways, roads, giantFar, screws, columns: [...cols.values(), ...hung.values()].map((e) => (shutIn.has(key(e.i, e.j)) && !e.foot ? Object.assign(e, { shut: true }) : e)) };
   }
 
   // The pieces of the giants that are set into the land. They are as deep as the highest lane asks, so what comes to lie under the table is left out; and where a lane runs
@@ -508,5 +511,5 @@
     return out;
   }
 
-  Object.assign(T, { landscape, postStone, laneStrips, limbs, solids, screwShape });
+  Object.assign(T, { landscape, postStone, pillars, laneStrips, limbs, solids, screwShape });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.TUMBLE = globalThis.TUMBLE || {}));

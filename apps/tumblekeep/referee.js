@@ -33,6 +33,9 @@
   // all the way down) a whole one shatters at the first hit; slower, back up and ram it again. A boulder that breaks one ploughs on with KEEP of its speed.
   // TOUCH: contact distance
   const WEAR = { K: 75, MIN: 0.08, BREAK: 1, KEEP: 0.5, TOUCH: 0.004 };
+  // a fixed block let go slower than STILL (m/s) and less than NEAR (m) over the course is put down where its outline is; one in the air takes root when a corner of it is TOUCH from a lane
+  const LAND = { STILL: 0.6, NEAR: 0.08, TOUCH: 0.006 };
+  const WHY = { lane: 'A fixed block goes on the course', zone: 'Not on a start pad or inside the barrier before a gate', ahead: 'Not right in front of a rolling boulder', boulder: 'Not on top of a boulder', overlap: 'Not on another block', ruins: 'Not on the ruins of a fixed block', gold: 'Not on top of gold' };
   const PALM = { REACH: 0.02, HOLD: 0.2 };                                // m from the boulder's surface, s: a palm held on the other side's boulder that long goes numb
   // m: how near a pinch, or a fist, must be to a loose block to take it; for how long (s) after it closed; and how near an opening of thumb and index finger
   // makes a hand stop pushing, so that it does not shove away what it is about to take (they could hardly be picked up: headset run 2026-12-22)
@@ -46,6 +49,15 @@
   // the distance from a point to a turned box { size, p, q }
   function boxDist(p, b) { const l = Q.rotate(Q.conj(b.q), sub(p, b.p)); return len(l.map((v, i) => Math.max(0, Math.abs(v) - b.size[i] / 2))); }
 
+  // which way a block's long axis across it points, seen from above (its front, or worked out from its side when it stands on its front)
+  function yawOf(q) { const f = Q.rotate(q, [1, 0, 0]), s = Q.rotate(q, [0, 1, 0]); return Math.abs(f[2]) < 0.9 ? Math.atan2(f[1], f[0]) : Math.atan2(-s[0], s[1]); }
+  // a hand source's own frame: its wrist, turned with the hand (a controller: its palm). The shape of an overgrown hand is kept in it: its joints, in m
+  function wristOf(h) {
+    const pts = h.points || [], a = pts.find((p) => p.name === 'palm') || pts[0], j = h.joints && h.joints.length >= 25;
+    return { p: j ? h.joints[0].slice(0, 3) : [a.x, a.y, a.z], q: M.physics.handQuat(h) || [0, 0, 0, 1] };
+  }
+  function handShape(h) { const w = wristOf(h), c = Q.conj(w.q); return (h.joints && h.joints.length >= 25 ? h.joints : [w.p]).map((p) => Q.rotate(c, sub(p, w.p)).map((v) => +v.toFixed(4))); }
+
   class Referee {
     // opts: { Engine (M.physics.JoltWorld), session ({ peers: Map, emit(e), doc }), room ({ local() } the real room, common frame), life }
     constructor(opts = {}) {
@@ -54,10 +66,10 @@
       this.rules = new Ru.Rules(); this.world = new opts.Engine({ floor: true });
       this.grips = new M.grab.Grips(); this.t = 0; this.lastRev = -1;
       this.course = null; this.tableKey = null; this.realAt = undefined; this.roomKey = null; this.roomObj = undefined;
-      this.boulders = [null, null]; this.still = [0, 0]; this.speed = [0, 0]; this.off = [0, 0]; this.touch = [0, 1].map(() => ({ blk: null, v: [0, 0], took: 0 })); this.blast = [false, false]; this.onRoad = [false, false]; this.armed = [false, false]; this.blocks = []; this.ghosts = [null, null]; this.breaks = [];
+      this.boulders = [null, null]; this.still = [0, 0]; this.speed = [0, 0]; this.off = [0, 0]; this.touch = [0, 1].map(() => ({ blk: null, v: [0, 0], took: 0 })); this.blast = [false, false]; this.onRoad = [false, false]; this.armed = [false, false]; this.blocks = []; this.breaks = [];
       this.sticks = [0, 1].map(() => ({ hand: null, off: [0, 0, 0], tilt: [0, 0], dir: null, heldS: 0, pad: null }));
       this.flicks = [0, 1].map(() => ({ hand: null, from: 0, pull: 0 }));
-      this.seen = new Map(); this.nextId = 2; this.ruins = []; this.holds = new Map(); this.palms = new Map(); this.shut = new Map(); this.lastGrips = []; this.drag = null;      // drag: { slot, cx, cy, ang, at } the virtual table in somebody's fists; holds: hand id -> { blk, prev, v } a loose block in a hand
+      this.seen = new Map(); this.nextId = 2; this.ruins = []; this.holds = new Map(); this.palms = new Map(); this.shut = new Map(); this.lastGrips = []; this.drag = null;      // drag: { slot, cx, cy, ang, at } the virtual table in somebody's fists; holds: hand id -> { blk, prev, v } a block in a hand. A fixed block has a body too, until it takes root on a lane
       this.publish();
     }
     destroy() { if (this.world.destroy) this.world.destroy(); }
@@ -76,7 +88,7 @@
     }
     adopt(doc) { if (doc && doc.table) { this.rules.s.rev = (doc.rev || 0) + 1; this.rules.toSetup('The host came back: press Start'); this.rules.s.table = doc.table; if (doc.map) this.rules.s.map = doc.map; } if (doc && doc.set) for (const [id, v] of Object.entries(doc.set)) this.rules.set(id, v); this.publish(); }
     joined(first) { const d = this.session && this.session.doc && this.session.doc.tumble; if (!first && d) this.adopt(d); else { this.lastRev = -1; this.publish(); } }
-    moving() { return !!this.drag || this.boulders.some(Boolean) || [0, 1].some((k) => this.riding(k)) || this.flicks.some((f) => f.hand !== null) || this.sticks.some((s) => s.hand !== null) || this.ghosts.some(Boolean) || this.blocks.some((b) => b.body && !b.body.asleep); }
+    moving() { return !!this.drag || this.boulders.some(Boolean) || [0, 1].some((k) => this.riding(k)) || this.flicks.some((f) => f.hand !== null) || this.sticks.some((s) => s.hand !== null) || this.blocks.some((b) => b.body && !b.body.asleep); }
     boulderBody(k) { return this.boulders[k]; }
     // on a map with stone screws: side k's boulder on its way up to its start (screw.js), also the next one while the last still rolls; null: none
     riding(k) { const s = this.rules.s, st = s.boulders[k].state; if (s.phase !== 'match' || !SC.screwOf(this.course, k) || !(st === 'building' || (st === 'rolling' && s.next[k]))) return null; const r = SC.screwRide(this.course, k, this.rules.built(k, this.t), BALL.r); return r.up ? r : null; }
@@ -123,7 +135,7 @@
       return did;
     }
     clearPlay() {
-      for (const k of [0, 1]) { if (this.boulders[k]) this.world.remove(this.boulders[k]); this.boulders[k] = null; this.ghosts[k] = null; this.flicks[k].pull = 0; }
+      for (const k of [0, 1]) { if (this.boulders[k]) this.world.remove(this.boulders[k]); this.boulders[k] = null; this.flicks[k].pull = 0; }
       for (const b of this.blocks) if (b.body) this.world.remove(b.body);
       this.blocks = []; this.ruins = []; this.holds.clear(); this.refreshFixtures();
     }
@@ -132,7 +144,7 @@
     refreshFixtures() { this.fixDirty = true; }
     applyWorld() {
       if (!this.fixDirty && !this.roomDirty) return;
-      this.world.fixtures = this.course ? this.course.fixtures.filter((f) => f.kind !== 'gate' || !this.rules.fallen(f.side)).concat(this.scenery, this.blocks.filter((b) => b.kind === 'fixed')) : [];
+      this.world.fixtures = this.course ? this.course.fixtures.filter((f) => f.kind !== 'gate' || !this.rules.fallen(f.side)).concat(this.scenery, this.blocks.filter((b) => !b.body)) : [];
       this.world.setRoom(this.roomFor());
       this.fixDirty = false; this.roomDirty = false;
     }
@@ -152,9 +164,9 @@
       // a frozen hand moves nothing; a hand that holds something, or is about to take a loose block, pushes nothing; and none touches a boulder through
       // the physics. An open flat hand is a plate that loose blocks lie on: it lifts them, also from below through the course
       const plateOf = (h) => { const g = this.lastGrips.find((x) => x.id === h.id); return g && !g.kind && g.gesture === 'flat' && !this.rules.isNumb(h.id, this.t) && !this.nearBoulder(h, 0.03) ? M.physics.plate(g) : null; };
-      this.world.setHands(hands.map((h) => { const plate = this.course ? plateOf(h) : null; return { id: h.id, spheres: plate || this.closing(h) || this.rules.isNumb(h.id, this.t) || this.holds.has(h.id) || this.ghostOf(h.id) !== null || this.stickOf(h.id) !== null || this.flickOf(h.id) !== null || this.nearBoulder(h, 0.03) ? [] : M.physics.handLite(h, 0.012, 0.02), plate }; }), this.t);
+      this.world.setHands(hands.map((h) => { const plate = this.course ? plateOf(h) : null; return { id: h.id, spheres: plate || this.closing(h) || this.rules.isNumb(h.id, this.t) || this.holds.has(h.id) || this.stickOf(h.id) !== null || this.flickOf(h.id) !== null || this.nearBoulder(h, 0.03) ? [] : M.physics.handLite(h, 0.012, 0.02), plate }; }), this.t);
       this.world.step(dt);
-      if (this.course) { this.wear(dt, before); this.wards(); this.dropLoose(); this.checkBoulders(dt); }
+      if (this.course) { this.wear(dt, before); this.wards(); this.land(dt); this.dropLoose(); this.goldSteps(dt, before); this.checkBoulders(dt); }
       this.publish();
     }
     // a new room (a headset uploaded one): a real table that moved a centimetre or two is the same table; one that moved more is found again
@@ -189,7 +201,6 @@
       const rk = `${tb && tb.virtual ? JSON.stringify(tb) : ''}`;
       if (this.roomKey !== rk || this.roomObj !== this.realAt) { this.roomKey = rk; this.roomObj = this.realAt; this.roomDirty = true; }
     }
-    ghostOf(id) { const k = this.ghosts.findIndex((g) => g && g.hand === id); return k < 0 ? null : k; }
     stickOf(id) { const k = this.sticks.findIndex((st) => st.hand === id); return k < 0 ? null : k; }
     flickOf(id) { const k = this.flicks.findIndex((f) => f.hand === id); return k < 0 ? null : k; }
     fingertip(k) { const p = this.course.flicks[k]; return [p[0], p[1], p[2] + FLICK.H]; }
@@ -198,12 +209,12 @@
     full(k) { return Math.sqrt(((10 / 7) * this.pull(k) * this.course.rise) / this.course.height); }      // (a low course counts as a high one: the stick is as strong on it)
     knob(k) { const p = this.course.sticks[k]; return [p[0], p[1], p[2] + STICK.H]; }
     trayAt(k, kind) { const p = this.course.trays[k][kind]; return [p[0], p[1], p[2] + TRAY.H]; }
-    // is this hand about to take a loose block: thumb and index finger not far apart, with one near them
+    // is this hand about to take a block that lies or flies free: thumb and index finger not far apart, with one near them
     closing(h) {
       const a = (h.points || []).find((p) => p.name === 'thumb'), b = (h.points || []).find((p) => p.name === 'index');
       if (!a || !b || Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > PICK.GAP) return false;
       const m = [(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2];
-      return this.blocks.some((x) => x.kind === 'loose' && len(sub(m, x.body.p)) < PICK.CLOSING);
+      return this.blocks.some((x) => x.body && len(sub(m, x.body.p)) < PICK.CLOSING);
     }
     // the stick's own forward and right: forward points from its shelf into the table
     stickAxes(k) { const a = this.course.table.ang + (k ? Math.PI : 0); return { f: [Math.cos(a), Math.sin(a), 0], r: [Math.sin(a), -Math.cos(a), 0] }; }
@@ -211,8 +222,8 @@
     laneAxes(k, p) { const d = K.locate(this.course, k, p).dir; return { f: [d[0], d[1], 0], r: [d[1], -d[0], 0] }; }
     nearBoulder(h, reach) { return [0, 1].some((k) => { const b = this.boulders[k]; return b && (h.points || []).some((p) => len(sub([p.x, p.y, p.z], b.p)) < BALL.r + reach); }); }
 
-    // ---- numb hands: a hand whose palm is held on the other side's rolling boulder for PALM.HOLD can take nothing for NUMB_S seconds (and lets go of what
-    // it holds). Fingers brushing it, or a boulder rolling past, do nothing. A controller's front counts as its palm.
+    // ---- mossy hands (`numb` in the code): moss grows over a hand whose palm is held on the other side's rolling boulder for PALM.HOLD. For as long as the setting says it
+    // can take nothing, and it drops what it holds. Fingers brushing it, or a boulder rolling past, do nothing. A controller's front counts as its palm.
     numbCheck(hands, dt) {
       const s = this.rules.s;
       for (const h of hands) {
@@ -220,62 +231,50 @@
         const k = palm && side !== undefined ? [0, 1].find((j) => j !== side && this.boulders[j] && len(sub([palm.x, palm.y, palm.z], this.boulders[j].p)) < BALL.r + PALM.REACH + (h.ctrl ? 0 : 0.015)) : undefined;
         const t = k === undefined ? 0 : (this.palms.get(h.id) || 0) + dt;
         this.palms.set(h.id, t);
-        if (t >= PALM.HOLD && !this.rules.isNumb(h.id, this.t)) { this.rules.numb(h.id, this.t); this.life(`tumblekeep: ${h.id} is numb (its palm on ${SIDE[k]}'s boulder)`); }
+        if (t >= PALM.HOLD && !this.rules.isNumb(h.id, this.t) && this.rules.numb(h.id, this.t, handShape(h))) { this.life(`tumblekeep: ${h.id} is overgrown (its palm on ${SIDE[k]}'s boulder)`); }
       }
     }
 
-    // ---- the hands: sticks, trays, fixed blocks carried to their place, loose blocks held and thrown, a controller's thumbstick
+    // ---- the hands: sticks, trays, blocks held and thrown, a controller's thumbstick
     useHands(dt, hands) {
       const s = this.rules.s, numb = (id) => this.rules.isNumb(id, this.t);
       const grips = this.grips.update(hands), gripOf = (id) => grips.find((g) => g.id === id && g.kind === 'pinch' && !numb(id)), closed = (id) => grips.find((g) => g.id === id && g.kind && g.at && !numb(id));
       this.lastGrips = grips;
       const sideOf = (id) => { const h = hands.find((x) => x.id === id); return h ? s.sides[slotOf(h)] : undefined; };
-      // a frozen hand drops everything: a fixed block back to its tray (refunded), a loose block where it is
-      for (let k = 0; k < 2; k++) { const gh = this.ghosts[k]; if (gh && numb(gh.hand)) { this.ghosts[k] = null; this.rules.reward(k, Ru.T.COST.fixed, 'refund'); this.rules.say('A frozen hand drops its block: back to the tray'); } }
       // letting go
       for (const st of this.sticks) if (st.hand !== null && !gripOf(st.hand)) { st.hand = null; st.tilt = [0, 0]; }
       // (a finger let go while pulled back flicks the boulder; not one whose hand was lost from sight or went numb)
       for (let k = 0; k < 2; k++) { const f = this.flicks[k]; if (f.hand !== null && !gripOf(f.hand)) { if (f.pull >= FLICK.MIN && hands.some((h) => h.id === f.hand) && !numb(f.hand)) this.flick(k, f.pull); f.hand = null; f.pull = 0; } }
-      for (let k = 0; k < 2; k++) { const gh = this.ghosts[k]; if (gh && !gripOf(gh.hand)) this.letGo(k); }
-      for (const [id, h] of [...this.holds]) if (!closed(id) || !this.blocks.includes(h.blk)) {
-        this.holds.delete(id);
-        if (this.blocks.includes(h.blk)) { this.world.release(h.blk.body); h.blk.body.v = h.v.slice(); this.world.wake(h.blk.body); }        // (thrown with the hand's speed)
-      }
+      for (const [id, h] of [...this.holds]) if (!closed(id) || !this.blocks.includes(h.blk)) { this.holds.delete(id); if (this.blocks.includes(h.blk)) this.letGo(h, hands.some((x) => x.id === id)); }
       // taking hold (the first pinch keeps what it took)
-      const free = (id) => !numb(id) && this.stickOf(id) === null && this.flickOf(id) === null && this.ghostOf(id) === null && !this.holds.has(id);
-      // a loose block, anywhere (on the course, on the table, in flight) and in no other hand: with a pinch or with a fist round it, also a moment after closing
+      const free = (id) => !numb(id) && this.stickOf(id) === null && this.flickOf(id) === null && !this.holds.has(id);
+      // a block with a body, anywhere (on the course, on the table, in flight) and in no other hand: with a pinch or with a fist round it, also a moment after closing
       for (const g of grips) {
         if (g.start) this.shut.set(g.id, this.t); else if (!g.kind) this.shut.delete(g.id);
         if (!g.kind || !g.at || !free(g.id) || this.t - (this.shut.has(g.id) ? this.shut.get(g.id) : -9) > PICK.LATE) continue;
         if ([0, 1].some((j) => (this.sticks[j].hand === null && len(sub(g.at, this.knob(j))) <= STICK.REACH) || (this.flicks[j].hand === null && len(sub(g.at, this.fingertip(j))) <= FLICK.REACH))) continue;
-        const held = new Set([...this.holds.values()].map((h) => h.blk)), blk = this.blocks.filter((b) => b.kind === 'loose' && !held.has(b)).map((b) => ({ b, d: len(sub(g.at, b.body.p)) })).sort((x, y) => x.d - y.d)[0];
+        const held = new Set([...this.holds.values()].map((h) => h.blk)), blk = this.blocks.filter((b) => b.body && !held.has(b)).map((b) => ({ b, d: len(sub(g.at, b.body.p)) })).sort((x, y) => x.d - y.d)[0];
         if (blk && blk.d <= PICK[g.kind]) this.holds.set(g.id, this.grip(g, blk.b, hands));
       }
       for (const g of grips) {
-        if (!g.start || g.kind !== 'pinch' || !g.at || numb(g.id) || this.stickOf(g.id) !== null || this.flickOf(g.id) !== null || this.ghostOf(g.id) !== null || this.holds.has(g.id)) continue;
+        if (!g.start || g.kind !== 'pinch' || !g.at || numb(g.id) || this.stickOf(g.id) !== null || this.flickOf(g.id) !== null || this.holds.has(g.id)) continue;
         const k = [0, 1].find((j) => this.sticks[j].hand === null && len(sub(g.at, this.knob(j))) <= STICK.REACH);
         if (k !== undefined) { const o = sub(g.at, this.knob(k)); Object.assign(this.sticks[k], { hand: g.id, off: [o[0], o[1], 0] }); continue; }
         const fl = [0, 1].find((j) => this.flicks[j].hand === null && len(sub(g.at, this.fingertip(j))) <= FLICK.REACH);
         if (fl !== undefined) { Object.assign(this.flicks[fl], { hand: g.id, from: this.back(fl, g.at), pull: 0 }); continue; }
         if (s.phase !== 'match') continue;
-        // a tray: paid for at once (the pages pop up the price); a fixed block is carried to its place, a loose one is in the hand
+        // a tray: paid for at once (the pages pop up the price), and the block is in the hand
         for (const j of [0, 1]) for (const kind of ['fixed', 'loose']) {
-          if (len(sub(g.at, this.trayAt(j, kind))) > TRAY.REACH || (kind === 'fixed' && this.ghosts[j]) || this.holds.has(g.id)) continue;
+          if (len(sub(g.at, this.trayAt(j, kind))) > TRAY.REACH || this.holds.has(g.id)) continue;
           if (!this.rules.pay(j, kind)) { this.rules.say(`${['Orange', 'Blue'][j]} has not got the gold for a ${kind} block (${Ru.T.COST[kind]})`); continue; }
-          if (kind === 'fixed') {
-            // a fixed block is carried in the hand, turning with it (it starts turned the way the hand points); an outline shows where it will snap
-            const src = hands.find((x) => x.id === g.id), hq = (src && M.physics.handQuat(src)) || null, f = hq ? Q.rotate(hq, [1, 0, 0]) : [1, 0, 0];
-            const q0 = Q.fromAxisAngle([0, 0, 1], Math.atan2(f[1], f[0]));
-            this.ghosts[j] = { hand: g.id, kind, p: g.at.slice(), q: q0, gq0: q0, hq0: hq, yaw: Math.atan2(f[1], f[0]) };
-          }
-          else {
-            const nb = { id: this.newId(), kind: 'loose', side: j, body: this.world.add(Object.assign(M.physics.makeBox({ size: Ru.BLOCK.loose.slice(), density: 4000, friction: { s: 0.35, k: 0.3 }, restitution: 0.1, p: g.at.slice() }), { round: 0.0015 })) };          // (round: its edges must not catch on the ridges between the course's floor pieces)
-            this.blocks.push(nb); this.holds.set(g.id, this.grip(g, nb, hands));
-            this.life(`tumblekeep: ${SIDE[j]} took a loose block`);
-          }
+          // (it starts turned the way the hand points. round: its edges must not catch on the ridges between the course's floor pieces)
+          const src = hands.find((x) => x.id === g.id), hq = (src && M.physics.handQuat(src)) || null, f = hq ? Q.rotate(hq, [1, 0, 0]) : [1, 0, 0], q = kind === 'fixed' ? Q.fromAxisAngle([0, 0, 1], Math.atan2(f[1], f[0])) : [0, 0, 0, 1];
+          const nb = { id: this.newId(), kind, side: j, hp: Ru.T.BLOCK_HP, size: Ru.BLOCK[kind].slice(), fresh: true, free: 0, body: this.world.add(Object.assign(M.physics.makeBox({ size: Ru.BLOCK[kind].slice(), density: 4000, friction: { s: 0.35, k: 0.3 }, restitution: 0.1, p: g.at.slice(), q }), { round: 0.0015 })) };
+          this.blocks.push(nb); this.holds.set(g.id, this.grip(g, nb, hands));
+          this.life(`tumblekeep: ${SIDE[j]} took a ${kind} block`);
         }
       }
-      // holding: the stick follows the pinch, a carried fixed block shows where it would go, a loose block is held by a spring to the pinch
+      // holding: the stick follows the pinch, a block is held by a spring to the pinch
       for (let k = 0; k < 2; k++) {
         const st = this.sticks[k];
         if (st.hand !== null) {
@@ -285,15 +284,8 @@
         // the small finger, pulled back towards its player; it does not move until there is a boulder to flick
         const fl = this.flicks[k];
         if (fl.hand !== null) fl.pull = s.phase === 'match' && s.boulders[k].state === 'ready' ? Math.max(0, Math.min(1, (this.back(k, gripOf(fl.hand).at) - fl.from) / FLICK.SPAN)) : 0;
-        const gh = this.ghosts[k];
-        if (gh) {
-          const g = gripOf(gh.hand), src = hands.find((h) => h.id === gh.hand), hq = src && M.physics.handQuat(src);
-          gh.p = g.at.slice();
-          if (hq && gh.hq0) gh.q = Q.normalize(K.mul(K.mul(hq, Q.conj(gh.hq0)), gh.gq0));
-          const f = Q.rotate(gh.q, [1, 0, 0]); gh.yaw = Math.atan2(f[1], f[0]);
-        }
       }
-      // a held loose block stays where it was taken in the hand and turns with the hand (second headset run: it kept its own turn and
+      // a held block stays where it was taken in the hand and turns with the hand (second headset run: it kept its own turn and
       // jumped onto the pinch point, so it did not feel held)
       for (const [id, h] of this.holds) {
         const g = closed(id);
@@ -337,22 +329,61 @@
       return { blk, kind: g.kind, prev: g.at.slice(), v: [0, 0, 0], off: sub(blk.body.p, g.at), bq0: blk.body.q.slice(), hq0: (src && M.physics.handQuat(src)) || null };
     }
     newId() { const id = this.nextId; this.nextId = this.nextId >= 49000 ? 2 : this.nextId + 1; return id; }
-    placing(k) {
-      const gh = this.ghosts[k], rolls = [0, 1].map((j) => this.rolling(j)).filter(Boolean).map((b) => b.p);
-      const blocks = this.blocks.map((b) => ({ p: b.body ? b.body.p : b.p, q: b.body ? b.body.q : b.q, kind: b.kind }));
-      return Ru.placeBlock(this.course, k, gh.kind, gh.p, gh.yaw, rolls, blocks, this.ruins);
+    // where a fixed block of side k at p, turned yaw, would take root (not on the others that stand or lie there; the ones in hands or in the air do not count)
+    placing(k, p, yaw, self) {
+      const rolls = [0, 1].map((j) => this.rolling(j)).filter(Boolean).map((b) => b.p), held = new Set([...this.holds.values()].map((h) => h.blk));
+      const blocks = this.blocks.filter((b) => b !== self && !held.has(b) && !(b.kind === 'fixed' && b.body)).map((b) => ({ p: b.body ? b.body.p : b.p, q: b.body ? b.body.q : b.q, kind: b.kind }));
+      return Ru.placeBlock(this.course, k, 'fixed', p, yaw, rolls, blocks, this.ruins, this.rules.s.nuggets);
     }
-    // a carried fixed block let go: placed where it may go (it was paid for when it was taken), else back to its tray with its price back
-    letGo(k) {
-      const gh = this.ghosts[k], r = this.placing(k);
-      this.ghosts[k] = null;
-      const why = { lane: 'A fixed block goes on the course', zone: 'Not on a start pad or inside the barrier before a gate', ahead: 'Not right in front of a rolling boulder', boulder: 'Not on top of a boulder', overlap: 'Not on another block', ruins: 'Not on the ruins of a fixed block' }[r.why];
-      if (!r.ok) { this.rules.reward(k, Ru.T.COST.fixed, 'refund'); this.rules.say(`${why}: back to the tray`); return false; }
-      const size = Ru.BLOCK.fixed, up = Q.rotate(r.q, [0, 0, 1]), p = r.p.map((v, i) => v + up[i] * (size[2] / 2 + 0.001));
-      this.blocks.push({ id: this.newId(), kind: 'fixed', side: k, hp: Ru.T.BLOCK_HP, size: size.slice(), p, q: r.q }); this.refreshFixtures();
+    placingOf(b) { return this.placing(b.side, b.body.p, yawOf(b.body.q), b); }
+    // a fixed block takes root at p, turned yaw (blk: the one that came down there): it straightens up and stands. -> false where none may stand
+    plant(k, p, yaw, blk) {
+      const r = this.placing(k, p, yaw, blk);
+      if (!r.ok) { this.rules.say(WHY[r.why] || ''); return false; }
+      const size = Ru.BLOCK.fixed, up = Q.rotate(r.q, [0, 0, 1]);
+      if (!blk) this.blocks.push(blk = { id: this.newId(), kind: 'fixed', side: k, hp: Ru.T.BLOCK_HP, size: size.slice() }); else if (blk.body) { this.world.remove(blk.body); blk.body = null; }
+      blk.p = r.p.map((v, i) => v + up[i] * (size[2] / 2 + 0.001)); blk.q = r.q; this.refreshFixtures();
       this.rules.say('');
       this.life(`tumblekeep: ${SIDE[k]} placed a fixed block`);
       return true;
+    }
+    drop(b) { if (b.body) this.world.remove(b.body); this.blocks.splice(this.blocks.indexOf(b), 1); }
+    // a hand let go of its block (seen: its page still sees the hand). In its tray again it is paid back, if it has never been let go before; a fixed one held still just over
+    // where it may stand is put down there; everything else falls, or flies with the hand's speed
+    letGo(h, seen) {
+      const b = h.blk, back = () => { this.drop(b); this.rules.reward(b.side, Ru.T.COST[b.kind], 'refund'); };
+      this.world.release(b.body);
+      if (b.fresh && len(sub(b.body.p, this.trayAt(b.side, b.kind))) <= TRAY.REACH) { back(); return; }
+      if (b.kind === 'fixed') {
+        const r = len(h.v) < LAND.STILL ? this.placingOf(b) : { ok: false };
+        if (r.ok && (!seen || b.body.p[2] - r.p[2] < LAND.NEAR) && this.plant(b.side, b.body.p, yawOf(b.body.q), b)) return;
+        if (b.fresh && !seen) { back(); return; }                                   // (its hand was only lost from sight)
+      }
+      b.fresh = false; b.free = 0; b.body.v = h.v.slice(); this.world.wake(b.body);
+    }
+    // a fixed block on its own: it takes root where it comes down on a lane, and crumbles where none may stand, or where it comes to rest off the course
+    land(dt) {
+      const held = new Set([...this.holds.values()].map((h) => h.blk));
+      for (const b of this.blocks.filter((x) => x.kind === 'fixed' && x.body)) {
+        if (held.has(b)) { b.free = b.slow = 0; continue; }
+        b.free += dt; b.slow = len(b.body.v) < 0.05 ? (b.slow || 0) + dt : 0;
+        const down = [0, 1].some((k) => K.locate(this.course, k, b.body.p).d < K.C.LANE_W / 2 + 0.01 && M.physics.corners(b.body).some((c) => { const at = K.locate(this.course, k, c); return at.d < K.C.LANE_W / 2 && Math.abs(c[2] - at.z) < LAND.TOUCH; }));
+        if (down ? this.plant(b.side, b.body.p, yawOf(b.body.q), b) : b.slow < 0.25 && b.free < 5) continue;
+        if (!down) this.rules.say('A fixed block that misses the course crumbles');
+        this.rules.burst(b.body.p, 'crumble', b.side); this.drop(b); this.life('tumblekeep: a fixed block crumbled');
+      }
+    }
+    // gold from the sky (rules.js sky): where it may come down; and a boulder of either side that rolls over a nugget has it
+    goldSteps(dt, before) {
+      const s = this.rules.s;
+      this.rules.sky(this.t, dt, (k) => Ru.goldSpot(this.course, k, this.rules.random, { rolls: [0, 1].map((j) => this.rolling(j)).filter(Boolean), blocks: this.blocks.map((b) => (b.body ? { p: b.body.p, q: b.body.q, kind: b.kind } : b)), ruins: this.ruins, nuggets: s.nuggets }));
+      for (let k = 0; k < 2; k++) {
+        const b = this.rolling(k), from = before[k] && before[k].at;
+        if (b && from) for (const n of s.nuggets.filter((x) => x.down)) {
+          const r = Ru.T.SKY.R[n.sum], e = sub(b.p, from), f = Math.max(0, Math.min(1, ((n.p[0] - from[0]) * e[0] + (n.p[1] - from[1]) * e[1]) / (e[0] * e[0] + e[1] * e[1] || 1))), at = from.map((v, i) => v + e[i] * f);
+          if (Math.hypot(at[0] - n.p[0], at[1] - n.p[1]) < 2 * Math.sqrt(BALL.r * r) && Math.abs(at[2] - BALL.r - n.p[2]) < 0.02 && this.rules.take(k, n.n)) this.life(`tumblekeep: ${SIDE[k]} picked up ${n.sum} gold`);
+        }
+      }
     }
 
     // ---- the boulders: made on the pad when ready, waiting there for the flick or a push of the stick, pushed by the stick while they roll
@@ -421,12 +452,12 @@
         if (s1 < 0.95 * s0) this.onRoad[k] = false;
         // the fixed block it touches, or hit somewhere on its way through this step: a fast one has long bounced off again when the step is over (a full
         // flick did nothing to the block before it: headset run 2026-12-22)
-        const way = Array.from({ length: 9 }, (_, i) => v0.at.map((p, j) => p + (v0[j] * dt * i) / 8)), met = this.blocks.find((x) => x.kind === 'fixed' && boxDist(b.p, x) <= BALL.r + WEAR.TOUCH)
-          || (len(sub(b.v, v0)) > 0.3 * len(v0) ? this.blocks.find((x) => x.kind === 'fixed' && way.some((p) => boxDist(p, x) <= BALL.r + WEAR.TOUCH)) : undefined);
+        const way = Array.from({ length: 9 }, (_, i) => v0.at.map((p, j) => p + (v0[j] * dt * i) / 8)), met = this.blocks.find((x) => !x.body && boxDist(b.p, x) <= BALL.r + WEAR.TOUCH)
+          || (len(sub(b.v, v0)) > 0.3 * len(v0) ? this.blocks.find((x) => !x.body && way.some((p) => boxDist(p, x) <= BALL.r + WEAR.TOUCH)) : undefined);
         // (what the slope took is not the wall's doing: without this a boulder climbed along a wall for nothing, headset run 2026-12-22)
         const climb = at.grade * ((b.v[0] * at.dir[0] + b.v[1] * at.dir[1]) / (s1 || 1)), due = s0 - Math.max(0, (5 / 7) * this.pull(k) * climb * dt);
         if (due - s1 > 1e-4 && s1 > 0.02 && b.v[0] * v0[0] + b.v[1] * v0[1] > 0.5 * s0 * s1 && (at.s > 1 - 1e-9 || at.d > K.C.LANE_W / 2 - BALL.r - 0.004)
-          && !met && !this.blocks.some((x) => x.kind === 'loose' && len(sub(b.p, x.body.p)) - 0.018 < BALL.r + 0.004) && !(this.boulders[1 - k] && len(sub(b.p, this.boulders[1 - k].p)) < 2 * BALL.r + 0.004)) {
+          && !met && !this.blocks.some((x) => x.body && len(sub(b.p, x.body.p)) - (x.kind === 'loose' ? 0.018 : 0.027) < BALL.r + 0.004) && !(this.boulders[1 - k] && len(sub(b.p, this.boulders[1 - k].p)) < 2 * BALL.r + 0.004)) {
           // (far too fast for the course: a hard hit throws it up, and it keeps less)
           const wild = s0 / this.full(k) > BLAST.FAST && s0 - s1 > 0.05 * s0, f = (wild ? s0 - 0.5 * (s0 - s1) : due - 0.05 * (due - s1)) / s1; if (wild) b.v[2] += Math.min(0.5 * s0, BLAST.HOP * (s0 - s1));
           b.v[0] *= f; b.v[1] *= f; b.w = [-b.v[1] / BALL.r, b.v[0] / BALL.r, 0]; this.world.wake(b);
@@ -440,26 +471,25 @@
           if (T_.blk !== blk) { T_.blk = blk; T_.took = 0; T_.since = this.t; if (Math.hypot(...T_.v) < Math.hypot(v0[0], v0[1])) T_.v = v0.slice(0, 2); }
           const h = Math.min(Math.hypot(...T_.v), Math.hypot(T_.v[0] - b.v[0], T_.v[1] - b.v[1])) / this.full(k), dmg = h >= WEAR.BREAK ? Infinity : Math.max(0, h - WEAR.MIN) * WEAR.K;
           if (dmg > T_.took) { blk.hp = Math.max(0, blk.hp - (dmg - T_.took)); T_.took = dmg; }
-          if (blk.hp <= 0) { gone = true; for (const j of [0, 1]) b.v[j] = T_.v[j] * WEAR.KEEP; T_.blk = null; this.world.wake(b); this.ruins.push({ p: blk.p.slice(), q: blk.q.slice() }); this.rules.reward(k, Ru.T.REWARD_WEAR, 'wear'); this.life(`tumblekeep: ${SIDE[k]} broke a block${h >= WEAR.BREAK ? ' at the first hit' : ''}`); }
+          if (blk.hp <= 0) { gone = true; for (const j of [0, 1]) b.v[j] = T_.v[j] * WEAR.KEEP; T_.blk = null; this.world.wake(b); this.ruins.push({ p: blk.p.slice(), q: blk.q.slice() }); this.life(`tumblekeep: ${SIDE[k]} broke a block${h >= WEAR.BREAK ? ' at the first hit' : ''}`); }
           else if (h < WEAR.MIN / 2 || this.t - T_.since > 0.1) { T_.v = b.v.slice(0, 2); T_.took = 0; }                 // (rolling free beside it, or resting against it: the next push starts anew)
         }
         if (this.rules.knock(k, Math.min(1, u))) this.breakBoulder(k, 'worn');
       }
-      if (gone) { this.blocks = this.blocks.filter((x) => x.kind !== 'fixed' || x.hp > 0); this.refreshFixtures(); }
+      if (gone) { this.blocks = this.blocks.filter((x) => x.body || x.hp > 0); this.refreshFixtures(); }
     }
     // a block that touches a barrier bursts there, in a hand or in flight, and its gold is gone
     wards() {
       const c = this.course, burst = (p, kind, side) => { this.rules.burst(p, kind, side); this.rules.say('A block burst on the barrier before a gate'); this.life(`tumblekeep: a ${kind} block burst on a barrier`); };
-      for (const b of this.blocks.filter((x) => x.kind === 'loose' && K.inWard(c, x.body.p) !== null)) {
+      for (const b of this.blocks.filter((x) => x.body && K.inWard(c, x.body.p) !== null)) {
         for (const [id, h] of this.holds) if (h.blk === b) this.holds.delete(id);
-        burst(b.body.p, 'loose', b.side); this.world.remove(b.body); this.blocks.splice(this.blocks.indexOf(b), 1);
+        burst(b.body.p, b.kind, b.side); this.drop(b);
       }
-      this.ghosts.forEach((g, k) => { if (g && K.inWard(c, g.p) !== null) { this.ghosts[k] = null; burst(g.p, 'fixed', k); } });
     }
     // loose blocks that fell off the table are gone
     dropLoose() {
       const z = this.course.table.z, out = this.blocks.filter((b) => b.kind === 'loose' && b.body.p[2] < z - 0.05);
-      for (const b of out) { this.world.remove(b.body); this.blocks.splice(this.blocks.indexOf(b), 1); this.life('tumblekeep: a loose block fell off the table'); }
+      for (const b of out) { this.drop(b); this.life('tumblekeep: a loose block fell off the table'); }
     }
     breakBoulder(k, why) {
       const b = this.boulders[k];
@@ -516,23 +546,23 @@
       }
     }
 
-    // ---- what the pages draw (net.js): val is a boulder's or a fixed block's health (0..127), or for a carried block 1 when it is a fixed one
+    // ---- what the pages draw (net.js): val is a boulder's or a fixed block's health (0..127), or for a held or flying block 1 when it is a fixed one
     pack() {
       const s = this.rules.s, items = [], hp = (v, max) => Math.max(0, Math.min(127, Math.round((v / max) * 127)));
       this.boulders.forEach((b, k) => { if (b) items.push({ i: k, kind: N.KIND.boulder, side: k, val: hp(s.boulders[k].hp, Ru.T.BOULDER_HP), p: b.p, q: b.q }); });
       for (const k of [0, 1]) { const r = this.riding(k); if (r) items.push({ i: 60021 + k, kind: N.KIND.boulder, side: k, val: 127, p: r.p, q: r.q }); }
       this.ruins.forEach((r, i) => items.push({ i: 50000 + i, kind: N.KIND.ruin, side: 0, val: 0, p: r.p, q: r.q }));
-      for (const b of this.blocks) items.push(b.kind === 'fixed' ? { i: b.id, kind: N.KIND.fixed, side: b.side, val: hp(b.hp, Ru.T.BLOCK_HP), p: b.p, q: b.q } : { i: b.id, kind: N.KIND.loose, side: b.side, val: 0, p: b.body.p, q: b.body.q });
-      this.ghosts.forEach((g, k) => {
-        if (!g || !this.course) return;
-        // the block in the hand, as the hand holds it (red where it may not go), and an outline on the course where it will snap
-        const r = this.placing(k), size = Ru.BLOCK[g.kind];
-        items.push({ i: 60001 + k, kind: r.ok ? N.KIND.ghost : N.KIND.refused, side: k, val: g.kind === 'fixed' ? 1 : 0, p: g.p, q: g.q || Q.fromAxisAngle([0, 0, 1], g.yaw) });
-        if (r.ok) { const up = Q.rotate(r.q, [0, 0, 1]); items.push({ i: 60011 + k, kind: N.KIND.mark, side: k, val: 1, p: r.p.map((v, i) => v + up[i] * size[2] / 2), q: r.q }); }
-      });
+      // a block with a body: as it lies, flies or is held; a fixed one in a hand is red where it may not stand, and an outline on the course shows where it would
+      const held = new Set([...this.holds.values()].map((h) => h.blk)); let marks = 0;
+      for (const b of this.blocks) {
+        if (!b.body) { items.push({ i: b.id, kind: N.KIND.fixed, side: b.side, val: hp(b.hp, Ru.T.BLOCK_HP), p: b.p, q: b.q }); continue; }
+        const r = b.kind === 'fixed' && held.has(b) && this.course ? this.placingOf(b) : null;
+        items.push({ i: b.id, kind: b.kind === 'loose' ? N.KIND.loose : r && !r.ok && r.why !== 'lane' ? N.KIND.refused : N.KIND.ghost, side: b.side, val: b.kind === 'fixed' ? 1 : 0, p: b.body.p, q: b.body.q });
+        if (r && r.ok) { const up = Q.rotate(r.q, [0, 0, 1]); items.push({ i: 60100 + marks++, kind: N.KIND.mark, side: b.side, val: 1, p: r.p.map((v, i) => v + up[i] * Ru.BLOCK.fixed[2] / 2), q: r.q }); }
+      }
       return { sticks: this.sticks.map((st) => st.tilt.slice()), pulls: this.flicks.map((f) => f.pull), drag: this.drag, boulders: s.boulders.map((b) => N.STATE[b.state]), build: [0, 1].map((k) => this.rules.built(k, this.t)), items };
     }
   }
 
-  Object.assign(T, { Referee, STICK, FLICK, TRAY, BALL, flickOf });
+  Object.assign(T, { Referee, STICK, FLICK, TRAY, BALL, flickOf, wristOf });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.TUMBLE = globalThis.TUMBLE || {}));

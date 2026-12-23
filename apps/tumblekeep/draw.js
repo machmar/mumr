@@ -1,11 +1,14 @@
 // Tumblekeep's drawing (THREE, in the engine's common-frame group): the tables that can be picked, the virtual table, the course (the land of
 // the sleeping giants, land.js and model.js; on a map that has none yet, and until the kit is loaded, its floors, rails, plazas and gates as
 // instanced boxes), each side's shelf with its stick and trays, the boulders (building up, ready with a ring,
-// rolling with the steering arrow), the fixed blocks by wear, the loose blocks, a block being carried (green where it may go, red where not),
-// and the frost on numb hands. Plain shapes. It draws only what the shared state and the host's packet say (Rule 1).
+// rolling with the steering arrow), the fixed blocks by wear, the loose blocks, a fixed block in a hand or in the air (red where it may not stand).
+// The gold, the moss on hands, the boulders themselves and flying pieces: nature.js. The displays with their stands: stand.js. A giant that falls: wake.js. It draws only what the shared state and the host's packet say (Rule 1).
 //   inside `common`, common (x, y, z) is THREE (x, z, -y), a quaternion [qx, qy, qz, qw] is THREE (qx, qz, -qy, qw)
 import { loadKit } from './model.js';
 import { createHands } from './hand.js';
+import { createNature } from './nature.js';
+import { createStands } from './stand.js';
+import { createWake } from './wake.js';
 
 const T = window.TUMBLE, A = window.APP;
 
@@ -17,9 +20,9 @@ export function createDraw({ THREE, parent }) {
   const mat = (colour, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: colour, roughness: 0.75, metalness: 0 }, o));
   const SIDE = A.SIDES.map((s) => s.colour), grey = new THREE.Color(0x3a3a3a);
   const M = { floor: mat(0xc9c2b4), rail: mat(0x6f6a62), plaza: mat(0xf0dfb8), wood: mat(0x8a6a48), stick: mat(0x333333), side: SIDE.map((c) => mat(c)),
-    loose: SIDE.map((c) => mat(new THREE.Color(c).lerp(new THREE.Color(0xffffff), 0.4))), ghost: mat(0x3ccf6e, { transparent: true, opacity: 0.5 }),
-    refused: mat(0xe04040, { transparent: true, opacity: 0.6 }), rubble: mat(0x4a4540, { roughness: 1 }), held: SIDE.map((c) => mat(c, { transparent: true, opacity: 0.9 })),
-    mark: new THREE.LineBasicMaterial({ color: 0x3ccf6e }), frost: mat(0xbfe6ff, { transparent: true, opacity: 0.45 }), dim: mat(0x888888, { transparent: true, opacity: 0.5 }) };
+    loose: SIDE.map((c) => mat(new THREE.Color(c).lerp(new THREE.Color(0xffffff), 0.4))),
+    refused: mat(0xe04040, { transparent: true, opacity: 0.6 }), rubble: mat(0x4a4540, { roughness: 1 }),
+    mark: new THREE.LineBasicMaterial({ color: 0x3ccf6e }), dim: mat(0x888888, { transparent: true, opacity: 0.5 }) };
   const BOX = new THREE.BoxGeometry(1, 1, 1), BALL = new THREE.SphereGeometry(1, 24, 16), ROD = new THREE.CylinderGeometry(0.004, 0.004, 1, 8);
   const box = (size, m) => { const o = new THREE.Mesh(BOX, m); o.scale.set(size[0], size[2], size[1]); return o; };
   const place = (o, p, q) => { o.position.copy(v3(p)); if (q) setQ(o, q); return o; };
@@ -60,17 +63,17 @@ export function createDraw({ THREE, parent }) {
   const courseG = new THREE.Group(); root.add(courseG);
   const sticks = [0, 1].map((k) => { const g = new THREE.Group(), rod = new THREE.Mesh(ROD, M.stick), knob = new THREE.Mesh(BALL, M.side[k]), base = new THREE.Mesh(BALL, M.stick); knob.scale.setScalar(0.012); base.scale.set(0.02, 0.006, 0.02); g.add(rod, knob, base); root.add(g); return { g, rod, knob, base }; });
   const trays = [0, 1].map(() => ({ fixed: null, loose: null }));
-  const hands3d = createHands(THREE); root.add(hands3d.group);
+  const hands3d = createHands(THREE), stands = createStands(THREE); root.add(hands3d.group, stands.group);
   const gateBox = [null, null], fell = [null, null];                        // a plain map's gates; when each gate fell (this page's clock), null: it stands
   let courseKey = null, kit = null, land = null, landKey = null;
-  loadKit(THREE).then((k) => { kit = k; courseKey = null; for (const s of [0, 1]) { const st = sticks[s]; st.g.remove(st.rod, st.knob, st.base); st.stone = k.stick(s); st.g.add(st.stone); } }, (e) => console.error('tumblekeep: the kit did not load, plain boxes instead', e));
+  loadKit(THREE).then((k) => { kit = k; stands.kit(k); courseKey = null; for (const s of [0, 1]) { const st = sticks[s]; st.g.remove(st.rod, st.knob, st.base); st.stone = k.stick(s); st.g.add(st.stone); } }, (e) => console.error('tumblekeep: the kit did not load, plain boxes instead', e));
   // the land fits a table's size, once its map's giants are here: it is built anew for another size or map, and only put in its place when the table is moved or turned
   function drawLand(c) {
     const key = c && kit && T.giantHome(c, 0) && kit.giants(c.map, () => { courseKey = null; }) ? JSON.stringify([c.table.hx, c.table.hy, c.map, c.height]) : null;
     if (key !== landKey) {
-      landKey = key; if (land) { root.remove(land); land.dispose(); land = null; }
+      landKey = key; if (land) { wake.land(null); root.remove(land); land.dispose(); land = null; }
       const L = key && T.landscape(c.table, c.map, c.height);
-      if (L) { land = kit.land(L); root.add(land); }
+      if (L) { land = kit.land(L); root.add(land); wake.land(land, c); }
     }
     if (land) { land.position.copy(v3([c.table.cx, c.table.cy, c.table.z])); land.rotation.y = c.table.ang; }
     return !!land;
@@ -176,44 +179,50 @@ export function createDraw({ THREE, parent }) {
 
   // ---- the bodies from the host's packet, a boulder building up on its pad, the ready ring, the steering arrow
   const bodies = new Map();
-  const stone = (k, val) => new THREE.Color(SIDE[k]).lerp(new THREE.Color(0x9a948a), 0.7).lerp(grey, 1 - val / 127);
-  const building = [0, 1].map((k) => { const o = new THREE.Mesh(BALL, mat(stone(k, 127))); o.visible = false; root.add(o); return o; });
+  const nature = createNature(THREE, root), building = [null, null];
+  const wake = createWake(THREE, root, nature.fly);
+  // side k's boulder that rolls or waits (next: the one made meanwhile), by its number in the shared state
+  const numberOf = (state, k, next) => { const b = state && state.boulders && state.boulders[k], n = state && state.next && state.next[k]; return ((next && b && b.state === 'rolling' ? n : b) || {}).n || 1 + k; };
+  const madeOf = (o, k, n) => { if (o && o.userData.n === n) return o; if (o) { root.remove(o); o.userData.dispose(); } const g = nature.boulder(k, n); g.scale.setScalar(T.BALL.r); root.add(g); return g; };
   const rings = [0, 1].map((k) => { const o = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.003, 8, 32), mat(SIDE[k], { emissive: SIDE[k], emissiveIntensity: 0.6 })); o.rotation.x = Math.PI / 2; o.visible = false; root.add(o); return o; });
   const arrows = [0, 1].map((k) => { const g = new THREE.Group(), shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 1, 8), mat(SIDE[k])), head = new THREE.Mesh(new THREE.ConeGeometry(0.009, 0.018, 12), mat(SIDE[k]));
     g.add(shaft, head); g.visible = false; root.add(g); return { g, shaft, head }; });
   const formOf = (it) => (it.kind === 2 || it.kind === 3 || it.kind === 6 ? it.val : 0);           // (a carried block's shape: fixed or loose)
-  function meshFor(it) {
+  function meshFor(it, state) {
     let o = bodies.get(it.i);
+    if (it.kind === 0) { const m = madeOf(o, it.side, numberOf(state, it.side, it.i > 60000)); if (m !== o) { Object.assign(m.userData, { kind: 0, side: it.side, form: 0 }); bodies.set(it.i, m); } return m; }
     if (o && (o.userData.kind !== it.kind || o.userData.side !== it.side || o.userData.form !== formOf(it))) { root.remove(o); o = null; }
     if (!o) {
-      if (it.kind === 0) { o = new THREE.Mesh(BALL, mat(stone(it.side, it.val))); o.scale.setScalar(T.BALL.r); }
-      else if (it.kind === 4) o = box(T.BLOCK.fixed, mat(SIDE[it.side]));
+      if (it.kind === 4) o = box(T.BLOCK.fixed, mat(SIDE[it.side]));
       else if (it.kind === 1) o = box(T.BLOCK.loose, M.loose[it.side]);
       else if (it.kind === 5) {                                                     // (the ruins of a fixed block: low dark rubble)
         o = new THREE.Group();
         for (const [x, y, s] of [[-0.012, -0.01, 0.012], [0.008, 0.012, 0.01], [0.014, -0.008, 0.008], [-0.004, 0.004, 0.009]]) { const r = box([s, s * 1.3, s * 0.5], M.rubble); r.position.set(x, s * 0.25, -y); r.rotation.y = x * 90; o.add(r); }
       }
       else if (it.kind === 6) { o = new THREE.LineSegments(new THREE.EdgesGeometry(BOX), M.mark); const b = T.BLOCK.fixed; o.scale.set(b[0], b[2], b[1]); }   // (the snap outline)
-      else o = box(it.val ? T.BLOCK.fixed : T.BLOCK.loose, it.kind === 2 ? M.held[it.side] : M.refused);                                          // (a block in the hand)
+      else o = box(it.val ? T.BLOCK.fixed : T.BLOCK.loose, it.kind === 2 ? M.side[it.side] : M.refused);                                          // (a fixed block in a hand or in the air)
       Object.assign(o.userData, { kind: it.kind, side: it.side, form: formOf(it), val: -1 });
       bodies.set(it.i, o); root.add(o);
     }
-    if ((it.kind === 0 || it.kind === 4) && o.userData.val !== it.val) {             // (a boulder greys and a fixed block darkens as it wears)
+    if (it.kind === 4 && o.userData.val !== it.val) {             // (a fixed block darkens as it wears)
       o.userData.val = it.val;
-      o.material.color.copy(it.kind === 0 ? stone(it.side, it.val) : new THREE.Color(SIDE[it.side]).lerp(grey, 0.8 * (1 - it.val / 127)));
+      o.material.color.copy(new THREE.Color(SIDE[it.side]).lerp(grey, 0.8 * (1 - it.val / 127)));
     }
     return o;
   }
   function drawBodies(c, snap, state, now) {
     const seen = new Set();
-    for (const it of (snap && snap.items) || []) { place(meshFor(it), it.p, it.q); seen.add(it.i); }
-    for (const [i, o] of bodies) if (!seen.has(i)) { root.remove(o); bodies.delete(i); }
+    for (const it of (snap && snap.items) || []) {
+      const o = place(meshFor(it, state), it.p, it.q); seen.add(it.i);
+      if (it.kind === 0) { const l = o.userData.show((it.val / 127) * 100, now); if (l) nature.fly('chip', it.p, o.userData.n * 10 + l, it.side, now); }      // (chips break off when its cracks grow)
+    }
+    for (const [i, o] of bodies) if (!seen.has(i)) { root.remove(o); if (o.userData.dispose) o.userData.dispose(); bodies.delete(i); }
     for (const k of [0, 1]) {
-      const playing = !!(c && state && state.phase === 'match' && snap), b = building[k], ring = rings[k], ar = arrows[k];
+      const playing = !!(c && state && state.phase === 'match' && snap), b = building[k] = madeOf(building[k], k, numberOf(state, k, true)), ring = rings[k], ar = arrows[k];
       b.visible = playing && (snap.boulders[k] === 0 || (snap.boulders[k] === 2 && snap.build[k] > 0.05));      // (the next one, while the last still rolls: a setting)
       const screw = playing && T.screwOf(c, k), ride = screw && T.screwRide(c, k, snap.build[k], T.BALL.r), up = screw && snap.items.find((x) => x.i === 60021 + k);      // (made at a screw's foot; once it is up there the host sends where it is)
       if (up || (ride && ride.up)) b.visible = false;
-      if (b.visible) { place(b, ride ? ride.p : T.padAt(c, k, T.BALL.r)); b.scale.setScalar(T.BALL.r * (ride ? ride.size : 0.3 + 0.7 * snap.build[k])); }
+      if (b.visible) { place(b, ride ? ride.p : T.padAt(c, k, T.BALL.r)); b.scale.setScalar(T.BALL.r * (ride ? ride.size : 0.3 + 0.7 * snap.build[k])); b.userData.show(100, now, Math.max(0, Math.min(1, (snap.build[k] - 0.55) / 0.4))); }      // (its bands light up last)
       if (land && land.turn) land.turn(k, up ? T.screwTurn(screw, up.p[2] - T.BALL.r) : 0);
       const boulder = snap && snap.items.find((x) => x.kind === 0 && x.side === k);
       ring.visible = playing && snap.boulders[k] === 1 && !!boulder;
@@ -230,15 +239,7 @@ export function createDraw({ THREE, parent }) {
       }
     }
   }
-  // ---- frost on numb hands (hands: [{ id (the host's id, 'p1-left'), points: [[x, y, z] common] }])
-  const frost = [];
-  function drawFrost(state, hands) {
-    const numb = (state && state.numb) || {}, list = (hands || []).filter((h) => numb[h.id]);
-    while (frost.length < list.length) { const o = new THREE.Mesh(BALL, M.frost); o.scale.setScalar(0.045); root.add(o); frost.push(o); }
-    frost.forEach((o, i) => { o.visible = i < list.length; if (o.visible) { const p = list[i].points[0]; place(o, p); } });
-  }
-
-  // ---- money popping up: '-25' out of the tray a block was taken from, '+30' over the side's shelf for a gain (state.events, numbered;
+  // ---- money popping up: '-25' out of the tray a block was taken from, '+20' where a boulder picked up gold, a refund over the side's shelf (state.events, numbered;
   // only events newer than the first state this page saw, so a page that joins does not get a burst)
   const pops = [];
   let seenEvn = null;
@@ -253,7 +254,7 @@ export function createDraw({ THREE, parent }) {
     const evs = (state && state.events) || [], top = evs.length ? evs[evs.length - 1].n : 0;
     if (seenEvn === null || !c) seenEvn = top;
     for (const e of evs) if (e.n > seenEvn && c) {
-      const at = e.amount < 0 && c.trays[e.side][e.what] ? c.trays[e.side][e.what] : c.shelves[e.side].p;
+      const at = e.p || (e.amount < 0 && c.trays[e.side][e.what] ? c.trays[e.side][e.what] : c.shelves[e.side].p);
       const sp = popText(`${e.amount > 0 ? '+' : ''}${e.amount}`, e.amount < 0 ? '#ff7a6b' : '#ffd84a');
       pops.push({ sp, from: [at[0], at[1], at[2] + 0.05], t0: now });
     }
@@ -292,25 +293,13 @@ export function createDraw({ THREE, parent }) {
     }
     wardM.opacity = 0.85 + 0.15 * Math.sin(now / 400);
   }
-  // a block that burst on one: its pieces fly, the same on every page (their ways come from the burst's number), with a red flash
-  const shards = new THREE.InstancedMesh(BOX, new THREE.MeshBasicMaterial({ color: 0xffffff }), 6 * 18); shards.frustumCulled = false; shards.count = 0; root.add(shards);
-  const flying = []; let seenBurst = null;
+  // a block that burst on one, or a fixed one that missed the course: its pieces fly
+  let seenBurst = null;
   function drawBursts(state, now) {
     const list = (state && state.bursts) || [], top = list.length ? list[list.length - 1].n : 0;
     if (seenBurst === null) seenBurst = state ? (state.evn || 0) : null;
-    for (const b of list) if (seenBurst !== null && b.n > seenBurst) flying.push({ b, t0: now });
+    for (const b of list) if (seenBurst !== null && b.n > seenBurst) nature.fly(b.kind === 'crumble' ? 'crumble' : 'burst', b.p, b.n, b.side, now);
     if (seenBurst !== null) seenBurst = Math.max(seenBurst, top);
-    while (flying.length && (now - flying[0].t0 > 900 || flying.length > 6)) flying.shift();
-    let n = 0; const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), red = new THREE.Color(0xff2036), c = new THREE.Color();
-    for (const { b, t0 } of flying) {
-      const t = (now - t0) / 1000, r = (i, j) => { const x = Math.sin(b.n * 12.9898 + i * 78.233 + j * 37.719) * 43758.5453; return x - Math.floor(x); };
-      for (let i = 0; i < 18; i++) {
-        const a = r(i, 1) * 6.283, v = 0.15 + 0.35 * r(i, 2), up = 0.3 + 0.6 * r(i, 3), s = (0.004 + 0.006 * r(i, 4)) * Math.max(0, 1 - t / 0.9);
-        m.compose(v3([b.p[0] + Math.cos(a) * v * t, b.p[1] + Math.sin(a) * v * t, b.p[2] + up * t - 1.6 * t * t]), q.setFromEuler(e.set(t * 14 * r(i, 5), t * 14 * r(i, 6), 0)), new THREE.Vector3(s, s, s * 1.4));
-        shards.setMatrixAt(n, m); shards.setColorAt(n, c.set(SIDE[b.side] || 0xffffff).lerp(red, Math.max(0, 1 - t * 2.5))); n++;
-      }
-    }
-    shards.count = n; if (n) { shards.instanceMatrix.needsUpdate = true; shards.instanceColor.needsUpdate = true; }
   }
   // held: where somebody's fists have the virtual table now ({ cx, cy, ang }), or null: all of it moves as one, nothing is built again
   function hold(t, held) {
@@ -318,7 +307,7 @@ export function createDraw({ THREE, parent }) {
     root.rotation.y = a;
     if (on) root.position.set(held.cx - (t.cx * c - t.cy * s), 0, -(held.cy - (t.cx * s + t.cy * c))); else root.position.set(0, 0, 0);
   }
-  function update({ state, course, snap, tables, pointed, now, hands, held }) {
+  function update({ state, course, snap, tables, pointed, now, hands, held, note, touches }) {
     hold(state && state.table, held);
     drawPops(state, course, now || 0);
     drawTables(tables || [], pointed, !!state && state.phase === 'setup');
@@ -328,11 +317,13 @@ export function createDraw({ THREE, parent }) {
     drawWards(course, now || 0);
     drawLamps(course, state, now || 0);
     drawBursts(state, now || 0);
+    wake.update(state, now || 0);
     hands3d.update(course, snap && snap.pulls, snap && snap.boulders, now || 0, snap && snap.build);
     drawTrays(state);
     drawSticks(course, snap && snap.sticks);
     drawBodies(course, snap, state, now || 0);
-    drawFrost(state, hands);
+    nature.update(state, hands, now || 0);
+    stands.update({ state, course, note, touches, build: snap && snap.build, now: now || 0 });
   }
   return { root, update, land: () => land };
 }

@@ -6,10 +6,11 @@ rolling at the other side's gate while that side builds blocks in its way. No tu
 **How everything looks and sounds: `STYLE.md` ("Sleeping giants")**, with pictures and references. Read it before adding anything visible.
 
 **Milestone 2** is what is here: the five maps on winding paths, the map picker, fixed and loose blocks that cost gold, boulder health,
-gate damage and winning, numb hands, a display for each side and a general board, the ready ring, the steering arrow and sounds. **Step 1 of the
+gate damage and winning, mossy hands, a display for each side and a general board, the ready ring, the steering arrow and sounds. **Step 1 of the
 revised gameplay** (the design doc, "The order to build it in") is in too: the slow heavy boulder, the flick, courses that rise by 15%, the win in
 the ear, and the Game settings page. Marek tried step 1 on a headset on 2026-12-22, all five maps, and it was changed as he played (his notes: the design doc,
-"The third headset run"). Not yet: steps 2 to 4 and the webcam page.
+"The third headset run"). **Step 2** (2026-12-23, not tried on a headset yet): gold from the sky, fixed blocks that are real things from the grab, mossy hands, and
+boulders whose lights fail. Not yet: steps 3 and 4 and the webcam page.
 
 ## Run it
 
@@ -17,11 +18,11 @@ the ear, and the Game settings page. Marek tried step 1 on a headset on 2026-12-
 - Two browser tabs: `node tools/run.js tumblekeep --http`, then `/?name=A&frame=0,0,0&room=demo` and `/?name=B&frame=1,0.5,40&room=demo&ctrl=1`.
   The demo room's table is too small (0.8 x 0.6 m), so press **Virtual table** on the general board.
 - The host's log: `apps/tumblekeep/mumr-server.log` (`tumblekeep:` lines: the map, the table, start, launches, blocks, why a boulder broke,
-  gate damage, numb hands).
+  gate damage, gold picked up, overgrown hands).
 
 ## How it plays
 
-1. **Setup**, on the general board beside the table: **Map** picks the map (the S, the crossing, switchbacks, the double spiral, the fork).
+1. **Setup**, on the general board beside the table: **Next map** picks the map (the S, the crossing, switchbacks, the double spiral, the fork).
    Point at a real table big enough (at least 1.0 x 0.5 m, for some maps more; outlined white) and pinch, or press **Virtual table** (pressed again: the table
    moves to in front of you). Make a fist inside it to move it; with a second fist it turns too.
 2. **Start**, standing at your end: the end you are nearer is your side (orange or blue). Your side's display stands at your corner: gold,
@@ -30,30 +31,33 @@ the ear, and the Game settings page. Marek tried step 1 on a headset on 2026-12-
    or **flick it:** pinch the glowing fingertip of the small stone hand beside the stick, pull it back and let go. The big hand behind the boulder does
    the same. Up to 12 cm of pull is an ordinary start; at 70 cm it is ten times as strong, and a boulder that fast can bounce off the course. While
    it rolls, tilt the stick to push it; an arrow on the boulder shows the push. It may roll on any lane, also the other side's.
-4. **Blocks**, from the two trays on your shelf, on either lane (they snap; green where one may go, red where not):
-   - **Fixed** (25 gold): stands fast, as close as 8 mm to the next one. Only a hit breaks it, not leaning on it: at full speed the first one, else
+4. **Blocks**, from the two trays on your shelf, on either lane. Paid for when you take it; put back into its tray before you let go of it, it is paid back:
+   - **Fixed** (25 gold): a real thing in the hand, that can be thrown. It takes root where it comes down on a lane (an outline shows where; red: not there), and crumbles where
+     none may stand or when it misses the course; its gold is then gone. It stands fast, as close as 8 mm to the next one. Only a hit breaks it, not leaning on it: at full speed the first one, else
      pull the boulder back and ram it again.
    - **Loose** (10 gold): slides. Take it with a pinch or a fist, or lift it on an open palm, also from below through the course.
    - The red box before each gate and on the way to the ear: a block that touches it bursts, and its gold is gone.
-   Gold comes in every second, and for gate hits and blocks broken.
-5. A hand only nudges a boulder. A **palm** held on the other side's boulder goes numb for 3 s (frost on it): it can take nothing. Hard knocks wear the
-   boulder; a worn boulder hits a gate softer.
+   **Gold** comes in slowly by itself, and **falls from the sky** two or three times a minute: a glint on a lane for 2 s, then a nugget of 10, 20 or 40, a bit beside the lane's
+   middle. Any boulder that rolls over it has it; hands cannot take it. The side whose gate is worse off gets bigger ones.
+5. A hand only nudges a boulder. A **palm** held on the other side's boulder is overgrown with moss for 10 s: it drops what it holds and can take nothing. Hard knocks wear the
+   boulder: the ten sections of its glowing bands fail one by one, cracks grow and chips fly; a worn boulder hits a gate softer.
 6. A gate hit does damage by the boulder's speed into the gate and by its health; about three good hits break a gate, and the dots in its lintel show
    what is left. **Its doors swing open and the boulder that broke it rolls on**, on a short track to the giant's ear. It may wait there as long as it
    likes. The first boulder in an ear wins; **Again** starts a new match.
-7. **Game settings**, on the general board: next boulder, build-up time, boulder weight, gate strength, head start, course height, sounds. One for the
-   whole table; each press goes on to the next choice. Head start and course height only before a match.
+7. **Game settings**, on the general board: next boulder, build-up time, boulder weight, gate strength, head start, course height, starting gold, the trickle, meteorites, help for whoever is behind,
+   mossy hands, sounds. A light stone is a button; a mossy one cannot be pressed now. One for the whole table; each press goes on to the next choice. Head start, course height and starting gold only before a match.
 
 ## What to try on the headset
 
 Not tried yet: two players at once, a real table, controllers (the thumbstick's direction), "Next
-boulder: right after the flick", a low course. Starting values to tune are constants at the top of `course.js` (sizes, rise, the red box), `rules.js`
-(gold, costs, damage, the settings) and `referee.js` (blocks, the boulder's weight, the flick).
+boulder: right after the flick", a low course, and all of step 2: how fixed blocks feel in the hand and when thrown, how often gold falls and whether it is worth steering for, the moss
+on a real hand (the engine keeps real hands in front of everything, so it only shows where it is thicker than the hand). Starting values to tune are constants at the top of `course.js` (sizes, rise, the red box), `rules.js`
+(gold and meteorites, costs, damage, the settings) and `referee.js` (blocks, the boulder's weight, the flick).
 
 ## Files
 
 `maps.js` the maps; `course.js` a map fitted to a table; `rules.js` the rules; `referee.js` the host's game on Jolt; `net.js` the packet;
-`post.js` where the stone hands that flick stand, how they swing, and the posts or brackets that carry them; `screw.js` the double spiral's stone screws: where they stand, where a boulder is on its way up, how far they have turned; `logic.js` the shared state and the boards; `host.js` the host module; `app.js`, `draw.js`, `hand.js` (the stone hands), `tabledrag.js` (the virtual table in somebody's
+`post.js` where the stone hands that flick stand, how they swing, and the posts or brackets that carry them; `screw.js` the double spiral's stone screws: where they stand, where a boulder is on its way up, how far they have turned; `logic.js` the shared state and the boards; `host.js` the host module; `app.js`, `draw.js`, `hand.js` (the stone hands), `wake.js` (the giant's ending: its moments and how a giant breaks into rocks are worked out in `ending.js`, ahead of time, by `ending-worker.js`), `stand.js` (the displays: the slabs, their stones, the columns and the giant's arm), `nature.js` (the boulders, the falling gold, the moss, flying pieces; a boulder's pattern of lights and cracks: `marble.js`), `tabledrag.js` (the virtual table in somebody's
 fists), `sound.js` the page.
 
 The look of a map (the sleeping giants, on every map): `land.js` builds the lanes,
@@ -61,7 +65,7 @@ columns and ground for the table in use and says where each ready-made piece sta
 `models/kit.js` (the stone parts every map uses), and the giants of the map in use, `models/<map>.glb`, loaded when that map is picked. `models/giants.js` has what the
 code must know about each map's giants: where the ear is, their outline, their pines. All of it is made in Blender by `models/build.py` (its top says how, also
 how to give the next map its giants; `models/kit.blend` and `models/<map>.blend` are the sources), from the concept's materials in `art/concept/`, on the faster computer (`models/desk.py`).
-The hand itself is `models/hand.glb`, one for all maps, made by `models/hand.py` (`models/hand.blend` is its source).
+The arm that holds the general display is `models/arm.glb` (`models/arm.py`, `models/arm.blend`). The hand itself is `models/hand.glb`, one for all maps, made by `models/hand.py` (`models/hand.blend` is its source).
 `models/solid.js` has the giants as plain boxes for the physics; run `models/solid-from-kit.js` after every export. `models/glb.js` reads a .glb for the scripts and the tests.
 `models/assemble.js` writes a whole map for Blender to show. `art/s-in-game.jpg`, `art/crossing-in-game.jpg`, `art/switchbacks-in-game.jpg`, `art/fork-in-game.jpg`, `art/spiral-in-game.jpg`: the maps in the game on several tables;
 `art/hand-in-game.jpg`: the hands on all five.

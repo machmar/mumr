@@ -16,41 +16,55 @@ test('the state goes to every page, and a virtual table stays when its maker lea
   hub.leave(sa.me); hub.flush();
   assert.deepStrictEqual(sb.doc.tumble.table, STATE.table);
 });
-test('the general board: the map picker, the table button (Move it here once there is a table), Start, then the score and Again', () => {
-  const lay = (s) => A.board(s, {}), ids = (s) => lay(s).buttons.map((b) => b.id);
-  const none = Object.assign({}, STATE, { table: null });
-  assert.ok(lay(none).buttons.some((b) => b.id === 'virtual' && /put one here/i.test(b.value)));
-  assert.ok(lay(STATE).buttons.some((b) => b.id === 'virtual' && /move it here/i.test(b.value)));
-  assert.ok(lay(STATE).buttons.some((b) => b.id === 'map' && /fork/i.test(b.value)));
-  assert.ok(!ids(none).includes('start') && ids(STATE).includes('start'));
-  const m = Object.assign({}, STATE, { phase: 'match', gates: [80, 45], sides: { 0: 0, 1: 1 } });
-  assert.ok(ids(m).includes('again') && !ids(m).includes('map'));
-  assert.ok(lay(m).buttons.some((b) => /80/.test(b.value) && /45/.test(b.value)));
-  const over = Object.assign({}, m, { phase: 'over', winner: 1 });
-  assert.ok(lay(over).buttons.some((b) => /blue wins/i.test(b.value + b.label)));
-  assert.ok(A.board(null, {}).buttons.length > 0, 'a board before the host has said anything');
+const by = (lay, id) => lay.buttons.find((b) => b.id === id), can = (lay, id) => { const b = by(lay, id); return !!b && !b.off; };
+test('the general board: the map as its roads, the table button (Move it here once there is a table), Start, then the gates and Again', () => {
+  const lay = (s) => A.board(s, {}), none = Object.assign({}, STATE, { table: null });
+  assert.match(by(lay(none), 'virtual').value, /put one here/i); assert.match(by(lay(STATE), 'virtual').value, /move it here/i);
+  assert.ok(can(lay(STATE), 'map') && /fork/i.test(lay(STATE).face.map.label) && lay(STATE).face.map.id === 'fork');
+  assert.ok(!can(lay(none), 'start') && can(lay(STATE), 'start')); assert.match(lay(none).face.note, /point at a real table/i);
+  const small = lay(Object.assign({}, STATE, { table: Object.assign({}, STATE.table, { hx: 0.3 }) })); assert.ok(!can(small, 'start')); assert.match(small.face.note, /too small.* m/i);
+  const m = Object.assign({}, STATE, { phase: 'match', gates: [80, 45], hits: [2, 3], sides: { 0: 0, 1: 1 } });
+  assert.ok(can(lay(m), 'again') && !by(lay(m), 'map'));
+  assert.deepStrictEqual(lay(m).face.gates.map((g) => [g.label, g.left, g.hits]).sort(), [['Blue', 45, 3], ['Orange', 80, 2]]);
+  assert.match(lay(Object.assign({}, m, { phase: 'over', winner: 1 })).face.title, /blue wins/i);
+  assert.ok(A.board(null, {}).buttons.length > 0, 'a board before the host has said anything'); assert.match(A.board(null, { note: 'No host' }).face.note, /no host/i);
 });
-test('each side\'s display: its gold, its gate, its boulder and its players', () => {
-  const s = Object.assign({}, STATE, { phase: 'match', sides: { 0: 0, 2: 0, 1: 1 }, gold: [73, 12], gates: [100, 64], boulders: [{ state: 'ready', hp: 100 }, { state: 'rolling', hp: 40 }] });
-  const text = (k) => A.sideBoard(s, k, {}).buttons.map((b) => `${b.label} ${b.value}`).join(' | ');
-  assert.match(text(0), /73/); assert.match(text(0), /ready/i); assert.match(text(0), /P1.*P3|P3.*P1/);
-  assert.match(text(1), /12/); assert.match(text(1), /64/); assert.match(text(1), /40/);
-  assert.ok(A.sideBoard(null, 0, {}).buttons.length > 0);
+test('each side\'s display: its gold, its gate, its boulder, the prices and its players', () => {
+  const s = Object.assign({}, STATE, { phase: 'match', sides: { 0: 0, 2: 0, 1: 1 }, gold: [73.6, 12], gates: [100, 64], boulders: [{ n: 1, state: 'ready', hp: 100 }, { n: 2, state: 'rolling', hp: 40 }] }), f = (k) => A.sideBoard(s, k).face;
+  assert.deepStrictEqual([f(0).gold, f(0).gate, f(0).players], [73, 100, 'P1 P3']); assert.match(f(0).boulder, /ready/i); assert.strictEqual(f(0).lit, 10);
+  assert.deepStrictEqual([f(1).gold, f(1).gate, f(1).boulder], [12, 64, 'rolling']);
+  assert.strictEqual(f(1).lit, require('./marble.js').marble(2).sections.filter((x) => 40 > x.dies).length, 'as many lights as the boulder itself still has');
+  assert.deepStrictEqual(f(0).prices, require('./rules.js').T.COST); assert.strictEqual(A.sideBoard(s, 0).buttons.length, 0);
+  assert.match(A.sideBoard(Object.assign({}, s, { phase: 'over', winner: 1 }), 0).face.title, /you lose/i);
+  assert.strictEqual(A.sideBoard(null, 0).face.gold, 0);
 });
 test('the board moves a virtual table up and down in Setup (fists move and turn it), and has End during and after a match', () => {
-  const ids = (s) => A.board(s, {}).buttons.map((b) => b.id);
-  for (const id of ['raise', 'lower']) assert.ok(ids(STATE).includes(id), id);
-  assert.ok(!ids(Object.assign({}, STATE, { table: Object.assign({}, STATE.table, { virtual: false }) })).includes('raise'), 'a real table does not move');
-  assert.ok(ids(Object.assign({}, STATE, { phase: 'match', sides: {} })).includes('end'));
-  assert.ok(ids(Object.assign({}, STATE, { phase: 'over', winner: 0, sides: {} })).includes('end'));
+  for (const id of ['raise', 'lower']) { assert.ok(can(A.board(STATE), id), id); assert.ok(!can(A.board(Object.assign({}, STATE, { table: Object.assign({}, STATE.table, { virtual: false }) })), id), 'a real table does not move'); }
+  assert.match(by(A.board(STATE), 'lower').value, /74 cm/);
+  assert.ok(can(A.board(Object.assign({}, STATE, { phase: 'match', sides: {} })), 'end') && can(A.board(Object.assign({}, STATE, { phase: 'over', winner: 0, sides: {} })), 'end'));
+});
+test('every stone lies on its slab, below the giant\'s fingers, and none on another; a page keeps its size', () => {
+  const R = require('./rules.js'), m = Object.assign({}, STATE, { phase: 'match', sides: {}, set: new R.Rules().s.set });
+  for (const s of [null, STATE, Object.assign({}, STATE, { table: null }), m, Object.assign({}, m, { phase: 'over', winner: 0 }), Object.assign({}, m, { page: 'settings' }), Object.assign({}, STATE, { page: 'settings' })]) {
+    const lay = A.board(s, {}); assert.deepStrictEqual([lay.w, lay.h], [A.FACE.main.px, A.FACE.main.py]);
+    for (const b of lay.buttons) { assert.ok(b.x >= 40 && b.x + b.w <= lay.w - 40 && b.y >= A.FACE.main.bare && b.y + b.h <= lay.h - 35, b.id); assert.ok(b.w * (A.FACE.main.w / lay.w) >= 0.04 && b.h * (A.FACE.main.w / lay.w) >= 0.034, `${b.id} is big enough for a finger`); }
+    lay.buttons.forEach((a, i) => lay.buttons.slice(i + 1).forEach((b) => assert.ok(a.x + a.w + 8 <= b.x || b.x + b.w + 8 <= a.x || a.y + a.h + 8 <= b.y || b.y + b.h + 8 <= a.y, `${a.id} and ${b.id}`)));
+  }
+});
+test('the displays stand where they did: the general one beside the table turned to it, each side\'s at its corner turned to its player; the map is drawn as seen from there', () => {
+  const T = require('./course.js'), c = T.courseOf(STATE), m = A.mainPose(c), s0 = A.sidePose(c, 0), s1 = A.sidePose(c, 1);
+  assert.ok(Math.abs(m.y + 0.65) < 1e-9 && Math.abs(m.yaw - Math.PI / 2) < 1e-9 && Math.abs(m.h - 1.24) < 1e-9);
+  assert.ok(s0.x < 0.3 && s1.x > 1.7 && Math.cos(s0.yaw) < 0 && Math.cos(s1.yaw) > 0); assert.ok(A.mainPose(null).h > 1 && A.sidePose(null, 0) === null);
+  for (const { id } of require('./maps.js').MAPS) { const p = A.plan(id); assert.ok(p.roads.length >= 2 && p.roads.every((r) => r.P.length > 1 && (r.side === 0 || r.side === 1)), id); }
+  const o = A.plan('s').roads.find((r) => r.side === 0).P[0]; assert.ok(o[0] > 0, 'orange starts at its own end: on the right for somebody who looks at this display');
 });
 test('Game settings: a page of the general board for everybody; the board says how many are changed, also in a match', () => {
-  const R = require('./rules.js'), r = new R.Rules(), s = Object.assign({}, STATE, { set: r.s.set, page: 'main' }), by = (st, id) => A.board(st, {}).buttons.find((b) => b.id === id);
-  assert.match(by(s, 'settings').value, /all normal/);
+  const R = require('./rules.js'), r = new R.Rules(), s = Object.assign({}, STATE, { set: r.s.set, page: 'main' }), on = (st, id) => by(A.board(st, {}), id);
+  assert.match(on(s, 'settings').value, /all normal/);
   r.set('weight', 22); r.set('height', 0.5);
-  assert.match(by(s, 'settings').value, /2 changed/); assert.match(by(Object.assign({}, s, { phase: 'match' }), 'settings').value, /2 changed/);
+  assert.match(on(s, 'settings').value, /2 changed/); assert.match(on(Object.assign({}, s, { phase: 'match' }), 'settings').value, /2 changed/);
   const p = Object.assign({}, s, { page: 'settings' });
-  for (const x of R.SETTINGS) assert.ok(by(p, `set:${x.id}`), x.id);
-  assert.match(by(p, 'set:weight').value, /colossal/); assert.ok(by(p, 'normal') && by(p, 'main'));
-  assert.ok(!by(p, 'set:height').off && by(Object.assign({}, p, { phase: 'match' }), 'set:height').off && !by(Object.assign({}, p, { phase: 'match' }), 'set:weight').off);
+  for (const x of R.SETTINGS) assert.ok(on(p, `set:${x.id}`), x.id);
+  assert.match(on(p, 'set:weight').value, /colossal/); assert.ok(on(p, 'normal') && on(p, 'main'));
+  assert.ok(!on(p, 'set:height').off && on(Object.assign({}, p, { phase: 'match' }), 'set:height').off && !on(Object.assign({}, p, { phase: 'match' }), 'set:weight').off);
 });

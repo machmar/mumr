@@ -55,7 +55,7 @@ function frame() {
       o.head.position.copy(toV(h[0], h[1], h[3])); o.head.rotation.set(0, h[2], 0);
       for (const src of pr.data.sources) {
         if (src.foot) continue;
-        hands.push({ id: `p${p.slot}-${src.id}`, points: src.points.map((q) => [q.x, q.y, q.z]) });
+        if (src.points.length) hands.push(Object.assign({ id: `p${p.slot}-${src.id}` }, T.wristOf(src)));
         for (const q of (src.joints || src.points.map((x) => [x.x, x.y, x.z]))) if (n < 160) { const v = toV(q[0], q[1], q[2]); mtx.makeTranslation(v.x, v.y, v.z); o.dots.setMatrixAt(n++, mtx); }
       }
     }

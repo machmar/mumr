@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createApp } from '/mumr/xr/app.js';
 import { createDraw } from './draw.js';
+import { RAISE } from './stand.js';
 import { createSound } from './sound.js';
 
 const A = window.APP, T = window.TUMBLE, M = window.MUMR;
@@ -57,20 +58,10 @@ function heldTable(a, now, s, snap) {
   return pose || (asked && asked.pose) || (tb && theirs) || null;
 }
 
-// ---- the boards: the general one beside the table, each side's display at its end turned to the player there (common frame)
-const facing = (p, at) => Math.atan2(at[1] - p[1], at[0] - p[0]);
-function mainPose() {
-  const c = courseOf(state());
-  if (!c) return { x: 0.8, y: 0, h: 1.3, yaw: Math.PI, pitch: 0.1 };
-  const p = T.toCommon(c, [0, -(c.table.hy + 0.3), 0]), mid = T.toCommon(c, [0, 0, 0]);
-  return { x: p[0], y: p[1], h: c.table.z + 0.5, yaw: facing(p, mid), pitch: 0.15 };
-}
-function sidePose(k) {
-  const c = courseOf(state());
-  if (!c) return null;
-  const s = k ? -1 : 1, p = T.toCommon(c, [-s * (c.table.hx + 0.12), s * (c.table.hy + 0.12), 0]), player = T.toCommon(c, [-s * (c.table.hx + 0.6), 0, 0]);
-  return { x: p[0], y: p[1], h: c.table.z + 0.45, yaw: facing(p, player), pitch: 0.2 };
-}
+// ---- the general display's stones (where the displays stand and what they say: logic.js; how they look: stand.js)
+const mainPose = () => A.mainPose(courseOf(state())), sidePose = (k) => A.sidePose(courseOf(state()), k), NO_HOST = 'No host: start the server with the host';
+// (a fingertip presses the stones where their tops are, RAISE out of the slab; the engine's buttons stand 4 mm out of theirs)
+function pressPose() { const p = mainPose(), n = RAISE - 0.004, c = Math.cos(p.pitch); return Object.assign({}, p, { x: p.x + Math.cos(p.yaw) * c * n, y: p.y + Math.sin(p.yaw) * c * n, h: p.h + Math.sin(p.pitch) * n }); }
 function press(id) {
   sound.start();
   if (id === 'start' || id === 'again' || id === 'map' || id === 'end' || id === 'normal') { hostBody().ask(id, {}); return; }
@@ -82,9 +73,9 @@ function press(id) {
     hostBody().ask('virtual', { cx: hc.x + Math.cos(hc.yaw) * d, cy: hc.y + Math.sin(hc.yaw) * d, ang: hc.yaw });
   }
 }
-// everybody's hands with the host's ids, in the common frame (for the frost on numb ones)
+// everybody's wrists with the host's ids, in the common frame (for the moss on overgrown hands)
 function handsCommon(a) {
-  return (a.everyone || []).map((s) => ({ id: MINE.has(s.id) ? `p${a.S.me}-${s.id}` : s.id, points: (s.points || []).map((q) => a.toCommon([q.x, q.y, q.z])) })).filter((h) => h.points.length);
+  return (a.everyone || []).map((s) => ({ s, id: MINE.has(s.id) ? `p${a.S.me}-${s.id}` : s.id })).filter(({ s }) => !s.foot && s.points && s.points.length).map(({ s, id }) => Object.assign({ id }, T.wristOf(a.sourceToCommon(s))));
 }
 
 app = await createApp({
@@ -93,16 +84,14 @@ app = await createApp({
   menu: false,
   frameRate: 72,                                             // (at 90 the bigger maps came late now and then: headset run 4)
   boards: [
-    { id: 'main', w: 0.5, pose: mainPose, lay: () => A.board(state(), { note: hostHere() ? '' : 'No host: start the server with the host' }), press },
-    { id: 'side0', w: 0.36, pose: () => sidePose(0), lay: () => A.sideBoard(state(), 0, {}), press },
-    { id: 'side1', w: 0.36, pose: () => sidePose(1), lay: () => A.sideBoard(state(), 1, {}), press },
+    { id: 'main', w: A.FACE.main.w, panel: false, pose: pressPose, lay: () => A.board(state(), { note: hostHere() ? '' : NO_HOST }), press },      // (drawn by stand.js, like each side's, which has nothing to press)
   ],
   bodies: () => [{ token: T.TOKEN, type: 'tumble', policy: 'host', slowEvery: 0, adapter: T.pageAdapter(stream) }],
   setup: ({ common }) => { draw = createDraw({ THREE, parent: common }); },
   draw: (a, now) => {
     const s = state(), tables = s && s.phase === 'setup' ? M.room.tables(serverRoom(), T.minTable(s.map)) : [], snap = stream.at(now);
     if (s && s.phase === 'setup') pickTables(a, now, s, tables);
-    draw.update({ state: s, held: heldTable(a, now, s, snap), course: courseOf(s), snap, tables, pointed, now, hands: handsCommon(a) });
+    draw.update({ state: s, held: heldTable(a, now, s, snap), course: courseOf(s), snap, tables, pointed, now, hands: handsCommon(a), note: hostHere() ? '' : NO_HOST, touches: { main: a.boardTouches('main') } });
     sound.update(s, snap, Math.min(0.1, (now - lastFrame) / 1000));
     lastFrame = now;
   },

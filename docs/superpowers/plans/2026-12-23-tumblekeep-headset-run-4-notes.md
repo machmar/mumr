@@ -80,7 +80,7 @@ The spiral is then 0.9 m high on a 1.4 m table.
   clear the jump (0.66 on the others): a pull of some 26 cm on a 1.4 m table, 30 on a 2.4 m one; normal takes some 12. The way back over the other lane works there too.
 - **Known bug, left for now (Marek):** on the crossing a loose block can still get into the pillars at the jump if it hits the edge. The holes there are closed. Cause not looked for yet.
 
-## To design: the displays (Marek, 2026-12-23; nothing built yet)
+## The displays (Marek, 2026-12-23; built the same day in `stand.js`, not tried on a headset yet)
 
 - **The wrist menu stays plain.**
 - **The displays should make sense where they are:** now they float. They should stand on something, ideally a stylized stand.

@@ -34,7 +34,8 @@ inside its head, and its ear is the way in. The gate closes the way to the ear.
    outward, and the giant cracks and settles into a plain hill of rocks. That is the end of the match. **Again** puts it back together.
 
 So the match is won in the ear, not at the gate (Marek, 2026-12-20). The rules are in the design doc, "Gameplay, revised 2026-12-20".
-Nothing of this ending is built yet. The gore stays out of it: a giant is stone and light, nothing else.
+The ending (4) is built since 2026-12-23 (`ending.js`, `wake.js`; seven seconds; not seen on a headset yet): the life breaks, the eyes open and burn, glowing cracks run from the ear over the whole giant, its lines go dark, and it falls into
+a hill of rocks about half as high (5 to 8 cm at its top), its pines among them. While a giant lies broken the map has more triangles than the limit above: 54,000 (fork) to 99,000 (S). **Again** runs it backwards, five times as fast. Not built: the life's glow and heartbeat before that (2). The gore stays out of it: a giant is stone and light, nothing else.
 
 **Room behind the gates** on the 1.4 x 0.7 m table: about 15 cm to the table's edge on the S and the crossing, 22 cm (but narrow) on the
 switchbacks, 28 cm (narrow) on the fork, and only 9 cm deep and 6 cm wide on the spiral as it is today (about 30 x 15 cm once it is turned inside out). Where the track has no room to curve, it runs straight
@@ -82,12 +83,12 @@ turns white. Never tell the sides apart by colour alone: give each its own runes
 | **Track behind the gate** | The lane's slabs, narrower, with low kerbs; it ends level with the ear's floor |
 | **Ear** | Big and clearly an ear: rolled rim, lobe, a round hole about 5 cm wide for the 3 cm boulder, a glow deep inside |
 | **Life stone** | A rough crystal in the side's colour in a hollow of the head, the brightest thing on that side |
-| **Boulder** | A carved stone marble with two glowing bands in its side's colour, cut into ten uneven sections that fail like broken lights, in no order: flicker, back for a moment, dead. Cracks grow and chips fall |
+| **Boulder** | A carved stone marble with two glowing bands in its side's colour, cut into ten uneven sections that fail like broken lights, in no order: flicker, back for a moment, dead. Cracks grow and chips fall (built 2026-12-23: `marble.js`, `nature.js`) |
 | **Making the boulder** | A stone hand rises beside the pad and rolls it from rubble like a ball of clay, draws the bands with a fingertip, and cocks its finger behind it |
 | **The flick** | A small stone copy of that hand beside the stick, and the big one behind the boulder. Both reach in from the side, thumb up, hinged on a stone post right beside the track (no arm), the index finger's tip glowing in its side's colour. Pull that finger back: both swing back on their hinge like a spring, with a glowing band to your fingers; let go, and they whip forward (built 2026-12-23, `art/hand-whole.jpg`, `art/hand-in-game.jpg`, **not seen by Marek yet**) |
 | **Swinging trunk** | A mossy tree trunk on two root ropes between stone posts |
 | **Moss bed** | A thick, soft mat of moss across the lane, with torn patches where boulders passed |
-| **Gold from the sky** | A small glowing nugget with a thin gold streak, a soft chime and a puff of dust; a bigger one is worth more |
+| **Gold from the sky** | A small glowing nugget with a thin gold streak, a soft chime and a puff of dust; a bigger one is worth more (built 2026-12-23) |
 | **Ward** | A long box of very faint red light with bright thin edges and a ceiling, exactly as big as the space no block may enter; a block that touches it bursts into flying pieces with a red flash |
 | **Shooter** | A carved stone owl on a pedestal beside the lane, spitting pebbles; a stone sling at the end of its side route |
 | **Fixed block** | A standing stone with a rune in its owner's colour |
@@ -96,8 +97,8 @@ turns white. Never tell the sides apart by colour alone: give each its own runes
 | **Shelf** | A flat mossy ledge at the end of the table |
 | **Stick** | A small standing stone with the side's colour at its tip |
 | **Trays** | Shallow stone bowls |
-| **Numb hand** | Moss runs over it from the palm, the fingers stay stuck in their shape, then after 10 s the moss cracks and falls off (today: frost, 3 s) |
-| **Boards and side displays** | A dark slate slab with light, plain, large text. Carving only on the frame. Legible before pretty |
+| **Numb hand** | Moss runs over it from the palm, the fingers stay stuck in their shape, then after 10 s the moss cracks and falls off (built 2026-12-23: clumps along the bones, `nature.js`) |
+| **Boards and side displays** | A dark slate slab with light, plain, large text. Carving only on the frame. Legible before pretty. Built 2026-12-23 after a mock-up Marek approved (`stand.js`; not seen on a headset yet): a giant's arm out of the floor holds the general slab, each side's leans on basalt columns. Light stones are for pressing, dark slate only tells; a pressed stone sinks in, one that cannot be pressed lies flat under moss. Pictures before words: the map as its roads, a gate with its seven lights, a boulder as a ring of ten |
 | **Gold** | Old gold coins, `#ffd84a`; prices in red, as today |
 | **Scenery** | Giants, pines, grass tufts, small standing stones. Nobody else lives here: no houses, no people |
 
