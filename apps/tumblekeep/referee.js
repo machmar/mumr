@@ -346,7 +346,7 @@
     letGo(k) {
       const gh = this.ghosts[k], r = this.placing(k);
       this.ghosts[k] = null;
-      const why = { lane: 'A fixed block goes on the course', jump: 'Not where the boulders jump or drop', zone: 'Not on a start pad or inside the barrier before a gate', ahead: 'Not right in front of a rolling boulder', boulder: 'Not on top of a boulder', overlap: 'Not on another block', ruins: 'Not on the ruins of a fixed block' }[r.why];
+      const why = { lane: 'A fixed block goes on the course', zone: 'Not on a start pad or inside the barrier before a gate', ahead: 'Not right in front of a rolling boulder', boulder: 'Not on top of a boulder', overlap: 'Not on another block', ruins: 'Not on the ruins of a fixed block' }[r.why];
       if (!r.ok) { this.rules.reward(k, Ru.T.COST.fixed, 'refund'); this.rules.say(`${why}: back to the tray`); return false; }
       const size = Ru.BLOCK.fixed, up = Q.rotate(r.q, [0, 0, 1]), p = r.p.map((v, i) => v + up[i] * (size[2] / 2 + 0.001));
       this.blocks.push({ id: this.newId(), kind: 'fixed', side: k, hp: Ru.T.BLOCK_HP, size: size.slice(), p, q: r.q }); this.refreshFixtures();
@@ -381,13 +381,13 @@
           if (this.blast[k] && fast < BLAST.FAST / 2 && b.p[2] - at.z < BALL.r + 0.01) this.blast[k] = false;
           // until its first hit a blasted boulder follows the road, also over an edge (on the fork's straight road it flew off the plaza and over the gate)
           if (this.blast[k] && this.onRoad[k]) { const to = this.spot(k, [b.p[0] + b.v[0] * dt, b.p[1] + b.v[1] * dt, b.p[2]]); if (to.d < K.C.LANE_W / 2) b.v[2] = Math.min(b.v[2], (to.z + BALL.r - b.p[2]) / dt); }
-          // Over a jump one slower than C.JUMP.need (u), or one that comes back uphill, falls through the gap (on its own light pull it floated over at almost
+          // Over a jump one slower than C.JUMP.need (u; on a high course C.JUMP.high: its steep road made the jump too easy), or one that comes back uphill, falls through the gap (on its own light pull it floated over at almost
           // any speed: third headset run); a faster one is pulled down just so that it lands a little behind the gap whatever its speed
           const J = !at.side && this.course.jumps[at.own ? k : 1 - k], along = b.v[0] * at.dir[0] + b.v[1] * at.dir[1], light = 1 / s.boulders[k].weight;
           let pull = up > 0 && b.p[2] - at.z - BALL.r > 0.003 ? 1 : light;
           if (J && at.at > J.from && at.at < J.land + 0.03) {
             if (at.at < J.lip) pull = along > 0 ? light : pull;
-            else if (along < K.C.JUMP.need * this.full(k)) { if (at.at < J.land) pull = 1; }
+            else if (along < K.C.JUMP[this.course.height > 1 ? 'high' : 'need'] * this.full(k)) { if (at.at < J.land) pull = 1; }
             else { const t = Math.max(0.02, (J.land + 0.03 - at.at) / along); pull = Math.max(light, Math.min(3, (2 * (b.v[2] * t + b.p[2] - BALL.r - J.z)) / (t * t * G))); }
           }
           b.gravity = this.blast[k] ? BLAST.AIR : pull;

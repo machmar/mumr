@@ -192,7 +192,7 @@ detail in textures**. Geometry is for what changes the outline from above or at 
 
 Starting limits for a whole map, scenery included (guesses until measured on a headset):
 
-- **50,000 triangles and 15 draw calls.** Most of the triangles go to the two giants, which are one mesh drawn twice.
+- **50,000 triangles and 15 draw calls.** (A high course on the longest table may have 53,000.) Most of the triangles go to the two giants, which are one mesh drawn twice.
 - **Two materials at most for the still parts**, each with a 2048 x 2048 colour texture, with soft contact shadows baked in, and a 1024 x 1024
   normal map (it looks the same as 2048 and takes a quarter of the memory: the headset unpacks every texture in full). Folds and places where things touch (a hand on the chest, under the brows, joints between stones) are darker, but
   soft and never black, and on a face only lightly: a first try with near-black folds was too much (Marek, 2026-12-20; `art/s-shade.jpg`). Share the stone, moss and slab textures between the maps. No 4K textures.

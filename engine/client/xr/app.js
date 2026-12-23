@@ -20,6 +20,7 @@
 //     status() -> text,                                  (optional) the app's part of the status line
 //     feet: 'off' | 'show' | 'kick',                     (optional; app.feet changes it later) the feet from body tracking as shoes: off (default), shown to
 //                                                        everybody, or also given to the app's simulation as sources that may push
+//     frameRate: 72,                                     (optional) pictures a second to ask the headset for (its own choice without it)
 //     handMask: true,                                    (optional) the hand cutouts: real hands in front of everything (default on;
 //                                                        app.handMask.enabled switches them while the page runs)
 //     handWall: false,                                   (optional) the hand window on the room's longest wall (handwall.js); its
@@ -305,7 +306,7 @@ export async function createApp(o) {
   $('enter').onclick = async () => {
     clicks.unlock();                                           // (the menu's clicks: a page may make no sound before a tap)
     try {
-      xr = await enterXR({ renderer, life, onReset: (F) => keeper && keeper.reset(F), onEnd: ended, onVisibility: (v) => { if (v === 'hidden') away(); } });
+      xr = await enterXR({ renderer, life, onReset: (F) => keeper && keeper.reset(F), onEnd: ended, onVisibility: (v) => { if (v === 'hidden') away(); }, rate: o.frameRate });
     } catch (e) { $('xrNote').textContent = `Could not start mixed reality: ${e && e.message ? e.message : e}`; return; }
     scene.background = null; grid.visible = false; mouseDot.visible = false;
     lineup.restart();
@@ -384,8 +385,10 @@ export async function createApp(o) {
       return { name: `${mine ? 'you' : `player ${slot + 1}`}, ${side}`, colour: slot === null ? '#ece9e2' : hex(PLAYER_COLOURS[slot % PLAYER_COLOURS.length]), source: src, g, order: mine ? -1 : slot };
     }).sort((a, b) => a.order - b.order);
   }
+  const pics = { n: 0, late: 0, at: 0 };                         // (pictures drawn since the log's last line on them, and how many of them came late)
   function onFrame(time, frame) {
-    const now = performance.now(), dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+    const now = performance.now(), dt = Math.min(0.05, Math.max(0, (now - last) / 1000)), hz = (xr && xr.session.frameRate) || 72;
+    pics.n++; if (now - last > 1500 / hz) pics.late++; last = now;
     if (xr) xr.frame = frame || null;
     if (keeper && frame) keeper.update();
     head = readHead(frame);
@@ -454,6 +457,7 @@ export async function createApp(o) {
     if (!xr) controls.update();
     renderer.render(scene, camera);
     if (now - statusAt > 300) status(now);
+    if (now - pics.at > 5000) { if (xr) life(`xr: ${(1000 * pics.n / (now - pics.at)).toFixed(0)} pictures/s of ${hz}, ${pics.late} late`); Object.assign(pics, { n: 0, late: 0, at: now }); }
     // every 5 s the network in the log: round trip, the other players' hand packets and the bodies' (rate, gaps, age)
     if (S.connected && now - netAt > 5000) { netAt = now; life(M.presence.netLine(link.rtt, presence.report(now), bodies.filter((b) => !S.holds(b.token)).map((b) => ({ token: b.token, from: ownerText(S.holder(b.token)), r: b.report(now) })), (s) => ownerText(s))); }
   }

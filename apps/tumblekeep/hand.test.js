@@ -12,7 +12,7 @@ const M = require('./models/glb.js')(path.join(__dirname, 'models', 'hand.glb'))
 const C = K.C, WALL = C.LANE_W / 2 + C.RAIL_T, { LEAST, MOST } = P.SWING, mm = (v) => (v * 1000).toFixed(1), BALL = 0.015;
 const SIZES = [[1.4, 0.7], [1.8, 0.7], [1.4, 1.0], [2.0, 1.0], [2.4, 0.8], [2.4, 1.0], [1.5, 1.5]];
 // every course: a map on each size it fits, from its smallest table up, high and low
-const COURSES = K.MAPS.flatMap((m) => { const s = K.minTable(m.id); return [[s.l, s.w], ...SIZES].flatMap(([l, w]) => [1, 0.5].map((h) => ({ map: m.id, label: `${m.id}, ${l} x ${w}, height ${h}`, c: K.fitCourse({ cx: 0, cy: 0, ang: 0, z: 0, hx: l / 2, hy: w / 2 }, m.id, h) })).filter((q) => q.c)); });
+const COURSES = K.MAPS.flatMap((m) => { const s = K.minTable(m.id); return [[s.l, s.w], ...SIZES].flatMap(([l, w]) => [1, 0.5, 1.5].map((h) => ({ map: m.id, label: `${m.id}, ${l} x ${w}, height ${h}`, c: K.fitCourse({ cx: 0, cy: 0, ang: 0, z: 0, hx: l / 2, hy: w / 2 }, m.id, h) })).filter((q) => q.c)); });
 // each piece's points: its corners and the middles of its triangles and of their sides (they are 3 mm small)
 const PIECES = [['hinge', 'hinge'], ['hand', 'hand'], ['index', 'index'], ['tip', 'index']].map(([name, on]) => {
   const { p, i } = M.part(name), at = (k) => p.slice(3 * k, 3 * k + 3), out = []; for (let k = 0; k < p.length; k += 3) out.push(p.slice(k, k + 3));
@@ -67,7 +67,7 @@ test('sprung forward, the big fingertip meets the middle of the boulder', () => 
     assert.ok(Math.hypot(...p.map((v, i) => v - s.tip[i])) < 1e-9 && Math.hypot(...p.map((v, i) => v - ball[i])) > BALL + 0.0055, `${label}: at rest it leaves the boulder alone`);
     while (x > LEAST && Math.hypot(...p.map((v, i) => v - ball[i])) > BALL + 0.0052) p = at(x -= 0.005);
     const f = [Math.cos(s.yaw), Math.sin(s.yaw)], d = p.map((v, i) => v - ball[i]), side = -d[0] * f[1] + d[1] * f[0];
-    assert.ok(x > LEAST * 0.6, `${label}: it does not reach it`); assert.ok(Math.abs(d[2]) < 0.005 && Math.abs(side) < 0.005, `${label}: it meets it ${mm(d[2])} mm over and ${mm(side)} mm beside its middle`);
+    assert.ok(x > LEAST * 0.6, `${label}: it does not reach it`); assert.ok(Math.abs(d[2]) < (c.height > 1 ? 0.0065 : 0.005) && Math.abs(side) < 0.005, `${label}: it meets it ${mm(d[2])} mm over and ${mm(side)} mm beside its middle`);
   }
 });
 test('every post stands on the table or hangs from its own road, is out of every lane, gate and track, and leaves room for a boulder on the road below', () => {

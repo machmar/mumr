@@ -189,13 +189,16 @@
       }
       const back = [W.P[0][0] - W.P[1][0], W.P[0][1] - W.P[1][1], 0], bl = Math.hypot(...back);     // the open end, at the start
       if (!c.ramp) for (const [y0, y1, h] of [[-WALL, -HALF, TOP], [-HALF, HALF, 0], [HALF, WALL, TOP]]) quad(stone, [W.at(0, y0, -C.FLOOR_T), W.at(0, y1, -C.FLOOR_T), W.at(0, y1, h), W.at(0, y0, h)], back.map((v) => v / bl), [[y0 * 1.1, V[0]], [y1 * 1.1, V[0]], [y1 * 1.1, row(0, (h + C.FLOOR_T) / tall)], [y0 * 1.1, row(0, (h + C.FLOOR_T) / tall)]], 0.8);
-      // over a gap only the walls go on: seen from the lane below, they have an underside too, and the floor's two ends show
+      // at a gap the road ends, floor and walls, and under each end a wall goes down to the lane below (course.js addDrop)
       has.forEach((h, i) => {
         if (h[0] || !c.jumps[k]) return;
-        const a = W.cum[i], b = W.cum[i + 1], low = -C.FLOOR_T, u = [a, b].map((x) => x / KIT.lane.len), t = (v0, v1) => [[u[0], v0], [u[1], v0], [u[1], v1], [u[0], v1]], [x, y] = [-W.n[i][1], W.n[i][0]].map((v) => -v);
-        for (const s of [1, -1]) {
-          quad(stone, [W.at(a, s * HALF, 0), W.at(b, s * HALF, 0), W.at(b, s * HALF, low), W.at(a, s * HALF, low)], [-W.n[i][0] * s, -W.n[i][1] * s, 0], t(row(2, 1), row(2, 0.6)), 0.8);
-          quad(stone, [W.at(a, s * HALF, low), W.at(b, s * HALF, low), W.at(b, s * WALL, low), W.at(a, s * WALL, low)], [0, 0, -1], t(V[1], V[2]), 0.7);
+        const a = W.cum[i], b = W.cum[i + 1], low = -C.FLOOR_T, [x, y] = [-W.n[i][1], W.n[i][0]].map((v) => -v);
+        for (const [y0, y1] of [[-WALL, -HALF], [HALF, WALL]]) { wallEnd(stone, W, a, y0, y1, 1); wallEnd(stone, W, b, y0, y1, -1); }
+        for (const f of c.fixtures) if (f.kind === 'rail' && f.side === k && f.drop) {
+          const [X, Y, Z] = f.size.map((v) => v / 2), g = 2 * Math.atan2(f.q[2], f.q[3]), turn = ([p, q, r]) => [p * Math.cos(g) - q * Math.sin(g), p * Math.sin(g) + q * Math.cos(g), r], far = (p) => turn(p).map((v, j) => v + f.p[j]), top = Math.min(V[1], V[0] + ((V[1] - V[0]) * 2 * Z) / tall);      // (0.4 mm behind the face of the giant's arm)
+          const face = (p, q, n, w) => quad(stone, [far([...p, -Z]), far([...q, -Z]), far([...q, Z]), far([...p, Z])], turn(n), [[0, V[0]], [w / KIT.lane.len, V[0]], [w / KIT.lane.len, top], [0, top]], 0.8);
+          face([0.0004 - X, -Y], [0.0004 - X, Y], [-1, 0, 0], 2 * Y); face([X, -Y], [X, Y], [1, 0, 0], 2 * Y); for (const q of [-1, 1]) face([-X, q * Y], [X, q * Y], [0, q, 0], 2 * X);
+          quad(stone, [[-X, -Y], [X, -Y], [X, Y], [-X, Y]].map(([p, q]) => far([p, q, -Z])), [0, 0, -1], [[0, V[1]], [0.01, V[1]], [0.01, V[2]], [0, V[2]]], 0.6);
         }
         for (const [d, s] of [[a, 1], [b, -1]]) quad(stone, [W.at(d, -HALF, low), W.at(d, HALF, low), W.at(d, HALF, 0), W.at(d, -HALF, 0)], [x * -s, y * -s, 0], [[0, V[0]], [0.09, V[0]], [0.09, row(0, 0.3)], [0, row(0, 0.3)]], 0.8);
       });
@@ -483,11 +486,11 @@
       if (course.ramp) for (const D of L.roads) for (const p of D) if (Math.hypot(Math.max(0, Math.abs(p[0] - X) - hx), Math.max(0, Math.abs(p[1] - Y) - hy)) < 0.045) h = Math.min(h, p[2] - C.FLOOR_T - 0.0005);
       if (h > 0.004) box(X, Y, hx, hy, h, g.yaw);
     }
-    // (columns in a row that are about as high make one box; those deep under a lane nobody can reach, unless they hang: a hand comes from below)
-    const stacks = [], rows = new Map(); for (const c of L.columns) if (!c.shut && (c.d > 0.022 || c.foot)) { const i = `${c.i},${!!c.foot}`; rows.has(i) || rows.set(i, []); rows.get(i).push(c); }
+    // (columns in a row that are about as high make one box, on a high course less exactly; those deep under a lane nobody can reach, unless they hang: a hand comes from below)
+    const high = Math.max(1, course.height), stacks = [], rows = new Map(); for (const c of L.columns) if (!c.shut && (c.d > 0.022 || c.foot)) { const i = `${c.i},${!!c.foot}`; rows.has(i) || rows.set(i, []); rows.get(i).push(c); }
     for (const row of rows.values()) for (let a = 0, b; a < row.length; a = b) {
       let lo = row[a].h, hi = lo, foot = row[a].foot || 0, most = foot;
-      for (b = a + 1; b < row.length && row[b].j === row[b - 1].j + 1; b++) { const l = Math.min(lo, row[b].h), u = Math.max(hi, row[b].h); if (u - l > (foot ? 0.028 : 0.008) || Math.max(most, row[b].foot || 0) - Math.min(foot, row[b].foot || 0) > 0.04) break; lo = l; hi = u; foot = Math.min(foot, row[b].foot || 0); most = Math.max(most, row[b].foot || 0); }
+      for (b = a + 1; b < row.length && row[b].j === row[b - 1].j + 1; b++) { const l = Math.min(lo, row[b].h), u = Math.max(hi, row[b].h); if (u - l > (foot ? 0.028 : 0.008) * high || Math.max(most, row[b].foot || 0) - Math.min(foot, row[b].foot || 0) > 0.04) break; lo = l; hi = u; foot = Math.min(foot, row[b].foot || 0); most = Math.max(most, row[b].foot || 0); }
       stacks.push([row[a].x, (row[a].y + row[b - 1].y) / 2, 0.75 * r, ((b - a) * Math.sqrt(3) * r) / 2, foot ? lo : (lo + hi) / 2, (foot + most) / 2]);
     }
     // (a mountain has many: rows side by side that are as long and about as high make one box too, as high as the lowest of them)
@@ -495,7 +498,7 @@
       if (!s) continue; let [x, y, X, Y, h, foot] = s, a = x - X, b = x + X, lo = y - Y, hi = y + Y, most = h;
       if (!(L.screws || []).length) { box(x, y, X, Y, h, 0, foot); continue; }
       for (let j = i + 1; j < stacks.length; j++) {
-        const q = stacks[j]; if (!q || Math.abs(q[0] - q[2] - b) > 1e-6 || Math.abs(q[1] - y) > r || Math.abs(q[3] - Y) > r || Math.max(most, q[4]) - Math.min(h, q[4]) > 0.012 || Math.abs(q[5] - foot) > 0.02) continue;
+        const q = stacks[j]; if (!q || Math.abs(q[0] - q[2] - b) > 1e-6 || Math.abs(q[1] - y) > r || Math.abs(q[3] - Y) > r || Math.max(most, q[4]) - Math.min(h, q[4]) > 0.012 * high || Math.abs(q[5] - foot) > 0.02) continue;
         b = q[0] + q[2]; lo = Math.min(lo, q[1] - q[3]); hi = Math.max(hi, q[1] + q[3]); most = Math.max(most, q[4]); h = Math.min(h, q[4]); stacks[j] = null;
       }
       box((a + b) / 2, (lo + hi) / 2, (b - a) / 2, (hi - lo) / 2, h, 0, foot);

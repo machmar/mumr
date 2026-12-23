@@ -25,10 +25,10 @@ const hand = (id, slot, at, pinch) => ({ id, slot, pinch, points: [{ name: 'thum
 const add = (a, b) => a.map((v, i) => v + b[i]);
 function run(ref, secs, hands = () => []) { for (let i = 0; i < Math.round(secs * 60); i++) { ref.clock = (ref.clock || 0) + 1 / 60; ref.step(1 / 60, ref.clock * 1000, hands(i / 60)); } }
 const standing = (c) => [hand('p0-left', 0, K.toCommon(c, [-c.table.hx - 0.3, 0, 0.3]), false), hand('p1-left', 1, K.toCommon(c, [c.table.hx + 0.3, 0, 0.3]), false)];
-function started(map = 's', roomData) {
+function started(map = 's', roomData, height = 1) {
   const ref = referee(roomData);
   run(ref, 0.1);
-  assert.ok(ref.command('map', { id: map }));
+  assert.ok(ref.command('map', { id: map })); while (ref.rules.s.set.height !== height) assert.ok(ref.command('set', { id: 'height' }));
   const tab = M.room.tables(ref.realRoom(), K.MIN_TABLE).find((x) => x.ok);
   assert.ok(ref.command('table', { id: tab.id }));
   run(ref, 0.1, () => standing(ref.course));
@@ -556,8 +556,8 @@ t('a boulder may roll on the other side\'s lane too, and back up it: it is not l
   ref.sticks[0].tilt = [0, 0]; b.p = p0.slice(); b.v = [d[0] * 0.1, d[1] * 0.1, 0]; ref.world.wake(b); until(ref, 12, () => ref.breaks.length > 0); assert.strictEqual(ref.breaks[0].why, 'gate'); assert.ok(ref.rules.s.gates[0] < 100 && ref.rules.s.gates[1] === 100, `${ref.rules.s.gates}`);
 });
 // a boulder on the crossing: how far the finger is pulled (cm), and what it does; it steers back out of the other side's lane when `back`
-function crossing(cm, back, roomData) {
-  const ref = started('crossing', roomData); build(ref, 0); ref.flick(0, cm / 70); const J = ref.course.jumps, seen = { over: false, dropped: false, home: false };
+function crossing(cm, back, roomData, height) {
+  const ref = started('crossing', roomData, height); build(ref, 0); ref.flick(0, cm / 70); const J = ref.course.jumps, seen = { over: false, dropped: false, home: false };
   for (let i = 0; i < 60 * 40 && !ref.breaks.length; i++) {
     const b = ref.boulderBody(0), at = ref.spot(0, b.p), on = b.p[2] - at.z < 0.02;
     if (at.own && on && at.at > J[0].land + 0.02) { if (seen.dropped) seen.home = true; else seen.over = true; }
@@ -570,6 +570,7 @@ function crossing(cm, back, roomData) {
 }
 t('the crossing: fast enough a boulder flies over the gap and goes on to the gate', () => {
   for (const cm of [12, 16, 20, 25, 30, 35, 40]) { const r = crossing(cm); assert.ok(r.over && !r.dropped && r.why === 'gate', `${cm} cm: ${JSON.stringify(r)}`); }
+  for (const [height, cms] of [[0.5, [14, 25, 40]], [1.5, [28, 34, 40]]]) for (const cm of cms) { const r = crossing(cm, false, undefined, height); assert.ok(r.over && !r.dropped && r.why === 'gate', `height ${height}, ${cm} cm: ${JSON.stringify(r)}`); }
 });
 t('the crossing on tables that are not twice as long as wide: under the other lane\'s gap there is room for a boulder', () => {
   for (const [hx, hy] of [[0.7, 0.5], [0.75, 0.75], [0.55, 0.55]]) for (const cm of [14, 28]) {
@@ -581,7 +582,8 @@ t('a slow boulder that drops, rolls a little uphill and turns does not fall asle
 });
 t('the crossing: too slow it drops into the other side\'s lane; uphill along it and through its gap it comes back into its own', () => {
   const s = crossing(8); assert.ok(s.dropped && !s.over, `8 cm: ${JSON.stringify(s)}`);
-  const r = crossing(2, true); assert.ok(r.dropped && !r.over && r.home && r.why === 'gate', JSON.stringify(r));
+  const h = crossing(20, false, undefined, 1.5); assert.ok(h.dropped && !h.over && h.why === 'gate', `a high course asks for more, 20 cm: ${JSON.stringify(h)}`);
+  for (const height of [1, 1.5]) { const r = crossing(2, true, undefined, height); assert.ok(r.dropped && !r.over && r.home && r.why === 'gate', `height ${height}: ${JSON.stringify(r)}`); }
 });
 t('a boulder that rolls down to its own gate breaks there: 0.3 of the damage, no gold, and never the last of the gate', () => {
   const roll = (gate) => {
@@ -614,4 +616,11 @@ t('the double spiral: the stone screw carries a boulder up to its start, for eve
   r.set('next', 'flick'); launch(ref, 0, 0.2); r.s.next[0].since = ref.t - 0.6 * r.s.next[0].build; const it = pages().items.filter((x) => x.kind === N.KIND.boulder && x.side === 0); assert.deepStrictEqual(it.map((x) => x.i), [0, 60021], 'the rolling one first');
   const shaft = ref.world.fixtures.some((f) => f.kind === 'scenery' && Math.hypot(f.p[0] - w.x, f.p[1] - w.y) < 1e-6); assert.strictEqual(shaft, !!require('./land.js').landscape(c.table, 'spiral', c.height), 'the shaft is solid');
   const s = started('s'); s.rules.s.boulders[0].since = s.t - 0.6 * s.rules.s.boulders[0].build; assert.ok(!rides(s.pack()).length, 'no other map has one');
+});
+t('on a high course a boulder that is steered well comes down every map to the gate (headset run 4)', () => {
+  for (const m of K.MAPS) {
+    const ref = referee(); run(ref, 0.1); ref.command('map', { id: m.id }); ref.command('set', { id: 'height' }); while (ref.rules.s.set.height !== 1.5) assert.ok(ref.command('set', { id: 'height' }));
+    const tab = M.room.tables(ref.realRoom(), K.MIN_TABLE).find((x) => x.ok); assert.ok(ref.command('table', { id: tab.id })); ref.command('start'); launch(ref, 0, m.id === 'crossing' ? 3 : 0.5);      // (its jump asks for a strong pull)
+    assert.ok(steer(ref, 0, 90, () => ref.breaks.length > 0), `${m.id}: it never arrived`); assert.strictEqual(ref.breaks[0].why, 'gate', m.id); made.pop().destroy();
+  }
 });

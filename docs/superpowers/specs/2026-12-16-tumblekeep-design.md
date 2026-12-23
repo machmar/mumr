@@ -318,7 +318,7 @@ stay for the next match. The defaults are in bold.
 | | Shooters | Off / **On** | Off: no owl in the tray, and the pedestals and their side routes are closed | 4 |
 | | Map features | Off / **On** | Off: plain lanes. Valleys and drops become an even slope, kicks become bridges, the millstone stands still | 3 |
 | | Head start | **None** / Orange / Blue | That side's gate is half as strong again | 1 |
-| Table | Course height | Low (half) / **Normal** | For sitting or small players. Rolls take about 1.4 times as long | 1 |
+| Table | Course height | Low (half) / **Normal** / High (1.5 times; headset run 4) | Low: for sitting or small players, rolls take about 1.4 times as long. High: a sight; the crossing has no kicker there and a harder jump | 1 |
 | | Sounds | Quiet / **Normal** / Loud | The game's loudness on every headset | 1 |
 
 **Back to normal**, at the bottom, resets all of them. Once something is changed, the general board shows how many settings are not at their default, also during a match.

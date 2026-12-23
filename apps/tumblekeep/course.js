@@ -7,7 +7,7 @@
 //     trays, shelves, open, plazas (size, u, v, z; floor: its boxes [from u, to u, from v, to v]), tracks, wards }: tracks[k]: from behind side k's gate to its giant's ear { P, cum, length, r (its tightest bend) }
 //   courseOf(s): the course of the shared state (doc.tumble): its table, its map and the course height of its settings
 //   inWard(course, p) -> the side whose gate's barrier the point is inside, or null: from wards[k] (m before the gate; the lane's last 20 cm, or a fifth of a
-//     short lane) to the ear, WARD.h high. No block may be there: one that touches it bursts
+//     short lane; or from maps.js `ward`) to the ear, WARD.h high. No block may be there: one that touches it bursts
 //   onTrack(course, k, p) -> { d (off the track's middle line), left (m from there to the ear) }
 //   locate(course, k, p) -> { s (0..1 along lane k), d (off its centre line; sd signed, left +), dir (level, common), z (its surface), grade (rise per
 //     metre), at (metres along its path), x, y (the centre line's point), side (on the side route), open (in an open spot or a plaza) }
@@ -19,7 +19,7 @@
   const MP = node ? require('./maps.js') : T;
   const Q = M.physics.quat, GIANTS = (node ? require('./models/giants.js') : T).GIANTS;
   const C = { RISE: [0.15, 0.5], LANE_W: 0.08, RAIL_T: 0.01, RAIL_H: 0.025, FLOOR_T: 0.01, GATE_T: 0.015, GATE_H: 0.05, MARGIN: 0.05, SHELF: 0.14, EXT: 0.012,
-    BUILD: 0.12, WARD: { len: 0.2, h: 0.09 }, JUMP: { run: 0.04, kick: 0.03, up: 0.06, half: 0.04, need: 0.66 }, TRACK: { half: 0.028, wall: 0.037, top: 0.016 },
+    BUILD: 0.12, WARD: { len: 0.2, h: 0.055 }, JUMP: { run: 0.04, kick: 0.03, up: 0.06, half: 0.04, need: 0.66, high: 1.15 }, TRACK: { half: 0.028, wall: 0.037, top: 0.016 },
     JOIN: 0.2, ROUND: { ramp: 0.04, edge: 0.03, step: 0.012 } };      // ROUND: a map with a start ramp has round edges: so far to both sides of the ramp's foot and of a plaza's edge (m), in pieces this long. RISE: a course rises by 15% of its lanes' length, at most 50 cm (a map may have its own)
   const MIN_TABLE = { l: 1.0, w: 0.5 };
   const mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
@@ -110,7 +110,7 @@
       return D.map((d) => { const p = at(d), t = (d - a) / (b - a); return p[0] < R.end || d >= b ? p : [p[0], p[1], t <= 0 ? za : za + (3 * t * t - 2 * t * t * t) * (zb - za) + (t * t * t - t * t) * g]; });
     };
     const forked = (cmds, i) => { const P = fine(path(cmds)); return R ? offPlaza(onRamp(P), map.plazas[i]) : P; };
-    const jump = map.jumps ? kickOf(path(map.main), flip) : null;
+    const jump = map.jumps ? kickOf(path(map.main), flip, height) : null;
     const oMain = map.side ? forked(map.main, 0) : jump ? jump.P : path(map.main), join = map.side && R ? joinGate(forked(map.side, 1), oMain) : null, oSide = join ? join.P : map.side ? forked(map.side, 1) : null; if (join) c.join = { from: join.from, to: join.to, g: join.g };
     const lanes = [[oMain, oSide], [oMain.map(flip), oSide ? oSide.map(flip) : null]];
     // open spots (no rails): the map's, both lanes', and where a side route leaves and joins its main route
@@ -154,7 +154,7 @@
         const under = P === l.side ? (p) => { const n = nearest(l.main, l.cumMain, p); return n.d < C.LANE_W / 2; } : () => false;
         const ramp = (p) => !!R && fromCommon(c, p)[0] * (k ? -1 : 1) < R.end;
         const J = c.jumps[k], gap = (p) => { if (!J) return false; const n = nearest(l.main, l.cumMain, p).at; return n > J.lip && n < J.land; };
-        addTrack(c, P, k, skip, (p) => ramp(p) || (under(p) && !c.join) || gap(p), n);
+        addTrack(c, P, k, (p) => skip(p) || gap(p), (p) => ramp(p) || (under(p) && !c.join) || gap(p), n);
         if (c.square) c.square[k] = squareWalls(c, P, k);
         if (J) addDrop(c, k, J);
       }
@@ -172,7 +172,7 @@
       c.fixtures.push({ kind: 'gate', side: 1 - j, size: [C.GATE_T, C.LANE_W + 2 * C.RAIL_T, C.GATE_H], p: g, q: Q.fromAxisAngle([0, 0, 1], Math.atan2(u[1], u[0])) });
     });
     c.tracks = [0, 1].map((k) => addEarTrack(c, map, k, lanes[1 - k][0], lanes.flat().filter(Boolean)));
-    c.wards = [0, 1].map((k) => Math.min(C.WARD.len, c.lanes[1 - k].length / 5));
+    c.wards = [0, 1].map((k) => { const l = c.lanes[1 - k], p = map.ward && frame([...map.ward, 0]); return p ? l.length - nearest(l.main, l.cumMain, toCommon(c, k ? p : flip(p))).at : Math.min(C.WARD.len, l.length / 5); });
     // the walls have no friction at all, so a boulder that rolls along one keeps its speed, and a clear track is a very fast one (they gripped like the floor: headset run 2026-12-22)
     for (const f of c.fixtures) if (f.kind === 'rail' || f.kind === 'rim' || f.kind === 'kerb') f.friction = 0;
     // each side's shelf just beyond its end of the table: the small hand that flicks, the stick, the tray of fixed blocks and the tray of loose ones
@@ -329,7 +329,8 @@
   }
 
   // lane 0's path (course frame) with a kick and a gap where it passes over its twin: level, then a little up, then nothing over the lower lane; it lands on its old slope
-  function kickOf(P, flip) {
+  // how high it stands over the road does not grow with the course: a fifth more on a low one, and a high one has none, its road just ends (headset run 4)
+  function kickOf(P, flip, height) {
     const O = P.map(flip), { run, kick, up, half } = C.JUMP; let hit = null;
     for (let i = 0; i < P.length - 1; i++) for (let j = 0; j < O.length - 1; j++) {
       const a = P[i], b = sub(P[i + 1], a), r = O[j], s = sub(O[j + 1], r), d = b[0] * s[1] - b[1] * s[0]; if (!d) continue;
@@ -337,29 +338,29 @@
       if (t >= 0 && t < 1 && u >= 0 && u < 1 && a[2] + b[2] * t > r[2] + s[2] * u) hit = { i, t };
     }
     const cum = cumLen(P), at = cum[hit.i] + hit.t * (cum[hit.i + 1] - cum[hit.i]), pt = (d) => along(P, cum, at + d);
-    const from = pt(-half - kick - run), bend_ = pt(-half - kick), lip = pt(-half), land = pt(half); bend_[2] = from[2]; lip[2] = from[2] + up * kick;
+    const from = pt(-half - kick - run), bend_ = pt(-half - kick), lip = pt(-half), land = pt(half); size = height > 1 ? 0 : 1.4 - 0.4 * height; bend_[2] += ((from[2] - bend_[2]) / height) * size; lip[2] += ((from[2] - lip[2]) / height + up * kick) * size;
     return { P: P.filter((_, i) => cum[i] < at - half - kick - run - 1e-6).concat([from, bend_, lip, land], P.filter((_, i) => cum[i] > at + half + 1e-6)), from, lip, land };
   }
   // under both ends of a gap a wall goes down to the lower lane's rails, so a boulder that is too slow drops into that lane. Where the lanes cross at a slant
-  // the wall reaches over the lower lane: there it ends higher, with room for a boulder under it (3.2 cm, as land.js cuts the arch)
+  // the wall reaches over the lower lane: there it ends higher, just clear of a boulder that rolls along it. Behind it the space under
+  // the road is filled as far in as the giant's arm is hollow (`pier`): a block thrown in there was gone (headset run 4)
   function addDrop(c, k, J) {
-    const l = c.lanes[k], o = c.lanes[1 - k], a = along(l.main, l.cumMain, J.lip), b = along(l.main, l.cumMain, J.land), L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
-    const rails = nearest(o.main, o.cumMain, [J.p[0], J.p[1], c.table.z]).z + C.RAIL_H, W = C.LANE_W / 2 + C.RAIL_T, N = 20, q = Q.fromAxisAngle([0, 0, 1], Math.atan2(u[1], u[0]));
-    for (const [p, s] of [[a, -1], [b, 1]]) {
-      const at = (t, y) => [p[0] + u[0] * s * t - u[1] * y, p[1] + u[1] * s * t + u[0] * y], parts = [];
+    const l = c.lanes[k], o = c.lanes[1 - k], W = C.LANE_W / 2 + C.RAIL_T, N = 20, DEEP = 0.012, R = 0.015, room = (n) => n.z + R + Math.sqrt(R * R - Math.max(0, n.d - C.LANE_W / 2 + R) ** 2) + 0.002, road = (d) => along(l.main, l.cumMain, d);
+    const rails = nearest(o.main, o.cumMain, [J.p[0], J.p[1], c.table.z]).z + C.RAIL_H;
+    for (const [end, s] of [[J.lip, -1], [J.land, 1]]) for (let t0 = 0, t1 = C.RAIL_T; t0 < 0.07; t0 = t1, t1 += DEEP) {
+      const wall = !t0, p = road(end + s * t0), e = road(end + s * t1), L = Math.hypot(e[0] - p[0], e[1] - p[1]), u = [(e[0] - p[0]) / L, (e[1] - p[1]) / L], q = Q.fromAxisAngle([0, 0, 1], Math.atan2(u[1], u[0]));
+      const at = (t, y) => [p[0] + u[0] * t - u[1] * y, p[1] + u[1] * t + u[0] * y], top = wall ? p[2] - 0.001 : Math.min(p[2], e[2]) - C.FLOOR_T + 0.001, parts = [];
       for (let i = 0; i < N; i++) {
-        const y = [-W + (2 * W * i) / N, -W + (2 * W * (i + 1)) / N], over = [0, C.RAIL_T].flatMap((t) => y.map((v) => nearest(o.main, o.cumMain, [...at(t, v), rails]))).filter((n) => n.d < C.LANE_W / 2 - 0.001);
-        const low = over.length ? Math.max(rails, ...over.map((n) => n.z + 0.032)) : rails, last = parts[parts.length - 1];
-        if (last && last.over === !!over.length) { last.y[1] = y[1]; last.low = Math.max(last.low, low); } else parts.push({ y, low, over: !!over.length });
+        const y = [-W + (2 * W * i) / N, -W + (2 * W * (i + 1)) / N], near = [0, t1 - t0].flatMap((t) => y.map((v) => nearest(o.main, o.cumMain, [...at(t, v), rails]))), over = near.filter((n) => n.d < C.LANE_W / 2 - 0.001);
+        const kind = over.length ? 'over' : wall || near.some((n) => n.d < W + 0.001) ? 'rail' : 'free', low = over.length ? Math.max(rails, ...over.map(room)) : kind === 'rail' ? rails : c.table.z, last = parts[parts.length - 1];
+        if (last && last.kind === kind && Math.abs(last.low - low) < 0.004) { last.y[1] = y[1]; last.low = Math.max(last.low, low); } else parts.push({ y, low, kind });
       }
       for (const { y, low } of parts) {
-        const h = p[2] - 0.001 - low; if (h < 0.002) continue;
-        c.fixtures.push({ kind: 'rail', side: k, size: [C.RAIL_T, y[1] - y[0], h], p: [...at(C.RAIL_T / 2, (y[0] + y[1]) / 2), low + h / 2], q });
+        const h = top - low; if (h < 0.002) continue;
+        c.fixtures.push({ kind: wall ? 'rail' : 'pier', side: k, drop: true, size: [t1 - t0 + (wall ? 0 : 0.002), y[1] - y[0], h], p: [...at((t1 - t0) / 2, (y[0] + y[1]) / 2), low + h / 2], q });
       }
     }
   }
-  // may a fixed block stand here? not on a kick, over a gap, where a boulder lands, or in the lower lane where it drops
-  function atJump(c, p) { return c.jumps.some((J) => Math.hypot(p[0] - J.p[0], p[1] - J.p[1]) < 0.13); }
 
   // the ramp both routes start on (a mirrored map's): strips across the table, each as wide as the routes there and what lies between them, so no edge stands up. Its foot is round
   const rampZ = (R, u) => { const L = C.ROUND.ramp, g = (R.z0 - R.z1) / (R.u1 - R.u0); return u >= R.end ? R.z1 : u > R.u1 - L ? R.z1 + (g * (R.end - u) ** 2) / (4 * L) : R.z1 + g * (R.u1 - u); };
@@ -479,5 +480,5 @@
   }
   function padAt(c, k, r) { const l = c.lanes[k], p = along(l.main, l.cumMain, 0.021); return [p[0], p[1], p[2] + r + 0.002]; }
 
-  Object.assign(T, { C, MIN_TABLE, MAPS: MP.MAPS, minTable: MP.minTable, plazaAt, padAt, fitCourse, courseOf, giantHome, onTrack, inWard, sideLean, atJump, way, trackWay, toCommon, fromCommon, locate, along, mul });
+  Object.assign(T, { C, MIN_TABLE, MAPS: MP.MAPS, minTable: MP.minTable, plazaAt, padAt, fitCourse, courseOf, giantHome, onTrack, inWard, sideLean, way, trackWay, toCommon, fromCommon, locate, along, mul });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.TUMBLE = globalThis.TUMBLE || {}));

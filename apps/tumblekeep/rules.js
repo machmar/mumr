@@ -26,7 +26,7 @@
     { id: 'weight', label: 'Boulder weight', def: 14, choices: [[7, 'light'], [14, 'heavy'], [22, 'colossal']] },          // (pulled this many times more weakly)
     { id: 'gate', label: 'Gate strength', def: 3, choices: [[2, 'short match'], [3, 'normal'], [5, 'long match']] },       // (good hits it stands)
     { id: 'head', label: 'Head start', def: null, setup: true, choices: [[null, 'none'], [0, 'Orange'], [1, 'Blue']] },     // (that side's gate is half as strong again)
-    { id: 'height', label: 'Course height', def: 1, setup: true, choices: [[1, 'normal'], [0.5, 'low']] },
+    { id: 'height', label: 'Course height', def: 1, setup: true, choices: [[1, 'normal'], [0.5, 'low'], [1.5, 'high']] },
     { id: 'sounds', label: 'Sounds', def: 1, choices: [[0.4, 'quiet'], [1, 'normal'], [1.8, 'loud']] },
   ];
   const normal = () => Object.fromEntries(SETTINGS.map((x) => [x.id, x.def]));
@@ -153,24 +153,25 @@
     if (!BLOCK[kind]) return { ok: false, why: 'kind' };
     const rolls = !rolling ? [] : Array.isArray(rolling[0]) ? rolling : [rolling];
     // either lane (second headset run: a block may go anywhere on the course, not only on the lane coming at you): the nearer one
-    const cand = [0, 1].map((j) => ({ j, at: K.locate(course, j, at) })).sort((a, b) => a.at.d - b.at.d)[0], k = cand.j, here = cand.at;
+    // (where one passes over the other: the higher one the hand is not under; and over a gap there is only the lower one)
+    const J = course.jumps, mid = K.C.LANE_W / 2, up = (c) => at[2] - c.at.z, beside = (a, b) => a.at.d < mid && b.at.d < mid && Math.abs(a.at.z - b.at.z) > 0.03;
+    const cand = [0, 1].map((j) => ({ j, at: K.locate(course, j, at) })).filter(({ j, at: h }) => !J[j] || h.at <= J[j].lip || h.at >= J[j].land).sort((a, b) => (beside(a, b) ? (up(a) < -0.03) - (up(b) < -0.03) || up(a) - up(b) : a.at.d - b.at.d))[0], k = cand.j, here = cand.at;
     // generous: let go up to 40 cm above the course (it drops onto it), a little below it, or up to 4.5 cm beside the lane (it snaps
     // onto it). Second headset run: a block let go a bit too high or too low was simply not placed
-    const up = at[2] - here.z;
-    if (here.d > K.C.LANE_W / 2 + 0.045 || up > 0.4 || up < -0.08) return { ok: false, why: 'lane' };
+    if (here.d > mid + 0.045 || up(cand) > 0.4 || up(cand) < -0.08) return { ok: false, why: 'lane' };
     if (here.s < K.C.BUILD) return { ok: false, why: 'zone' };
     // (on whichever lane it lies: where the two cross, on a plaza, it lies on both)
     for (const rp of rolls) for (const j of [0, 1]) { const h = j === k ? here : K.locate(course, j, at), b = K.locate(course, j, rp); if (h.d < K.C.LANE_W / 2 && b.d < K.C.LANE_W / 2 && b.side === h.side && b.at <= h.at && h.at - b.at <= R.AHEAD) return { ok: false, why: 'ahead' }; }
     const near = R.BOULDER_R + Math.max(...BLOCK[kind]) / 2 + 0.02;
     const laneYaw = Math.atan2(here.dir[1], here.dir[0]), turn = Math.round((yaw - laneYaw) / R.TURN) * R.TURN;
     const l = course.lanes[k], P = here.side ? l.side : l.main, cum = here.side ? l.cumSide : l.cumMain;
-    const c = K.along(P, cum, Math.round(here.at / R.GRID) * R.GRID), there = K.locate(course, k, c);
+    const e = half(kind, turn)[0], j = J[k]; let d = Math.round(here.at / R.GRID) * R.GRID; if (j && d > j.lip - e && d < j.land + e) d = d < (j.lip + j.land) / 2 ? j.lip - e : j.land + e;      // (no part of it over a gap)
+    const c = K.along(P, cum, d), there = K.locate(course, k, c);
     const room = here.open ? K.C.LANE_W / 2 : Math.max(0, K.C.LANE_W / 2 - half(kind, turn)[1] - 0.003);
     const off = Math.max(-room, Math.min(room, Math.round(here.sd / R.GRID) * R.GRID)), n = [-there.dir[1], there.dir[0]];
     const p = [there.x + n[0] * off, there.y + n[1] * off, there.z];
     // (no part of it inside the barrier before a gate)
-    const e = half(kind, turn)[0], u = there.dir; if ([-e, 0, e].some((x) => K.inWard(course, [p[0] + u[0] * x, p[1] + u[1] * x, p[2] + 0.01]) !== null)) return { ok: false, why: 'zone' };
-    if (kind === 'fixed' && K.atJump(course, p)) return { ok: false, why: 'jump' };
+    const u = there.dir; if ([-e, 0, e].some((x) => K.inWard(course, [p[0] + u[0] * x, p[1] + u[1] * x, p[2] + 0.01]) !== null)) return { ok: false, why: 'zone' };
     if (rolls.some((rp) => Math.hypot(p[0] - rp[0], p[1] - rp[1]) < near)) return { ok: false, why: 'boulder' };      // (never on or against a boulder, before or behind it)
     // by their real shapes, as they lie: fixed blocks keep GAP (half their thickness) between them, a loose one must only not be inside; never on ruins
     const here_ = { p, kind, yaw: Math.atan2(there.dir[1], there.dir[0]) + turn };

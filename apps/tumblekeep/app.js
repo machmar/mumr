@@ -91,6 +91,7 @@ app = await createApp({
   THREE, OrbitControls, anchorKey: 'mumr.tumblekeep.anchor',
   session: A.session,
   menu: false,
+  frameRate: 72,                                             // (at 90 the bigger maps came late now and then: headset run 4)
   boards: [
     { id: 'main', w: 0.5, pose: mainPose, lay: () => A.board(state(), { note: hostHere() ? '' : 'No host: start the server with the host' }), press },
     { id: 'side0', w: 0.36, pose: () => sidePose(0), lay: () => A.sideBoard(state(), 0, {}), press },

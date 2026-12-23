@@ -25,9 +25,10 @@
       const up = ((HAND.AXIS[1] + z * s) / co) * s + z * co;                 // (how high the wrist is over the tip where it goes through the hinge's axis)
       return { side, big, tip, yaw, hand, size, pitch: bend, hinge: [tip[0] + ax * Math.cos(yaw) - ay * Math.sin(yaw), tip[1] + ax * Math.sin(yaw) + ay * Math.cos(yaw)], wrist: tip[2] + up * size, top: tip[2] + (up - HAND.NECK) * size, foot };
     };
+    // (over a high course's steeper start the fingertip rests up to 4 mm higher)
     return [0, 1].map((k) => { const f = c.flicks[k]; return one(k, false, [f[0] + HAND.AXIS[0] * -Math.cos(c.table.ang + k * Math.PI), f[1] + HAND.AXIS[0] * -Math.sin(c.table.ang + k * Math.PI), f[2] + HAND.H], c.table.ang + k * Math.PI, 1, PITCH[0], c.table.z); }).concat([0, 1].map((k) => {
       const P = c.lanes[k].main, d = [P[1][0] - P[0][0], P[1][1] - P[0][1]], l = Math.hypot(...d), at = K.padAt(c, k, 0.015), back = 0.031 + HAND.AXIS[0] * HAND.BIG;
-      return one(k, true, [at[0] - (d[0] / l) * back, at[1] - (d[1] / l) * back, at[2] + (c.ramp ? 0.002 : 0.001)], Math.atan2(d[1], d[0]), c.hinges[k].side, pitch, c.table.z);
+      return one(k, true, [at[0] - (d[0] / l) * back, at[1] - (d[1] / l) * back, at[2] + (c.ramp ? 0.002 : 0.001) + Math.max(0, c.height - 1) * (c.ramp ? 0.0075 : 0.003)], Math.atan2(d[1], d[0]), c.hinges[k].side, pitch, c.table.z);
     }));
   }
 

@@ -11,7 +11,7 @@ const Q = require('../../engine/client/index.js').physics.quat;
 const M = require('./models/glb.js')(path.join(__dirname, 'models', 'hand.glb'));
 
 const C = K.C, WALL = C.LANE_W / 2 + C.RAIL_T, R = 0.015, at0 = { cx: 0.3, cy: -0.2, ang: 0.7, z: 0.74 };
-const COURSES = [[1.2, 0.6], [1.4, 0.7], [1.8, 0.7], [2, 1], [2.4, 0.8], [2.4, 1], [1.5, 1.5]].flatMap(([l, w]) => [1, 0.5].map((h) => ({ label: `${l} x ${w}, height ${h}`, c: K.fitCourse({ ...at0, hx: l / 2, hy: w / 2 }, 'spiral', h) })));
+const COURSES = [[1.2, 0.6], [1.4, 0.7], [1.8, 0.7], [2, 1], [2.4, 0.8], [2.4, 1], [1.5, 1.5]].flatMap(([l, w]) => [1, 0.5, 1.5].map((h) => ({ label: `${l} x ${w}, height ${h}`, c: K.fitCourse({ ...at0, hx: l / 2, hy: w / 2 }, 'spiral', h) })));
 const HAND = ['hand', 'index', 'tip'].map((n) => { const { p } = M.part(n), out = []; for (let i = 0; i < p.length; i += 3) out.push(p.slice(i, i + 3)); return { on: n === 'hand' ? 'hand' : 'index', pts: out }; });
 const handAt = (s, x) => { const at = P.pose(s, x); return HAND.flatMap(({ on, pts }) => pts.map((v) => { const r = Q.rotate(at[on].q, [v[0] * s.size, v[1] * s.size * s.hand, v[2] * s.size]); return r.map((q, i) => q + at[on].p[i]); })); };
 
@@ -43,5 +43,5 @@ test('the big hand is out of the way of the boulder that comes from behind it', 
   }
 });
 test('the screw is one light mesh, and the same whichever page makes it', () => {
-  for (const { c, label } of COURSES) { const a = Ln.screwShape(S.screwOf(c, 0)), b = Ln.screwShape(S.screwOf(c, 0)); assert.deepStrictEqual(a, b); assert.ok(a.stone.i.length / 3 + a.rim.i.length / 3 < 2300, `${label}: ${a.stone.i.length / 3 + a.rim.i.length / 3} triangles`); assert.ok(a.stone.p.every(Number.isFinite) && Math.max(...a.stone.p.filter((_, i) => i % 3 === 2)) < c.lanes[0].main[0][2] - at0.z - S.SCREW.FOOT + 1e-6, `${label}: over the start`); }
+  for (const { c, label } of COURSES) { const a = Ln.screwShape(S.screwOf(c, 0)), b = Ln.screwShape(S.screwOf(c, 0)); assert.deepStrictEqual(a, b); assert.ok(a.stone.i.length / 3 + a.rim.i.length / 3 < 2300 * Math.max(1, c.height), `${label}: ${a.stone.i.length / 3 + a.rim.i.length / 3} triangles`); assert.ok(a.stone.p.every(Number.isFinite) && Math.max(...a.stone.p.filter((_, i) => i % 3 === 2)) < c.lanes[0].main[0][2] - at0.z - S.SCREW.FOOT + 1e-6, `${label}: over the start`); }
 });

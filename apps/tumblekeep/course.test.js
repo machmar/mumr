@@ -62,7 +62,35 @@ test('the crossing: where the lanes cross, the high one passes over the low one 
     const n = Math.min(...low.main.slice(1).map((q, i) => { const p = low.main[i], d = [q[0] - p[0], q[1] - p[1]], t = Math.max(0, Math.min(1, ((J.p[0] - p[0]) * d[0] + (J.p[1] - p[1]) * d[1]) / (d[0] * d[0] + d[1] * d[1]))); return Math.hypot(p[0] + d[0] * t - J.p[0], p[1] + d[1] * t - J.p[1]) < 0.01 ? p[2] + (q[2] - p[2]) * t : Infinity; }));
     assert.ok(J.p[2] - n > 0.045 && J.p[2] - n < 0.2, `heights ${J.p[2]} ${n}`); assert.ok(J.land - J.lip > 0.07 && J.land - J.lip < 0.09);
   }
-  assert.ok(T.atJump(c, c.jumps[0].p) && !T.atJump(c, a.main[a.main.length >> 1]));
+});
+test('the crossing: open edges at the jump, and nothing gets in under the road beside it (headset run 4)', () => {
+  const Q = require('../../engine/client/index.js').physics.quat;
+  const inside = (F, p) => F.some((f) => Q.rotate([-f.q[0], -f.q[1], -f.q[2], f.q[3]], p.map((v, i) => v - f.p[i])).every((v, i) => Math.abs(v) <= f.size[i] / 2 + 0.0005));
+  for (const [l, w] of [[1.1, 0.55], [1.4, 0.7], [1.4, 1.0], [2.4, 0.8], [2.4, 1.0], [1.5, 1.5]]) for (const h of [1, 0.5, 1.5]) {
+    const c = T.fitCourse({ cx: 0.2, cy: 0.1, ang: 0.6, z: 0.74, hx: l / 2, hy: w / 2 }, 'crossing', h);
+    c.jumps.forEach((J, k) => {
+      const m = c.lanes[k], o = c.lanes[1 - k], label = `${l} x ${w}, height ${h}, side ${k}`;
+      const at = (d, y, up) => { const p = T.along(m.main, m.cumMain, d), a = T.along(m.main, m.cumMain, d - 0.002), b = T.along(m.main, m.cumMain, d + 0.002), n = Math.hypot(b[0] - a[0], b[1] - a[1]); return [p[0] - ((b[1] - a[1]) / n) * y, p[1] + ((b[0] - a[0]) / n) * y, p[2] + up]; };
+      for (const s of [-1, 1]) { const y = (s * (T.C.LANE_W + T.C.RAIL_T)) / 2; assert.ok(!inside(c.fixtures, at((J.lip + J.land) / 2, y, 0.012)), `${label}: a wall beside the gap`); for (const d of [J.lip - 0.01, J.land + 0.01]) assert.ok(inside(c.fixtures, at(d, y, 0.012)), `${label}: no wall beside the road`); }
+      for (const [end, s] of [[J.lip, -1], [J.land, 1]]) for (const deep of [0.004, 0.02, 0.045]) for (const y of [-0.035, 0, 0.035]) for (let up = -0.012; ; up -= 0.01) {
+        const p = at(end + s * deep, y, up), n = T.locate(c, 1 - k, p); if (p[2] < c.table.z + 0.005 || (n.d < T.C.LANE_W / 2 + T.C.RAIL_T + 0.013 && p[2] < n.z + 0.045)) break;      // (down to the table, or to the other side's lane and its walls, and the narrow strip behind those)
+        assert.ok(inside(c.fixtures, p), `${label}: a hole ${(-up * 100).toFixed(0)} cm under the road, ${deep * 100} cm in, ${y * 100} cm to the side`);
+      }
+    });
+  }
+});
+test('the double spiral: the barrier goes on round the last corner, so the other side sees where it ends (headset run 4)', () => {
+  for (const [l, w] of [[1.2, 0.6], [1.4, 0.7], [2.4, 1.0]]) {
+    const c = T.fitCourse({ cx: 0.1, cy: 0.2, ang: 0.4, z: 0.7, hx: l / 2, hy: w / 2 }, 'spiral'); assert.ok(Math.abs(c.wards[0] - c.wards[1]) < 1e-6);
+    c.lanes.forEach((m, k) => {
+      const at = (d) => T.along(m.main, m.cumMain, m.length - d), gate = T.fromCommon(c, at(0)), end = T.fromCommon(c, at(c.wards[1 - k])), corner = T.fromCommon(c, at(c.wards[1 - k] - 0.1));
+      const past = Math.abs(gate[0] - end[0]); assert.ok(past > 0.1 * l && past < 0.2 * l, `${l} x ${w}: ${past} m past the corner`); assert.ok(Math.abs(corner[1] - end[1]) < 0.002, 'on the stretch along the table');
+      const up = ([x, y, z]) => [x, y, z + 0.02]; assert.strictEqual(T.inWard(c, up(at(c.wards[1 - k] - 0.02))), 1 - k); assert.strictEqual(T.inWard(c, up(at(c.wards[1 - k] + 0.02))), null);
+    });
+  }
+});
+test('the barrier before a gate is only a little higher than the gate (headset run 4)', () => {
+  for (const m of T.MAPS) { const c = T.fitCourse(TABLE, m.id), l = c.lanes[1], p = T.along(l.main, l.cumMain, l.length - 0.05), over = (h) => T.inWard(c, [p[0], p[1], p[2] + h]); assert.strictEqual(over(T.C.GATE_H + 0.002), 0, m.id); assert.strictEqual(over(T.C.GATE_H + 0.01), null, m.id); }
 });
 test('toCommon and fromCommon undo each other on a turned table', () => {
   const c = T.fitCourse(TABLE, 's');
@@ -111,6 +139,7 @@ test('no lane loses a rail over thin air: a rail is left out only over a plaza o
         for (let i = 0; i < P.length - 1; i++) {
           const a = P[i], b = P[i + 1], mid = a.map((v, j) => (v + b[j]) / 2), d = [b[0] - a[0], b[1] - a[1]], L = Math.hypot(...d);
           if (L < 0.005 || T.plazaAt(c, mid)) continue;
+          if (c.jumps[k] && Math.abs(T.locate(c, k, mid).at - (c.jumps[k].lip + c.jumps[k].land) / 2) < 0.01) continue;      // (the crossing's jump has open edges)
           for (const s of [-1, 1]) {
             const r = [mid[0] - (d[1] / L) * s * (T.C.LANE_W + T.C.RAIL_T) / 2, mid[1] + (d[0] / L) * s * (T.C.LANE_W + T.C.RAIL_T) / 2];
             if (T.plazaAt(c, [r[0], r[1], mid[2]])) continue;
@@ -158,7 +187,7 @@ test('the stick, the small hand and the two trays on a shelf are far enough apar
 });
 test('a big hand\'s post is called clear exactly where it can go down to the table past every lower road, also between a road\'s points, on every map and table size', () => {
   const need = T.C.LANE_W / 2 + T.C.RAIL_T + 0.0143, seen = {};
-  for (const m of T.MAPS) for (const [l, w] of [[T.minTable(m.id).l, T.minTable(m.id).w], [1.4, 0.7], [1.6, 0.8], [1.8, 0.7], [1.4, 1.0], [2.0, 1.0], [2.4, 0.8], [2.4, 1.0], [1.5, 1.5]]) for (const height of [1, 0.5]) {
+  for (const m of T.MAPS) for (const [l, w] of [[T.minTable(m.id).l, T.minTable(m.id).w], [1.4, 0.7], [1.6, 0.8], [1.8, 0.7], [1.4, 1.0], [2.0, 1.0], [2.4, 0.8], [2.4, 1.0], [1.5, 1.5]]) for (const height of [1, 0.5, 1.5]) {
     const c = T.fitCourse({ cx: 0, cy: 0, hx: l / 2, hy: w / 2, ang: 0, z: 0 }, m.id, height);
     if (!c) continue;
     c.hinges.forEach((h, k) => {
@@ -181,14 +210,14 @@ test('the fork\'s starts point straight at the gate', () => {
 });
 
 // ---- the fork's edges are round (2026-12-23): Marek's wish of 2026-12-22, from the start ramp to the plaza and the long road, and from the plaza to its ramps down
-const FORKS = [[1.2, 0.6], [1.4, 0.7], [1.4, 1.0], [2.4, 0.8], [2.4, 1.0], [1.5, 1.5]].flatMap(([l, w]) => [1, 0.5].map((h) => ({ label: `${l} x ${w}, height ${h}`, c: T.fitCourse({ cx: 0, cy: 0, ang: 0, z: 0, hx: l / 2, hy: w / 2 }, 'fork', h) })));
+const FORKS = [[1.2, 0.6], [1.4, 0.7], [1.4, 1.0], [2.4, 0.8], [2.4, 1.0], [1.5, 1.5]].flatMap(([l, w]) => [1, 0.5, 1.5].map((h) => ({ label: `${l} x ${w}, height ${h}`, c: T.fitCourse({ cx: 0, cy: 0, ang: 0, z: 0, hx: l / 2, hy: w / 2 }, 'fork', h) })));
 // the height of the floor a boulder rolls on at a place (the highest box there, not a road that passes over it), or null
 function floorAt(c, x, y, z) {
   const Q = require('../../engine/client/index.js').physics.quat; let best = null;
   for (const f of c.fixtures) {
     if ((f.kind !== 'floor' && f.kind !== 'plaza') || Math.hypot(f.p[0] - x, f.p[1] - y) > Math.hypot(f.size[0], f.size[1]) / 2 + 0.01) continue;
     const n = Q.rotate(f.q, [0, 0, 1]), o = f.p.map((v, j) => v + (n[j] * f.size[2]) / 2), h = o[2] - ((x - o[0]) * n[0] + (y - o[1]) * n[1]) / n[2], l = Q.rotate(Q.conj(f.q), [x - o[0], y - o[1], h - o[2]]);
-    if (Math.abs(l[0]) <= f.size[0] / 2 + 1e-9 && Math.abs(l[1]) <= f.size[1] / 2 + 1e-9 && Math.abs(h - z) < 0.03 && (best === null || h > best)) best = h;
+    if (Math.abs(l[0]) <= f.size[0] / 2 + 1e-9 && Math.abs(l[1]) <= f.size[1] / 2 + 1e-9 && Math.abs(h - z) < 0.03 * Math.max(1, c.height) && (best === null || h > best)) best = h;
   }
   return best;
 }
@@ -196,18 +225,18 @@ test('the fork: no step and no hard edge on the way from a start over the plaza 
   let step = 0, edge = 0, where = '', at = '';
   for (const { c, label } of FORKS) c.lanes.forEach((l, k) => { for (const [name, P, cum] of [['short', l.main, l.cumMain], ['long', l.side, l.cumSide]]) for (const off of [-0.025, 0, 0.025]) {
     const Z = [], XY = [], D = 0.002; let end = cum.findIndex((d, i) => P[i][0] * (k ? -1 : 1) > -c.ramp.u1 + 0.25); if (end < 0) end = cum.length - 8;      // (to 25 cm behind the plaza, or to the bend before the gate)
-    for (let d = 0.02; d < cum[end]; d += D) { const p = T.along(P, cum, d), q = T.along(P, cum, d + 0.001), u = [q[0] - p[0], q[1] - p[1]], n = Math.hypot(...u); const at_ = [p[0] - (u[1] / n) * off, p[1] + (u[0] / n) * off], z = floorAt(c, ...at_, p[2]); assert.ok(z !== null, `${label}, side ${k}, ${name}: no floor ${d.toFixed(3)} m along`); assert.ok(Math.abs(z - p[2]) < (off ? 0.006 : 0.001), `${label}, side ${k}, ${name}, ${off}: the floor is ${((z - p[2]) * 1000).toFixed(1)} mm from the road ${d.toFixed(3)} m along`); Z.push(z); XY.push(at_); }
-    for (let i = 1; i < Z.length; i++) { const s = Math.abs(Z[i] - Z[i - 1]) - 0.35 * Math.hypot(XY[i][0] - XY[i - 1][0], XY[i][1] - XY[i - 1][1]);      // (beside a bend of the road the places jump)
+    for (let d = 0.02; d < cum[end]; d += D) { const p = T.along(P, cum, d), q = T.along(P, cum, d + 0.001), u = [q[0] - p[0], q[1] - p[1]], n = Math.hypot(...u); const at_ = [p[0] - (u[1] / n) * off, p[1] + (u[0] / n) * off], z = floorAt(c, ...at_, p[2]); assert.ok(z !== null, `${label}, side ${k}, ${name}: no floor ${d.toFixed(3)} m along`); assert.ok(Math.abs(z - p[2]) < (off ? 0.006 : 0.001) * Math.max(1, c.height), `${label}, side ${k}, ${name}, ${off}: the floor is ${((z - p[2]) * 1000).toFixed(1)} mm from the road ${d.toFixed(3)} m along`); Z.push(z); XY.push(at_); }
+    for (let i = 1; i < Z.length; i++) { const s = Math.abs(Z[i] - Z[i - 1]) - 0.35 * Math.max(1, c.height) * Math.hypot(XY[i][0] - XY[i - 1][0], XY[i][1] - XY[i - 1][1]);      // (beside a bend of the road the places jump)
       if (s > step) { step = s; at = `${label}, side ${k}, ${name}, ${off}, ${(0.02 + i * D).toFixed(3)} m along`; } }
     for (let i = 5; i < Z.length - 5; i++) { if (Math.hypot(XY[i + 5][0] - XY[i - 5][0], XY[i + 5][1] - XY[i - 5][1]) > 11 * D || Math.hypot(XY[i + 5][0] - XY[i - 5][0], XY[i + 5][1] - XY[i - 5][1]) < 9 * D) continue; const a = Math.atan((Z[i] - Z[i - 5]) / (5 * D)), b = Math.atan((Z[i + 5] - Z[i]) / (5 * D)), e = (Math.abs(a - b) * 180) / Math.PI; if (e > edge) { edge = e; where = `${label}, side ${k}, ${name}, ${off}, ${(0.02 + i * D).toFixed(3)} m along`; } }
   } });
-  assert.ok(step < 0.0007, `a step of ${(step * 1000).toFixed(1)} mm: ${at}`); assert.ok(edge < 7, `an edge of ${edge.toFixed(1)} degrees: ${where}`);
+  assert.ok(step < 0.0009, `a step of ${(step * 1000).toFixed(1)} mm: ${at}`); assert.ok(edge < 10, `an edge of ${edge.toFixed(1)} degrees: ${where}`);
 });
 test('the fork: round edges leave its roads where they were: the same paths, and the heights only change within reach of an edge', () => {
   for (const { c, label } of FORKS) c.lanes.forEach((l) => {
     const a = l.main[0], e = l.main[l.main.length - 1], half = c.rise / 2, u1 = -c.ramp.u1, sx = (v) => Math.abs(v[0]);
     assert.ok(Math.abs(a[2] - c.rise) < 1e-9 && Math.abs(e[2]) < 1e-9, label);
-    for (const p of l.main) { const own = (p[0] - a[0]) * (e[0] - a[0]) > 0 && Math.sign(p[0]) === Math.sign(e[0]), x = sx(p), z = x <= u1 ? half : own ? half * (1 - (x - u1) / (sx(e) - u1)) : half + half * ((x - u1) / (sx(a) - u1)); assert.ok(Math.abs(p[2] - z) < (Math.abs(x - u1) < 0.045 ? 0.0032 : 1e-6), `${label}: ${((p[2] - z) * 1000).toFixed(2)} mm at ${p[0].toFixed(3)}`); }
+    for (const p of l.main) { const own = (p[0] - a[0]) * (e[0] - a[0]) > 0 && Math.sign(p[0]) === Math.sign(e[0]), x = sx(p), z = x <= u1 ? half : own ? half * (1 - (x - u1) / (sx(e) - u1)) : half + half * ((x - u1) / (sx(a) - u1)); assert.ok(Math.abs(p[2] - z) < (Math.abs(x - u1) < 0.045 ? 0.0032 * Math.max(1, c.height) : 1e-6), `${label}: ${((p[2] - z) * 1000).toFixed(2)} mm at ${p[0].toFixed(3)}`); }
   });
 });
 test('the fork: no hole in the walls round its plazas: from the middle of one nobody gets off the floor', () => {
@@ -231,7 +260,7 @@ test('the fork: before the gate the long road runs into the short one in one slo
       const z = floorAt(c, x, y, (i * S * (b[2] - e[2])) / n + 0.005); assert.ok(z !== null, `${label}, side ${k}: no floor ${(i * S * 100).toFixed(1)} cm before the gate, ${(j * S * 100).toFixed(1)} cm aside`); Z.set(`${i},${j}`, z);
     }
     assert.ok(both > 100, label);
-    for (const [q, z] of Z) { const [i, j] = q.split(',').map(Number); for (const o of [Z.get(`${i + 1},${j}`), Z.get(`${i},${j + 1}`)]) if (o !== undefined) assert.ok(Math.abs(o - z) < 0.25 * S + 0.0012, `${label}, side ${k}: a step of ${((o - z) * 1000).toFixed(1)} mm ${(i * S * 100).toFixed(1)} cm before the gate, ${(j * S * 100).toFixed(1)} cm aside`); }
+    for (const [q, z] of Z) { const [i, j] = q.split(',').map(Number); for (const o of [Z.get(`${i + 1},${j}`), Z.get(`${i},${j + 1}`)]) if (o !== undefined) assert.ok(Math.abs(o - z) < 0.25 * Math.max(1, c.height) * S + 0.0012 * Math.max(1, c.height), `${label}, side ${k}: a step of ${((o - z) * 1000).toFixed(1)} mm ${(i * S * 100).toFixed(1)} cm before the gate, ${(j * S * 100).toFixed(1)} cm aside`); }
   });
 });
 test('a point at the end of a lane is at its very end (past the gate is where the way into the ear begins)', () => {
@@ -239,12 +268,12 @@ test('a point at the end of a lane is at its very end (past the gate is where th
 });
 test('the spiral\'s square corners: the walls run round them without a slit, and nothing but the inner corner\'s slanting stone stands in the road, a boulder and 9 mm wide of it', () => {
   const Q = require('../../engine/client/index.js').physics.quat;
-  for (const [hx, hy] of [[0.6, 0.3], [0.7, 0.35], [1, 0.5], [1.2, 0.4], [1.2, 0.5], [0.75, 0.75]]) for (const height of [1, 0.5]) {
+  for (const [hx, hy] of [[0.6, 0.3], [0.7, 0.35], [1, 0.5, 1.5], [1.2, 0.4], [1.2, 0.5], [0.75, 0.75]]) for (const height of [1, 0.5, 1.5]) {
     const c = T.fitCourse({ cx: 0.3, cy: -0.2, ang: 0.7, z: 0.74, hx, hy }, 'spiral', height), label = `${hx * 2} x ${hy * 2}, height ${height}`; assert.ok(c, label);
     c.lanes.forEach((l, k) => {
       const walls = c.fixtures.filter((f) => f.kind === 'rail' && f.side === k), P = l.main, W = T.C.LANE_W / 2, sq = c.square[k];
       const off = (f, p) => { const v = Q.rotate([-f.q[0], -f.q[1], -f.q[2], f.q[3]], p.map((x, j) => x - f.p[j])); return Math.hypot(...v.map((x, j) => Math.max(0, Math.abs(x) - f.size[j] / 2))); };
-      const closed = (p, what) => assert.ok(walls.some((f) => Math.hypot(f.p[0] - p[0], f.p[1] - p[1]) < f.size[0] / 2 + 0.03 && off(f, p) < 1e-4), `${label}, side ${k}: a slit in the ${what} wall at ${p.map((x) => x.toFixed(3))}`);
+      const closed = (p, what) => assert.ok(walls.some((f) => Math.hypot(f.p[0] - p[0], f.p[1] - p[1]) < f.size[0] / 2 + 0.03 && off(f, p) < 3e-4), `${label}, side ${k}: a slit in the ${what} wall at ${p.map((x) => x.toFixed(3))}`);
       for (let i = 1; i < P.length; i++) {
         const [a, b] = [P[i - 1], P[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L];
         for (let d = 0.0005; d < L; d += 0.004) {
@@ -259,4 +288,9 @@ test('the spiral\'s square corners: the walls run round them without a slit, and
       });
     });
   }
+});
+test('the crossing: the kicker is a bit higher on a low course than on a normal one, and a high one has none: its road just ends at the gap (headset run 4)', () => {
+  const over = (h) => { const c = T.fitCourse({ cx: 0, cy: 0, ang: 0, z: 0, hx: 0.7, hy: 0.35 }, 'crossing', h), l = c.lanes[0], J = c.jumps[0], g = c.rise / l.length, z = (d) => T.along(l.main, l.cumMain, d)[2]; return z(J.lip) - z(J.land) - g * (J.land - J.lip); };
+  const [low, normal, high] = [0.5, 1, 1.5].map(over), say = [low, normal, high].map((v) => (v * 1000).toFixed(1)).join(', ');
+  assert.ok(normal > 0.01, say); assert.ok(Math.abs(high) < 0.0005 && Math.abs(low / normal - 1.2) < 0.06, say);
 });

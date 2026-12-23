@@ -207,3 +207,15 @@ test('the fork: a block may stand on the long route right up to where it joins, 
   }
   assert.ok(ok.length > 5 && ok[0] < 0.25, `from ${ok[0]} m`);
 });
+test('the crossing: a block may stand anywhere but in the barriers and on the start pads: on the kick, at the gap\'s edges and in the lane under it (headset run 4)', () => {
+  for (const [l, w] of [[1.1, 0.55], [1.4, 0.7], [2.4, 1.0]]) {
+    const c = T.fitCourse({ cx: 0, cy: 0, ang: 0.3, z: 0.7, hx: l / 2, hy: w / 2 }, 'crossing');
+    for (const j of [0, 1]) for (const kind of ['fixed', 'loose']) for (const turn of [0, Math.PI / 2]) for (let d = T.C.BUILD * c.lanes[j].length + 0.01; d < c.lanes[j].length - c.wards[1 - j] - 0.05; d += 0.01) {
+      const m = c.lanes[j], J = c.jumps[j], p = T.along(m.main, m.cumMain, d), dir = T.locate(c, j, p).dir, r = R.placeBlock(c, 0, kind, [p[0], p[1], p[2] + 0.02], Math.atan2(dir[1], dir[0]) + turn, []), label = `${l} x ${w}, lane ${j}, ${d.toFixed(2)} m, ${kind}`;
+      assert.ok(r.ok, `${label}: ${r.why}`);
+      const gap = d > J.lip && d < J.land, on = T.locate(c, gap ? 1 - j : j, r.p), e = R.half(kind, r.turn)[0];
+      assert.ok(Math.abs(r.p[2] - on.z) < 0.004 && on.d < T.C.LANE_W / 2, `${label}: it lies on ${gap ? 'the lane under the gap' : 'its own lane'}`);
+      if (!gap) assert.ok(on.at + e <= J.lip + 1e-6 || on.at - e >= J.land - 1e-6, `${label}: part of it over the gap`);
+    }
+  }
+});
