@@ -11,6 +11,8 @@
 //     giants: [{ part, side, x, y, z, yaw, s, flip, turns }]: turns: the millstone, which is drawn on its own; flip: seen in a mirror (x -> -x), on a map whose halves are; the pieces of the map's own giants (models/<map>.glb): 'giant' lies on the table; the others (limbs()) are set into the land
 //     place: [{ part, x, y, z, yaw, s, glow, gate }]: pieces of the kit; glow: the side (0, 1) a shining piece belongs to; gate: the side whose
 //       gate's doors or eye it is (they move when the gate falls)
+//     bridges: [side 0's, side 1's]: a crumbling bridge in loose pieces, [{ stone, glow (lists as above), c (its middle), wall (-1, 0, 1), slope, yaw }]; they are not in `stone`
+//   bridgePose(bridge, j, n, t) -> { p, q, s (its size: the cracks between them open) }: how piece j lies after n boulders, t s after the last of them; bridgePoint(piece, pose, point) -> where a point of it is then
 //   limbs(landscape, part) -> { p, n, t, i }: every piece of the giants but 'giant' itself, joined and where it stands; part(name) -> the piece as it was made (metres, z up)
 //   postStone(course) -> the posts of the four hands (post.js) as one more list of points like `stone`, where the course stands; landscape() has its map's in `stone` already
 //   screwShape(screw) -> { stone, rim }: a stone screw (screw.js) in its own frame, its foot at the origin, as two lists like `stone` and `glow`; landscape() has where they stand in `screws`
@@ -18,6 +20,7 @@
 // No THREE, no DOM.
 (function (T) {
   const node = typeof module !== 'undefined', K = node ? require('./course.js') : T, KIT = (node ? require('./models/kit.js') : T).KIT, GIANTS = (node ? require('./models/giants.js') : T).GIANTS, MP = node ? require('./maps.js') : T, PO = node ? require('./post.js') : T, SC = node ? require('./screw.js') : T;
+  const Q = (node ? require('../../engine/client/index.js') : globalThis.MUMR).physics.quat;
   const C = K.C, HALF = C.LANE_W / 2, WALL = HALF + C.RAIL_T, TOP = C.RAIL_H;
   const LIFT = 0.0006, FLOOR = 0.0012, LAND = 0.0012;      // the lowest a lane is drawn, the track's floor, the ground: just off the table's top, so they never flicker against it
   const CELL = 0.05, TRACK = C.TRACK, way = K.way;
@@ -171,15 +174,52 @@
       quad(glow[k], [[...l0, z1 + 0.0003], [...l1, z1 + 0.0003], [...r1, z1 + 0.0003], [...r0, z1 + 0.0003]], [0, 0, 1], null, 1);
     }
   }
+  // ---- a crumbling bridge, d0 to d1 along W: slabs in rows of two and the blocks of both walls, each a loose piece that looks like the road as long as none has rolled over it
+  function bridgePieces(W, d0, d1, k) {
+    const out = [], len = KIT.lane.len, rows = Math.max(3, Math.round((d1 - d0) / 0.03)), r = (i, j) => chance(i, j, 70 + k) - 0.5, a = W.at(d0, 0, 0), b = W.at(d1, 0, 0), slope = (b[2] - a[2]) / Math.hypot(b[0] - a[0], b[1] - a[1]), yaw = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    const piece = (d, y, h, wall) => { const p = { stone: list(), glow: list(), c: W.at(d, y, h), wall, slope, yaw }; out.push(p); return p; }, mm = [Math.cos(yaw), Math.sin(yaw)];
+    // the joints across the road, a little slanted; the ends are straight
+    const joint = (j, y) => (j === 0 ? d0 : j === rows ? d1 : d0 + ((d1 - d0) * j) / rows + 0.008 * r(j, 1) + (0.012 * r(j, 2) * y) / HALF);
+    for (let j = 0; j < rows; j++) {
+      const m = 0.026 * r(j, 3);
+      for (const [y0, y1] of [[-HALF, m], [m, HALF]]) {
+        const P = [[joint(j, y0), y0], [joint(j + 1, y0), y0], [joint(j + 1, y1), y1], [joint(j, y1), y1]], o = piece(P.reduce((v, p) => v + p[0], 0) / 4, (y0 + y1) / 2, -C.FLOOR_T / 2, 0).stone, uv = P.map(([d, y]) => [d / len, lerp(V[3], V[4], (HALF - y) / C.LANE_W)]);
+        quad(o, P.map(([d, y]) => W.at(d, y, 0)), [-slope * mm[0], -slope * mm[1], 1], uv, 1); quad(o, P.map(([d, y]) => W.at(d, y, -C.FLOOR_T)), [0, 0, -1], uv, 0.5);
+        P.forEach(([d, y], i) => { const [e, z] = P[(i + 1) % 4], l = Math.hypot(e - d, z - y), n = [(z - y) / l, -(e - d) / l]; quad(o, [W.at(d, y, -C.FLOOR_T), W.at(e, z, -C.FLOOR_T), W.at(e, z, 0), W.at(d, y, 0)], [mm[0] * n[0] - mm[1] * n[1], mm[1] * n[0] + mm[0] * n[1], 0], [[0, V[0]], [l / len, V[0]], [l / len, row(0, 0.28)], [0, row(0, 0.28)]], 0.7); });
+      }
+    }
+    for (const s of [1, -1]) for (let j = 0; j < rows; j++) {
+      const at = (i) => (i === 0 ? d0 : i === rows ? d1 : d0 + ((d1 - d0) * i) / rows + 0.012 * r(i, 4 + s)), [a0, a1] = [at(j), at(j + 1)], y = s > 0 ? [HALF, WALL] : [-WALL, -HALF], mid = (a0 + a1) / 2, q = piece(mid, s * (HALF + C.RAIL_T / 2), (TOP - C.FLOOR_T) / 2, s), n = W.n[W.cum.findIndex((x) => x > mid) - 1], o = q.stone;
+      for (const f of LANE) if (f.rail === s) quad(o, [W.at(a0, ...f.a), W.at(a0, ...f.b), W.at(a1, ...f.b), W.at(a1, ...f.a)], f.out ? [n[0] * f.out, n[1] * f.out, 0] : [-slope * mm[0], -slope * mm[1], 1], [[a0 / len, f.v[0]], [a0 / len, f.v[1]], [a1 / len, f.v[1]], [a1 / len, f.v[0]]], 1);
+      wallEnd(o, W, a0, ...y, -1); wallEnd(o, W, a1, ...y, 1); under(o, W, a0, a1, ...y); quad(o, [W.at(a0, s * HALF, -C.FLOOR_T), W.at(a1, s * HALF, -C.FLOOR_T), W.at(a1, s * HALF, 0), W.at(a0, s * HALF, 0)], [-n[0] * s, -n[1] * s, 0], [[0, V[0]], [(a1 - a0) / len, V[0]], [(a1 - a0) / len, row(0, 0.28)], [0, row(0, 0.28)]], 0.7);
+      edgeStrip(q.glow, W, a0, a1, s * (HALF + C.RAIL_T / 2)); if (j === 1) rune(q.glow, W, k, mid, s, n, 1);
+    }
+    return out;
+  }
+  const edgeStrip = (g, W, a, b, y, h = TOP + 0.0003, w = 0.0018) => quad(g, [W.at(a, y - w, h), W.at(b, y - w, h), W.at(b, y + w, h), W.at(a, y + w, h)], [0, 0, 1], null, 1);
+  const rune = (g, W, k, d, s, nn, which) => { for (const [x0, z0, x1, z1] of RUNES[k][which]) { const L = Math.hypot(x1 - x0, z1 - z0), a = -(z1 - z0) / L, b = (x1 - x0) / L; quad(g, [[x0 + a, z0 + b], [x1 + a, z1 + b], [x1 - a, z1 - b], [x0 - a, z0 - b]].map(([x, z]) => W.at(d + (x * s) / 1000, s * (WALL + 0.0003), z / 1000)), [nn[0] * s, nn[1] * s, 0], null, 0.9); } };
+  const FALLS = 3;                                                              // (m/s2: slow and heavy)
+  function bridgePose(B, j, n, t) {
+    const s = B[j], r = (i) => chance(j, i, 90) - 0.5, crack = (m) => 1 - 0.022 * m, along = [Math.cos(s.yaw), Math.sin(s.yaw), 0], cracked = (m) => ({ p: [s.c[0] + 0.0012 * m * r(1), s.c[1] + 0.0012 * m * r(2), s.c[2] - 0.0009 * m], q: Q.normalize(K.mul(Q.fromAxisAngle([1, 0, 0], 0.05 * m * r(3)), Q.fromAxisAngle([0, 1, 0], 0.05 * m * r(4)))), s: crack(m) });
+    if (n < 3) return n ? cracked(n) : { p: s.c.slice(), q: [0, 0, 0, 1], s: 1 };
+    // it falls: first the slabs, then the walls over them outwards; it ends flat on the ground
+    const a = cracked(2), low = LAND + (s.wall ? C.RAIL_T : C.FLOOR_T) / 2 + 0.0005 * j / B.length, high = Math.max(1e-4, a.p[2] - low), u = Math.max(0, t - 0.35 * (r(5) + 0.5) - (s.wall ? 0.12 : 0)), f = Math.min(1, (0.5 * FALLS * u * u) / high), out = [-along[1] * s.wall, along[0] * s.wall];
+    const side = [-along[1], along[0], 0], flat = K.mul(Q.fromAxisAngle([0, 0, 1], 0.7 * r(6)), K.mul(Q.fromAxisAngle(along, s.wall * -Math.PI / 2), Q.fromAxisAngle(side, Math.atan(s.slope))));
+    return { p: [a.p[0] + f * (0.012 * r(7) + 0.012 * out[0]), a.p[1] + f * (0.012 * r(8) + 0.012 * out[1]), a.p[2] - f * high], q: Q.normalize(Q.slerp(a.q, Q.normalize(flat), f)), s: a.s };
+  }
+  const bridgePoint = (s, f, p) => Q.rotate(f.q, p.map((v, j) => (v - s.c[j]) * f.s)).map((v, j) => v + f.p[j]);
   // a course's lanes, with the rails fitCourse() gave them, and each side's line and runes -> the two paths (`sides`: where a lane has a side route, those two)
   function laneStrips(c, stone, glow) {
     const near = (kind, k, x, y) => c.fixtures.some((f) => f.kind === kind && f.side === k && Math.hypot(f.p[0] - x, f.p[1] - y) < 0.004);      // (a box on a steep ramp leans a little off its path)
-    const floors = [], route = (P, k, main) => {
+    const floors = [], bridges = [], route = (P, k, main) => {
       const W = way(P, main ? 0.005 : 0), o = HALF + C.RAIL_T / 2;
       if (!main) { const at = W.at; W.at = (d, y, h, low = -9) => { const q = at(d, y, h), i = Math.max(0, W.cum.findIndex((x, j) => j && x >= d) - 1), l = K.sideLean(c, k, d, W.n[i]); return [q[0], q[1], Math.max(low, q[2] + l * y)]; }; }      // (it leans over into the main route's slope before the gate: course.js joinGate)
       const sq = c.square && c.square[k], mine = (c.ramp || sq) && new Set(c.fixtures.filter((f) => f.side === k && f.way === (main ? 'main' : 'side')).map((f) => `${f.i},${f.at || 0}`));
       const has = mine ? P.slice(1).map((_, i) => ({ 0: mine.has(`${i},0`), 1: mine.has(`${i},1`), [-1]: mine.has(`${i},-1`) })) : P.slice(1).map((b, i) => { const a = P[i], n = W.n[i], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; return { 0: near('floor', k, m[0], m[1]), 1: near('rail', k, m[0] + n[0] * o, m[1] + n[1] * o), [-1]: near('rail', k, m[0] - n[0] * o, m[1] - n[1] * o) }; });
       if (c.ramp) W.line = inLine(W.P);
+      if (main && c.bridge.length) {                                            // (its pieces are drawn on their own)
+        const on_ = [...new Set(c.fixtures.filter((f) => f.bridge && f.side === k).map((f) => f.i))]; for (const i of on_) has[i] = { 0: false, 1: false, [-1]: false }; bridges[k] = bridgePieces(W, W.cum[Math.min(...on_)], W.cum[Math.max(...on_) + 1], k);
+      }
       strips(stone, W, LANE, (i, r) => has[i][r] && (r || !(c.ramp || sq)), LIFT); if (sq) squareInside(stone, glow, k, W, sq);
       if (c.ramp) {                                                           // (its floors are laid all at once, below; its walls begin and end where they meet)
         floors.push({ W, has: (i) => (has[i] || {})[0] });
@@ -209,13 +249,13 @@
         for (let i = 1; i < n; i += 3) {
           const d = (W.len * (i + 0.5)) / n, seg = W.cum.findIndex((x) => x > d) - 1, nn = W.n[seg], floor = W.at(d, 0, 0)[2];
           if (!has[seg][s] || floor < 0.001) continue;
-          for (const [x0, z0, x1, z1] of RUNES[k][Math.floor(i / 3) % 4]) { const L = Math.hypot(x1 - x0, z1 - z0), a = -(z1 - z0) / L, b = (x1 - x0) / L; quad(glow[k], [[x0 + a, z0 + b], [x1 + a, z1 + b], [x1 - a, z1 - b], [x0 - a, z0 - b]].map(([x, z]) => W.at(d + (x * s) / 1000, s * (WALL + 0.0003), z / 1000)), [nn[0] * s, nn[1] * s, 0], null, 0.9); }
+          rune(glow[k], W, k, d, s, nn, Math.floor(i / 3) % 4);
         }
       }
       return W;
     };
     const ways = c.lanes.map((l, k) => route(l.main, k, true)); if (!c.ramp) return ways;
-    ways.sides = c.lanes.map((l, k) => route(l.side, k, false));
+    ways.bridges = bridges; ways.sides = c.lanes.map((l, k) => route(l.side, k, false));
     pave(stone, c, floors);
     for (const f of c.fixtures) if (f.kind === 'rim') {
       const a = 2 * Math.atan2(f.q[2], f.q[3]), u = [(Math.cos(a) * f.size[0]) / 2, (Math.sin(a) * f.size[0]) / 2], z = f.p[2] - (TOP - C.FLOOR_T) / 2, W = way([[f.p[0] - u[0], f.p[1] - u[1], z], [f.p[0] + u[0], f.p[1] + u[1], z]]), T_ = C.RAIL_T / 2;
@@ -371,6 +411,9 @@
     }
     // (one that hangs beside the lane needs another one nearer to it to hang from)
     const round = (i, j) => { const o = odd(i); return [[i + 1, j + o], [i, j + 1], [i - 1, j + o], [i - 1, j + o - 1], [i, j - 1], [i + 1, j + o - 1]]; };
+    // under a crumbling bridge it is open down to the ground: nothing may be left hanging in the air, or stand where its slabs and a boulder come down
+    const underBridge = (e) => c.bridge.some((B, k) => { const l = c.lanes[k], [a, b] = [B.from, B.to].map((d) => K.along(l.main, l.cumMain, d)), n = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / n, (b[1] - a[1]) / n], x = e.x - a[0], y = e.y - a[1], s = x * u[0] + y * u[1]; return s > -r * 0.4 && s < n + r * 0.4 && Math.abs(y * u[0] - x * u[1]) < WALL + r; });
+    for (const m of [cols, hung]) for (const [id, e] of m) if (underBridge(e)) m.delete(id);
     for (const e of [...hung.values()].sort((a, b) => a.d - b.d)) if (e.d >= WALL && !round(e.i, e.j).some((n) => [cols, hung].some((m) => { const q = m.get(key(...n)); return q && q.d < e.d && Math.min(q.h, e.h) - Math.max(q.foot || 0, e.foot) > 0.007; }))) hung.delete(key(e.i, e.j));
     const under = (x, y) => Math.min(...ends(6).map((D) => nearest(D, x, y)[0])) < 0.03;                     // (really under a lane, not just past its open end: that left a hole there)
     const hex = (x, y, k) => [x + r * Math.cos((Math.PI / 3) * k), y + r * Math.sin((Math.PI / 3) * k)];
@@ -438,7 +481,8 @@
       put('pine', x, y, 0, yaw, s); put('pine', ...flip([x, y]), 0, mirror ? Math.PI - yaw : yaw + Math.PI, s);
     }
     if (screws.length) for (let i = place.length; i--;) { const p = place[i]; if (p.part === 'pine' && [...cols.values(), ...hung.values()].some((e) => Math.hypot(p.x - e.x, p.y - e.y) < r + 0.004 && p.z < e.h && p.z + 0.1 * p.s > (e.foot || 0))) place.splice(i, 1); }      // (a pine on the giant, where the mountain's rock stands on it)
-    return { map: c.map, course: c, stone, bare, glow, place, giants, tracks, ways, roads, giantFar, screws, columns: [...cols.values(), ...hung.values()].map((e) => (shutIn.has(key(e.i, e.j)) && !e.foot ? Object.assign(e, { shut: true }) : e)) };
+    for (let i = place.length; i--;) if (place[i].part === 'pine' && underBridge(place[i])) place.splice(i, 1);      // (the slabs come down there)
+    return { map: c.map, course: c, bridges: ways.bridges || [], stone, bare, glow, place, giants, tracks, ways, roads, giantFar, screws, columns: [...cols.values(), ...hung.values()].map((e) => (shutIn.has(key(e.i, e.j)) && !e.foot ? Object.assign(e, { shut: true }) : e)) };
   }
 
   // The pieces of the giants that are set into the land. They are as deep as the highest lane asks, so what comes to lie under the table is left out; and where a lane runs
@@ -478,7 +522,7 @@
   // Hands and blocks must not go through what they see: the giants (models/solid.js, made from the same model), the columns, the pines on the ground
   // and the standing stones, as boxes. A column is a box as wide as its place in the grid, so there are no gaps between them.
   function solids(L, course) {
-    const S = require('./models/solid.js').SOLID, t = course.table, Q = require('../../engine/client/index.js').physics.quat, out = [], r = KIT.column.r;
+    const S = require('./models/solid.js').SOLID, t = course.table, out = [], r = KIT.column.r;
     const box = (x, y, hx, hy, h, yaw, foot = 0) => out.push({ kind: 'scenery', size: [2 * hx, 2 * hy, h - foot], p: K.toCommon(course, [x, y, (h + foot) / 2]), q: Q.fromAxisAngle([0, 0, 1], t.ang + yaw) });
     const track = L.tracks.flatMap((W) => W.P);
     for (const g of L.giants) for (const [x, y, lx, ly, top] of g.part === 'round' ? [] : S[L.map][g.part]) {
@@ -514,5 +558,5 @@
     return out;
   }
 
-  Object.assign(T, { landscape, postStone, pillars, laneStrips, limbs, solids, screwShape });
+  Object.assign(T, { landscape, postStone, pillars, laneStrips, limbs, solids, screwShape, bridgePose, bridgePoint });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.TUMBLE = globalThis.TUMBLE || {}));

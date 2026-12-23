@@ -311,3 +311,9 @@ test('a block on the millstone stands wholly on it, or wholly beside it', () => 
 test('gold never comes down on the millstone', () => {
   const c = T.fitCourse(TABLE, 'fork'), random = seeded(4); let n = 0; for (let i = 0; i < 400; i++) { const q = R.goldSpot(c, i % 2, random); if (q) { n++; assert.ok(Math.hypot(q[0] - c.mill.p[0], q[1] - c.mill.p[1]) > c.mill.r + 0.02, `${q}`); } } assert.ok(n > 300);
 });
+test('the crumbling bridge: the third boulder over it is the last; a new match has a whole one; no gold comes down on it', () => {
+  const r = started(); assert.deepStrictEqual(r.s.bridges, [0, 0]); const n = r.s.bursts.length;
+  assert.ok(!r.gone(1)); assert.strictEqual(r.crack(1, [0, 0, 0]), 1); r.crack(1, [0, 0, 0]); assert.ok(!r.gone(1)); r.crack(1, [0, 0, 0]); assert.ok(r.gone(1) && !r.gone(0)); assert.deepStrictEqual(r.s.bursts.slice(n).map((b) => b.kind), ['crack', 'crack', 'collapse']);
+  r.endMatch(); r.start([0, 1], (k) => k, 0); assert.ok(!r.gone(1));
+  const c = T.fitCourse(TABLE, 'fork'), random = seeded(5); for (let i = 0; i < 400; i++) { const q = R.goldSpot(c, 0, random), at = q && T.locate(c, 0, q), B = c.bridge[0]; assert.ok(!q || at.side || at.at < B.from - 0.01 || at.at > B.to + 0.01); }
+});

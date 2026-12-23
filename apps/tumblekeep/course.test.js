@@ -333,3 +333,18 @@ test('the fork: the round in the middle of the big plaza is a millstone: level, 
   }
   for (const m of T.MAPS) if (m.id !== 'fork') assert.strictEqual(T.fitCourse(TABLE, m.id).mill, null, m.id);
 });
+// ---- the crumbling bridge on the fork (2026-12-23)
+test('the fork: a stretch of each short road, between the plaza and the barrier before the gate, is a bridge: straight, over open ground; none with the features off', () => {
+  for (const [l, w] of [[1.2, 0.6], [1.4, 0.7], [2.4, 1.0], [1.5, 1.5]]) for (const h of [0.5, 1, 1.5]) {
+    const t = Object.assign({}, TABLE, { hx: l / 2, hy: w / 2 }), c = T.fitCourse(t, 'fork', h), label = `${l} x ${w}, ${h}`; assert.strictEqual(c.bridge.length, 2, label);
+    c.bridge.forEach((B, k) => {
+      const m = c.lanes[k], len = B.to - B.from, at = (d) => T.along(m.main, m.cumMain, d); assert.ok(len > 0.075 && len < 0.101, `${label}: ${len} m long`); assert.ok(B.to < m.length - c.wards[1 - k], `${label}: before the barrier`);
+      for (const d of [B.from, (B.from + B.to) / 2, B.to]) assert.strictEqual(T.plazaAt(c, at(d)), null, label);
+      const a = at(B.from), b = at(B.to), q = at((B.from + B.to) / 2); assert.ok(Math.hypot(...q.map((v, i) => v - (a[i] + b[i]) / 2)) < 0.0005, `${label}: straight`);
+      const mine = c.fixtures.filter((f) => f.bridge && f.side === k); assert.ok(mine.some((f) => f.kind === 'floor') && mine.filter((f) => f.kind === 'rail').length >= 2, label);
+      for (const f of c.fixtures) { const n = T.locate(c, k, f.p); if (['floor', 'rail'].includes(f.kind) && f.side === k && f.way === 'main') assert.strictEqual(!!f.bridge, n.at > B.from && n.at < B.to, `${label}: ${f.kind} at ${n.at}`); }
+    });
+    assert.strictEqual(T.fitCourse(t, 'fork', h, false).bridge.length, 0);
+  }
+  for (const m of T.MAPS) if (m.id !== 'fork') assert.strictEqual(T.fitCourse(TABLE, m.id).bridge.length, 0, m.id);
+});

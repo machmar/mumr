@@ -61,6 +61,7 @@ export function createNature(THREE, root) {
     dust: { count: 12, life: 700, v: 0.09, up: 0.16, s: 0.005, from: 0xbcb5a6 }, moss: { count: 22, life: 1000, v: 0.12, up: 0.12, s: 0.013, from: 0x537e34, to: 0x3c5d24, wide: 0.05 },
     life: { count: 26, life: 1300, v: 0.42, up: 0.75, s: 0.009, glow: true }, rubble: { count: 7, life: 900, v: 0.13, up: 0.3, s: 0.009, from: 0x95938b, to: 0x73736e, wide: 0.04 } };
   KINDS.dew = { count: 44, life: 800, v: 0.12, up: 0.42, s: 0.0026, from: 0xe6f6f1, wide: 0.012 };
+  Object.assign(KINDS, { crack: { count: 16, life: 800, v: 0.1, up: 0.2, s: 0.004, from: 0x95938b, to: 0x73736e, wide: 0.08 }, collapse: { count: 44, life: 1300, v: 0.14, up: 0.22, s: 0.008, from: 0xbcb5a6, to: 0x73736e, wide: 0.1 } });
   const MOST = 300, shards = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), MOST); shards.frustumCulled = false; shards.count = 0; root.add(shards);
   let flying = []; const pale = col(0xf2fbf7), to = new THREE.Color();
   function fly(kind, p, n, side, now) { flying.push({ k: KINDS[kind], kind, p, n, t0: now, from: col(KINDS[kind].glow ? SIDES[side].glow : KINDS[kind].from === undefined ? SIDES[side].colour : KINDS[kind].from) }); }

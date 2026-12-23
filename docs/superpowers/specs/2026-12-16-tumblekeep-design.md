@@ -365,19 +365,22 @@ same places.
 | 14 | **Hollow log** | A tunnel nobody can build in. The defender sees only a glow moving through, and must guess which of two ends it takes |
 | 15 | **Pressure stone** | Roll over it and a flap opens or closes on the *other* lane: spend a moment helping your own defence |
 
-**Built so far** (2026-12-23, tested in Node and looked at in a browser, not yet on a headset): the kick (2, before), the **snore**, the **dew pool**, the **millstone** and the setting.
+**Built so far** (2026-12-23, tested in Node and looked at in a browser, not yet on a headset): the kick (2, before), the **snore**, the **dew pool**, the **millstone**, the **crumbling bridge** and the setting.
 They lie on the roads Marek approved and change none of them. The numbers are starting values.
 - **Snore**, on the crossing: each giant breathes across the last 16 cm of open lane before its own gate's ward, so it helps to guard that gate. The two take turns, one breath every
   5 s: 1.6 s in (a rattle, and mist drawn off the lane into the mouth, which shows where it will blow), 1.8 s out. It pushes sideways with 0.55 of the boulder's own pull; the stick has 0.75, so it can be held.
   Loose blocks slide to the far wall.
 - **Dew pool**, on the double spiral: one on each lane, 40% of the way down, against the inner wall; a boulder in the middle just misses it. 20 health (about two sections), once per boulder; a whole one leaves it.
+  No fixed block within 2 cm of it, and no gold falls there.
 - **Millstone**, on the fork: the round of runes in the big plaza, as large as it was; the plaza and the roads are unchanged. Its rim goes 6 cm a second (one turn in about 9 s on a 1.4 m table), always the
   same way round. It drags along only a boulder slower than twice that: both roads cross on the same side of its middle, so a stone that also dragged at rolling ones braked Orange and not Blue. Blocks (standing,
   loose, and what is left of broken ones) ride round and turn with it; a standing one is drawn in so that it is wholly on the stone or wholly beside it. No gold comes down there.
-  No fixed block within 2 cm of it, and no gold falls there.
+- **Crumbling bridge**, on the fork: up to 10 cm of each short road, between the plaza and the barrier before the gate, where the road already ran over an open arch. Every boulder that has rolled over it cracks it, whoever's
+  it is; the third brings it down for the rest of the match. A boulder that rocks to and fro on it counts once, one that breaks on it not at all. Blocks may stand on it and go down with it. Then the short road is shut: whatever
+  the flick, a boulder falls through and is lost, and the player has to turn onto the long road (simulated: possible after a pull of up to 16 cm; a very hard flick shoots past the turn). No gold falls there.
 - **Off** also makes the crossing's gaps plain bridges, with room for a boulder below.
 
-Not built: the valley, the banked bends, the big drop and the breathing belly (they change roads that are approved and modelled in Blender), the hollow log, the crumbling bridge, the pressure stone.
+Not built: the valley, the banked bends, the big drop and the breathing belly (they change roads that are approved and modelled in Blender), the hollow log, the pressure stone.
 
 ### A character for each map
 

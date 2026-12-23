@@ -147,6 +147,13 @@ export function createDraw({ THREE, parent }) {
     }
     a.needsUpdate = true;
   }
+  // the crumbling bridges as the boulders left them (state.bridges); one that was down already when this page came lies on the ground at once
+  const broke = [null, null];
+  function drawBridges(state, now) {
+    if (!land || !land.bridge) return;
+    for (const k of [0, 1]) { const n = !state || state.phase === 'setup' ? 0 : (state.bridges || [0, 0])[k]; if (n < 3) broke[k] = null; else if (broke[k] === null) broke[k] = drawBridges.seen ? now : -1e9; land.bridge(k, n, n < 3 ? 0 : (now - broke[k]) / 1000); }
+    if (state) drawBridges.seen = true;
+  }
   // a gate that has fallen: its doors swing open (a plain map's gate is simply gone). One that was down already when this page came is open at once
   function drawGates(state, now) {
     for (const k of [0, 1]) {
@@ -305,7 +312,7 @@ export function createDraw({ THREE, parent }) {
   function drawBursts(state, now) {
     const list = (state && state.bursts) || [], top = list.length ? list[list.length - 1].n : 0;
     if (seenBurst === null) seenBurst = state ? (state.evn || 0) : null;
-    for (const b of list) if (seenBurst !== null && b.n > seenBurst) nature.fly(b.kind === 'crumble' || b.kind === 'dew' ? b.kind : 'burst', b.p, b.n, b.side, now);
+    for (const b of list) if (seenBurst !== null && b.n > seenBurst) nature.fly(['crumble', 'dew', 'crack', 'collapse'].includes(b.kind) ? b.kind : 'burst', b.p, b.n, b.side, now);
     if (seenBurst !== null) seenBurst = Math.max(seenBurst, top);
   }
   // held: where somebody's fists have the virtual table now ({ cx, cy, ang }), or null: all of it moves as one, nothing is built again
@@ -320,7 +327,7 @@ export function createDraw({ THREE, parent }) {
     drawTables(tables || [], pointed, !!state && state.phase === 'setup');
     drawVirtual(state && state.table);
     drawCourse(course);
-    drawGates(state, now || 0);
+    drawGates(state, now || 0); drawBridges(state, now || 0);
     drawWards(course, now || 0);
     drawLamps(course, state, now || 0);
     drawBursts(state, now || 0);

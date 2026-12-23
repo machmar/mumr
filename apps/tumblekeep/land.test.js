@@ -20,7 +20,8 @@ const name = (t) => `${(2 * t.hx).toFixed(1)} x ${(2 * t.hy).toFixed(1)}`;
 const C = K.C;
 // the triangles of the land, in 5 cm squares, and where a line from a to b first meets one (0..1 along it, or null)
 function grid(L) {
-  const tri = [], cell = new Map(), { p, i } = L.stone, at = (k) => [p[3 * k], p[3 * k + 1], p[3 * k + 2]], S = 0.05;
+  const { p, i } = [L.stone, ...(L.bridges || []).flat().map((s) => s.stone)].reduce((o, x) => ({ p: o.p.concat(x.p), i: o.i.concat(x.i.map((v) => v + o.p.length / 3)) }), { p: [], i: [] });      // (the bridges are whole)
+  const tri = [], cell = new Map(), at = (k) => [p[3 * k], p[3 * k + 1], p[3 * k + 2]], S = 0.05;
   for (let k = 0; k < i.length; k += 3) {
     const t = [at(i[k]), at(i[k + 1]), at(i[k + 2])], n = tri.push(t) - 1, lo = [0, 1].map((j) => Math.floor(Math.min(...t.map((v) => v[j])) / S)), hi = [0, 1].map((j) => Math.floor(Math.max(...t.map((v) => v[j])) / S));
     for (let x = lo[0]; x <= hi[0]; x++) for (let y = lo[1]; y <= hi[1]; y++) { const q = `${x},${y}`; cell.has(q) || cell.set(q, []); cell.get(q).push(n); }
@@ -40,7 +41,7 @@ function grid(L) {
 }
 const models = Object.fromEntries(['kit', ...MAPS].map((f) => { const m = glb(path.join(__dirname, 'models', `${f}.glb`)), had = {}, read = m.part; m.part = (n) => (had[n] ??= read(n)); return [f, m]; }));
 const list = () => ({ p: [], n: [], t: [], c: [], i: [] });
-const lanesOf = (t, id) => { const L = { stone: list(), course: K.fitCourse(Object.assign({ cx: 0, cy: 0, ang: 0, z: 0 }, t), id) }; T.laneStrips(L.course, L.stone, [list(), list()]); return L; };
+const lanesOf = (t, id) => { const L = { stone: list(), course: K.fitCourse(Object.assign({ cx: 0, cy: 0, ang: 0, z: 0 }, t), id) }; L.bridges = T.laneStrips(L.course, L.stone, [list(), list()]).bridges; return L; };
 const outOf = (G, x, y) => { x *= G.flip ? -G.s : G.s; y *= G.s; return [G.x + Math.cos(G.yaw) * x - Math.sin(G.yaw) * y, G.y + Math.sin(G.yaw) * x + Math.cos(G.yaw) * y]; };      // (a place in a giant's frame -> the table's; flip: seen in a mirror)
 const move = (f, v) => Q.rotate(f.q, v).map((x, j) => x + f.p[j]);
 
@@ -275,4 +276,16 @@ test('there is ground wherever no column and no giant stands, also under a lane 
     there.forEach((v, n) => { const x = X(Math.floor(n / ny)), y = Y(n % ny); if (!v && L.giantFar(x, y) >= 0.005 && !low.some((q) => Math.hypot(q[0] - x, q[1] - y) < 0.06)) bare.push(`${x.toFixed(3)}, ${y.toFixed(3)}`); });
     assert.equal(bare.length, 0, `${label}: no ground at ${bare.slice(0, 3).join(' and ')}`);
   });
+});
+test('the fork\'s bridges: loose slabs and wall blocks that fill the gap in the road; cracked they stay where they were to 4 mm, never higher; broken they lie on the ground', () => {
+  for (const [l, w, h] of [[1.2, 0.6, 1], [1.4, 0.7, 0.5], [2.4, 1, 1.5]]) {
+    const L = landOf({ hx: l / 2, hy: w / 2 }, 'fork', h); assert.strictEqual(L.bridges.length, 2); assert.strictEqual(landOf({ hx: 0.7, hy: 0.35 }, 's', 1).bridges.length, 0);
+    for (const e of L.columns) L.course.bridge.forEach((B, k) => { const n = L.course.lanes[k], at = K.locate(L.course, k, [e.x, e.y, K.along(n.main, n.cumMain, (B.from + B.to) / 2)[2]]); assert.ok(at.side || at.d > C.LANE_W / 2 || at.at < B.from - 0.001 || at.at > B.to + 0.001, 'a column left where the bridge was'); });
+    for (const B of L.bridges) { assert.ok(B.length >= 8 && B.length < 24, `${B.length}`); B.forEach((s, j) => {
+      const all = (n, t) => { const f = T.bridgePose(B, j, n, t), P = []; for (let i = 0; i < s.stone.p.length; i += 3) P.push(T.bridgePoint(s, f, s.stone.p.slice(i, i + 3))); return P; }, was = all(0, 0);
+      was.forEach((p, i) => assert.ok(Math.hypot(...p.map((v, m) => v - s.stone.p[3 * i + m])) < 1e-9));
+      for (const n of [1, 2]) all(n, 0).forEach((p, i) => { assert.ok(Math.hypot(...p.map((v, m) => v - was[i][m])) < 0.004); assert.ok(p[2] < was[i][2] + 0.0012, `${(p[2] - was[i][2]) * 1000} mm up`); });
+      const down = all(3, 9), low = Math.min(...down.map((p) => p[2])), high = Math.max(...down.map((p) => p[2])); assert.ok(low > -0.004 && low < 0.004 && high < 0.02, `${low} to ${high}`); assert.deepStrictEqual(all(3, 20), down);
+    }); }
+  }
 });

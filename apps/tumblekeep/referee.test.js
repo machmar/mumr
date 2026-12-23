@@ -728,3 +728,19 @@ t('the millstone is fair: unsteered, both sides\' boulders come through the fork
   const time = [0, 1].map((k) => { let sum = 0; for (const cm of [10, 16, 24]) { const ref = started('fork'); build(ref, k); ref.flick(k, cm / 70); const t0 = ref.t; until(ref, 25, () => ref.breaks.length > 0); assert.strictEqual(ref.breaks[0] && ref.breaks[0].why, 'gate', `side ${k}, ${cm} cm`); sum += ref.breaks[0].t - t0; made.pop().destroy(); } return sum / 3; });
   assert.ok(Math.abs(time[0] - time[1]) < 0.25 * Math.max(...time), `${time}`);
 });
+// ---- the crumbling bridge on the fork (2026-12-23)
+const cross3 = (ref, k = 0) => { for (let i = 0; i < 3; i++) { build(ref, k); ref.flick(k, 16 / 70); const n = ref.breaks.length; until(ref, 12, () => ref.breaks.length > n); assert.strictEqual(ref.breaks[n].why, 'gate'); ref.rules.s.gates = [100, 100]; assert.strictEqual(ref.rules.s.bridges[k], i + 1); } };
+t('three boulders over the fork\'s bridge break it: the next one falls through and is lost, the long road still leads to the gate, and the other side\'s bridge stands', () => {
+  const ref = started('fork'), c = ref.course, n = c.fixtures.length; cross3(ref); run(ref, 0.05); assert.strictEqual(ref.rules.s.bridges[1], 0); const has = (k) => ref.world.fixtures.some((f) => f.bridge && f.side === k); assert.ok(!has(0) && has(1)); assert.strictEqual(c.fixtures.length, n);
+  build(ref, 0); ref.flick(0, 16 / 70); const m = ref.breaks.length; until(ref, 12, () => ref.breaks.length > m); const b = ref.breaks[m], at = K.locate(c, 0, b.p); assert.strictEqual(b.why, 'lost'); assert.ok(at.at > c.bridge[0].from - 0.02 && at.at < c.bridge[0].to + 0.02, `lost at ${at.at}`); assert.ok(b.p[2] < at.z, 'under the road');
+  build(ref, 0); ref.flick(0, 0.05); const l = c.lanes[0], B = ref.boulderBody(0), p = K.along(l.side, l.cumSide, l.sideLength * 0.6); B.p = [p[0], p[1], p[2] + 0.017]; B.v = [0, 0, 0]; B.w = [0, 0, 0]; until(ref, 15, () => ref.breaks.length > m + 1); assert.strictEqual(ref.breaks[m + 1].why, 'gate');
+  ref.command('end'); ref.command('start'); run(ref, 0.1); assert.ok(has(0), 'whole again in the next match');
+});
+t('a block on the bridge goes down with it, and none can be placed where it was', () => {
+  const ref = started('fork'), c = ref.course, l = c.lanes[0], B = c.bridge[0], p = K.along(l.main, l.cumMain, (B.from + B.to) / 2); assert.ok(ref.plant(1, [p[0], p[1], p[2] + 0.02], 0)); run(ref, 0.05); assert.strictEqual(ref.blocks.length, 1);
+  for (let i = 0; i < 3; i++) ref.crackBridge(0); run(ref, 0.05); assert.strictEqual(ref.blocks.length, 0); assert.ok(!ref.plant(1, [p[0], p[1], p[2] + 0.02], 0)); assert.strictEqual(ref.blocks.length, 0); const q = K.along(l.main, l.cumMain, B.from - 0.04); assert.ok(ref.placing(1, [q[0], q[1], q[2] + 0.02], 0).why !== 'bridge');
+});
+t('a boulder that rocks to and fro on the bridge cracks it once, and one that breaks on it not at all', () => {
+  const ref = started('fork'), c = ref.course, l = c.lanes[0], B = c.bridge[0], put = (d) => { const p = K.along(l.main, l.cumMain, d), b = ref.boulderBody(0); b.p = [p[0], p[1], p[2] + 0.0155]; b.v = [0, 0, 0]; b.w = [0, 0, 0]; ref.world.wake(b); run(ref, 1 / 60); };
+  build(ref, 0); ref.flick(0, 0.05); run(ref, 1 / 60); put(B.from - 0.02); put((B.from + B.to) / 2); assert.strictEqual(ref.rules.s.bridges[0], 0); for (let i = 0; i < 3; i++) { put(B.to + 0.02); put((B.from + B.to) / 2); } assert.strictEqual(ref.rules.s.bridges[0], 1);
+});

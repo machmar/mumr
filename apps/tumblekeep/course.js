@@ -6,7 +6,8 @@
 //   fitCourse(table, mapId, height = 1, features = true) -> null (too small) | { table, map, height, rise, lanes: [{ main, side, sJoin, length }], fixtures, gates, sticks, flicks,
 //     trays, shelves, open, plazas (size, u, v, z; floor: its boxes [from u, to u, from v, to v]), tracks, wards }: tracks[k]: from behind side k's gate to its giant's ear { P, cum, length, r (its tightest bend) }
 //   Map features (features: false switches them off; then `jumps` is empty too, and a plain bridge goes over the gap: `cross` says where): dew: [{ lane, p, dir }] a pool on each lane, off its
-//     middle on the inner side; snore: [side 0's giant, side 1's]: { lane, from, to (m along the lane that comes at its gate), p (the middle of that stretch), mouth, push (level, across the lane there) }; mill: null | { p (the middle of its top, level with the plaza), r, spin (rad/s) }
+//     middle on the inner side; snore: [side 0's giant, side 1's]: { lane, from, to (m along the lane that comes at its gate), p (the middle of that stretch), mouth, push (level, across the lane there) }; mill: null | { p (the middle of its top, level with the plaza), r, spin (rad/s) };
+//     bridge: [side 0's lane, side 1's]: { from, to (m along its main road) } a stretch that breaks (rules.js `bridges`); its floors and rails among the fixtures have `bridge`
 //   courseOf(s): the course of the shared state (doc.tumble): its table, its map, and the course height and map features of its settings
 //   inWard(course, p) -> the side whose gate's barrier the point is inside, or null: from wards[k] (m before the gate; the lane's last 20 cm, or a fifth of a
 //     short lane; or from maps.js `ward`) to the ear, WARD.h high. No block may be there: one that touches it bursts
@@ -22,8 +23,8 @@
   const Q = M.physics.quat, GIANTS = (node ? require('./models/giants.js') : T).GIANTS;
   const C = { RISE: [0.15, 0.5], LANE_W: 0.08, RAIL_T: 0.01, RAIL_H: 0.025, FLOOR_T: 0.01, GATE_T: 0.015, GATE_H: 0.05, MARGIN: 0.05, SHELF: 0.14, EXT: 0.012,
     BUILD: 0.12, WARD: { len: 0.2, h: 0.055 }, JUMP: { run: 0.04, kick: 0.03, up: 0.06, half: 0.04, need: 0.66, high: 1.15 }, TRACK: { half: 0.028, wall: 0.037, top: 0.016 },
-    DEW: 0.026, SNORE: { len: 0.16, mouth: [0.121, 0, 0.096] }, MILL: { r: 0.075 / 0.157, rim: 0.06 },
-    JOIN: 0.2, ROUND: { ramp: 0.04, edge: 0.03, step: 0.012 } };      // DEW: how far off a lane's middle its pool lies. SNORE: how long a stretch a giant breathes across, and where its mouth is (its own frame and size: models/crossing.glb). MILL: its radius, as a share of the plaza's short side (land.js ROUND), and how fast its rim goes (m/s). ROUND: a map with a start ramp has round edges: so far to both sides of the ramp's foot and of a plaza's edge (m), in pieces this long. RISE: a course rises by 15% of its lanes' length, at most 50 cm (a map may have its own)
+    DEW: 0.026, SNORE: { len: 0.16, mouth: [0.121, 0, 0.096] }, MILL: { r: 0.075 / 0.157, rim: 0.06 }, BRIDGE: { len: 0.1, free: 0.01 },
+    JOIN: 0.2, ROUND: { ramp: 0.04, edge: 0.03, step: 0.012 } };      // DEW: how far off a lane's middle its pool lies. SNORE: how long a stretch a giant breathes across, and where its mouth is (its own frame and size: models/crossing.glb). MILL: its radius, as a share of the plaza's short side (land.js ROUND), and how fast its rim goes (m/s). BRIDGE: how long one is at most, and how far it stays from the barrier before the gate. ROUND: a map with a start ramp has round edges: so far to both sides of the ramp's foot and of a plaza's edge (m), in pieces this long. RISE: a course rises by 15% of its lanes' length, at most 50 cm (a map may have its own)
   const MIN_TABLE = { l: 1.0, w: 0.5 };
   const mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
     a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
@@ -114,7 +115,14 @@
     };
     const forked = (cmds, i) => { const P = fine(path(cmds)); return R ? offPlaza(onRamp(P), map.plazas[i]) : P; };
     const jump = map.jumps ? kickOf(path(map.main), flip, height, !features) : null;
-    const oMain = map.side ? forked(map.main, 0) : jump ? jump.P : path(map.main), join = map.side && R ? joinGate(forked(map.side, 1), oMain) : null, oSide = join ? join.P : map.side ? forked(map.side, 1) : null; if (join) c.join = { from: join.from, to: join.to, g: join.g };
+    // the crumbling bridge: the road gets a point at both its ends (course frame), so that its boxes are its own
+    const ends_ = [], bridged = (P) => {
+      if (!features || !map.bridge) return P;
+      const cum = cumLen(P), L = cum[cum.length - 1], s = frame([...map.bridge, 0]); let from = 0, best = 9; for (let d = 0; d < L; d += 0.001) { const p = along(P, cum, d), e = Math.hypot(p[0] - s[0], p[1] - s[1]); if (e < best) { best = e; from = d; } }
+      const D = [from, Math.min(from + C.BRIDGE.len, L - Math.min(C.WARD.len, L / 5) - C.BRIDGE.free)]; ends_.push(...D.map((d) => along(P, cum, d)));
+      return P.map((p, i) => [cum[i], p]).filter(([d]) => !D.some((e) => Math.abs(d - e) < 0.002)).concat(D.map((d, i) => [d, ends_[i]])).sort((a, b) => a[0] - b[0]).map(([, p]) => p);
+    };
+    const oMain = map.side ? bridged(forked(map.main, 0)) : jump ? jump.P : path(map.main), join = map.side && R ? joinGate(forked(map.side, 1), oMain) : null, oSide = join ? join.P : map.side ? forked(map.side, 1) : null; if (join) c.join = { from: join.from, to: join.to, g: join.g };
     const lanes = [[oMain, oSide], [oMain.map(flip), oSide ? oSide.map(flip) : null]];
     // open spots (no rails): the map's, both lanes', and where a side route leaves and joins its main route
     c.open = [];
@@ -151,7 +159,7 @@
         const [b, e] = l.main.slice(-2), behind = (p) => (p[0] - e[0]) * (e[0] - b[0]) + (p[1] - e[1]) * (e[1] - b[1]) > 0;      // (past the gate)
         const skip = (p) => !!plazaAt(c, p) || (!!other && (() => { const n = near(p); return !!n && n.d < C.LANE_W / 2 + C.RAIL_T * 0.4 && Math.abs(n.z - p[2]) < 0.04; })()) || (!!c.join && (behind(p) || inOther(p)));      // (where both run as one, both keep their rails)
         // (on the fork a road gets a point wherever one of its rails begins or ends, so that rail reaches right up to the plaza's: whole pieces left holes there)
-        if (R) { l[n] = splitWhere(l[n], skip, (p, d) => (n === 'side' && !!c.join && d > c.join.from - 1e-6) || Math.abs(fromCommon(c, p)[0] * (k ? -1 : 1) - R.end) < 1e-6); const cum = cumLen(l[n]), all = cum[cum.length - 1]; Object.assign(l, n === 'main' ? { cumMain: cum, length: all } : { cumSide: cum, sideLength: all }); }      // (up to R.end the ramp has a floor of its own)
+        if (R) { l[n] = splitWhere(l[n], skip, (p, d) => (n === 'side' && !!c.join && d > c.join.from - 1e-6) || (n === 'main' && ends_.some((e) => { const q = toCommon(c, k ? flip(e) : e); return Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-6; })) || Math.abs(fromCommon(c, p)[0] * (k ? -1 : 1) - R.end) < 1e-6); const cum = cumLen(l[n]), all = cum[cum.length - 1]; Object.assign(l, n === 'main' ? { cumMain: cum, length: all } : { cumSide: cum, sideLength: all }); }      // (up to R.end the ramp has a floor of its own)
         const P = l[n];
         // the side route's floor is left out where it lies inside its main route's lane: flat over a main route that keeps sloping down, it
         // stood up as a ledge in the main lane and turned boulders onto the side route, where they stopped (first headset run's fix)
@@ -184,6 +192,7 @@
       const mouth = toCommon(c, [h.x + x * Math.cos(h.yaw) - y * Math.sin(h.yaw), h.y + x * Math.sin(h.yaw) + y * Math.cos(h.yaw), z]), s = (at.y - mouth[1]) * at.dir[0] - (at.x - mouth[0]) * at.dir[1] > 0 ? 1 : -1;
       return { lane: 1 - k, from, to, p: [at.x, at.y, at.z], mouth, left: s, push: [-at.dir[1] * s, at.dir[0] * s] };
     }) : [];
+    c.bridge = ends_.length ? c.lanes.map((l, k) => { const [from, to] = ends_.map((e) => nearest(l.main, l.cumMain, toCommon(c, k ? flip(e) : e)).at); for (const f of c.fixtures) if (f.side === k && f.way === 'main' && l.cumMain[f.i] > from - 1e-6 && l.cumMain[f.i + 1] < to + 1e-6) f.bridge = true; return { from, to }; }) : [];
     c.mill = features && map.mill ? { p: c.plazas[0].p.slice(), r: C.MILL.r * Math.min(c.plazas[0].size[0], c.plazas[0].size[1]) } : null; if (c.mill) c.mill.spin = C.MILL.rim / c.mill.r;
     // the walls have no friction at all, so a boulder that rolls along one keeps its speed, and a clear track is a very fast one (they gripped like the floor: headset run 2026-12-22)
     for (const f of c.fixtures) if (f.kind === 'rail' || f.kind === 'rim' || f.kind === 'kerb') f.friction = 0;

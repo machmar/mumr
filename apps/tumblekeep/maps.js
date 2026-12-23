@@ -14,6 +14,7 @@
 //   screw: a turning stone screw inside the mountain carries each new boulder up to its start (screw.js), and the mountain is hollow round it.
 //   snore: its giants breathe out across the lane before their gates. dew: how far along each lane (a share of its length) a dew pool lies (both: course.js, map features).
 //   mill: the round in the middle of its first plaza is a millstone that turns (course.js).
+//   bridge: where on side 0's short road a crumbling bridge begins (course.js).
 //   square: the lanes keep tight, square corners: their walls run round those cleanly (course.js squareWalls).
 //   clean: how fast (u, rules.js) a boulder that is steered well and meets no block arrives at the gate (between a simulated roll with the stick and one without, 2026-12-22).
 //   Every map has another last bend, and a clean run counts the same at every gate.
@@ -29,7 +30,7 @@
     { id: 'spiral', label: 'The double spiral', sym: 'rot', round: 6, clean: 0.8, min: { l: 1.2, w: 0.6 }, rise: [0.175, 0.6], dew: 0.4, square: true, giant: 'gate', grow: 1.5,
       screw: true, ward: [150, 107], arches: [[80, 107, 112, 107]], groves: 0.5, hold: [41, 107],
       main: [['M', 58, 67], ['H', 152], ['V', 28], ['H', 23], ['V', 107], ['H', 182], ['V', 55]] },      // (a mountain: from the middle down to the table's ends)
-    { id: 'fork', label: 'The fork', sym: 'mirror', round: 8, mill: true, clean: 1.6, min: { l: 1.2, w: 0.6 }, giant: 'corner', grow: 1.7, arches: [[-23, 23], [29, 57]], groves: 0.45,
+    { id: 'fork', label: 'The fork', sym: 'mirror', round: 8, mill: true, bridge: [126, 83.1], clean: 1.6, min: { l: 1.2, w: 0.6 }, giant: 'corner', grow: 1.7, arches: [[-23, 23], [29, 57]], groves: 0.45,
       main: [['M', 25, 34, 1], ['L', 70, 55.9, 0.5], ['L', 120, 80.2, 0.5], ['L', 173, 106, 0]],      // (one straight line from the start over the plaza to the gate)
       side: [['M', 25, 34, 1], ['L', 62, 34], ['L', 70, 32, 0.5], ['L', 95, 25.8, 0.5], ['L', 126, 8.5], ['H', 162], ['Q', 179, 8.5, 178, 24], ['C', 177, 38, 159.5, 44, 159, 61], ['C', 158.6, 74, 164.5, 83, 168, 93.5, 0.1], ['Q', 170.3, 101.5, 173, 106, 0]],
       plazas: [{ x: 95, y: 68.1, w: 50, h: 36, z: 0.5 }, { x: 95, y: 25.8, w: 50, h: 18, z: 0.5 }],

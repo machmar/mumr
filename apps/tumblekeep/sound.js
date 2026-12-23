@@ -54,6 +54,9 @@ export function createSound() {
     ready: () => { tone(880, 0.25, 0.15); setTimeout(() => tone(1320, 0.35, 0.12), 120); },
     fall: () => { tone(40, 1.6, 0.8, 'sine', 0.5); hiss(1.4, 0.5, 1400, 90, 'lowpass'); setTimeout(() => hiss(0.8, 0.35, 700, 80, 'lowpass'), 450); },
     burst: () => { hiss(0.3, 0.55, 4200, 500, 'highpass'); tone(190, 0.28, 0.5, 'sawtooth', 0.25); hiss(0.5, 0.3, 900, 200); },
+    // the crumbling bridge: stone splits; then its slabs go down one after another
+    split: () => { hiss(0.14, 0.45, 2600, 700); tone(105, 0.22, 0.35, 'triangle', 0.5); setTimeout(() => hiss(0.25, 0.2, 1500, 300), 130); },
+    collapse: () => { fx.split(); tone(48, 1.1, 0.6, 'sine', 0.6); [250, 340, 420, 530, 640].forEach((ms, i) => setTimeout(() => { hiss(0.28, 0.42 - 0.05 * i, 1000 - 90 * i, 120, 'lowpass'); tone(88 - 6 * i, 0.2, 0.35, 'sine', 0.5); }, ms)); },
     chime: () => { tone(1568, 0.9, 0.09); setTimeout(() => tone(2349, 1.1, 0.05), 90); hiss(0.25, 0.08, 900, 300); },      // (gold came down)
     dew: () => [0, 90, 170, 300].forEach((ms, i) => setTimeout(() => { tone(700 + 260 * i, 0.16, 0.12, 'sine', 1.9); if (i === 3) tone(2093, 0.9, 0.05); }, ms)),      // (drops, and the light comes back)
     // a sleeping giant breathes: a rattling breath in, then a long one out
@@ -76,7 +79,7 @@ export function createSound() {
     if (last.evn === undefined) last.evn = state.evn || top;                           // (a page that starts its sound mid-match plays nothing old)
     for (const e of evs) if (e.n > last.evn) (e.amount < 0 ? fx.pay : fx.gain)();
     const br = state.bursts || [], bt = br.length ? br[br.length - 1].n : 0;
-    for (const b of br) if (b.n > last.evn) (b.kind === 'crumble' ? fx.crumble : b.kind === 'dew' ? fx.dew : fx.burst)();
+    for (const b of br) if (b.n > last.evn) (b.kind === 'crumble' ? fx.crumble : b.kind === 'dew' ? fx.dew : b.kind === 'crack' ? fx.split : b.kind === 'collapse' ? fx.collapse : fx.burst)();
     last.evn = Math.max(last.evn, top, bt);
     const sn = state.snore ? `${state.snore.n} ${state.snore.what}` : ''; if (last.sn !== undefined && sn !== last.sn && sn) (state.snore.what === 'in' ? fx.snoreIn : fx.snoreOut)(); last.sn = sn;
     const gold = (state.nuggets || []).filter((n) => n.down).map((n) => n.n), numb = Object.keys(state.numb || {}).length;
