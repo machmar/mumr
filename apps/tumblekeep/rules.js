@@ -4,7 +4,7 @@
 //   s = { phase: 'setup' | 'match' | 'over', map, table: null | { id, cx, cy, hx, hy, ang, z, virtual }, sides: { [slot]: 0 | 1 },
 //         boulders: [{ state: 'building' | 'ready' | 'rolling', since, hp }, x2], gates: [side 0's gate health, side 1's], gold: [g0, g1],
 //         hits: [side 0's gate hits, side 1's], winner: null | 0 | 1, numb: { [hand id]: { until (s), shape } }, say, rev,
-//         bridges: [so many boulders have rolled over the crumbling bridge of side 0's short road, side 1's],
+//         bridges: [so many boulders have rolled over the crumbling bridge of side 0's short road, side 1's], laid: [which stones of side 0's fallen one lie in the road again (bits), side 1's],
 //         nuggets: [{ n (its number), lane, p (on the lane, common), sum, at (s: when its glint began), down (it lies there) }],
 //         snore: null | { side (whose giant), what: 'in' | 'out' (it breathes), n (which breath) },
 //         next: [the boulder that builds up while side 0's last one still rolls, side 1's], set: { [setting]: its value }, page: 'main' | 'settings' }
@@ -22,10 +22,10 @@
     SKY: { FALL: 2, MOST: 2, OFF: 0.026, R: { 10: 0.0045, 20: 0.006, 40: 0.0078 }, SUMS: [10, 20, 40], LEVEL: [0.5, 0.35, 0.15], BEHIND: [0.2, 0.35, 0.45], AHEAD: [0.7, 0.25, 0.05], FAR: 50 },
     BOULDER_HP: 100, BOULDER_R: 0.015, IMPACT_MIN: 0.3, IMPACT_K: 20, GATE_HP: 100, GATE_K: 44, GATE_U: [0.3, 0.6, 0.9],     // a whole boulder takes GATE_K x (0.3 for its weight alone, and 0.6 more if it arrives as fast as a clean run on this map, at most 0.9) off a gate that stands three good hits
     // DEW: the health a pool gives back, how near its middle a boulder's must pass, and how far from it a fixed block stays. SNORE: the giants breathe in turn: EVERY s one of them, IN s in, then OUT s out. BRIDGE: so many boulders roll over a crumbling bridge
-    DEW: { HEAL: 20, R: 0.018, FREE: 0.02 }, SNORE: { EVERY: 5, IN: 1.6, OUT: 1.8 }, BRIDGE: 3,
+    DEW: { HEAL: 20, R: 0.018, FREE: 0.02 }, SNORE: { EVERY: 5, IN: 1.6, OUT: 1.8 }, BRIDGE: 3, MENDED: 1,
     BLOCK_HP: 100 };
   // the blocks' sizes (m): a fixed block lies across the lane at turn 0; a loose one is a cube
-  const BLOCK = { fixed: [0.016, 0.05, 0.03], loose: [0.025, 0.025, 0.025] };
+  const BLOCK = { fixed: [0.016, 0.05, 0.03], loose: [0.025, 0.025, 0.025], stone: [0.06, 0.09, 0.035] };      // (stone: about one of a fallen bridge's)
   // The game settings: one for the whole table, anyone changes them, they stay for the next match. choices: [value, what the button says], the
   // default first in `def`. setup: only before a match; the others also during one (next, build, weight: from each side's next boulder on)
   const SETTINGS = [
@@ -51,7 +51,7 @@
 
   class Rules {
     // opts: { random (() -> 0..1, for the gold; only the host runs the rules, everybody sees what came of it) }
-    constructor(opts = {}) { this.random = opts.random || Math.random; this.made = 0; this.s = { phase: 'setup', set: normal(), page: 'main', map: K.MAPS[0].id, table: null, sides: {}, boulders: [], next: [null, null], gates: [R.GATE_HP, R.GATE_HP], gold: [0, 0], hits: [0, 0], winner: null, numb: {}, nuggets: [], bridges: [0, 0], snore: null, events: [], evn: 0, bursts: [], say: '', rev: 0 }; this.s.gold = [this.s.set.gold, this.s.set.gold]; this._sky(); this._boulders(0); }
+    constructor(opts = {}) { this.random = opts.random || Math.random; this.made = 0; this.s = { phase: 'setup', set: normal(), page: 'main', map: K.MAPS[0].id, table: null, sides: {}, boulders: [], next: [null, null], gates: [R.GATE_HP, R.GATE_HP], gold: [0, 0], hits: [0, 0], winner: null, numb: {}, nuggets: [], bridges: [0, 0], laid: [0, 0], snore: null, events: [], evn: 0, bursts: [], say: '', rev: 0 }; this.s.gold = [this.s.set.gold, this.s.set.gold]; this._sky(); this._boulders(0); }
     // the gold's clock: how far it is from the last fall to the next (`need`, 1 on average), and whose lane is next: both once, in either order
     _sky() { this.fall = { far: 0, need: 0.5 + this.random(), turns: [] }; }
     _boulder(nowS) { return { n: ++this.made, state: 'building', since: nowS, hp: R.BOULDER_HP, build: this.s.set.build, weight: this.s.set.weight }; }
@@ -90,7 +90,7 @@
     }
     again(nowS, force) {
       if (!force && this.s.phase === 'setup') return false;
-      Object.assign(this.s, { phase: 'match', page: 'main', gates: [R.GATE_HP, R.GATE_HP], gold: [this.s.set.gold, this.s.set.gold], hits: [0, 0], winner: null, numb: {}, nuggets: [], bridges: [0, 0], events: [], bursts: [], say: '' });
+      Object.assign(this.s, { phase: 'match', page: 'main', gates: [R.GATE_HP, R.GATE_HP], gold: [this.s.set.gold, this.s.set.gold], hits: [0, 0], winner: null, numb: {}, nuggets: [], bridges: [0, 0], laid: [0, 0], events: [], bursts: [], say: '' });
       this.began = nowS; this._sky(); this._boulders(nowS);
       return this._touch();
     }
@@ -111,9 +111,12 @@
       s.snore = x; return this._touch();
     }
     // side k's boulder rolls through a dew pool at p: once per boulder, and one that is whole leaves it
-    // a boulder has rolled over the crumbling bridge of side k's short road (p: its middle) -> how many have; gone: it has fallen down
-    crack(k, p) { const n = ++this.s.bridges[k]; this.burst(p, n < R.BRIDGE ? 'crack' : 'collapse', k); return n; }
-    gone(k) { return this.s.bridges[k] >= R.BRIDGE; }
+    // a boulder has rolled over the crumbling bridge of side k's short road (p: its middle) -> how many have; gone: it has fallen down (stone n of it, or any)
+    // lay: a stone is back in the road. With all of them the bridge stands again, as if MENDED boulders had rolled over it
+    crack(k, p) { const n = ++this.s.bridges[k]; this.s.laid[k] = 0; this.burst(p, n < R.BRIDGE ? 'crack' : 'collapse', k); return n; }
+    gone(k, n) { return this.s.bridges[k] >= R.BRIDGE && !(n !== undefined && (this.s.laid[k] >> n) & 1); }
+    fits(k, n) { return this.gone(k, n) && (n !== K.KEY || this.s.laid[k] === (1 << K.KEY) - 1); }      // (the keystone goes in last)
+    lay(k, n, p) { if (!this.fits(k, n)) return false; this.s.laid[k] |= 1 << n; if (this.s.laid[k] === (1 << K.BREAK.length) - 1) { this.s.bridges[k] = R.MENDED; this.s.laid[k] = 0; } return this.burst(p, 'laid', k); }
     drink(k, p) { const b = this.s.boulders[k]; if (b.dew || b.state !== 'rolling' || b.hp >= R.BOULDER_HP) return false; b.dew = true; b.hp = Math.min(R.BOULDER_HP, b.hp + R.DEW.HEAL); return this.burst(p, 'dew', k); }
     // gold from the sky: the next one glints on a lane when its time has come and spotFor(lane) finds a place there (or waits for one), and lies there FALL s later
     sky(nowS, dt, spotFor) {

@@ -277,15 +277,16 @@ test('there is ground wherever no column and no giant stands, also under a lane 
     assert.equal(bare.length, 0, `${label}: no ground at ${bare.slice(0, 3).join(' and ')}`);
   });
 });
-test('the fork\'s bridges: loose slabs and wall blocks that fill the gap in the road; cracked they stay where they were to 4 mm, never higher; broken they lie on the ground', () => {
+test('the fork\'s bridges: loose stones that fill the gap in the road; cracked they stay where they were to 4 mm, never higher; broken they go where their stones go', () => {
   for (const [l, w, h] of [[1.2, 0.6, 1], [1.4, 0.7, 0.5], [2.4, 1, 1.5]]) {
     const L = landOf({ hx: l / 2, hy: w / 2 }, 'fork', h); assert.strictEqual(L.bridges.length, 2); assert.strictEqual(landOf({ hx: 0.7, hy: 0.35 }, 's', 1).bridges.length, 0);
     for (const e of L.columns) L.course.bridge.forEach((B, k) => { const n = L.course.lanes[k], at = K.locate(L.course, k, [e.x, e.y, K.along(n.main, n.cumMain, (B.from + B.to) / 2)[2]]); assert.ok(at.side || at.d > C.LANE_W / 2 || at.at < B.from - 0.001 || at.at > B.to + 0.001, 'a column left where the bridge was'); });
-    for (const B of L.bridges) { assert.ok(B.length >= 8 && B.length < 24, `${B.length}`); B.forEach((s, j) => {
-      const all = (n, t) => { const f = T.bridgePose(B, j, n, t), P = []; for (let i = 0; i < s.stone.p.length; i += 3) P.push(T.bridgePoint(s, f, s.stone.p.slice(i, i + 3))); return P; }, was = all(0, 0);
+    for (const B of L.bridges) { assert.strictEqual(B.length, 4); B.forEach((s, j) => {
+      const all = (n, lies) => { const f = T.bridgePose(B, j, n, lies), P = []; for (let i = 0; i < s.stone.p.length; i += 3) P.push(T.bridgePoint(s, f, s.stone.p.slice(i, i + 3))); return P; }, was = all(0);
       was.forEach((p, i) => assert.ok(Math.hypot(...p.map((v, m) => v - s.stone.p[3 * i + m])) < 1e-9));
-      for (const n of [1, 2]) all(n, 0).forEach((p, i) => { assert.ok(Math.hypot(...p.map((v, m) => v - was[i][m])) < 0.004); assert.ok(p[2] < was[i][2] + 0.0012, `${(p[2] - was[i][2]) * 1000} mm up`); });
-      const down = all(3, 9), low = Math.min(...down.map((p) => p[2])), high = Math.max(...down.map((p) => p[2])); assert.ok(low > -0.004 && low < 0.004 && high < 0.02, `${low} to ${high}`); assert.deepStrictEqual(all(3, 20), down);
+      for (const n of [1, 2]) all(n).forEach((p, i) => { { const g = Math.hypot(...p.map((v, m) => v - was[i][m])); assert.ok(g < 0.004, `stone ${j} after ${n}: ${(g * 1000).toFixed(1)} mm`); } assert.ok(p[2] < was[i][2] + 0.0012, `${(p[2] - was[i][2]) * 1000} mm up`); });
+      const h = B.home[j], at = { p: [0.3, -0.2, 0.1], q: [0.5, -0.5, 0.5, 0.5] }; all(1, h).forEach((p, i) => assert.ok(Math.hypot(...p.map((v, m) => v - all(1)[i][m])) < 1e-9, 'at home'));
+      const Q = require('../../engine/client/index.js').physics.quat; all(1, at).forEach((p, i) => { const l = Q.rotate(Q.conj(at.q), p.map((v, m) => v - at.p[m])), l0 = Q.rotate(Q.conj(h.q), all(1)[i].map((v, m) => v - h.p[m])); assert.ok(Math.hypot(...l.map((v, m) => v - l0[m])) < 1e-9, 'it goes with its stone'); const d = Math.min(...h.parts.map((x) => Math.hypot(...l.map((v, m) => Math.max(0, Math.abs(v - x.p[m]) - x.size[m] / 2))))); assert.ok(d < 0.006, `${j}: drawn ${(d * 1000).toFixed(1)} mm outside what is solid`); });
     }); }
   }
 });

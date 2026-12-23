@@ -317,3 +317,10 @@ test('the crumbling bridge: the third boulder over it is the last; a new match h
   r.endMatch(); r.start([0, 1], (k) => k, 0); assert.ok(!r.gone(1));
   const c = T.fitCourse(TABLE, 'fork'), random = seeded(5); for (let i = 0; i < 400; i++) { const q = R.goldSpot(c, 0, random), at = q && T.locate(c, 0, q), B = c.bridge[0]; assert.ok(!q || at.side || at.at < B.from - 0.01 || at.at > B.to + 0.01); }
 });
+test('a fallen bridge is mended stone by stone; whole again it is cracked, and carries two more boulders', () => {
+  const N = [0, 1, 2, 3], r = started(), p = [0, 0, 0]; for (let i = 0; i < 3; i++) r.crack(0, p); assert.ok(N.every((n) => r.gone(0, n))); assert.ok(!r.gone(1, 0));
+  assert.ok(r.lay(0, 1, p)); assert.ok(!r.lay(0, 1, p), 'it lies there already'); assert.ok(!r.lay(1, 0, p), 'that bridge stands'); assert.ok(!r.gone(0, 1) && r.gone(0, 0) && r.gone(0)); assert.strictEqual(r.s.bursts[r.s.bursts.length - 1].kind, 'laid');
+  r.lay(0, 0, p); assert.ok(!r.fits(0, 3) && !r.lay(0, 3, p), 'the keystone goes in last'); assert.ok(r.gone(0, 3)); r.lay(0, 2, p); assert.ok(r.gone(0) && r.fits(0, 3)); r.lay(0, 3, p); assert.ok(!r.gone(0) && !r.gone(0, 2)); assert.strictEqual(r.s.bridges[0], 1);
+  r.crack(0, p); assert.ok(!r.gone(0)); r.crack(0, p); assert.ok(N.every((n) => r.gone(0, n)), 'all four stones fall again');
+  r.lay(0, 1, p); r.endMatch(); r.start([0, 1], (k) => k, 0); assert.deepStrictEqual([r.s.bridges, r.s.laid], [[0, 0], [0, 0]]);
+});

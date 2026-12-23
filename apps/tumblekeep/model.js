@@ -5,7 +5,7 @@
 // When a giant falls (wake.js draws that), it, its pines and its life are left out here: they lie at the ends of their lists, so that takes no draw call.
 //   const kit = await loadKit(THREE);  kit.giants(map, ready) -> are this map's giants here? If not they are fetched now, and ready() is called when they are
 //   kit.stone(points): a mesh of the kit's stone from a list as land.js makes them (the hands' posts on a map without giants)
-//   kit.land(landscape(...)) -> Group (its map's giants must be here; dispose() it; open(side, f): that gate's doors, 0 shut to 1 swung open; turn(side, f): its stone screw, mill(f): its millstone, bridge(side, n, t): its crumbling bridge after n boulders, t s after the last, on a map that has them;
+//   kit.land(landscape(...)) -> Group (its map's giants must be here; dispose() it; open(side, f): that gate's doors, 0 shut to 1 swung open; turn(side, f): its stone screw, mill(f): its millstone, bridge(side, n, lies): its crumbling bridge after n boulders, lies: where each of its three stones is ({ p, q }, null: in the road), on a map that has them;
 //     for a giant's ending: whole(side, yes): is that giant there; dark(side, from, reach): its side's lines are out up to `reach` m from there; ruin(pines, still): the pines that fall and the bare ground, with their bones; parts, skin, stone, reach);  kit.stick(side) -> Group, its foot at its origin
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -95,11 +95,12 @@ export async function loadKit(THREE) {
     // the crumbling bridges: each side's pieces in one mesh, their lines of light in another; a piece's points are moved here
     const B = L.bridges.map((b, k) => ['stone', 'glow'].map((n) => {
       const o = list(), from = [], shines = n === 'glow'; b.forEach((s) => { from.push(o.p.length / 3); const at0 = o.p.length / 3; own(o, Object.assign({}, s[n], { i: s[n].i.map((x) => x + at0) })); }); from.push(o.p.length / 3);
-      const m = new THREE.Mesh(geometry(o, shines), shines ? runes[k].material : stone); m.geometry.boundingSphere.radius += 0.15; loose.push(m); return { m, from, p: m.geometry.attributes.position.array.slice(), n: m.geometry.attributes.normal && m.geometry.attributes.normal.array.slice() };
+      const m = new THREE.Mesh(geometry(o, shines), shines ? runes[k].material : stone); m.frustumCulled = false; loose.push(m);      // (its stones may be carried anywhere)
+      return { m, from, p: m.geometry.attributes.position.array.slice(), n: m.geometry.attributes.normal && m.geometry.attributes.normal.array.slice() };
     })), was = [];
-    if (B.length) g.bridge = (k, n, t) => {
-      const T = window.TUMBLE, t_ = n < 3 ? 0 : Math.min(t, 2), id = `${n} ${t_}`; if (was[k] === id) return; was[k] = id; const v = new THREE.Vector3(), q = new THREE.Quaternion();
-      L.bridges[k].forEach((s, j) => { const f = T.bridgePose(L.bridges[k], j, n, t_); q.set(f.q[0], f.q[2], -f.q[1], f.q[3]); for (const { m, from, p, n: N } of B[k]) { const A = m.geometry.attributes; for (let i = from[j]; i < from[j + 1]; i++) { v.fromArray(p, 3 * i); v.x -= s.c[0]; v.y -= s.c[2]; v.z += s.c[1]; v.multiplyScalar(f.s).applyQuaternion(q); A.position.setXYZ(i, v.x + f.p[0], v.y + f.p[2], v.z - f.p[1]); if (N) { v.fromArray(N, 3 * i).applyQuaternion(q); A.normal.setXYZ(i, v.x, v.y, v.z); } } } });
+    if (B.length) g.bridge = (k, n, lies) => {
+      const T = window.TUMBLE, id = JSON.stringify([n, lies.map((x) => x && [...x.p, ...x.q].map((v) => Math.round(v * 1e4)))]); if (was[k] === id) return; was[k] = id; const v = new THREE.Vector3(), q = new THREE.Quaternion();
+      L.bridges[k].forEach((s, j) => { const f = T.bridgePose(L.bridges[k], j, n, lies[j]); q.set(f.q[0], f.q[2], -f.q[1], f.q[3]); for (const { m, from, p, n: N } of B[k]) { const A = m.geometry.attributes; for (let i = from[j]; i < from[j + 1]; i++) { v.fromArray(p, 3 * i); v.x -= s.c[0]; v.y -= s.c[2]; v.z += s.c[1]; v.multiplyScalar(f.s).applyQuaternion(q); A.position.setXYZ(i, v.x + f.p[0], v.y + f.p[2], v.z - f.p[1]); if (N) { v.fromArray(N, 3 * i).applyQuaternion(q); A.normal.setXYZ(i, v.x, v.y, v.z); } } } });
       for (const { m } of B[k]) { m.geometry.attributes.position.needsUpdate = true; if (m.geometry.attributes.normal) m.geometry.attributes.normal.needsUpdate = true; }
     };
     g.dark = (k, from, reach) => { if (from) out[k].from.value.copy(from); out[k].reach.value = reach; }; g.reach = 2 * Math.hypot(L.course.table.hx, L.course.table.hy) + 0.1;

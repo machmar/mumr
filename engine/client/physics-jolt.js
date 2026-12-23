@@ -13,6 +13,9 @@
 // touches. The default velocity motor is cancelled by friction inside the same solver step when the body carries a load (a block under a
 // tower stays put while the motor says it moves): apps/jenga uses `force`.
 // A body with `kinematic: true` (set before add) is moved by its caller only: write p, q, v and w before each step. It shoves what is in its way, and nothing stops it.
+// A body with `hulls: [[corner, ...], ...]` (corners in its own axes, each list one solid without hollows; set before add) is those in one piece; its size is still
+//   their bounding box, its mass its own. A slanted piece is one hull with slanted sides: made of thin steps, two such bodies catch on each other until one shoots away.
+//   Put its p at their centre of mass.
 // World options for things that must stand still under a load: velocitySteps, positionSteps, speculative, baumgarte, minBounceV (Jolt's own).
 // softHands: { force (N), omega (rad/s), mass (kg) }: the hands are not kinematic but light bodies pulled to the tracked hand by a spring of limited
 // force, so a fingertip pressing a block against another one stops at it instead of driving one into the other (Marek's run, 2026-10-28: "it
@@ -127,19 +130,31 @@ async function load() {
     // ---- shapes, cached by size (to the millimetre); the cache holds a reference (a shape no body uses any more would be freed under it)
     // round: how far the edges are cut off (m): a small box with sharp ones catches on every tiny ridge between two boxes it slides over (a rounding of
     // Jolt's own, its convex radius, does not help). Keep it under a tenth of the box, or the box can come to rest on the cut
+    _hull(P, round = 0) {
+      const hs = new J.ConvexHullShapeSettings(), mid = [0, 1, 2].map((i) => P.reduce((v, p) => v + p[i], 0) / P.length); hs.mMaxConvexRadius = 0;
+      for (const p of P) for (const k of [0, 1, 2]) { const q = p.map((v, m) => (m === k ? v : v - Math.sign(v - mid[m]) * round)); this.v1.Set(q[0], q[1], q[2]); hs.mPoints.push_back(this.v1); }
+      const s = hs.Create().Get(); s.AddRef(); J.destroy(hs); return s;
+    }
     _box(hx, hy, hz, round = 0) {
       if (round) {
         const key = `r${[hx, hy, hz, round].map((v) => Math.round(v * 1e5)).join(':')}`; let s = this._shapes.get(key);
         if (!s) {
-          const hs = new J.ConvexHullShapeSettings(); hs.mMaxConvexRadius = 0;
-          for (const a of [-1, 1]) for (const b of [-1, 1]) for (const c of [-1, 1]) for (const k of [0, 1, 2]) { const q = [a * hx, b * hy, c * hz]; for (let m = 0; m < 3; m++) if (m !== k) q[m] -= Math.sign(q[m]) * round; this.v1.Set(q[0], q[1], q[2]); hs.mPoints.push_back(this.v1); }
-          s = hs.Create().Get(); s.AddRef(); J.destroy(hs); this._shapes.set(key, s);
+          s = this._hull([-1, 1].flatMap((a) => [-1, 1].flatMap((b) => [-1, 1].map((c) => [a * hx, b * hy, c * hz]))), round); this._shapes.set(key, s);
         }
         return s;
       }
       const key = `b${Math.round(hx * 1000)}:${Math.round(hy * 1000)}:${Math.round(hz * 1000)}`;
       let s = this._shapes.get(key);
       if (!s) { this.v1.Set(hx, hy, hz); s = new J.BoxShape(this.v1, 0.0, null); s.AddRef(); this._shapes.set(key, s); }
+      return s;
+    }
+    _hulls(list, round) {
+      const key = `p${JSON.stringify([round, list])}`; let s = this._shapes.get(key);
+      if (!s) {
+        const cs = new J.StaticCompoundShapeSettings(), rot = this._quat([0, 0, 0, 1]);
+        for (const P of list) { const h = this._hull(P, round); this.v1.Set(0, 0, 0); cs.AddShapeShape(this.v1, rot, h, 0); h.Release(); }
+        s = cs.Create().Get(); s.AddRef(); J.destroy(cs); J.destroy(rot); this._shapes.set(key, s);
+      }
       return s;
     }
     _ball(r) { const key = `s${Math.round(r * 1000)}`; let s = this._shapes.get(key); if (!s) { s = new J.SphereShape(r, null); s.AddRef(); this._shapes.set(key, s); } return s; }
@@ -194,12 +209,13 @@ async function load() {
     }
     _create(b) {
       this._clean(b);
-      const shape = b.ball ? this._ball(b.ball) : this._box(b.size[0] / 2, b.size[1] / 2, b.size[2] / 2, b.round);
+      const shape = b.ball ? this._ball(b.ball) : b.hulls ? this._hulls(b.hulls, b.round) : this._box(b.size[0] / 2, b.size[1] / 2, b.size[2] / 2, b.round);
       this.rv.Set(b.p[0], b.p[1], b.p[2]); const rot = this._quat(b.q);
       const cs = new J.BodyCreationSettings(shape, this.rv, rot, b.kinematic ? J.EMotionType_Kinematic : J.EMotionType_Dynamic, MOVING);
       cs.mFriction = b.friction.k; cs.mRestitution = b.restitution; cs.mAngularDamping = b.angularDamping; cs.mLinearDamping = 0;
       cs.mMotionQuality = J.EMotionQuality_LinearCast; cs.mMaxLinearVelocity = V_MAX; cs.mMaxAngularVelocity = W_MAX;
       cs.mOverrideMassProperties = J.EOverrideMassProperties_CalculateInertia; cs.mMassPropertiesOverride.mMass = b.mass;
+      if (b.hulls) cs.mUseManifoldReduction = false;      // (the contacts of parts on top of each other were joined into those of the upper one: it sank in)
       const id = this._mk(cs, b.asleep ? J.EActivation_DontActivate : J.EActivation_Activate);
       J.destroy(cs); J.destroy(rot);
       this.v1.Set(b.v[0], b.v[1], b.v[2]); this.v2.Set(b.w[0], b.w[1], b.w[2]);

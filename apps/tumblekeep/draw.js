@@ -147,12 +147,14 @@ export function createDraw({ THREE, parent }) {
     }
     a.needsUpdate = true;
   }
-  // the crumbling bridges as the boulders left them (state.bridges); one that was down already when this page came lies on the ground at once
-  const broke = [null, null];
-  function drawBridges(state, now) {
-    if (!land || !land.bridge) return;
-    for (const k of [0, 1]) { const n = !state || state.phase === 'setup' ? 0 : (state.bridges || [0, 0])[k]; if (n < 3) broke[k] = null; else if (broke[k] === null) broke[k] = drawBridges.seen ? now : -1e9; land.bridge(k, n, n < 3 ? 0 : (now - broke[k]) / 1000); }
-    if (state) drawBridges.seen = true;
+  // the crumbling bridges as the boulders left them (state.bridges); a fallen one's stones, cracked, where the host sends them, or in the road again (state.laid)
+  function drawBridges(state, snap, c) {
+    if (!land || !land.bridge || !c) return;
+    const a = -c.table.ang / 2, back = [0, 0, Math.sin(a), Math.cos(a)];
+    for (const k of [0, 1]) {
+      const n = !state || state.phase === 'setup' ? 0 : state.bridges[k], down = n >= T.T.BRIDGE;
+      land.bridge(k, down ? T.T.MENDED : n, T.BREAK.map((_, i) => { const it = down && !((state.laid[k] >> i) & 1) && snap && snap.items.find((x) => x.kind === 8 && x.side === k && x.val === i); return it ? { p: T.fromCommon(c, it.p), q: T.mul(back, it.q) } : null; }));
+    }
   }
   // a gate that has fallen: its doors swing open (a plain map's gate is simply gone). One that was down already when this page came is open at once
   function drawGates(state, now) {
@@ -195,7 +197,7 @@ export function createDraw({ THREE, parent }) {
   const arrows = [0, 1].map((k) => { const g = new THREE.Group(), shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 1, 8), mat(SIDE[k])), head = new THREE.Mesh(new THREE.ConeGeometry(0.009, 0.018, 12), mat(SIDE[k]));
     g.add(shaft, head); g.visible = false; root.add(g); return { g, shaft, head }; });
   const formOf = (it) => (it.kind === 2 || it.kind === 3 || it.kind === 6 ? it.val : 0);           // (a carried block's shape: fixed or loose)
-  function meshFor(it, state) {
+  function meshFor(it, state, c) {
     let o = bodies.get(it.i);
     if (it.kind === 0) { const m = madeOf(o, it.side, numberOf(state, it.side, it.i > 60000)); if (m !== o) { Object.assign(m.userData, { kind: 0, side: it.side, form: 0 }); bodies.set(it.i, m); } return m; }
     if (o && (o.userData.kind !== it.kind || o.userData.side !== it.side || o.userData.form !== formOf(it))) { root.remove(o); o = null; }
@@ -206,7 +208,10 @@ export function createDraw({ THREE, parent }) {
         o = new THREE.Group();
         for (const [x, y, s] of [[-0.012, -0.01, 0.012], [0.008, 0.012, 0.01], [0.014, -0.008, 0.008], [-0.004, 0.004, 0.009]]) { const r = box([s, s * 1.3, s * 0.5], M.rubble); r.position.set(x, s * 0.25, -y); r.rotation.y = x * 90; o.add(r); }
       }
-      else if (it.kind === 6) { o = new THREE.LineSegments(new THREE.EdgesGeometry(BOX), M.mark); const b = T.BLOCK.fixed; o.scale.set(b[0], b[2], b[1]); }   // (the snap outline)
+      else if (it.kind === 6) { const h = it.val > 1 && c && T.bridgeStone(c, it.side, it.val - 2), b = T.BLOCK.fixed;      // (the snap outline: a block's box, or the shape of a bridge's stone)
+        if (h) o = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(h.edge.flatMap((E) => E.flatMap((p, i) => [p, E[(i + 1) % E.length]])).concat(h.edge[0].flatMap((p, i) => [p, h.edge[1][i]])).map(([x, y, z]) => new THREE.Vector3(x, z, -y))), M.mark);
+        else { o = new THREE.LineSegments(new THREE.EdgesGeometry(BOX), M.mark); o.scale.set(b[0], b[2], b[1]); }
+      }
       else o = box(it.val ? T.BLOCK.fixed : T.BLOCK.loose, it.kind === 2 ? M.side[it.side] : M.refused);                                          // (a fixed block in a hand or in the air)
       Object.assign(o.userData, { kind: it.kind, side: it.side, form: formOf(it), val: -1 });
       bodies.set(it.i, o); root.add(o);
@@ -220,8 +225,9 @@ export function createDraw({ THREE, parent }) {
   function drawBodies(c, snap, state, now) {
     const seen = new Set();
     for (const it of (snap && snap.items) || []) {
+      if (it.kind === 8) continue;                                                  // (a bridge's stone: drawBridges)
       if (it.kind === 7) { if (land && land.mill) land.mill(2 * Math.atan2(it.q[2], it.q[3])); continue; }
-      const o = place(meshFor(it, state), it.p, it.q); seen.add(it.i);
+      const o = place(meshFor(it, state, c), it.p, it.q); seen.add(it.i);
       if (it.kind === 0) { const l = o.userData.show((it.val / 127) * 100, now); if (l) nature.fly('chip', it.p, o.userData.n * 10 + l, it.side, now); }      // (chips break off when its cracks grow)
     }
     for (const [i, o] of bodies) if (!seen.has(i)) { root.remove(o); if (o.userData.dispose) o.userData.dispose(); bodies.delete(i); }
@@ -312,7 +318,7 @@ export function createDraw({ THREE, parent }) {
   function drawBursts(state, now) {
     const list = (state && state.bursts) || [], top = list.length ? list[list.length - 1].n : 0;
     if (seenBurst === null) seenBurst = state ? (state.evn || 0) : null;
-    for (const b of list) if (seenBurst !== null && b.n > seenBurst) nature.fly(['crumble', 'dew', 'crack', 'collapse'].includes(b.kind) ? b.kind : 'burst', b.p, b.n, b.side, now);
+    for (const b of list) if (seenBurst !== null && b.n > seenBurst) nature.fly(['crumble', 'dew', 'crack', 'collapse', 'laid'].includes(b.kind) ? b.kind : 'burst', b.p, b.n, b.side, now);
     if (seenBurst !== null) seenBurst = Math.max(seenBurst, top);
   }
   // held: where somebody's fists have the virtual table now ({ cx, cy, ang }), or null: all of it moves as one, nothing is built again
@@ -327,7 +333,7 @@ export function createDraw({ THREE, parent }) {
     drawTables(tables || [], pointed, !!state && state.phase === 'setup');
     drawVirtual(state && state.table);
     drawCourse(course);
-    drawGates(state, now || 0); drawBridges(state, now || 0);
+    drawGates(state, now || 0); drawBridges(state, snap, course);
     drawWards(course, now || 0);
     drawLamps(course, state, now || 0);
     drawBursts(state, now || 0);

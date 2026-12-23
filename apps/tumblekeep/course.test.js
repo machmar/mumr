@@ -1,7 +1,7 @@
 // The courses fitted to a table (course.js, maps.js): paths, both lanes equal, where a point is along a lane. No THREE, no DOM.
 const test = require('node:test');
 const assert = require('node:assert');
-const T = require('./course.js');
+const T = require('./course.js'), C = T.C, Q = require('../../engine/client/index.js').physics.quat;
 
 const TABLE = { cx: 2, cy: 1, hx: 0.7, hy: 0.35, ang: 0.5, z: 0.74 };
 const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
@@ -338,13 +338,38 @@ test('the fork: a stretch of each short road, between the plaza and the barrier 
   for (const [l, w] of [[1.2, 0.6], [1.4, 0.7], [2.4, 1.0], [1.5, 1.5]]) for (const h of [0.5, 1, 1.5]) {
     const t = Object.assign({}, TABLE, { hx: l / 2, hy: w / 2 }), c = T.fitCourse(t, 'fork', h), label = `${l} x ${w}, ${h}`; assert.strictEqual(c.bridge.length, 2, label);
     c.bridge.forEach((B, k) => {
-      const m = c.lanes[k], len = B.to - B.from, at = (d) => T.along(m.main, m.cumMain, d); assert.ok(len > 0.075 && len < 0.101, `${label}: ${len} m long`); assert.ok(B.to < m.length - c.wards[1 - k], `${label}: before the barrier`);
+      const m = c.lanes[k], len = B.to - B.from, at = (d) => T.along(m.main, m.cumMain, d); assert.ok(len > 0.1 && len < 0.151, `${label}: ${len} m long`); assert.ok(B.to < m.length - c.wards[1 - k], `${label}: before the barrier`);
       for (const d of [B.from, (B.from + B.to) / 2, B.to]) assert.strictEqual(T.plazaAt(c, at(d)), null, label);
       const a = at(B.from), b = at(B.to), q = at((B.from + B.to) / 2); assert.ok(Math.hypot(...q.map((v, i) => v - (a[i] + b[i]) / 2)) < 0.0005, `${label}: straight`);
       const mine = c.fixtures.filter((f) => f.bridge && f.side === k); assert.ok(mine.some((f) => f.kind === 'floor') && mine.filter((f) => f.kind === 'rail').length >= 2, label);
-      for (const f of c.fixtures) { const n = T.locate(c, k, f.p); if (['floor', 'rail'].includes(f.kind) && f.side === k && f.way === 'main') assert.strictEqual(!!f.bridge, n.at > B.from && n.at < B.to, `${label}: ${f.kind} at ${n.at}`); }
+      for (const f of c.fixtures) if (['floor', 'rail'].includes(f.kind) && f.side === k && f.way === 'main') { const n = (m.cumMain[f.i] + m.cumMain[f.i + 1]) / 2; assert.strictEqual(!!f.bridge, n > B.from && n < B.to, `${label}: ${f.kind} at ${n}`); }
     });
     assert.strictEqual(T.fitCourse(t, 'fork', h, false).bridge.length, 0);
   }
   for (const m of T.MAPS) if (m.id !== 'fork') assert.strictEqual(T.fitCourse(TABLE, m.id).bridge.length, 0, m.id);
+});
+test('the fork\'s bridges are 15 cm long, on a straight piece of road before the barrier; on the smallest table as long as there is room', () => {
+  for (const [l, w, least] of [[1.2, 0.6, 0.1], [1.4, 0.7, 0.145], [1.6, 0.8, 0.15], [2.4, 1, 0.15]]) for (const h of [0.5, 1, 1.5]) {
+    const c = T.fitCourse(Object.assign({}, TABLE, { hx: l / 2, hy: w / 2 }), 'fork', h);
+    c.bridge.forEach((B, k) => { const L = c.lanes[k], len = B.to - B.from; assert.ok(len > least - 1e-6 && len < 0.15 + 1e-6, `${l} at ${h}: ${len}`); assert.ok(B.to < L.length - c.wards[1 - k] - 0.009, 'free of the barrier');
+      const [a, b] = [B.from, B.to].map((d) => T.along(L.main, L.cumMain, d)); for (let f = 0; f <= 1; f += 0.05) { const p = T.along(L.main, L.cumMain, B.from + f * len); assert.ok(Math.hypot(...p.map((v, i) => v - a[i] - f * (b[i] - a[i]))) < 0.0005, 'straight'); } });
+  }
+});
+test('the fork\'s bridges break into four stones, no two alike: together they fill the gap, none reaches into another, and the keystone goes from wall to wall between the others', () => {
+  for (const [l, w, h] of [[1.2, 0.6, 1], [1.4, 0.7, 0.5], [2.4, 1, 1.5]]) {
+    const c = T.fitCourse(Object.assign({}, TABLE, { hx: l / 2, hy: w / 2 }), 'fork', h);
+    c.bridge.forEach((B, k) => {
+      const own = c.fixtures.filter((f) => f.side === k && f.bridge); assert.deepStrictEqual(own.map((f) => f.kind).sort(), ['floor', 'rail', 'rail']);
+      const S = [0, 1, 2, 3].map((n) => T.bridgeStone(c, k, n)), all = own.reduce((v, f) => v + f.size[0] * f.size[1] * f.size[2], 0), sum = S.reduce((v, s) => v + s.volume, 0); assert.ok(sum > 0.85 * all && sum < 1.02 * all, `${sum / all}`);
+      const flat = (s) => s.parts.map((x) => { const m = s.p.map((v, i) => v + Q.rotate(s.q, x.p)[i] - S[0].p[i]); return { m: Q.rotate(Q.conj(s.q), m), h: x.size.map((v) => v / 2) }; });
+      S.forEach((s, n) => {
+        const at = T.locate(c, k, s.p); assert.ok(at.at > B.from && at.at < B.to && at.d < C.LANE_W / 2); assert.ok(s.q.every((v, i) => Math.abs(v - own[0].q[i]) < 1e-6));
+        const mid = [0, 1, 2].map((i) => s.parts.reduce((v, x) => v + x.p[i] * x.size[0] * x.size[1] * x.size[2], 0)); assert.ok(Math.hypot(...mid) < 1e-9, 'p is its centre of mass');
+        for (let m = 0; m < n; m++) { assert.ok(Math.hypot(...s.size.map((v, i) => v - S[m].size[i])) > 0.004 || Math.abs(s.volume - S[m].volume) > 0.05 * s.volume, `${n} and ${m} alike`); for (const x of flat(s)) for (const y of flat(S[m])) assert.ok([0, 1, 2].some((i) => Math.abs(x.m[i] - y.m[i]) > x.h[i] + y.h[i] - 0.0005), `${n} in ${m}`); }
+        assert.ok(s.edge.length === 2 && s.edge.every((e) => e.length > 6 && e.every((p) => p.every((v, i) => Math.abs(v) < s.size[i] + 0.01))));
+      });
+      for (const s of S) for (const e of s.edge.flat()) assert.ok(Math.min(...s.hulls.flat().map((p) => Math.hypot(...p.map((v, i) => v - e[i])))) < 1e-6, 'loose, it is as solid as it is drawn');
+      const walls = (s) => new Set(s.parts.filter((x) => x.size[2] > 0.011).map((x) => Math.sign(x.p[1]))).size; assert.deepStrictEqual(S.map(walls), [2, 1, 1, 2]);
+    });
+  }
 });

@@ -45,7 +45,10 @@ Not yet: the rest of step 3, step 4 and the webcam page.
    **Map features:** on the crossing the sleeping giants breathe in turn; the breath out pushes boulders and loose blocks sideways on the lane just before that giant's gate (you hear it breathe in
    first; hold against it with the stick). On the double spiral a dew pool lies against the inner wall of each lane: a worn boulder that rolls through gets about two of its lights back, once.
    On the fork the round of runes in the middle turns slowly (one turn in about 9 s): it carries off a boulder that has stopped there, leaves a rolling one alone, and the blocks you put on it ride round with it.
-   Each short road there crosses a crumbling bridge just after the plaza: every boulder that rolls over cracks it, the third brings it down for the rest of the match (with any block on it), and then only the long road leads to that gate.
+   Each short road there crosses a crumbling bridge just after the plaza: every boulder that rolls over cracks it, the third brings it down (with any block on it), and then only the long road leads to that gate.
+   **It can be mended by hand:** it lies below as four broken stones of different shapes, which anybody can take, carry off or put back; each fits only its own gap. An outline shows where the one in your hand belongs; let go near it, or held still in it, it clicks in.
+   The light keystone goes in last, and then the bridge stands again, cracked: it carries two more boulders.
+   An unfinished bridge is solid where its stones lie: a boulder that is fast enough jumps the hole, a slow one falls through. A stone that touches the barrier before a gate drops under its bridge again.
 6. A gate hit does damage by the boulder's speed into the gate and by its health; about three good hits break a gate, and the dots in its lintel show
    what is left. **Its doors swing open and the boulder that broke it rolls on**, on a short track to the giant's ear. It may wait there as long as it
    likes. The first boulder in an ear wins; **Again** starts a new match.

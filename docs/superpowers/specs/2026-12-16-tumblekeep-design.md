@@ -360,7 +360,7 @@ same places.
 | 9 | **Bare ridge** | A stretch without walls: the shortest way, and you can fall off |
 | 10 | **Millstone** | A round slab turning slowly where lanes meet. It carries boulders round, so nobody stops there, and you choose when to leave. **You can build on it** *(M)*: the blocks ride round with it, so a wall is sometimes in the way and sometimes not |
 | 11 | **Swinging trunk** (bought) | A matter of timing; see above |
-| 12 | **Crumbling bridge** | A short cut that cracks with each pass and is gone after the third, for the rest of the match |
+| 12 | **Crumbling bridge** | A short cut that cracks with each pass and is gone after the third, until somebody sets its stones back by hand |
 | 13 | **Seesaw slab** | Tips under the boulder. Blocks on it change which way it leans |
 | 14 | **Hollow log** | A tunnel nobody can build in. The defender sees only a glow moving through, and must guess which of two ends it takes |
 | 15 | **Pressure stone** | Roll over it and a flap opens or closes on the *other* lane: spend a moment helping your own defence |
@@ -375,9 +375,12 @@ They lie on the roads Marek approved and change none of them. The numbers are st
 - **Millstone**, on the fork: the round of runes in the big plaza, as large as it was; the plaza and the roads are unchanged. Its rim goes 6 cm a second (one turn in about 9 s on a 1.4 m table), always the
   same way round. It drags along only a boulder slower than twice that: both roads cross on the same side of its middle, so a stone that also dragged at rolling ones braked Orange and not Blue. Blocks (standing,
   loose, and what is left of broken ones) ride round and turn with it; a standing one is drawn in so that it is wholly on the stone or wholly beside it. No gold comes down there.
-- **Crumbling bridge**, on the fork: up to 10 cm of each short road, between the plaza and the barrier before the gate, where the road already ran over an open arch. Every boulder that has rolled over it cracks it, whoever's
-  it is; the third brings it down for the rest of the match. A boulder that rocks to and fro on it counts once, one that breaks on it not at all. Blocks may stand on it and go down with it. Then the short road is shut: whatever
+- **Crumbling bridge**, on the fork: 15 cm of each short road (as much of it as there is room for on the smallest table, about 10; M, 2026-12-23: it was 10 and should be bigger), between the plaza and the barrier before the gate, where the road already ran over an open arch. Every boulder that has rolled over it cracks it, whoever's
+  it is; the third brings it down. A boulder that rocks to and fro on it counts once, one that breaks on it not at all. Blocks may stand on it and go down with it. Then the short road is shut: whatever
   the flick, a boulder falls through and is lost, and the player has to turn onto the long road (simulated: possible after a pull of up to 16 cm; a very hard flick shoots past the turn). No gold falls there.
+- **Mending it by hand** *(M, 2026-12-23: the first of five ideas)*: it falls as four jagged pieces of road (M: "keystone", of three breaks drawn for him, four pieces at most), real bodies that every player can take, hide, throw or set back. Each has its own place, shown by an outline while
+  it is held. Let go within 5 cm of it, or held still within 1.5 cm, it clicks in, however it was turned; not onto a boulder. The keystone, lighter than the rest, goes in last. One missing stone is still a hole, and nothing helps a boulder over it: one that is fast enough jumps it (M). With all four the bridge stands again as if one boulder had
+  rolled over it, so it carries two more. A stone that touches a barrier before a gate is back under its bridge, so that it cannot be destroyed; one thrown off the table stays where it lies.
 - **Off** also makes the crossing's gaps plain bridges, with room for a boulder below.
 
 Not built: the valley, the banked bends, the big drop and the breathing belly (they change roads that are approved and modelled in Blender), the hollow log, the pressure stone.

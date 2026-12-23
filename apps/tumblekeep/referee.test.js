@@ -5,6 +5,7 @@ const M = require('../../engine/client/index.js');
 const jolt = require('../../engine/client/physics-jolt.js');
 const K = require('./course.js');
 const Ru = require('./rules.js');
+const N = require('./net.js'), Q = M.physics.quat;
 const { Referee, STICK, FLICK, TRAY, flickOf } = require('./referee.js');
 let ok = true;
 before(async () => { try { await jolt.load(); } catch (e) { ok = false; } });
@@ -738,9 +739,60 @@ t('three boulders over the fork\'s bridge break it: the next one falls through a
 });
 t('a block on the bridge goes down with it, and none can be placed where it was', () => {
   const ref = started('fork'), c = ref.course, l = c.lanes[0], B = c.bridge[0], p = K.along(l.main, l.cumMain, (B.from + B.to) / 2); assert.ok(ref.plant(1, [p[0], p[1], p[2] + 0.02], 0)); run(ref, 0.05); assert.strictEqual(ref.blocks.length, 1);
-  for (let i = 0; i < 3; i++) ref.crackBridge(0); run(ref, 0.05); assert.strictEqual(ref.blocks.length, 0); assert.ok(!ref.plant(1, [p[0], p[1], p[2] + 0.02], 0)); assert.strictEqual(ref.blocks.length, 0); const q = K.along(l.main, l.cumMain, B.from - 0.04); assert.ok(ref.placing(1, [q[0], q[1], q[2] + 0.02], 0).why !== 'bridge');
+  for (let i = 0; i < 3; i++) ref.crackBridge(0); run(ref, 0.05); assert.strictEqual(ref.blocks.filter((b) => b.kind !== 'stone').length, 0); assert.ok(!ref.plant(1, [p[0], p[1], p[2] + 0.02], 0)); assert.strictEqual(ref.blocks.filter((b) => b.kind !== 'stone').length, 0); const q = K.along(l.main, l.cumMain, B.from - 0.04); assert.ok(ref.placing(1, [q[0], q[1], q[2] + 0.02], 0).why !== 'bridge');
 });
 t('a boulder that rocks to and fro on the bridge cracks it once, and one that breaks on it not at all', () => {
   const ref = started('fork'), c = ref.course, l = c.lanes[0], B = c.bridge[0], put = (d) => { const p = K.along(l.main, l.cumMain, d), b = ref.boulderBody(0); b.p = [p[0], p[1], p[2] + 0.0155]; b.v = [0, 0, 0]; b.w = [0, 0, 0]; ref.world.wake(b); run(ref, 1 / 60); };
   build(ref, 0); ref.flick(0, 0.05); run(ref, 1 / 60); put(B.from - 0.02); put((B.from + B.to) / 2); assert.strictEqual(ref.rules.s.bridges[0], 0); for (let i = 0; i < 3; i++) { put(B.to + 0.02); put((B.from + B.to) / 2); } assert.strictEqual(ref.rules.s.bridges[0], 1);
 });
+// ---- a fallen bridge's stones: picked up and set back by hand (2026-12-23)
+const fallen = (height, k = 0) => { const ref = started('fork', undefined, height); for (let i = 0; i < 3; i++) ref.crackBridge(k); run(ref, 2.5); return ref; };
+const stonesOf = (ref, k = 0) => ref.blocks.filter((b) => b.kind === 'stone' && b.side === k).sort((a, b) => a.n - b.n);
+const wallOf = (b) => add(b.body.p, Q.rotate(b.body.q, b.body.parts[b.body.parts.length - 1].p));      // (where a hand takes one)
+// (taken from over the heap: one may have slid under the road, where a straight pull up jams it)
+const carryStone = (ref, b, to, slot = 0) => { b.body.p = add(K.bridgeStone(ref.course, b.side, b.n).p, [0, 0, 0.15]); b.body.v = [0, 0, 0]; ref.world.wake(b.body); const w = wallOf(b), off = w.map((v, i) => v - b.body.p[i]), end = add(to, off), up = [w[0], w[1], Math.max(w[2], end[2]) + 0.12], over = [end[0], end[1], up[2]];
+  const P = [w, w, up, over, end, end], secs = 3; run(ref, secs, (s) => { const f = Math.min(P.length - 1.001, (s / (secs - 0.3)) * (P.length - 1)), i = Math.floor(f); return [hand(`p${slot}-right`, slot, P[i].map((v, j) => v + (P[i + 1][j] - v) * (f - i)), s < secs - 0.05)]; }); };
+for (const height of [1, 0.5, 1.5]) t(`a fallen bridge is four stones on the ground under it (height ${height})`, () => {
+  const ref = fallen(height), S = stonesOf(ref), c = ref.course; assert.deepStrictEqual(S.map((b) => b.n), [0, 1, 2, 3]); assert.strictEqual(stonesOf(ref, 1).length, 0);
+  for (const b of S) { const home = K.bridgeStone(c, 0, b.n); assert.ok(b.body.p[2] < c.table.z + 0.06 * Math.max(1, height) && b.body.p[2] > c.table.z, `${b.n}: ${b.body.p[2] - c.table.z} up`); assert.ok(Math.hypot(b.body.p[0] - home.p[0], b.body.p[1] - home.p[1]) < 0.06); assert.ok(b.body.p[2] < home.p[2] - 0.002, `${b.n} lies under the road`); }
+  for (const b of S) for (const p of b.body.hulls.flat()) { const z = add(b.body.p, Q.rotate(b.body.q, p))[2] - c.table.z; assert.ok(z > -0.006, `${b.n} is ${(-z * 1000).toFixed(1)} mm in the table`); }
+  assert.strictEqual(ref.pack().items.filter((it) => it.kind === N.KIND.stone).length, 4);
+  build(ref, 0); ref.flick(0, 16 / 70); until(ref, 12, () => ref.breaks.length > 0); assert.strictEqual(ref.breaks[0].why, 'lost');
+});
+t('the stones set back by hand carry boulders again, two of them; one missing stone is still a hole; either player may do it', () => {
+  const ref = fallen(1), c = ref.course, has = (n) => !ref.rules.gone(0, n) && (!ref.rules.gone(0) || ref.world.fixtures.some((f) => f.stone === n));
+  for (const n of [1, 0, 2, 3]) {
+    const b = stonesOf(ref).find((x) => x.n === n), home = K.bridgeStone(c, 0, n); carryStone(ref, b, add(home.p, [0.01, 0, 0.015]), n % 2); assert.ok(!stonesOf(ref).includes(b) && has(n), `stone ${n} lies in the road`);
+    if (n === 2) { assert.ok(ref.rules.gone(0)); build(ref, 0); ref.flick(0, 16 / 70); until(ref, 12, () => ref.breaks.length > 0); assert.strictEqual(ref.breaks[0].why, 'lost', 'through the last hole'); assert.deepStrictEqual(stonesOf(ref).map((x) => x.n), [3]); run(ref, 1); }
+  }
+  assert.strictEqual(ref.rules.s.bridges[0], 1); assert.strictEqual(stonesOf(ref).length, 0);
+  for (let i = 0; i < 2; i++) { build(ref, 0); ref.flick(0, 16 / 70); const n = ref.breaks.length; until(ref, 12, () => ref.breaks.length > n); assert.strictEqual(ref.breaks[n].why, 'gate'); ref.rules.s.gates = [100, 100]; }
+  run(ref, 0.1); assert.ok(ref.rules.gone(0)); assert.strictEqual(stonesOf(ref).length, 4);
+});
+t('a stone put down elsewhere stays there; one that touches the barrier before a gate is back under its bridge', () => {
+  const ref = fallen(1), c = ref.course, [a, b] = stonesOf(ref), away = K.toCommon(c, [0, -c.table.hy - 0.25, 0.1]); carryStone(ref, a, away); run(ref, 2); assert.ok(ref.blocks.includes(a) && Math.hypot(a.body.p[0] - away[0], a.body.p[1] - away[1]) < 0.3 && ref.rules.gone(0, 0)); assert.strictEqual(stonesOf(ref).length, 4);
+  const l = c.lanes[0]; b.body.p = add(K.along(l.main, l.cumMain, l.length - 0.05), [0, 0, 0.02]); ref.world.wake(b.body); run(ref, 2); const S = stonesOf(ref); assert.strictEqual(S.length, 4); assert.ok(!S.includes(b)); assert.ok(Math.hypot(S[1].body.p[0] - K.bridgeStone(c, 0, 1).p[0], S[1].body.p[1] - K.bridgeStone(c, 0, 1).p[1]) < 0.06);
+});
+t('a stone lifted straight up from under its hole clicks in, also the keystone between the three that lie there already, on a low course too', () => {
+  for (const height of [0.5, 1]) { const ref = fallen(height), home = (n) => K.bridgeStone(ref.course, 0, n); for (const n of [0, 1, 2]) { const b = stonesOf(ref).find((x) => x.n === n); b.body.p = home(n).p.slice(); assert.ok(ref.lay(b)); } run(ref, 0.5);
+    const b = stonesOf(ref)[0], w = wallOf(b), d = home(3).p.map((v, i) => v - b.body.p[i]); run(ref, 1.5, (s) => [hand('p0-right', 0, w.map((v, i) => v + d[i] * Math.min(1, s)), true)]); assert.ok(!ref.rules.gone(0), `height ${height}`); assert.strictEqual(ref.holds.size, 0); }
+});
+t('a held stone shows its place in the road, and does not go in on top of a boulder', () => {
+  const ref = fallen(1), c = ref.course, b = stonesOf(ref)[1], home = K.bridgeStone(c, 0, 1), w = wallOf(b); run(ref, 0.3, () => [hand('p0-right', 0, w, true)]);
+  const mark = ref.pack().items.find((it) => it.kind === N.KIND.mark); assert.ok(mark && mark.val === 3 && Math.hypot(...mark.p.map((v, i) => v - home.p[i])) < 1e-6);
+  build(ref, 1); ref.flick(1, 0.05); const B = ref.boulderBody(1); b.body.p = home.p.slice(); B.p = add(home.p, [0, 0, 0.012]); assert.ok(!ref.lay(b)); B.p = K.along(c.lanes[1].main, c.lanes[1].cumMain, 0.1); assert.ok(ref.lay(b));
+});
+t('an unfinished bridge can be rolled over by a boulder that is fast enough to jump what is missing; a slow one falls through; neither cracks it', () => {
+  const over = (speed) => { const ref = fallen(1), c = ref.course, l = c.lanes[0], B = c.bridge[0]; for (const n of [0, 1, 2]) { const b = stonesOf(ref).find((x) => x.n === n); b.body.p = K.bridgeStone(c, 0, n).p.slice(); assert.ok(ref.lay(b)); }
+    build(ref, 0); ref.flick(0, 0.05); run(ref, 0.05); const b = ref.boulderBody(0), p = K.along(l.main, l.cumMain, B.from - 0.03), q = K.along(l.main, l.cumMain, B.to), d = q.map((v, i) => v - p[i]), L = Math.hypot(...d); b.p = add(p, [0, 0, 0.0155]); b.v = d.map((v) => (v / L) * speed); b.w = [-b.v[1] / 0.015, b.v[0] / 0.015, 0]; ref.world.wake(b);
+    let far = -9; until(ref, 3, () => { const x = ref.boulderBody(0); if (x) { const at = K.locate(c, 0, x.p); if (x.p[2] > at.z) far = Math.max(far, at.at - B.to); } return ref.breaks.length > 0; }); return { far, why: (ref.breaks[0] || {}).why, bridges: ref.rules.s.bridges[0], laid: ref.rules.s.laid[0] }; };
+  const fast = over(1.6), slow = over(0.15); assert.ok(fast.far > 0.02 && fast.why !== 'lost', JSON.stringify(fast)); assert.strictEqual(slow.why, 'lost', JSON.stringify(slow)); for (const r of [fast, slow]) assert.deepStrictEqual([r.bridges, r.laid], [3, 7]);
+});
+t('the barrier leaves a stone alone that is held over its own place, also the one next to it', () => {
+  for (const height of [0.5, 1, 1.5]) { const ref = fallen(height), c = ref.course; for (const b of stonesOf(ref)) { const h = K.bridgeStone(c, 0, b.n); for (const up of [0.03, 0.09, 0.15]) { b.body.p = add(h.p, [0.01, 0, up]); ref.wards(); assert.ok(ref.blocks.includes(b), `height ${height}, stone ${b.n}, ${up}`); } } }
+});
+t('the keystone goes in last: before that it shows no place and does not stay in the road', () => {
+  const ref = fallen(1), c = ref.course, b = stonesOf(ref)[3], w = wallOf(b); run(ref, 0.3, () => [hand('p0-right', 0, w, true)]); assert.strictEqual(ref.holds.size, 1); assert.ok(!ref.pack().items.some((it) => it.kind === N.KIND.mark));
+  b.body.p = K.bridgeStone(c, 0, 3).p.slice(); assert.ok(!ref.lay(b)); assert.ok(/keystone/.test(ref.rules.s.say)); assert.ok(ref.blocks.includes(b));
+});
+t('the match starts anew with whole bridges and no stones lying about', () => { const ref = fallen(1); ref.command('end'); run(ref, 0.1); assert.strictEqual(ref.blocks.length, 0); ref.command('start'); run(ref, 0.1); assert.strictEqual(ref.blocks.length, 0); assert.ok(!ref.rules.gone(0)); });

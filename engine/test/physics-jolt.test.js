@@ -236,3 +236,12 @@ t('a kinematic body goes where its caller puts it, shoves what is in its way, an
   let x = 0; run(W, 1, () => { x += 0.5 / 72; wall.p[0] = x; wall.v[0] = 0.5; W.wake(wall); });
   near(wall.p[0], 0.5, 0.02, 'the wall'); near(wall.p[2], 0.1, 1e-3, 'it does not fall'); assert.ok(c.p[0] > wall.p[0] + 0.1, `shoved along: ${c.p[0]}`);
 });
+const cornersOf = (list) => list.map(({ size, p }) => [-1, 1].flatMap((i) => [-1, 1].flatMap((j) => [-1, 1].map((k) => [p[0] + (i * size[0]) / 2, p[1] + (j * size[1]) / 2, p[2] + (k * size[2]) / 2]))));
+t('a body whose parts lie on top of each other stands on the lowest ones', () => {
+  const P4 = [-1, 1].flatMap((y) => [-1, 1].map((z) => ({ size: [0.05, 0.01, 0.012], p: [0, y * 0.04, z * 0.006] })));
+  const b = P.makeBox({ size: [0.05, 0.09, 0.024], p: [0, 0, 0.06] }); b.hulls = cornersOf(P4); b.round = 0.001; run(worldWith([b]), 3); near(b.p[2], 0.012, 0.0015, 'on its lower boxes'); assert.ok(Math.abs(b.q[0]) < 0.03 && Math.abs(b.q[1]) < 0.03);
+});
+t('a body of several parts is hollow where they leave room: a ball lies in the channel, and it lies flat', () => {
+  const u = P.makeBox({ size: [0.2, 0.3, 0.12], p: [0, 0, 0.1] }); u.hulls = cornersOf([{ size: [0.2, 0.3, 0.04], p: [0, 0, -0.04] }, { size: [0.2, 0.04, 0.08], p: [0, 0.13, 0.02] }, { size: [0.2, 0.04, 0.08], p: [0, -0.13, 0.02] }]);
+  const ball = P.makeBall({ r: 0.03, p: [0, 0, 0.4] }), W = worldWith([u, ball]); run(W, 3); near(u.p[2], 0.06, 0.004, 'on its floor'); near(ball.p[2], 0.07, 0.005, 'in the channel'); assert.ok(Math.abs(u.q[0]) < 0.02 && Math.abs(u.q[1]) < 0.02);
+});

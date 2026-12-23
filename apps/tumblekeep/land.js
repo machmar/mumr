@@ -11,8 +11,8 @@
 //     giants: [{ part, side, x, y, z, yaw, s, flip, turns }]: turns: the millstone, which is drawn on its own; flip: seen in a mirror (x -> -x), on a map whose halves are; the pieces of the map's own giants (models/<map>.glb): 'giant' lies on the table; the others (limbs()) are set into the land
 //     place: [{ part, x, y, z, yaw, s, glow, gate }]: pieces of the kit; glow: the side (0, 1) a shining piece belongs to; gate: the side whose
 //       gate's doors or eye it is (they move when the gate falls)
-//     bridges: [side 0's, side 1's]: a crumbling bridge in loose pieces, [{ stone, glow (lists as above), c (its middle), wall (-1, 0, 1), slope, yaw }]; they are not in `stone`
-//   bridgePose(bridge, j, n, t) -> { p, q, s (its size: the cracks between them open) }: how piece j lies after n boulders, t s after the last of them; bridgePoint(piece, pose, point) -> where a point of it is then
+//     bridges: [side 0's, side 1's]: a crumbling bridge as its four stones, [{ stone, glow (lists as above), c (its middle) }], home: where they lie (course.js bridgeStone); they are not in `stone`
+//   bridgePose(bridge, j, n, lies) -> { p, q, s (its size: the cracks between them open) }: how stone j lies after n boulders (0 to 2), in the road or, lies: { p, q } where it is now; bridgePoint(piece, pose, point) -> where a point of it is then
 //   limbs(landscape, part) -> { p, n, t, i }: every piece of the giants but 'giant' itself, joined and where it stands; part(name) -> the piece as it was made (metres, z up)
 //   postStone(course) -> the posts of the four hands (post.js) as one more list of points like `stone`, where the course stands; landscape() has its map's in `stone` already
 //   screwShape(screw) -> { stone, rim }: a stone screw (screw.js) in its own frame, its foot at the origin, as two lists like `stone` and `glow`; landscape() has where they stand in `screws`
@@ -174,38 +174,39 @@
       quad(glow[k], [[...l0, z1 + 0.0003], [...l1, z1 + 0.0003], [...r1, z1 + 0.0003], [...r0, z1 + 0.0003]], [0, 0, 1], null, 1);
     }
   }
-  // ---- a crumbling bridge, d0 to d1 along W: slabs in rows of two and the blocks of both walls, each a loose piece that looks like the road as long as none has rolled over it
-  function bridgePieces(W, d0, d1, k) {
-    const out = [], len = KIT.lane.len, rows = Math.max(3, Math.round((d1 - d0) / 0.03)), r = (i, j) => chance(i, j, 70 + k) - 0.5, a = W.at(d0, 0, 0), b = W.at(d1, 0, 0), slope = (b[2] - a[2]) / Math.hypot(b[0] - a[0], b[1] - a[1]), yaw = Math.atan2(b[1] - a[1], b[0] - a[0]);
-    const piece = (d, y, h, wall) => { const p = { stone: list(), glow: list(), c: W.at(d, y, h), wall, slope, yaw }; out.push(p); return p; }, mm = [Math.cos(yaw), Math.sin(yaw)];
-    // the joints across the road, a little slanted; the ends are straight
-    const joint = (j, y) => (j === 0 ? d0 : j === rows ? d1 : d0 + ((d1 - d0) * j) / rows + 0.008 * r(j, 1) + (0.012 * r(j, 2) * y) / HALF);
-    for (let j = 0; j < rows; j++) {
-      const m = 0.026 * r(j, 3);
-      for (const [y0, y1] of [[-HALF, m], [m, HALF]]) {
-        const P = [[joint(j, y0), y0], [joint(j + 1, y0), y0], [joint(j + 1, y1), y1], [joint(j, y1), y1]], o = piece(P.reduce((v, p) => v + p[0], 0) / 4, (y0 + y1) / 2, -C.FLOOR_T / 2, 0).stone, uv = P.map(([d, y]) => [d / len, lerp(V[3], V[4], (HALF - y) / C.LANE_W)]);
-        quad(o, P.map(([d, y]) => W.at(d, y, 0)), [-slope * mm[0], -slope * mm[1], 1], uv, 1); quad(o, P.map(([d, y]) => W.at(d, y, -C.FLOOR_T)), [0, 0, -1], uv, 0.5);
-        P.forEach(([d, y], i) => { const [e, z] = P[(i + 1) % 4], l = Math.hypot(e - d, z - y), n = [(z - y) / l, -(e - d) / l]; quad(o, [W.at(d, y, -C.FLOOR_T), W.at(e, z, -C.FLOOR_T), W.at(e, z, 0), W.at(d, y, 0)], [mm[0] * n[0] - mm[1] * n[1], mm[1] * n[0] + mm[0] * n[1], 0], [[0, V[0]], [l / len, V[0]], [l / len, row(0, 0.28)], [0, row(0, 0.28)]], 0.7); });
+  // ---- a crumbling bridge, d0 to d1 along W: its four stones (course.js BREAK), each a loose piece that looks like the road as long as none has rolled over it; the keystone is lighter
+  function bridgePieces(c, W, d0, d1, k) {
+    const len = KIT.lane.len, a = W.at(d0, 0, 0), b = W.at(d1, 0, 0), l0 = Math.hypot(b[0] - a[0], b[1] - a[1]), slope = (b[2] - a[2]) / l0, mm = [(b[0] - a[0]) / l0, (b[1] - a[1]) / l0], up = [-slope * mm[0], -slope * mm[1], 1], D = (u) => lerp(d0, d1, u), low = -C.FLOOR_T;
+    const out = K.BREAK.map((S, n) => {
+      const o = list(), glow = list(), light = n === K.KEY ? 1.2 : 1, face = (P, nn, uv, shade) => quad(o, P.map(([u, y, h]) => W.at(D(u), y, h)), nn, uv, shade * light);
+      const side = (P, y, l) => face(P, [mm[0] * y[0] - mm[1] * y[1], mm[1] * y[0] + mm[0] * y[1], 0], [[0, V[0]], [l / len, V[0]], [l / len, row(0, 0.28)], [0, row(0, 0.28)]], 0.7);      // (a broken face: y its way, along and to the left)
+      for (const [[v0, a0, b0], [v1, a1, b1]] of K.breakBands(S)) {
+        const P = [[a0, v0], [b0, v0], [b1, v1], [a1, v1]].map(([u, v]) => [u, v * HALF]), uv = P.map(([u, y]) => [D(u) / len, lerp(V[3], V[4], (HALF - y) / C.LANE_W)]);
+        face(P.map((p) => [...p, 0]), up, uv, 1); face(P.map((p) => [...p, low]), [0, 0, -1], uv, 0.5);
       }
-    }
-    for (const s of [1, -1]) for (let j = 0; j < rows; j++) {
-      const at = (i) => (i === 0 ? d0 : i === rows ? d1 : d0 + ((d1 - d0) * i) / rows + 0.012 * r(i, 4 + s)), [a0, a1] = [at(j), at(j + 1)], y = s > 0 ? [HALF, WALL] : [-WALL, -HALF], mid = (a0 + a1) / 2, q = piece(mid, s * (HALF + C.RAIL_T / 2), (TOP - C.FLOOR_T) / 2, s), n = W.n[W.cum.findIndex((x) => x > mid) - 1], o = q.stone;
-      for (const f of LANE) if (f.rail === s) quad(o, [W.at(a0, ...f.a), W.at(a0, ...f.b), W.at(a1, ...f.b), W.at(a1, ...f.a)], f.out ? [n[0] * f.out, n[1] * f.out, 0] : [-slope * mm[0], -slope * mm[1], 1], [[a0 / len, f.v[0]], [a0 / len, f.v[1]], [a1 / len, f.v[1]], [a1 / len, f.v[0]]], 1);
-      wallEnd(o, W, a0, ...y, -1); wallEnd(o, W, a1, ...y, 1); under(o, W, a0, a1, ...y); quad(o, [W.at(a0, s * HALF, -C.FLOOR_T), W.at(a1, s * HALF, -C.FLOOR_T), W.at(a1, s * HALF, 0), W.at(a0, s * HALF, 0)], [-n[0] * s, -n[1] * s, 0], [[0, V[0]], [(a1 - a0) / len, V[0]], [(a1 - a0) / len, row(0, 0.28)], [0, row(0, 0.28)]], 0.7);
-      edgeStrip(q.glow, W, a0, a1, s * (HALF + C.RAIL_T / 2)); if (j === 1) rune(q.glow, W, k, mid, s, n, 1);
-    }
-    return out;
+      const turn = Math.sign(S.reduce((v, p, i) => { const q = S[(i + 1) % S.length]; return v + p[0] * q[1] - q[0] * p[1]; }, 0));
+      S.forEach((p, i) => {
+        const q = S[(i + 1) % S.length]; if (Math.abs(p[1]) > 1 || Math.abs(q[1]) > 1) return;
+        const [u0, y0, u1, y1] = [p[0], p[1] * HALF, q[0], q[1] * HALF], x = (u1 - u0) * (d1 - d0), l = Math.hypot(x, y1 - y0); side([[u0, y0, low], [u1, y1, low], [u1, y1, 0], [u0, y0, 0]], [(turn * (y1 - y0)) / l, (-turn * x) / l], l);
+      });
+      for (const { s, foot, top } of K.breakWalls(S)) {
+        const at = (e, h) => lerp(foot[e], top[e], (h - low) / tall), y = [s * HALF, s * WALL], mid = (at(0, TOP / 2) + at(1, TOP / 2)) / 2, nn = W.n[W.cum.findIndex((x) => x > D(mid)) - 1];
+        for (const f of LANE) if (f.rail === s) { const P = [[0, f.a], [0, f.b], [1, f.b], [1, f.a]].map(([e, [w, h]]) => [at(e, h), w, h]); face(P, f.out ? [nn[0] * f.out, nn[1] * f.out, 0] : up, P.map(([u], i) => [D(u) / len, f.v[i === 1 || i === 2 ? 1 : 0]]), 1); }
+        for (const e of [0, 1]) face([[at(e, low), y[0], low], [at(e, low), y[1], low], [at(e, TOP), y[1], TOP], [at(e, TOP), y[0], TOP]], [mm[0] * (e ? 1 : -1), mm[1] * (e ? 1 : -1), 0], [[0, V[0]], [0.011, V[0]], [0.011, V[1]], [0, V[1]]], 0.85);
+        face([[at(0, low), y[0], low], [at(1, low), y[0], low], [at(1, low), y[1], low], [at(0, low), y[1], low]], [0, 0, -1], [[0, V[1]], [0.1, V[1]], [0.1, V[2]], [0, V[2]]], 0.5);
+        edgeStrip(glow, W, D(top[0]), D(top[1]), s * (HALF + C.RAIL_T / 2)); if (n === K.KEY) rune(glow, W, k, D(mid), s, nn, 1);
+      }
+      return { stone: o, glow, c: K.bridgeStone(c, k, n).p };
+    });
+    out.home = K.BREAK.map((_, n) => K.bridgeStone(c, k, n)); return out;
   }
   const edgeStrip = (g, W, a, b, y, h = TOP + 0.0003, w = 0.0018) => quad(g, [W.at(a, y - w, h), W.at(b, y - w, h), W.at(b, y + w, h), W.at(a, y + w, h)], [0, 0, 1], null, 1);
   const rune = (g, W, k, d, s, nn, which) => { for (const [x0, z0, x1, z1] of RUNES[k][which]) { const L = Math.hypot(x1 - x0, z1 - z0), a = -(z1 - z0) / L, b = (x1 - x0) / L; quad(g, [[x0 + a, z0 + b], [x1 + a, z1 + b], [x1 - a, z1 - b], [x0 - a, z0 - b]].map(([x, z]) => W.at(d + (x * s) / 1000, s * (WALL + 0.0003), z / 1000)), [nn[0] * s, nn[1] * s, 0], null, 0.9); } };
-  const FALLS = 3;                                                              // (m/s2: slow and heavy)
-  function bridgePose(B, j, n, t) {
-    const s = B[j], r = (i) => chance(j, i, 90) - 0.5, crack = (m) => 1 - 0.022 * m, along = [Math.cos(s.yaw), Math.sin(s.yaw), 0], cracked = (m) => ({ p: [s.c[0] + 0.0012 * m * r(1), s.c[1] + 0.0012 * m * r(2), s.c[2] - 0.0009 * m], q: Q.normalize(K.mul(Q.fromAxisAngle([1, 0, 0], 0.05 * m * r(3)), Q.fromAxisAngle([0, 1, 0], 0.05 * m * r(4)))), s: crack(m) });
-    if (n < 3) return n ? cracked(n) : { p: s.c.slice(), q: [0, 0, 0, 1], s: 1 };
-    // it falls: first the slabs, then the walls over them outwards; it ends flat on the ground
-    const a = cracked(2), low = LAND + (s.wall ? C.RAIL_T : C.FLOOR_T) / 2 + 0.0005 * j / B.length, high = Math.max(1e-4, a.p[2] - low), u = Math.max(0, t - 0.35 * (r(5) + 0.5) - (s.wall ? 0.12 : 0)), f = Math.min(1, (0.5 * FALLS * u * u) / high), out = [-along[1] * s.wall, along[0] * s.wall];
-    const side = [-along[1], along[0], 0], flat = K.mul(Q.fromAxisAngle([0, 0, 1], 0.7 * r(6)), K.mul(Q.fromAxisAngle(along, s.wall * -Math.PI / 2), Q.fromAxisAngle(side, Math.atan(s.slope))));
-    return { p: [a.p[0] + f * (0.012 * r(7) + 0.012 * out[0]), a.p[1] + f * (0.012 * r(8) + 0.012 * out[1]), a.p[2] - f * high], q: Q.normalize(Q.slerp(a.q, Q.normalize(flat), f)), s: a.s };
+  function bridgePose(B, j, n, lies) {
+    const s = B[j], r = (i) => chance(j, i, 90) - 0.5, f = { p: [s.c[0] + 0.0012 * n * r(1), s.c[1] + 0.0012 * n * r(2), s.c[2] - 0.0009 * n], q: Q.normalize(K.mul(Q.fromAxisAngle([1, 0, 0], 0.012 * n * r(3)), Q.fromAxisAngle([0, 1, 0], 0.012 * n * r(4)))), s: 1 - 0.014 * n };
+    if (!lies) return f;
+    const h = B.home[j], turn = Q.normalize(K.mul(lies.q, Q.conj(h.q)));
+    return { p: Q.rotate(turn, f.p.map((v, i) => v - h.p[i])).map((v, i) => v + lies.p[i]), q: Q.normalize(K.mul(turn, f.q)), s: f.s };
   }
   const bridgePoint = (s, f, p) => Q.rotate(f.q, p.map((v, j) => (v - s.c[j]) * f.s)).map((v, j) => v + f.p[j]);
   // a course's lanes, with the rails fitCourse() gave them, and each side's line and runes -> the two paths (`sides`: where a lane has a side route, those two)
@@ -218,7 +219,7 @@
       const has = mine ? P.slice(1).map((_, i) => ({ 0: mine.has(`${i},0`), 1: mine.has(`${i},1`), [-1]: mine.has(`${i},-1`) })) : P.slice(1).map((b, i) => { const a = P[i], n = W.n[i], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; return { 0: near('floor', k, m[0], m[1]), 1: near('rail', k, m[0] + n[0] * o, m[1] + n[1] * o), [-1]: near('rail', k, m[0] - n[0] * o, m[1] - n[1] * o) }; });
       if (c.ramp) W.line = inLine(W.P);
       if (main && c.bridge.length) {                                            // (its pieces are drawn on their own)
-        const on_ = [...new Set(c.fixtures.filter((f) => f.bridge && f.side === k).map((f) => f.i))]; for (const i of on_) has[i] = { 0: false, 1: false, [-1]: false }; bridges[k] = bridgePieces(W, W.cum[Math.min(...on_)], W.cum[Math.max(...on_) + 1], k);
+        const on_ = [...new Set(c.fixtures.filter((f) => f.bridge && f.side === k).map((f) => f.i))]; for (const i of on_) has[i] = { 0: false, 1: false, [-1]: false }; bridges[k] = bridgePieces(c, W, W.cum[Math.min(...on_)], W.cum[Math.max(...on_) + 1], k);
       }
       strips(stone, W, LANE, (i, r) => has[i][r] && (r || !(c.ramp || sq)), LIFT); if (sq) squareInside(stone, glow, k, W, sq);
       if (c.ramp) {                                                           // (its floors are laid all at once, below; its walls begin and end where they meet)

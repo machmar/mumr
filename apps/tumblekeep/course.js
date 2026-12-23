@@ -8,6 +8,8 @@
 //   Map features (features: false switches them off; then `jumps` is empty too, and a plain bridge goes over the gap: `cross` says where): dew: [{ lane, p, dir }] a pool on each lane, off its
 //     middle on the inner side; snore: [side 0's giant, side 1's]: { lane, from, to (m along the lane that comes at its gate), p (the middle of that stretch), mouth, push (level, across the lane there) }; mill: null | { p (the middle of its top, level with the plaza), r, spin (rad/s) };
 //     bridge: [side 0's lane, side 1's]: { from, to (m along its main road) } a stretch that breaks (rules.js `bridges`); its floors and rails among the fixtures have `bridge`
+//   bridgeStone(course, k, n) -> { p, q, size, volume, parts: [{ size, p }], hulls: [[corner, ...]], edge: [closed line, closed line] } where stone n (0 to 3, KEY: the keystone, which goes in last) of the bridge of side k's lane lies in the road: p its centre of mass; in its own
+//     axes parts, the boxes it is made of as road, hulls, its solid pieces when it is loose, and edge, its outline on top and underneath. BREAK: their shapes, breakBands(shape, finest): a shape's floor cut across into four-sided pieces [[v0, from, to], [v1, from, to]]
 //   courseOf(s): the course of the shared state (doc.tumble): its table, its map, and the course height and map features of its settings
 //   inWard(course, p) -> the side whose gate's barrier the point is inside, or null: from wards[k] (m before the gate; the lane's last 20 cm, or a fifth of a
 //     short lane; or from maps.js `ward`) to the ear, WARD.h high. No block may be there: one that touches it bursts
@@ -23,7 +25,7 @@
   const Q = M.physics.quat, GIANTS = (node ? require('./models/giants.js') : T).GIANTS;
   const C = { RISE: [0.15, 0.5], LANE_W: 0.08, RAIL_T: 0.01, RAIL_H: 0.025, FLOOR_T: 0.01, GATE_T: 0.015, GATE_H: 0.05, MARGIN: 0.05, SHELF: 0.14, EXT: 0.012,
     BUILD: 0.12, WARD: { len: 0.2, h: 0.055 }, JUMP: { run: 0.04, kick: 0.03, up: 0.06, half: 0.04, need: 0.66, high: 1.15 }, TRACK: { half: 0.028, wall: 0.037, top: 0.016 },
-    DEW: 0.026, SNORE: { len: 0.16, mouth: [0.121, 0, 0.096] }, MILL: { r: 0.075 / 0.157, rim: 0.06 }, BRIDGE: { len: 0.1, free: 0.01 },
+    DEW: 0.026, SNORE: { len: 0.16, mouth: [0.121, 0, 0.096] }, MILL: { r: 0.075 / 0.157, rim: 0.06 }, BRIDGE: { len: 0.15, free: 0.01 },
     JOIN: 0.2, ROUND: { ramp: 0.04, edge: 0.03, step: 0.012 } };      // DEW: how far off a lane's middle its pool lies. SNORE: how long a stretch a giant breathes across, and where its mouth is (its own frame and size: models/crossing.glb). MILL: its radius, as a share of the plaza's short side (land.js ROUND), and how fast its rim goes (m/s). BRIDGE: how long one is at most, and how far it stays from the barrier before the gate. ROUND: a map with a start ramp has round edges: so far to both sides of the ramp's foot and of a plaza's edge (m), in pieces this long. RISE: a course rises by 15% of its lanes' length, at most 50 cm (a map may have its own)
   const MIN_TABLE = { l: 1.0, w: 0.5 };
   const mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
@@ -119,7 +121,9 @@
     const ends_ = [], bridged = (P) => {
       if (!features || !map.bridge) return P;
       const cum = cumLen(P), L = cum[cum.length - 1], s = frame([...map.bridge, 0]); let from = 0, best = 9; for (let d = 0; d < L; d += 0.001) { const p = along(P, cum, d), e = Math.hypot(p[0] - s[0], p[1] - s[1]); if (e < best) { best = e; from = d; } }
-      const D = [from, Math.min(from + C.BRIDGE.len, L - Math.min(C.WARD.len, L / 5) - C.BRIDGE.free)]; ends_.push(...D.map((d) => along(P, cum, d)));
+      // (it ends before the barrier; where that leaves it too short it begins further back, but not on the bend of the road behind it)
+      const end = Math.min(from + C.BRIDGE.len, L - Math.min(C.WARD.len, L / 5) - C.BRIDGE.free), dir = (i) => sub(P[i + 1], P[i]).map((v) => v / (cum[i + 1] - cum[i])), bend = cum.findLast((d, i) => i && d < from && Math.hypot(...sub(dir(i), dir(i - 1))) > 0.002) || 0;
+      const D = [Math.min(from, Math.max(bend + 0.002, end - C.BRIDGE.len)), end]; ends_.push(...D.map((d) => along(P, cum, d)));
       return P.map((p, i) => [cum[i], p]).filter(([d]) => !D.some((e) => Math.abs(d - e) < 0.002)).concat(D.map((d, i) => [d, ends_[i]])).sort((a, b) => a[0] - b[0]).map(([, p]) => p);
     };
     const oMain = map.side ? bridged(forked(map.main, 0)) : jump ? jump.P : path(map.main), join = map.side && R ? joinGate(forked(map.side, 1), oMain) : null, oSide = join ? join.P : map.side ? forked(map.side, 1) : null; if (join) c.join = { from: join.from, to: join.to, g: join.g };
@@ -192,7 +196,10 @@
       const mouth = toCommon(c, [h.x + x * Math.cos(h.yaw) - y * Math.sin(h.yaw), h.y + x * Math.sin(h.yaw) + y * Math.cos(h.yaw), z]), s = (at.y - mouth[1]) * at.dir[0] - (at.x - mouth[0]) * at.dir[1] > 0 ? 1 : -1;
       return { lane: 1 - k, from, to, p: [at.x, at.y, at.z], mouth, left: s, push: [-at.dir[1] * s, at.dir[0] * s] };
     }) : [];
-    c.bridge = ends_.length ? c.lanes.map((l, k) => { const [from, to] = ends_.map((e) => nearest(l.main, l.cumMain, toCommon(c, k ? flip(e) : e)).at); for (const f of c.fixtures) if (f.side === k && f.way === 'main' && l.cumMain[f.i] > from - 1e-6 && l.cumMain[f.i + 1] < to + 1e-6) f.bridge = true; return { from, to }; }) : [];
+    c.bridge = ends_.length ? c.lanes.map((l, k) => { const D = ends_.map((e) => nearest(l.main, l.cumMain, toCommon(c, k ? flip(e) : e)).at); for (const f of c.fixtures) if (f.side === k && f.way === 'main' && l.cumMain[f.i] > D[0] - 1e-6 && l.cumMain[f.i + 1] < D[1] + 1e-6) f.bridge = true;
+      // (ends: the boxes next to it as they are once it has fallen, a little short of it, not past it like all others, nor leaning into it: nobody saw the ledge on which its stones, or a boulder, would stay)
+      for (const f of c.fixtures) if (f.side === k && f.way === 'main') for (const [e, s] of [[l.cumMain[f.i + 1] - D[0], -1], [l.cumMain[f.i] - D[1], 1]]) if (Math.abs(e) < 1e-6) { const cut = (f.size[0] - (l.cumMain[f.i + 1] - l.cumMain[f.i])) / 2 + 0.003 + (f.kind === 'rail' ? C.RAIL_H : C.FLOOR_T) * Math.abs(l.main[f.i + 1][2] - l.main[f.i][2]) / (l.cumMain[f.i + 1] - l.cumMain[f.i]), x = Q.rotate(f.q, [(s * cut) / 2, 0, 0]); f.ends = { size: [f.size[0] - cut, f.size[1], f.size[2]], p: f.p.map((v, i) => v + x[i]) }; }
+      return { from: D[0], to: D[1] }; }) : [];
     c.mill = features && map.mill ? { p: c.plazas[0].p.slice(), r: C.MILL.r * Math.min(c.plazas[0].size[0], c.plazas[0].size[1]) } : null; if (c.mill) c.mill.spin = C.MILL.rim / c.mill.r;
     // the walls have no friction at all, so a boulder that rolls along one keeps its speed, and a clear track is a very fast one (they gripped like the floor: headset run 2026-12-22)
     for (const f of c.fixtures) if (f.kind === 'rail' || f.kind === 'rim' || f.kind === 'kerb') f.friction = 0;
@@ -318,6 +325,37 @@
         if (!c.square && !inOpen(p)) c.fixtures.push({ kind: 'rail', side: k, ...(c.ramp ? { way, i, at: s } : {}), size: [len3 + ext * 0.5, C.RAIL_T, C.RAIL_H + C.FLOOR_T], p, q });
       }
     }
+  }
+
+  // the four stones a crumbling bridge breaks into, as if its walls were folded down flat: [along it (0 to 1), across it (-1 to 1 the floor, on to -2 and 2 the walls, up to their tops)]
+  const BREAK = [
+    [[0, 2], [0.36, 2], [0.42, 1], [0.26, 0.2], [0.43, -1], [0.35, -2], [0, -2], [0, -1], [0, 1]],
+    [[0.66, 2], [1, 2], [1, 1], [1, -0.12], [0.87, -0.42], [0.75, -0.25], [0.58, 1]],
+    [[0.75, -0.25], [0.87, -0.42], [1, -0.12], [1, -1], [1, -2], [0.65, -2], [0.57, -1]],
+    [[0.36, 2], [0.66, 2], [0.58, 1], [0.75, -0.25], [0.57, -1], [0.65, -2], [0.35, -2], [0.43, -1], [0.26, 0.2], [0.42, 1]]], KEY = 3;
+  // (cut across at the same places for all four, so that none reaches into another)
+  function breakBands(S, finest = 9) {
+    const edges = (P) => P.map((p, i) => [p, P[(i + 1) % P.length]]), across = (E, v0, v1) => E.filter(([a, b]) => Math.min(a[1], b[1]) <= v0 && Math.max(a[1], b[1]) >= v1), on = ([a, b], v) => lerp(a[0], b[0], (v - a[1]) / (b[1] - a[1]));
+    const all = BREAK.flatMap(edges), V = [...new Set(all.map(([p]) => p[1]))].filter((v) => v >= -1 && v <= 1).sort((a, b) => a - b), out = [];
+    V.slice(1).forEach((v1, i) => {
+      const v0 = V[i], X = across(edges(S), v0, v1).sort((e, f) => on(e, (v0 + v1) / 2) - on(f, (v0 + v1) / 2)), m = Math.ceil(Math.max(v1 - v0, ...across(all, v0, v1).map((e) => Math.abs(on(e, v0) - on(e, v1)) * 6)) / finest);      // (so finely that a straight box in the middle of one is right to a few mm)
+      for (let n = 0; n < X.length; n += 2) for (let t = 0; t < m; t++) out.push([t, t + 1].map((f) => { const v = lerp(v0, v1, f / m); return [v, on(X[n], v), on(X[n + 1], v)]; }));
+    });
+    return out;
+  }
+  const breakWalls = (S) => [1, -1].map((s) => ({ s, foot: S.filter((p) => p[1] === s).map((p) => p[0]).sort((a, b) => a - b), top: S.filter((p) => p[1] === 2 * s).map((p) => p[0]).sort((a, b) => a - b) })).filter((w) => w.top.length);
+  function bridgeStone(c, k, n) {
+    const B = c.bridge[k], l = c.lanes[k], [a, b] = [B.from, B.to].map((d) => along(l.main, l.cumMain, d)), d = sub(b, a), q = Q.normalize(mul(Q.fromAxisAngle([0, 0, 1], Math.atan2(d[1], d[0])), Q.fromAxisAngle([0, 1, 0], Math.atan2(-d[2], Math.hypot(d[0], d[1])))));
+    const L = Math.hypot(...d), half = C.LANE_W / 2, wall = C.RAIL_H + C.FLOOR_T, lift = Q.rotate(Q.conj(q), [0, 0, 1]), S = BREAK[n], at = (u, y, h) => [u * L + (lift[0] / lift[2]) * h, y, h];      // (its walls stand upright, as they are drawn)
+    const boxes = breakBands(S, 0.25).map(([[v0, a0, b0], [v1, a1, b1]]) => ({ size: [((b0 + b1 - a0 - a1) / 2) * L, (v1 - v0) * half, C.FLOOR_T], p: at((a0 + a1 + b0 + b1) / 4, ((v0 + v1) / 2) * half, -C.FLOOR_T / 2) })).filter((x) => x.size[0] > 0.002)
+      .concat(breakWalls(S).flatMap(({ s, foot, top }) => [1, 3, 5].map((m) => m / 6).map((f) => { const [a0, b0] = [0, 1].map((i) => lerp(foot[i], top[i], f)); return { size: [(b0 - a0) * L, C.RAIL_T, wall / 3], p: at((a0 + b0) / 2, s * (half + C.RAIL_T / 2), f * wall - C.FLOOR_T) }; })));
+    const vol = (x) => x.size[0] * x.size[1] * x.size[2], volume = boxes.reduce((v, x) => v + vol(x), 0), g = [0, 1, 2].map((i) => boxes.reduce((v, x) => v + vol(x) * x.p[i], 0) / volume), F = [0.96, 0.96, 1], own = (p) => p.map((v, i) => (v - g[i]) * F[i]);      // (F: a little smaller than its place, so that it does not jam between the others)
+    const parts = boxes.map((x) => ({ size: x.size.map((v, i) => v * F[i]), p: own(x.p) })), size = [0, 1, 2].map((i) => Math.max(...parts.map((x) => x.p[i] + x.size[i] / 2)) - Math.min(...parts.map((x) => x.p[i] - x.size[i] / 2)));
+    // (loose, it is solid just as it is drawn, slanted sides and all: made of the steps above, the stones of a heap wound each other up until one shot away)
+    const hulls = breakBands(S).filter(([[, a0, b0], [, a1, b1]]) => (b0 + b1 - a0 - a1) * L > 0.004).map(([[v0, a0, b0], [v1, a1, b1]]) => [[a0, v0], [b0, v0], [b1, v1], [a1, v1]].flatMap(([u, v]) => [0, -C.FLOOR_T].map((h) => own(at(u, v * half, h)))))
+      .concat(breakWalls(S).map(({ s, foot, top }) => [[foot, -C.FLOOR_T], [top, C.RAIL_H]].flatMap(([e, h]) => e.flatMap((u) => [0, C.RAIL_T].map((y) => own(at(u, s * (half + y), h)))))));
+    const line = (under) => S.map(([u, v]) => { const m = Math.abs(v), s = Math.sign(v); return own(m < 1 ? at(u, v * half, under ? -C.FLOOR_T : 0) : at(u, s * (half + (under ? C.RAIL_T : 0)), m > 1 ? C.RAIL_H : under ? -C.FLOOR_T : 0)); });
+    return { p: Q.rotate(q, g).map((v, i) => v + a[i]), q, size, volume: volume * F[0] * F[1], parts, hulls, edge: [line(false), line(true)] };
   }
 
   // the walls of a lane with square corners (the spiral): one box a segment along the outside, each as long as its wall is there; inside, one box from corner to corner, and in the corner
@@ -502,5 +540,5 @@
   }
   function padAt(c, k, r) { const l = c.lanes[k], p = along(l.main, l.cumMain, 0.021); return [p[0], p[1], p[2] + r + 0.002]; }
 
-  Object.assign(T, { C, MIN_TABLE, MAPS: MP.MAPS, minTable: MP.minTable, plazaAt, padAt, fitCourse, courseOf, giantHome, onTrack, inWard, sideLean, way, trackWay, toCommon, fromCommon, locate, along, mul });
+  Object.assign(T, { C, MIN_TABLE, MAPS: MP.MAPS, minTable: MP.minTable, plazaAt, padAt, fitCourse, courseOf, giantHome, onTrack, inWard, sideLean, bridgeStone, BREAK, KEY, breakBands, breakWalls, way, trackWay, toCommon, fromCommon, locate, along, mul });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.TUMBLE = globalThis.TUMBLE || {}));
