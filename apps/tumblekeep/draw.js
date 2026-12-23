@@ -64,9 +64,9 @@ export function createDraw({ THREE, parent }) {
   const gateBox = [null, null], fell = [null, null];                        // a plain map's gates; when each gate fell (this page's clock), null: it stands
   let courseKey = null, kit = null, land = null, landKey = null;
   loadKit(THREE).then((k) => { kit = k; courseKey = null; for (const s of [0, 1]) { const st = sticks[s]; st.g.remove(st.rod, st.knob, st.base); st.stone = k.stick(s); st.g.add(st.stone); } }, (e) => console.error('tumblekeep: the kit did not load, plain boxes instead', e));
-  // the land fits a table's size: it is built anew for another size or map, and only put in its place when the table is moved or turned
+  // the land fits a table's size, once its map's giants are here: it is built anew for another size or map, and only put in its place when the table is moved or turned
   function drawLand(c) {
-    const key = c && kit ? JSON.stringify([c.table.hx, c.table.hy, c.map, c.height]) : null;
+    const key = c && kit && T.giantHome(c, 0) && kit.giants(c.map, () => { courseKey = null; }) ? JSON.stringify([c.table.hx, c.table.hy, c.map, c.height]) : null;
     if (key !== landKey) {
       landKey = key; if (land) { root.remove(land); land.dispose(); land = null; }
       const L = key && T.landscape(c.table, c.map, c.height);
@@ -83,10 +83,11 @@ export function createDraw({ THREE, parent }) {
     const landed = drawLand(c);
     if (!c) return;
     const groups = {};
-    if (!landed) for (const f of c.fixtures) { if (f.kind === 'shelf') continue; const g = f.kind === 'gate' ? `gate${f.side}` : f.kind; (groups[g] = groups[g] || []).push(f); }     // (the shelves are drawn below with their posts)
+    if (!landed) for (const f of c.fixtures) { if (f.kind === 'shelf' || f.kind === 'stop') continue; const g = f.kind === 'gate' ? `gate${f.side}` : f.kind; (groups[g] = groups[g] || []).push(f); }     // (the shelves are drawn below with their posts; where the stop is, a hand stands)
+    if (!landed) { if (kit) courseG.add(kit.stone(T.postStone(c))); else groups.post = T.postSolids(c); }
     const m4 = new THREE.Matrix4(), sc = new THREE.Vector3();
     for (const [g, list] of Object.entries(groups)) {
-      const m = g === 'floor' || g === 'trackfloor' ? M.floor : g === 'rail' || g === 'rim' || g === 'kerb' || g === 'stop' ? M.rail : g === 'plaza' ? M.plaza : M.side[+g.slice(4)];
+      const m = g === 'floor' || g === 'trackfloor' ? M.floor : g === 'rail' || g === 'rim' || g === 'kerb' || g === 'post' ? M.rail : g === 'plaza' ? M.plaza : M.side[+g.slice(4)];
       const inst = new THREE.InstancedMesh(BOX, m, list.length);
       list.forEach((f, i) => { sc.set(f.size[0], f.size[2], f.size[1]); m4.compose(v3(f.p), q3(f.q), sc); inst.setMatrixAt(i, m4); });
       inst.instanceMatrix.needsUpdate = true; courseG.add(inst);
@@ -210,7 +211,10 @@ export function createDraw({ THREE, parent }) {
     for (const k of [0, 1]) {
       const playing = !!(c && state && state.phase === 'match' && snap), b = building[k], ring = rings[k], ar = arrows[k];
       b.visible = playing && (snap.boulders[k] === 0 || (snap.boulders[k] === 2 && snap.build[k] > 0.05));      // (the next one, while the last still rolls: a setting)
-      if (b.visible) { place(b, T.padAt(c, k, T.BALL.r)); b.scale.setScalar(T.BALL.r * (0.3 + 0.7 * snap.build[k])); }
+      const screw = playing && T.screwOf(c, k), ride = screw && T.screwRide(c, k, snap.build[k], T.BALL.r), up = screw && snap.items.find((x) => x.i === 60021 + k);      // (made at a screw's foot; once it is up there the host sends where it is)
+      if (up || (ride && ride.up)) b.visible = false;
+      if (b.visible) { place(b, ride ? ride.p : T.padAt(c, k, T.BALL.r)); b.scale.setScalar(T.BALL.r * (ride ? ride.size : 0.3 + 0.7 * snap.build[k])); }
+      if (land && land.turn) land.turn(k, up ? T.screwTurn(screw, up.p[2] - T.BALL.r) : 0);
       const boulder = snap && snap.items.find((x) => x.kind === 0 && x.side === k);
       ring.visible = playing && snap.boulders[k] === 1 && !!boulder;
       if (ring.visible) { place(ring, [boulder.p[0], boulder.p[1], boulder.p[2] - T.BALL.r + 0.002]); ring.scale.setScalar(1 + 0.15 * Math.sin(now / 180)); }
@@ -324,7 +328,7 @@ export function createDraw({ THREE, parent }) {
     drawWards(course, now || 0);
     drawLamps(course, state, now || 0);
     drawBursts(state, now || 0);
-    hands3d.update(course, snap && snap.pulls, snap && snap.boulders, now || 0);
+    hands3d.update(course, snap && snap.pulls, snap && snap.boulders, now || 0, snap && snap.build);
     drawTrays(state);
     drawSticks(course, snap && snap.sticks);
     drawBodies(course, snap, state, now || 0);

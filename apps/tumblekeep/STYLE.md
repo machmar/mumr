@@ -84,7 +84,7 @@ turns white. Never tell the sides apart by colour alone: give each its own runes
 | **Life stone** | A rough crystal in the side's colour in a hollow of the head, the brightest thing on that side |
 | **Boulder** | A carved stone marble with two glowing bands in its side's colour, cut into ten uneven sections that fail like broken lights, in no order: flicker, back for a moment, dead. Cracks grow and chips fall |
 | **Making the boulder** | A stone hand rises beside the pad and rolls it from rubble like a ball of clay, draws the bands with a fingertip, and cocks its finger behind it |
-| **The flick** | A small stone copy of that hand beside the stick, and the big one behind the boulder. Both reach in from the side, thumb up, hinged on a stone post right beside the track (no arm), the index finger's tip glowing in its side's colour. Pull that finger back: both swing back on their hinge like a spring, with a glowing band to your fingers; let go, and they whip forward (a plain stand-in today, `hand.js`: hand and post are to be remade in Blender, textured, fitting the place, and never going through the track) |
+| **The flick** | A small stone copy of that hand beside the stick, and the big one behind the boulder. Both reach in from the side, thumb up, hinged on a stone post right beside the track (no arm), the index finger's tip glowing in its side's colour. Pull that finger back: both swing back on their hinge like a spring, with a glowing band to your fingers; let go, and they whip forward (built 2026-12-23, `art/hand-whole.jpg`, `art/hand-in-game.jpg`, **not seen by Marek yet**) |
 | **Swinging trunk** | A mossy tree trunk on two root ropes between stone posts |
 | **Moss bed** | A thick, soft mat of moss across the lane, with torn patches where boulders passed |
 | **Gold from the sky** | A small glowing nugget with a thin gold streak, a soft chime and a puff of dust; a bigger one is worth more |
@@ -101,6 +101,10 @@ turns white. Never tell the sides apart by colour alone: give each its own runes
 | **Gold** | Old gold coins, `#ffd84a`; prices in red, as today |
 | **Scenery** | Giants, pines, grass tufts, small standing stones. Nobody else lives here: no houses, no people |
 
+**The flicking hand, as built** (not seen by Marek yet): the giants' stone, an open hand, thumb up, moss only on its wrist and the back of its hand, a crease at each joint, light running back into the stone from the glowing tip in a few cracks.
+It bends down over the wall of the road from a round stone hinge. Its post is a basalt column of the map, whole ones on top of each other down to the table; where a road runs under it, a few columns hang from under the start's own
+road like a broken cliff, bare stone below, 4.5 cm or more over the road beneath. It never goes through anything (`hand.test.js`): that is why it swings past the boulder only 60% as far as it is pulled back.
+
 Not built yet, and only proposals until Marek sees them: the hand that makes the boulder, the owl, the ramp as a tilted slab, the swinging trunk,
 the moss bed, the map features in the design doc, and the PC and webcam views with morning mist in place of a plain background.
 
@@ -108,13 +112,60 @@ the moss bed, the map features in the design doc, and the PC and webcam views wi
 
 Each giant belongs to the side whose gate is nearest its head: that gate guards its ear. The bodies lie wherever the lanes leave room. Both sides get the same amount of giant in the same place, using the map's own symmetry.
 
-| Map | Where the giants are (proposals, except the S) |
+| Map | Where the giants are (built on all five; only the S has been approved) |
 |---|---|
 | The S | One in each empty corner, face up, its head by its own gate, a hand resting on its belly |
-| The crossing | Heads at the two ends behind the gates; the arms reach to the middle and make the arches |
-| Switchbacks | One inside each hook, on its side, the ear in line with the gate |
-| The double spiral | A mountain 60 cm high, with the starts on top, and (Marek's idea) a turning stone screw that carries each new boulder up from its foot: a head and ear at its foot behind each gate, the bodies part of the slopes |
-| The fork | Heads at the two ends, with the plaza resting on their joined hands |
+| The crossing | Built, not seen by Marek yet: heads at the two ends behind the gates, face up, only head and chest out of the ground; one arm of each reaches to the middle, and is the arch that carries its road over the other one |
+| Switchbacks | Built, not seen by Marek yet: one inside each hook, asleep in the ground up to its head, chest and shoulders, the ear in line with the gate; one hand of each comes up beside the hook and holds its round arch from below |
+| The double spiral | Built, not seen by Marek yet: a mountain 60 cm high with the starts on top; a head lies face up in a cave at its foot behind each gate, chest and shoulders go into the slope, and one forearm holds up the lowest road; a turning stone screw (Marek's idea) carries each new boulder up from the mountain's foot |
+| The fork | Built, not seen by Marek yet: one behind each corner gate, face up, the ear where the track ends; an arm of each comes out of the grass in the middle, and the plaza rests on their two open hands |
+
+### Giants that carry a road (the crossing, 2026-12-22, not seen by Marek yet)
+
+| The crossing, a render | In the game, on every table size, beside the S |
+|---|---|
+| ![The crossing with a giant's head at each end and two broken arches](art/crossing-whole.jpg) | ![The crossing in the game](art/crossing-in-game.jpg) |
+
+- **Only what the lanes leave room for shows:** head, chest, shoulder, arm and hand. The rest sleeps under the grass. The two hands lie in the middle of the table, their fingers towards each other.
+- **A natural stone arch is an arm that broke.** It rises out of the ground, its grooves run the way of the arch, and it ends in flat broken faces with short mossy teeth beside the road. The broken faces are exactly
+  the walls the physics has under the gap's two ends, so what a boulder hits is what one sees. The rails run on over the gap.
+- **Whatever hangs over a lane leaves room for a 3 cm boulder**, also on the lowest course.
+- Giants may be bigger on a bigger table (`grow` in `maps.js`; never stretched, and never bigger than the S's). What carries a road is not: it fits the road.
+
+### Broken basalt, a hand that holds, and groves (the switchbacks, 2026-12-23, not seen by Marek yet)
+
+| The switchbacks, renders: the whole map, a giant, a hand | In the game, on several table sizes, beside the S |
+|---|---|
+| ![The switchbacks with a giant's head inside each hook](art/switchbacks-whole.jpg) | ![The switchbacks in the game](art/switchbacks-in-game.jpg) |
+
+- **A high road stands on basalt that is worn through.** The columns under it stay up at both ends and hang between them, shorter and shorter towards the middle, so an arch opens that nobody built. One sees through the map under every
+  high road. A column that hangs always hangs from the road or from its neighbours, never from nothing.
+- **A hand holds the round arch:** the arm comes out of the ground, the fingers lie up the outer wall, the thumb inside. Nothing of it reaches over the wall's top, where the boulder rolls.
+- **Groves stand under the arches** (Marek, 2026-12-23: "more trees under the arches"): small pines, each lower than the stone over it, none inside a column, thinner on the way to a gate.
+- **The ear counts more than the pose.** The track ends at the table's level, so the ear stands there, and the head turns with it: face up and a little towards the gate, not flat on its side.
+
+### One floor, a round of runes, and hands that carry (the fork, 2026-12-23, not seen by Marek yet)
+
+| The fork, a render | In the game, on several table sizes, beside the S |
+|---|---|
+| ![The fork with a giant in two corners and a plaza on two hands](art/fork-whole.jpg) | ![The fork in the game](art/fork-in-game.jpg) |
+
+- **Where roads meet they are one floor:** slabs are cut to fit each other, none lies on top of another. An edge a boulder rolls over is round, and two roads that come together lie in one slope before they touch (Marek, 2026-12-23).
+- **Walls leave no hole** (Marek, 2026-12-23): every road's wall runs on to the next wall, the plaza's or the other road's, and ends there.
+- **A plaza is rings of slabs round a worn round of runes.** Plain stone, no side's colour; level, so blocks can stand on it.
+- **Two hands carry the plaza from below,** fingertips almost touching in the middle. Nothing of them comes through the floor.
+- **A map whose halves are mirrored has mirrored giants,** ear and boxes too.
+
+### A mountain with a stone screw (the double spiral, 2026-12-23, not seen by Marek yet)
+
+| The double spiral, a render | In the game, on several table sizes, beside the S |
+|---|---|
+| ![The double spiral, a basalt mountain with a stone screw in it](art/spiral-whole.jpg) | ![The double spiral in the game](art/spiral-in-game.jpg) |
+
+- **Big because it is steep, and because one looks into it.** Basalt walls go straight up from road to road. Round each screw the mountain is hollow, so one sees through it from side to side, with small pines at the bottom.
+- **The stone screw is a machine as old as the hill:** worn stone steps round a thin core between two rods, the edge lit in its side's colour. It turns only while it carries a boulder, and only as far as that boulder has gone up.
+- **A square corner stays square.** Outside, the wall bends round it in one line without a slit. Inside, one slanting stone cuts off the tip, a little higher than the walls it joins, so a boulder is turned and not stopped.
+- **Over a sleeping face the rock ends like a brow:** its columns hang, and none stands in front of the face.
 
 ## Movement
 
@@ -157,8 +208,7 @@ and trees are whole pieces that are placed but never stretched. How it works: th
 How to get there: make a detailed version, bake its detail onto a light one, and ship only the light one. The concept scene is far too heavy to
 ship (its two giants alone are about 480,000 quads), but it is a good source to bake from.
 
-- **Open question:** the scenery has no physics yet, so hands and loose blocks pass through a giant. Big scenery needs simple solid shapes,
-  worked out from shared data. Until it has them, keep it away from where hands work.
+- **Scenery is solid:** the host gets it as plain boxes made from the same models (`models/solid.js`, `solids()` in `land.js`).
 
 ## References
 

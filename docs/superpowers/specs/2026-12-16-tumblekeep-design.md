@@ -379,7 +379,10 @@ small kick over a short gap:
 2. Too slow: you drop into the **other side's lane**, which runs down to your own gate.
 3. The way back: hold the stick and **roll uphill along their lane to the other crossing**. There it is their lane that is on top, so you drop through the gap
    back into yours.
-4. If you roll down to your own gate instead, the boulder is lost. Proposal: it does no damage.
+4. If you roll down to your own gate instead, the boulder breaks there and does 0.3 of its damage to your own gate *(M, 2026-12-22)*; no gold for it, and it never takes the last of the gate (a proposal).
+
+**Built and approved on the headset** *(M, 2026-12-22: "The path is good", "The jump feels good now")*: an 8 cm gap behind a small kick; a boulder slower than 0.66 u (a pull of about 11 cm) drops,
+a faster one lands just behind the gap whatever its speed. The crossing's shape is ready to be modelled.
 
 *(M confirmed this reading.)* The gaps are warded, and the landing must be safe at every speed.
 
@@ -394,7 +397,7 @@ small kick over a short gap:
 |---|---|---|---|
 | S | 1.26 m | 40%, a slide | 19 cm |
 | Crossing | 1.30 m | 38% | 20 cm |
-| Switchbacks | 1.98 m | 25% | 30 cm |
+| Switchbacks | 2.29 m (since 2026-12-22) | 22% | 34 cm |
 | **Spiral** | 3.44 m | **15%** | **50 cm**, since 2026-12-22 **60 cm** (17%) *(M: "so that it really feels like a huge mountain")* |
 | Fork, short route | 0.98 m | 51% | 15 cm |
 
@@ -443,9 +446,10 @@ Each step ends with a headset run. **The settings come with the things they cont
    Only after this does Blender do the look of the other four maps.
    **The barrier box before a gate goes on over the gate** *(M, 2026-12-22)*: today it stops at the gate and starts again right behind it. It should be one box from the lane to the
    ear, the gate inside it, with no split.
-   **No sharp corners** *(M)*: on the switchbacks and the spiral the walls' boxes run into each other in tight corners; the real walls run round them cleanly, in the look and in the physics.
+   **Clean walls in the spiral's corners** *(M)*: the walls' boxes run into each other there; the real walls run round them cleanly, in the look and in the physics. The corners themselves stay
+   square *(M, 2026-12-22: "I like them like this more. It makes more sense for this map")*. (Built 2026-12-23: `squareWalls` in `course.js`.) The switchbacks have no tight corners any more.
 4. **More to build with.** Moss bed and swinging trunk; the owl with its pedestals and slings; the ramp; the hand that makes the boulder. Setting: shooters.
-   **The hand is remade in Blender here** *(M, 2026-12-22: he likes where the hands stand, not the hand and its post)*: one model for the big hand and the small one, with textures like
+   **The hand and its post are remade in Blender earlier, together with the maps** (`plans/2026-12-22-tumblekeep-four-maps.md`; the post is part of each map) *(M, 2026-12-22: he likes where the hands stand, not the hand and its post)*: one model for the big hand and the small one, with textures like
    the giants', a post or hinge that fits the place, and at no moment of its movement going through the track, its walls or the columns. It replaces `hand.js`'s simple shapes.
 
 Then Milestone 3. (Until step 4 a plain stand-in shows the boulder being made, with the small hand on the shelf already working.)
@@ -551,7 +555,9 @@ about the table's middle, or mirrored, so the two are the same shape. The pictur
 
 1. **The S:** two equal S-curves side by side, corner to corner.
 2. **The crossing:** the lanes cross twice with jumps. Where one is high the other is low, and further on the heights have swapped.
-3. **Switchbacks:** two hooks, each lying inside the other. Each lane runs along an edge, turns, and ends at a gate in the middle.
+3. **Switchbacks:** two hooks, each lying inside the other. Each lane starts on its player's right, crosses to their left, runs away from them along the edge, turns in one big arch and comes back to a gate in
+   the middle *(M, 2026-12-22, approved on the headset: "The layout looks good")*. Smallest table 1.2 x 0.6 m. A pull of 50 cm or more flies off at the first corner.
+   **All five shapes are settled now and ready to be modelled** (the S is).
 4. **The double spiral:** both lanes wind inward side by side and end at gates near the middle. (From 2026-12-20, planned: the other way round, starting high in the
    middle and winding down to gates at the table's ends. The picture still shows the old direction.) (It replaces the ring, whose outer lap
    was longer than the inner one.)
@@ -626,11 +632,13 @@ He played alone on the S, on a virtual table. *(All of it is his; what was done 
   - **To model smooth** *(M)*: the transitions from the start ramp to the plaza and to the long road, and from the plaza to its ramps down. They have hard edges until then.
 - **A boulder hit too hard may bounce off the floor** *(M)*, also where it catches on a seam between two floor pieces; that is not to be fixed. (Built: until its first hit a hard
   flicked boulder follows the road over an edge, so it does not fly off the plaza over the gate.)
-- **A boulder may roll anywhere on the course**, also into the other side's lane; it just disappeared there. (Built. At its own gate it stops and does no damage.)
+- **A boulder may roll anywhere on the course**, also into the other side's lane; it just disappeared there. (Built. At its own gate it breaks and does 0.3 of its damage to it, 2026-12-22.)
 - **It climbed too easily.** (A bug: walls also gave back what the slope took. Fixed.)
 - **The double spiral: 10 cm higher**, 60 cm, so that it feels like a huge mountain. (Built.)
 - **The double spiral, an idea for its design** *(M)*: a **spiral conveyor**, something like a turning stone screw, carries the boulder up the mountain to its start when it has been made,
   instead of it being flicked up there. Open: whether the player still flicks it off at the top (Claude's proposal: yes, so that the start plays the same on every map).
+  (Built 2026-12-23, not seen by Marek yet, with the flick at the top. The boulder is made at the screw's foot for the first 30% of its 40 s, rides up until 92%, and is pushed onto its start; it takes no longer than on
+  other maps. The host sends the boulder's place, and the screw is drawn turned as far as that place says. The big hand bends back while the boulder arrives.)
 
 The numbers of "A boulder that feels heavy", "The flick" and "Wards" further up are replaced by these. His wish of 30 s for a roll with three or four stops now depends on how well the
 player rams: a simulated one needs about 20 to 25 s on the S.

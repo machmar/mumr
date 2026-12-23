@@ -12,3 +12,5 @@ apps/tumblekeep/art/refs/
 *.blend1
 # the kit with its detailed versions and raw bakes (models/build.py makes it)
 *-full.blend
+# pictures, logs and scripts of the moment (models/desk.py)
+apps/tumblekeep/models/tmp/

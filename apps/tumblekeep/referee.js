@@ -4,7 +4,7 @@
 // No THREE and no DOM; the Node tests drive it with pretend hands and a pretend clock.
 (function (T) {
   const need = (n) => (typeof module !== 'undefined' ? require(`./${n}.js`) : T);
-  const K = need('course'), Ln = need('land'), Ru = need('rules'), N = need('net');
+  const K = need('course'), Ln = need('land'), PO = need('post'), Ru = need('rules'), N = need('net'), SC = need('screw');
   const M = typeof module !== 'undefined' ? require('../../engine/client/index.js') : globalThis.MUMR;
   const Q = M.physics.quat;
   // knob height above the shelf, pinch reach, hand offset for full tilt; and how far it has to be pushed to let a ready boulder roll off without a flick
@@ -76,8 +76,10 @@
     }
     adopt(doc) { if (doc && doc.table) { this.rules.s.rev = (doc.rev || 0) + 1; this.rules.toSetup('The host came back: press Start'); this.rules.s.table = doc.table; if (doc.map) this.rules.s.map = doc.map; } if (doc && doc.set) for (const [id, v] of Object.entries(doc.set)) this.rules.set(id, v); this.publish(); }
     joined(first) { const d = this.session && this.session.doc && this.session.doc.tumble; if (!first && d) this.adopt(d); else { this.lastRev = -1; this.publish(); } }
-    moving() { return !!this.drag || this.boulders.some(Boolean) || this.flicks.some((f) => f.hand !== null) || this.sticks.some((s) => s.hand !== null) || this.ghosts.some(Boolean) || this.blocks.some((b) => b.body && !b.body.asleep); }
+    moving() { return !!this.drag || this.boulders.some(Boolean) || [0, 1].some((k) => this.riding(k)) || this.flicks.some((f) => f.hand !== null) || this.sticks.some((s) => s.hand !== null) || this.ghosts.some(Boolean) || this.blocks.some((b) => b.body && !b.body.asleep); }
     boulderBody(k) { return this.boulders[k]; }
+    // on a map with stone screws: side k's boulder on its way up to its start (screw.js), also the next one while the last still rolls; null: none
+    riding(k) { const s = this.rules.s, st = s.boulders[k].state; if (s.phase !== 'match' || !SC.screwOf(this.course, k) || !(st === 'building' || (st === 'rolling' && s.next[k]))) return null; const r = SC.screwRide(this.course, k, this.rules.built(k, this.t), BALL.r); return r.up ? r : null; }
     rolling(k) { return this.boulders[k] && this.rules.s.boulders[k].state === 'rolling' ? this.boulders[k] : null; }
 
     // ---- the boards' and the pages' requests (anybody may ask anything): -> true if it did something
@@ -180,7 +182,7 @@
         this.course = K.courseOf(this.rules.s);
         // the scenery is solid too, worked out from the table and the map like the course
         const land = this.course && Ln.landscape(this.course.table, this.course.map, this.course.height);
-        this.scenery = land ? Ln.solids(land, this.course) : [];
+        this.scenery = (land ? Ln.solids(land, this.course) : []).concat(this.course ? PO.postSolids(this.course) : []);      // (the big hands' posts on every map)
         this.clearPlay();
         this.roomKey = null;
       }
@@ -325,7 +327,7 @@
       if (!b || !this.rules.launch(k, this.t)) return false;
       const u = flickOf(pull * FLICK.SPAN), at = K.locate(this.course, k, b.p), v = u * this.full(k);
       b.v = [at.dir[0] * v, at.dir[1] * v, at.grade * v]; b.w = [-b.v[1] / BALL.r, b.v[0] / BALL.r, 0];               // (it rolls from the start: sliding first cost it a third of its speed)
-      this.still[k] = 0; this.off[k] = 0; this.blast[k] = this.onRoad[k] = u > BLAST.FAST; this.world.wake(b);
+      this.still[k] = 0; this.off[k] = 0; this.blast[k] = this.onRoad[k] = u > BLAST.FAST; this.world.keepAwake(b, true);      // (awake as long as it rolls: where one turns slowly on a slope it fell asleep and lay there)
       this.life(`tumblekeep: ${SIDE[k]} flicked, ${Math.round(pull * FLICK.SPAN * 100)} cm, ${u.toFixed(1)} u${this.blast[k] ? ': a blast' : ''}`);
       return true;
     }
@@ -344,7 +346,7 @@
     letGo(k) {
       const gh = this.ghosts[k], r = this.placing(k);
       this.ghosts[k] = null;
-      const why = { lane: 'A fixed block goes on the course', zone: 'Not on a start pad or inside the barrier before a gate', ahead: 'Not right in front of a rolling boulder', boulder: 'Not on top of a boulder', overlap: 'Not on another block', ruins: 'Not on the ruins of a fixed block' }[r.why];
+      const why = { lane: 'A fixed block goes on the course', jump: 'Not where the boulders jump or drop', zone: 'Not on a start pad or inside the barrier before a gate', ahead: 'Not right in front of a rolling boulder', boulder: 'Not on top of a boulder', overlap: 'Not on another block', ruins: 'Not on the ruins of a fixed block' }[r.why];
       if (!r.ok) { this.rules.reward(k, Ru.T.COST.fixed, 'refund'); this.rules.say(`${why}: back to the tray`); return false; }
       const size = Ru.BLOCK.fixed, up = Q.rotate(r.q, [0, 0, 1]), p = r.p.map((v, i) => v + up[i] * (size[2] / 2 + 0.001));
       this.blocks.push({ id: this.newId(), kind: 'fixed', side: k, hp: Ru.T.BLOCK_HP, size: size.slice(), p, q: r.q }); this.refreshFixtures();
@@ -379,7 +381,16 @@
           if (this.blast[k] && fast < BLAST.FAST / 2 && b.p[2] - at.z < BALL.r + 0.01) this.blast[k] = false;
           // until its first hit a blasted boulder follows the road, also over an edge (on the fork's straight road it flew off the plaza and over the gate)
           if (this.blast[k] && this.onRoad[k]) { const to = this.spot(k, [b.p[0] + b.v[0] * dt, b.p[1] + b.v[1] * dt, b.p[2]]); if (to.d < K.C.LANE_W / 2) b.v[2] = Math.min(b.v[2], (to.z + BALL.r - b.p[2]) / dt); }
-          b.gravity = this.blast[k] ? BLAST.AIR : up > 0 && b.p[2] - at.z - BALL.r > 0.003 ? 1 : 1 / s.boulders[k].weight;
+          // Over a jump one slower than C.JUMP.need (u), or one that comes back uphill, falls through the gap (on its own light pull it floated over at almost
+          // any speed: third headset run); a faster one is pulled down just so that it lands a little behind the gap whatever its speed
+          const J = !at.side && this.course.jumps[at.own ? k : 1 - k], along = b.v[0] * at.dir[0] + b.v[1] * at.dir[1], light = 1 / s.boulders[k].weight;
+          let pull = up > 0 && b.p[2] - at.z - BALL.r > 0.003 ? 1 : light;
+          if (J && at.at > J.from && at.at < J.land + 0.03) {
+            if (at.at < J.lip) pull = along > 0 ? light : pull;
+            else if (along < K.C.JUMP.need * this.full(k)) { if (at.at < J.land) pull = 1; }
+            else { const t = Math.max(0.02, (J.land + 0.03 - at.at) / along); pull = Math.max(light, Math.min(3, (2 * (b.v[2] * t + b.p[2] - BALL.r - J.z)) / (t * t * G))); }
+          }
+          b.gravity = this.blast[k] ? BLAST.AIR : pull;
           // the stick pushes in its own directions (away from its player, to their right), not the lane's: on a winding lane those turned (second headset run)
           const f = Ru.stickForce(stick.tilt, stick.heldS).map((v) => v * this.pull(k)), ax = this.stickAxes(k);
           if (f[0] || f[1]) { for (let j = 0; j < 3; j++) b.v[j] += (ax.f[j] * f[0] + ax.r[j] * f[1]) * dt; this.world.wake(b); }
@@ -474,7 +485,7 @@
         if (!b) continue;
         const at = this.spot(k, b.p), l = c.lanes[at.own ? k : 1 - k], L = at.side ? l.sideLength : l.length, speed = len(b.v), open = this.rules.fallen(1 - k);
         // what counts at the gate is the speed into it: a boulder that only skims along its front does little (the fork's long route comes down across it)
-        const M_ = c.lanes[k].main, e = sub(M_[M_.length - 1], M_[M_.length - 2]), into = Math.max(0, b.v[0] * e[0] + b.v[1] * e[1]) / Math.hypot(e[0], e[1]);
+        const M_ = l.main, e = sub(M_[M_.length - 1], M_[M_.length - 2]), into = Math.max(0, b.v[0] * e[0] + b.v[1] * e[1]) / Math.hypot(e[0], e[1]);
         // past a fallen gate: on the way to the ear it may wait as long as it likes
         if (at.own && open && at.s > 1 - 1e-9) {
           const tr = K.onTrack(c, 1 - k, b.p);
@@ -482,6 +493,12 @@
           if (tr.d > K.C.LANE_W / 2 + 0.03 || b.p[2] < c.table.z - 0.03) { if (this.gone(k, dt, speed)) this.breakBoulder(k, 'lost'); continue; }
           this.off[k] = 0;
           this.still[k] = 0; this.speed[k] = into; continue;
+        }
+        if (!at.own && !this.rules.fallen(k) && at.s > 1 - (BALL.r + 0.012) / L && at.d < K.C.LANE_W && b.p[2] - at.z < K.C.GATE_H + 0.02) {
+          const dmg = this.rules.ownGate(k, Math.max(into, this.speed[k]) / this.full(k), this.t);
+          this.breaks.push({ k, why: 'gate', t: this.t, p: b.p.slice() }); this.world.remove(b); this.boulders[k] = null; this.still[k] = 0;
+          this.life(`tumblekeep: ${SIDE[k]} boulder broke: its own gate (${dmg.toFixed(0)} damage, gate at ${Math.round(this.rules.s.gates[k])})`);
+          continue;
         }
         if (at.own && !open && at.s > 1 - (BALL.r + 0.012) / L && at.d < K.C.LANE_W && b.p[2] - at.z < K.C.GATE_H + 0.02) {
           const dmg = this.rules.gateHit(k, Math.max(into, this.speed[k]) / this.full(k), this.t);
@@ -503,6 +520,7 @@
     pack() {
       const s = this.rules.s, items = [], hp = (v, max) => Math.max(0, Math.min(127, Math.round((v / max) * 127)));
       this.boulders.forEach((b, k) => { if (b) items.push({ i: k, kind: N.KIND.boulder, side: k, val: hp(s.boulders[k].hp, Ru.T.BOULDER_HP), p: b.p, q: b.q }); });
+      for (const k of [0, 1]) { const r = this.riding(k); if (r) items.push({ i: 60021 + k, kind: N.KIND.boulder, side: k, val: 127, p: r.p, q: r.q }); }
       this.ruins.forEach((r, i) => items.push({ i: 50000 + i, kind: N.KIND.ruin, side: 0, val: 0, p: r.p, q: r.q }));
       for (const b of this.blocks) items.push(b.kind === 'fixed' ? { i: b.id, kind: N.KIND.fixed, side: b.side, val: hp(b.hp, Ru.T.BLOCK_HP), p: b.p, q: b.q } : { i: b.id, kind: N.KIND.loose, side: b.side, val: 0, p: b.body.p, q: b.body.q });
       this.ghosts.forEach((g, k) => {

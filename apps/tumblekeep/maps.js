@@ -6,20 +6,27 @@
 //   round: the radius (frame units) the sharp corners of straight runs are rounded with. side: the fork's side route (it starts on the main
 //   route and ends at the gate). plazas: flat open floors { x, y, w, h (frame units), z (height fraction) }. open: spots without rails, where
 //   lanes meet on the level { x, y, r }. rise: its own [share of the lanes' length, most (m)] (course.js C.RISE).
-//   giant: the table's corner side 0's giant lies in (-1 or 1 along the table and across it); the other's is its twin.
+//   jumps: where a lane crosses over the other it has a kick and a gap (course.js C.JUMP).
+//   giant: the table's corner side 0's giant lies in (-1 or 1 along the table and across it; 0: the middle of that end), or 'gate': behind its gate, wherever that is, or 'corner': the same, kept off the table's edges; the other's is its twin.
+//   grow: on a table bigger than the map's smallest its giants are bigger too, up to this many times (never stretched).
+//   arches: where the columns under a lane are worn through: from one point of the picture on side 0's lane to another, or (two numbers, on a mirrored map) everything high from so far to so far from the table's middle. groves: how thick pines stand under them (0 to 1). hold: where its giant's hand carries it (the part 'arm', models/build.py).
+//   screw: a turning stone screw inside the mountain carries each new boulder up to its start (screw.js), and the mountain is hollow round it.
+//   square: the lanes keep tight, square corners: their walls run round those cleanly (course.js squareWalls).
 //   clean: how fast (u, rules.js) a boulder that is steered well and meets no block arrives at the gate (between a simulated roll with the stick and one without, 2026-12-22).
 //   Every map has another last bend, and a clean run counts the same at every gate.
 (function (T) {
   const MAPS = [
     { id: 's', label: 'The S', sym: 'rot', round: 10, clean: 1.2, min: { l: 1.4, w: 0.7 }, giant: [-1, -1],
       main: [['M', 15, 6], ['H', 55], ['C', 75, 6, 75, 40, 95, 40], ['C', 115, 40, 115, 78, 135, 78], ['H', 176]] },
-    { id: 'crossing', label: 'The crossing', sym: 'rot', round: 10, clean: 1, min: { l: 1.1, w: 0.55 },
+    { id: 'crossing', label: 'The crossing', sym: 'rot', round: 10, clean: 1, min: { l: 1.1, w: 0.55 }, jumps: true, giant: [-1, 0], grow: 1.4,
       main: [['M', 15, 28], ['C', 55, 28, 55, 85, 95, 85], ['C', 135, 85, 135, 28, 175, 28]] },
-    { id: 'switchbacks', label: 'Switchbacks', sym: 'rot', round: 12, clean: 1.3,
-      main: [['M', 15, 10], ['H', 165], ['V', 70], ['H', 64]] },
-    { id: 'spiral', label: 'The double spiral', sym: 'rot', round: 6, clean: 0.8, min: { l: 1.2, w: 0.6 }, rise: [0.175, 0.6],
+    { id: 'switchbacks', label: 'Switchbacks', sym: 'rot', round: 12, clean: 1.3, min: { l: 1.2, w: 0.6 }, giant: 'gate', grow: 1.8,
+      arches: [[11, 87, 11, 31], [50, 10, 84, 10], [97, 10, 131, 10], [146, 12, 146, 68]], groves: 0.6, hold: [160, 40],
+      main: [['M', 11, 100], ['V', 34], ['C', 11, 20.7, 21.7, 10, 35, 10], ['H', 136], ['C', 149.3, 10, 160, 23.4, 160, 40], ['C', 160, 56.6, 149.3, 70, 136, 70], ['H', 64]] },      // (across the table's end from the player's right, then away, one big arch and back to the player)
+    { id: 'spiral', label: 'The double spiral', sym: 'rot', round: 6, clean: 0.8, min: { l: 1.2, w: 0.6 }, rise: [0.175, 0.6], square: true, giant: 'gate', grow: 1.5,
+      screw: true, arches: [[80, 107, 112, 107]], groves: 0.5, hold: [41, 107],
       main: [['M', 58, 67], ['H', 152], ['V', 28], ['H', 23], ['V', 107], ['H', 182], ['V', 55]] },      // (a mountain: from the middle down to the table's ends)
-    { id: 'fork', label: 'The fork', sym: 'mirror', round: 8, clean: 1.6, min: { l: 1.2, w: 0.6 },
+    { id: 'fork', label: 'The fork', sym: 'mirror', round: 8, clean: 1.6, min: { l: 1.2, w: 0.6 }, giant: 'corner', grow: 1.7, arches: [[-23, 23], [29, 57]], groves: 0.45,
       main: [['M', 25, 34, 1], ['L', 70, 55.9, 0.5], ['L', 120, 80.2, 0.5], ['L', 173, 106, 0]],      // (one straight line from the start over the plaza to the gate)
       side: [['M', 25, 34, 1], ['L', 62, 34], ['L', 70, 32, 0.5], ['L', 95, 25.8, 0.5], ['L', 126, 8.5], ['H', 162], ['Q', 179, 8.5, 178, 24], ['C', 177, 38, 159.5, 44, 159, 61], ['C', 158.6, 74, 164.5, 83, 168, 93.5, 0.1], ['Q', 170.3, 101.5, 173, 106, 0]],
       plazas: [{ x: 95, y: 68.1, w: 50, h: 36, z: 0.5 }, { x: 95, y: 25.8, w: 50, h: 18, z: 0.5 }],

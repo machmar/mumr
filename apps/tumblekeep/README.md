@@ -53,11 +53,15 @@ boulder: right after the flick", a low course. Starting values to tune are const
 ## Files
 
 `maps.js` the maps; `course.js` a map fitted to a table; `rules.js` the rules; `referee.js` the host's game on Jolt; `net.js` the packet;
-`logic.js` the shared state and the boards; `host.js` the host module; `app.js`, `draw.js`, `hand.js` (the stone hands), `tabledrag.js` (the virtual table in somebody's
+`post.js` where the stone hands that flick stand, how they swing, and the posts or brackets that carry them; `screw.js` the double spiral's stone screws: where they stand, where a boulder is on its way up, how far they have turned; `logic.js` the shared state and the boards; `host.js` the host module; `app.js`, `draw.js`, `hand.js` (the stone hands), `tabledrag.js` (the virtual table in somebody's
 fists), `sound.js` the page.
 
-The look of a map (the sleeping giants; only the S has them so far, the other maps are still drawn as plain boxes): `land.js` builds the lanes,
+The look of a map (the sleeping giants, on every map): `land.js` builds the lanes,
 columns and ground for the table in use and says where each ready-made piece stands; `model.js` draws that with the kit, `models/kit.glb` and
-`models/kit.js`. The kit is made in Blender by `models/build.py` (its top says how; `models/kit.blend` is the source), from the concept's
-materials in `art/concept/`. `models/solid.js` has the giant as plain boxes for the physics; run
-`models/solid-from-kit.js` after every export of the kit. `models/assemble.js` writes a whole map for Blender to show. `art/s-in-game.jpg`: the S in the game on two tables.
+`models/kit.js` (the stone parts every map uses), and the giants of the map in use, `models/<map>.glb`, loaded when that map is picked. `models/giants.js` has what the
+code must know about each map's giants: where the ear is, their outline, their pines. All of it is made in Blender by `models/build.py` (its top says how, also
+how to give the next map its giants; `models/kit.blend` and `models/<map>.blend` are the sources), from the concept's materials in `art/concept/`, on the faster computer (`models/desk.py`).
+The hand itself is `models/hand.glb`, one for all maps, made by `models/hand.py` (`models/hand.blend` is its source).
+`models/solid.js` has the giants as plain boxes for the physics; run `models/solid-from-kit.js` after every export. `models/glb.js` reads a .glb for the scripts and the tests.
+`models/assemble.js` writes a whole map for Blender to show. `art/s-in-game.jpg`, `art/crossing-in-game.jpg`, `art/switchbacks-in-game.jpg`, `art/fork-in-game.jpg`, `art/spiral-in-game.jpg`: the maps in the game on several tables;
+`art/hand-in-game.jpg`: the hands on all five.

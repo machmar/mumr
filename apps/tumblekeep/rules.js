@@ -11,7 +11,7 @@
   const need = (n) => (typeof module !== 'undefined' ? require(`./${n}.js`) : T);
   const K = need('course');
   // STICK: the stick's full push, as a share of the boulder's own pull: more than the steepest climb (15%), reached after RAMP[1] seconds from RAMP[0] of it
-  const R = { STUCK_S: 15, STUCK_V: 0.02, STICK: 0.75, RAMP: [0.7, 0.4], // (it answers at once: 0.25 after 3 s felt dead, headset run 2026-12-22)
+  const R = { OWN_GATE: 0.3, STUCK_S: 15, STUCK_V: 0.02, STICK: 0.75, RAMP: [0.7, 0.4], // (it answers at once: 0.25 after 3 s felt dead, headset run 2026-12-22)
     GRID: 0.004, GAP: 0.008, TURN: Math.PI / 4, AHEAD: 0.12,
     GOLD_START: 60, GOLD_RATE: 0.4, COST: { fixed: 25, loose: 10 }, REWARD_HIT: 30, REWARD_WEAR: 12,      // (a slow trickle, bumps for what you do: second headset run)
     BOULDER_HP: 100, BOULDER_R: 0.015, IMPACT_MIN: 0.3, IMPACT_K: 20, GATE_HP: 100, GATE_K: 44, GATE_U: [0.3, 0.6, 0.9],     // a whole boulder takes GATE_K x (0.3 for its weight alone, and 0.6 more if it arrives as fast as a clean run on this map, at most 0.9) off a gate that stands three good hits
@@ -98,14 +98,21 @@
     fallen(g) { return this.s.gates[g] <= 0; }
     // the boulder of side k reached the other side's standing gate at speed u: the damage, by its speed and its health; -> the damage. A boulder
     // that does not break the gate is used up; the one that does rolls on, and has won when it reaches the ear (inEar)
+    // side k's boulder at u hits gate g
+    _gateDamage(k, u, g) { const b = this.s.boulders[k]; return (R.GATE_U[0] + Math.min(R.GATE_U[2], (R.GATE_U[1] * Math.max(0, u)) / K.MAPS.find((m) => m.id === this.s.map).clean)) * (b.hp / R.BOULDER_HP) * R.GATE_K * (3 / this.s.set.gate) / (this.s.set.head === g ? 1.5 : 1); }
     gateHit(k, u, nowS) {
       if (this.s.phase !== 'match') { this._spent(k, nowS); this._touch(); return 0; }
-      const b = this.s.boulders[k], g = 1 - k, dmg = (R.GATE_U[0] + Math.min(R.GATE_U[2], (R.GATE_U[1] * Math.max(0, u)) / K.MAPS.find((m) => m.id === this.s.map).clean)) * (b.hp / R.BOULDER_HP) * R.GATE_K * (3 / this.s.set.gate) / (this.s.set.head === g ? 1.5 : 1);
+      const g = 1 - k, dmg = this._gateDamage(k, u, g);
       this.s.gates[g] = Math.max(0, this.s.gates[g] - dmg);
       this.s.hits[k]++; this.s.gold[k] += R.REWARD_HIT; this.event(k, R.REWARD_HIT, 'gate');
       if (this.fallen(g)) this.s.say = `${SIDE[g]}'s gate is down: ${SIDE[k]}, roll into the ear!`; else this._spent(k, nowS);
       this._touch();
       return dmg;
+    }
+    // it rolled down the other side's lane into its own gate: a share of the damage, no gold, and it never takes the last of the gate
+    ownGate(k, u, nowS) {
+      const dmg = this.s.phase === 'match' ? Math.min(R.OWN_GATE * this._gateDamage(k, u, k), Math.max(0, this.s.gates[k] - 1)) : 0;
+      this.s.gates[k] -= dmg; this._spent(k, nowS); this._touch(); return dmg;
     }
     inEar(k) { if (this.s.phase !== 'match') return false; Object.assign(this.s, { phase: 'over', winner: k, say: `${SIDE[k]} wins` }); return this._touch(); }
     // a knock of u to side k's boulder: health lost above IMPACT_MIN; -> true when it has none left
@@ -163,6 +170,7 @@
     const p = [there.x + n[0] * off, there.y + n[1] * off, there.z];
     // (no part of it inside the barrier before a gate)
     const e = half(kind, turn)[0], u = there.dir; if ([-e, 0, e].some((x) => K.inWard(course, [p[0] + u[0] * x, p[1] + u[1] * x, p[2] + 0.01]) !== null)) return { ok: false, why: 'zone' };
+    if (kind === 'fixed' && K.atJump(course, p)) return { ok: false, why: 'jump' };
     if (rolls.some((rp) => Math.hypot(p[0] - rp[0], p[1] - rp[1]) < near)) return { ok: false, why: 'boulder' };      // (never on or against a boulder, before or behind it)
     // by their real shapes, as they lie: fixed blocks keep GAP (half their thickness) between them, a loose one must only not be inside; never on ruins
     const here_ = { p, kind, yaw: Math.atan2(there.dir[1], there.dir[0]) + turn };
