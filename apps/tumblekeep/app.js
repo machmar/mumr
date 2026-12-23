@@ -21,7 +21,7 @@ const MINE = new Set(['left', 'right', 'mouse']);                     // (this p
 
 // the course, fitted from the shared table and map exactly as the host fits it
 function courseOf(s) {
-  const key = JSON.stringify(s && [s.table, s.map, s.set && s.set.height]);
+  const key = JSON.stringify(s && [s.table, s.map, s.set && s.set.height, s.set && s.set.features]);
   if (key !== courseKey) { courseKey = key; course = T.courseOf(s); }
   return course;
 }

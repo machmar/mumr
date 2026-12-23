@@ -60,6 +60,7 @@ export function createNature(THREE, root) {
   const KINDS = { burst: { count: 18, life: 900, v: 0.35, up: 0.6, s: 0.008 }, crumble: { count: 18, life: 900, v: 0.14, up: 0.3, s: 0.009, to: 0x6f6a62 }, chip: { count: 7, life: 800, v: 0.2, up: 0.45, s: 0.004, from: 0x9b9790 },
     dust: { count: 12, life: 700, v: 0.09, up: 0.16, s: 0.005, from: 0xbcb5a6 }, moss: { count: 22, life: 1000, v: 0.12, up: 0.12, s: 0.013, from: 0x537e34, to: 0x3c5d24, wide: 0.05 },
     life: { count: 26, life: 1300, v: 0.42, up: 0.75, s: 0.009, glow: true }, rubble: { count: 7, life: 900, v: 0.13, up: 0.3, s: 0.009, from: 0x95938b, to: 0x73736e, wide: 0.04 } };
+  KINDS.dew = { count: 44, life: 800, v: 0.12, up: 0.42, s: 0.0026, from: 0xe6f6f1, wide: 0.012 };
   const MOST = 300, shards = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), MOST); shards.frustumCulled = false; shards.count = 0; root.add(shards);
   let flying = []; const pale = col(0xf2fbf7), to = new THREE.Color();
   function fly(kind, p, n, side, now) { flying.push({ k: KINDS[kind], kind, p, n, t0: now, from: col(KINDS[kind].glow ? SIDES[side].glow : KINDS[kind].from === undefined ? SIDES[side].colour : KINDS[kind].from) }); }
@@ -123,5 +124,34 @@ export function createNature(THREE, root) {
     }
     moss.count = i; moss.visible = i > 0; if (i) moss.instanceMatrix.needsUpdate = true;
   }
-  return { boulder, fly, update(state, hands, now) { drawGold(state, now); drawMoss(state, hands, now); drawFlying(now); } };
+  // ---- map features (course.js): dew pools and the giants' breath
+  // a pool: clear, still water in a mossy hollow, dark at its rim and pale and bright in the middle; slow rings of light go out over it
+  const drift = { value: 0 }, water = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  water.onBeforeCompile = (s) => {
+    s.uniforms.drift = drift; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position.xz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float drift;\nvarying vec2 vAt;').replace('#include <color_fragment>', `#include <color_fragment>
+      float r = length(vAt), a = atan(vAt.y, vAt.x), e = r / (0.86 + 0.07 * sin(3.0 * a + 1.0) + 0.05 * sin(5.0 * a)), ring = smoothstep(0.75, 1.0, sin(9.0 * r - drift * 1.6)) * (1.0 - e), spark = smoothstep(0.93, 1.0, sin(vAt.x * 17.0 + drift * 0.9) * sin(vAt.y * 19.0 - drift * 0.7));
+      vec3 deep = vec3(0.10, 0.17, 0.13), pale = vec3(0.80, 0.95, 0.90);
+      diffuseColor.rgb = mix(mix(pale, deep, smoothstep(0.25, 1.0, e)), vec3(1.0), 0.6 * ring + 0.8 * spark); diffuseColor.a = 1.0 - smoothstep(0.94, 1.02, e);`);
+  };
+  const disc = new THREE.CircleGeometry(1, 32); disc.rotateX(-Math.PI / 2); const pools = [0, 1].map(() => { const o = new THREE.Mesh(disc, water); o.visible = false; o.renderOrder = 1; root.add(o); return o; });
+  // a breath: soft mist. In: thin, from the lane into the mouth, so everybody sees where it will blow; out: thick, from the mouth over the lane and a little beyond
+  const WISPS = 130, spot = document.createElement('canvas'); spot.width = spot.height = 64; { const g = spot.getContext('2d'), f = g.createRadialGradient(32, 32, 0, 32, 32, 32); f.addColorStop(0, 'rgba(255,255,255,1)'); f.addColorStop(0.5, 'rgba(255,255,255,0.45)'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = f; g.fillRect(0, 0, 64, 64); }
+  const mistG = new THREE.BufferGeometry(), mist = new THREE.Points(mistG, new THREE.PointsMaterial({ size: 0.1, map: new THREE.CanvasTexture(spot), vertexColors: true, transparent: true, depthWrite: false })); mist.frustumCulled = false; mist.visible = false; mist.renderOrder = 3; root.add(mist);
+  mistG.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * WISPS), 3)); mistG.setAttribute('color', new THREE.BufferAttribute(new Float32Array(4 * WISPS), 4));
+  let blown = null;
+  function drawFeatures(state, c, now) {
+    drift.value = (now / 1000) % 1e4;
+    pools.forEach((o, k) => { const d = c && c.dew[k]; o.visible = !!d; if (!d) return; const g = T.locate(c, d.lane, d.p).grade; o.position.copy(v3([d.p[0], d.p[1], d.p[2] + 0.0012])); o.quaternion.setFromUnitVectors(UP, new THREE.Vector3(-g * d.dir[0], 1, g * d.dir[1]).normalize()); o.scale.set(0.017, 1, 0.017); });
+    const s = state && state.snore, S = s && c && c.snore[s.side]; mist.visible = !!S; if (!S) { blown = null; return; }
+    const key = `${s.n} ${s.what}`; if (!blown || blown.key !== key) blown = { key, t0: now };
+    const out = s.what === 'out', all = out ? T.T.SNORE.OUT : T.T.SNORE.IN, t = (now - blown.t0) / 1000, l = c.lanes[S.lane], P = mistG.attributes.position, C = mistG.attributes.color;
+    for (let i = 0; i < WISPS; i++) {
+      const life = out ? 0.75 : 0.9, at = rnd(s.n, i, 1) * (all - life), u = Math.max(0, Math.min(1, (t - at) / life)), w = rnd(s.n, i, 2), far = out ? 1.12 + 0.12 * rnd(s.n, i, 3) : 1, f = out ? 1 - (1 - u) ** 1.7 : 1 - u ** 1.8;
+      const goal = T.along(l.main, l.cumMain, S.from + (S.to - S.from) * w), up = 0.012 + 0.03 * rnd(s.n, i, 4), q = S.mouth.map((v, j) => v + (goal[j] + (j === 2 ? up : 0) - v) * f * far), arc = 0.06 * Math.sin(Math.PI * Math.min(1, f));
+      q[2] = Math.max(q[2], goal[2] + 0.008) + arc; P.setXYZ(i, q[0], q[2], -q[1]); C.setXYZW(i, 0.93, 0.96, 0.95, (out ? 0.55 : 0.22) * Math.sin(Math.PI * u));
+    }
+    P.needsUpdate = C.needsUpdate = true;
+  }
+  return { boulder, fly, update(state, hands, now, course) { drawFeatures(state, course, now); drawGold(state, now); drawMoss(state, hands, now); drawFlying(now); } };
 }

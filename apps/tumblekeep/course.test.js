@@ -294,3 +294,42 @@ test('the crossing: the kicker is a bit higher on a low course than on a normal 
   const [low, normal, high] = [0.5, 1, 1.5].map(over), say = [low, normal, high].map((v) => (v * 1000).toFixed(1)).join(', ');
   assert.ok(normal > 0.01, say); assert.ok(Math.abs(high) < 0.0005 && Math.abs(low / normal - 1.2) < 0.06, say);
 });
+// ---- map features (step 3, 2026-12-23)
+test('the double spiral has a dew pool on each lane, off its middle on the inner side, in the same place for both; no other map has one', () => {
+  for (const [l, w] of [[1.2, 0.6], [1.4, 0.7], [2.4, 1.0], [1.5, 1.5]]) for (const h of [0.5, 1, 1.5]) {
+    const c = T.fitCourse(Object.assign({}, TABLE, { hx: l / 2, hy: w / 2 }), 'spiral', h); assert.deepStrictEqual(c.dew.map((d) => d.lane), [0, 1]);
+    for (const d of c.dew) { const at = T.locate(c, d.lane, d.p); assert.ok(at.sd > 0.024 && at.sd < 0.028 && Math.abs(at.z - d.p[2]) < 0.002 && !at.open, `${l} x ${w}: ${at.sd}`); assert.ok(at.s > T.C.BUILD && T.inWard(c, [d.p[0], d.p[1], d.p[2] + 0.01]) === null); }
+    const [a, b] = c.dew.map((d) => T.fromCommon(c, d.p)); assert.ok(Math.hypot(a[0] + b[0], a[1] + b[1], a[2] - b[2]) < 1e-6);
+  }
+  for (const m of T.MAPS) if (m.id !== 'spiral') assert.deepStrictEqual(T.fitCourse(TABLE, m.id).dew, [], m.id);
+});
+test('the crossing: each giant breathes across the last open stretch of the lane that comes at its gate, mostly from the side', () => {
+  for (const [l, w] of [[1.1, 0.55], [1.4, 0.7], [2.4, 1.0], [1.5, 1.5]]) for (const h of [0.5, 1, 1.5]) {
+    const c = T.fitCourse(Object.assign({}, TABLE, { hx: l / 2, hy: w / 2 }), 'crossing', h); assert.strictEqual(c.snore.length, 2);
+    c.snore.forEach((s, k) => {
+      const L = c.lanes[1 - k], label = `${l} x ${w}, height ${h}`; assert.strictEqual(s.lane, 1 - k); assert.ok(s.to <= L.length - c.wards[k] + 1e-9 && s.to - s.from > 0.09, label);
+      const p = T.along(L.main, L.cumMain, (s.from + s.to) / 2), at = T.locate(c, 1 - k, p), d = [p[0] - s.mouth[0], p[1] - s.mouth[1]], side = (d[0] * s.push[0] + d[1] * s.push[1]) / Math.hypot(...d);
+      assert.ok(Math.abs(at.dir[0] * s.push[0] + at.dir[1] * s.push[1]) < 0.05, `${label}: across the lane`); assert.ok(side > 0.6, `${label}: away from the mouth, ${side}`);
+    });
+  }
+  for (const m of T.MAPS) if (m.id !== 'crossing') assert.deepStrictEqual(T.fitCourse(TABLE, m.id).snore, [], m.id);
+});
+test('map features off: no pool, no breath, and the crossing\'s jumps are bridges, with room for a boulder below', () => {
+  assert.deepStrictEqual(T.fitCourse(TABLE, 'spiral', 1, false).dew, []);
+  for (const [l, w] of [[1.1, 0.55], [1.4, 0.7], [2.4, 1.0], [1.5, 1.5]]) for (const h of [0.5, 1, 1.5]) {
+    const t = Object.assign({}, TABLE, { hx: l / 2, hy: w / 2 }), c = T.fitCourse(t, 'crossing', h, false), label = `${l} x ${w}, height ${h}`; assert.deepStrictEqual(c.snore, []); assert.ok(!c.jumps[0] && !c.jumps[1] && c.cross[0] && c.cross[1]);
+    for (const k of [0, 1]) {
+      const m = c.lanes[k], X = c.cross[k]; for (let i = 1; i < m.main.length; i++) assert.ok(m.main[i][2] <= m.main[i - 1][2] + 1e-9, `${label}: it only goes down`);
+      const floor = (p) => c.fixtures.some((f) => f.kind === 'floor' && f.side === k && Math.hypot(f.p[0] - p[0], f.p[1] - p[1]) < f.size[0] / 2 + 0.002); for (let d = X.lip; d <= X.land; d += 0.01) assert.ok(floor(T.along(m.main, m.cumMain, d)), `${label}: a floor over the gap`);
+      const low = T.locate(c, 1 - k, X.p); assert.ok(X.p[2] - T.C.FLOOR_T - low.z > 0.032, `${label}: ${X.p[2] - T.C.FLOOR_T - low.z} below the bridge`);
+    }
+  }
+  const s = { table: TABLE, map: 'spiral', set: { height: 1, features: 0 } }; assert.deepStrictEqual(T.courseOf(s).dew, []); s.set.features = 1; assert.strictEqual(T.courseOf(s).dew.length, 2);
+});
+test('the fork: the round in the middle of the big plaza is a millstone: level, free of its walls, one turn in 8 to 25 s; it stands still with the features off', () => {
+  for (const [l, w] of [[1.2, 0.6], [1.4, 0.7], [2.4, 1.0], [1.5, 1.5]]) for (const h of [0.5, 1, 1.5]) {
+    const t = Object.assign({}, TABLE, { hx: l / 2, hy: w / 2 }), c = T.fitCourse(t, 'fork', h), m = c.mill, pz = c.plazas[0], label = `${l} x ${w}`; assert.ok(m, label); assert.ok(Math.hypot(...m.p.map((v, i) => v - pz.p[i])) < 1e-9);
+    assert.ok(m.r > 0.07 && m.r < Math.min(pz.size[0], pz.size[1]) / 2 - 0.003, label); const turn = (2 * Math.PI) / m.spin; assert.ok(turn > 7.5 && turn < 25, `${label}: ${turn} s`); assert.strictEqual(T.fitCourse(t, 'fork', h, false).mill, null);
+  }
+  for (const m of T.MAPS) if (m.id !== 'fork') assert.strictEqual(T.fitCourse(TABLE, m.id).mill, null, m.id);
+});

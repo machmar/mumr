@@ -22,7 +22,7 @@ export function createWake(THREE, root, fly) {
   function setLand(l, c) {
     drop(); land = l; course = c; ways = null; ask++; if (!l) return;
     if (!worker) { worker = new Worker(new URL('ending-worker.js', import.meta.url)); worker.onmessage = ({ data }) => { if (--worker.waits === 0) ways = data; }; worker.onerror = (e) => console.error('tumblekeep: the giants cannot fall', e.message); worker.waits = 0; }
-    worker.waits++; worker.postMessage({ table: { hx: c.table.hx, hy: c.table.hy }, map: c.map, height: c.height, parts: land.parts });
+    worker.waits++; worker.postMessage({ table: { hx: c.table.hx, hy: c.table.hy }, map: c.map, height: c.height, features: c.features, parts: land.parts });
   }
 
   function build(k) {

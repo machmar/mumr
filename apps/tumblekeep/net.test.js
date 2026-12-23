@@ -23,3 +23,7 @@ test('blend moves the items between two states and keeps the newer header', () =
   const b = N.unpack(new DataView(N.pack(O2).buffer)), m = N.blend(a, b, 0.5);
   assert.ok(Math.abs(m.items[0].p[0] - 1.5) < 1e-6); assert.ok(Math.abs(m.build[1] - 0.5) < 0.01);
 });
+test('the millstone\'s turn is in the packet', () => {
+  const T = require('./net.js'), b = T.pack({ items: [{ i: 60200, kind: T.KIND.mill, side: 0, val: 0, p: [1, 2, 0.8], q: [0, 0, Math.sin(0.4), Math.cos(0.4)] }] }), u = T.unpack(new DataView(b.buffer));
+  assert.strictEqual(u.items[0].kind, T.KIND.mill); assert.ok(Math.abs(2 * Math.atan2(u.items[0].q[2], u.items[0].q[3]) - 0.8) < 1e-3);
+});

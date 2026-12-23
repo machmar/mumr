@@ -25,7 +25,7 @@ const toV = (x, y, z) => new THREE.Vector3(x, z, -y);
 const info = await fetch('/info').then((r) => r.json()).catch(() => ({ build: 0 }));
 const feed = M.worldfeed.WorldFeed.connect(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, { build: info.build, name: 'PC view', session: A.session });
 let course = null, courseKey = null;
-const courseOf = (s) => { const k = JSON.stringify(s && [s.table, s.map, s.set && s.set.height]); if (k !== courseKey) { courseKey = k; course = T.courseOf(s); } return course; };
+const courseOf = (s) => { const k = JSON.stringify(s && [s.table, s.map, s.set && s.set.height, s.set && s.set.features]); if (k !== courseKey) { courseKey = k; course = T.courseOf(s); } return course; };
 
 // each player: a cone for the head (pointing where they look) and a dot on every hand joint, in the player's colour
 const drawn = new Map(), mtx = new THREE.Matrix4();

@@ -52,3 +52,6 @@ test('every page breaks it the same way; the pines on it ride on the stone under
     for (const { at: [x, y] } of e.bones) assert.ok(g.some(([a, b, c]) => { const q = [s(a, b, x, y), s(b, c, x, y), s(c, a, x, y)]; return q.every((v) => v > -1e-9) || q.every((v) => v < 1e-9); }) || lands[id].columns.some((c) => Math.hypot(c.x - x, c.y - y) < 0.0156) || Math.abs(x) > 0.69 || Math.abs(y) > 0.34, `${label}: no ground at ${x.toFixed(3)}, ${y.toFixed(3)}`); });
   assert.ok(of('s', 0).pines.length > 3);
 });
+test('the crossing\'s giants breathe out of their mouths: course.js knows where the model has them', () => {
+  for (const k of [0, 1]) { const m = of('crossing', k).light[2].p, s = lands.crossing.course.snore[k].mouth; assert.ok(Math.hypot(...m.map((v, i) => v - s[i])) < 0.004, `${m} ${s}`); }
+});

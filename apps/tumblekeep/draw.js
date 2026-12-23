@@ -69,17 +69,17 @@ export function createDraw({ THREE, parent }) {
   loadKit(THREE).then((k) => { kit = k; stands.kit(k); courseKey = null; for (const s of [0, 1]) { const st = sticks[s]; st.g.remove(st.rod, st.knob, st.base); st.stone = k.stick(s); st.g.add(st.stone); } }, (e) => console.error('tumblekeep: the kit did not load, plain boxes instead', e));
   // the land fits a table's size, once its map's giants are here: it is built anew for another size or map, and only put in its place when the table is moved or turned
   function drawLand(c) {
-    const key = c && kit && T.giantHome(c, 0) && kit.giants(c.map, () => { courseKey = null; }) ? JSON.stringify([c.table.hx, c.table.hy, c.map, c.height]) : null;
+    const key = c && kit && T.giantHome(c, 0) && kit.giants(c.map, () => { courseKey = null; }) ? JSON.stringify([c.table.hx, c.table.hy, c.map, c.height, c.features]) : null;
     if (key !== landKey) {
       landKey = key; if (land) { wake.land(null); root.remove(land); land.dispose(); land = null; }
-      const L = key && T.landscape(c.table, c.map, c.height);
+      const L = key && T.landscape(c.table, c.map, c.height, c.features);
       if (L) { land = kit.land(L); root.add(land); wake.land(land, c); }
     }
     if (land) { land.position.copy(v3([c.table.cx, c.table.cy, c.table.z])); land.rotation.y = c.table.ang; }
     return !!land;
   }
   function drawCourse(c) {
-    const key = c ? JSON.stringify([c.table, c.map, c.height]) : null;
+    const key = c ? JSON.stringify([c.table, c.map, c.height, c.features]) : null;
     courseG.visible = !!c; for (const st of sticks) st.g.visible = !!c;
     if (key === courseKey) return;
     courseKey = key; courseG.clear(); gateBox[0] = gateBox[1] = null;
@@ -116,7 +116,7 @@ export function createDraw({ THREE, parent }) {
   const LAMPS = 7, lampM = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true }), OUT = new THREE.Color(0x1c1a18), GLOW = A.SIDES.map((x) => new THREE.Color(x.glow));
   let lamps = null, lampKey = null; const shown = [0, 1].map(() => ({ left: 1, from: 1, t0: -1e9 }));
   function drawLamps(c, state, now) {
-    const key = c ? JSON.stringify([c.table, c.map, c.height]) : null;
+    const key = c ? JSON.stringify([c.table, c.map, c.height, c.features]) : null;
     if (key !== lampKey) {
       lampKey = key; if (lamps) { root.remove(lamps); lamps.geometry.dispose(); lamps = null; }
       if (c) {
@@ -213,6 +213,7 @@ export function createDraw({ THREE, parent }) {
   function drawBodies(c, snap, state, now) {
     const seen = new Set();
     for (const it of (snap && snap.items) || []) {
+      if (it.kind === 7) { if (land && land.mill) land.mill(2 * Math.atan2(it.q[2], it.q[3])); continue; }
       const o = place(meshFor(it, state), it.p, it.q); seen.add(it.i);
       if (it.kind === 0) { const l = o.userData.show((it.val / 127) * 100, now); if (l) nature.fly('chip', it.p, o.userData.n * 10 + l, it.side, now); }      // (chips break off when its cracks grow)
     }
@@ -277,7 +278,7 @@ export function createDraw({ THREE, parent }) {
   };
   let ward = null, wardKey = null;
   function drawWards(c, now) {
-    const key = c ? JSON.stringify([c.table, c.map, c.height]) : null;
+    const key = c ? JSON.stringify([c.table, c.map, c.height, c.features]) : null;
     if (key !== wardKey) {
       wardKey = key; if (ward) { root.remove(ward); ward.geometry.dispose(); ward = null; }
       if (c) {
@@ -304,7 +305,7 @@ export function createDraw({ THREE, parent }) {
   function drawBursts(state, now) {
     const list = (state && state.bursts) || [], top = list.length ? list[list.length - 1].n : 0;
     if (seenBurst === null) seenBurst = state ? (state.evn || 0) : null;
-    for (const b of list) if (seenBurst !== null && b.n > seenBurst) nature.fly(b.kind === 'crumble' ? 'crumble' : 'burst', b.p, b.n, b.side, now);
+    for (const b of list) if (seenBurst !== null && b.n > seenBurst) nature.fly(b.kind === 'crumble' || b.kind === 'dew' ? b.kind : 'burst', b.p, b.n, b.side, now);
     if (seenBurst !== null) seenBurst = Math.max(seenBurst, top);
   }
   // held: where somebody's fists have the virtual table now ({ cx, cy, ang }), or null: all of it moves as one, nothing is built again
@@ -328,7 +329,7 @@ export function createDraw({ THREE, parent }) {
     drawTrays(state);
     drawSticks(course, snap && snap.sticks);
     drawBodies(course, snap, state, now || 0);
-    nature.update(state, hands, now || 0);
+    nature.update(state, hands, now || 0, course);
     stands.update({ state, course, note, touches, build: snap && snap.build, now: now || 0 });
   }
   return { root, update, land: () => land };

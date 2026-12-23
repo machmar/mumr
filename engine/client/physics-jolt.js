@@ -12,6 +12,7 @@
 // ordinary dynamic body, so it takes its share of a load like its neighbours, and a hold that is jammed gives instead of tearing what it
 // touches. The default velocity motor is cancelled by friction inside the same solver step when the body carries a load (a block under a
 // tower stays put while the motor says it moves): apps/jenga uses `force`.
+// A body with `kinematic: true` (set before add) is moved by its caller only: write p, q, v and w before each step. It shoves what is in its way, and nothing stops it.
 // World options for things that must stand still under a load: velocitySteps, positionSteps, speculative, baumgarte, minBounceV (Jolt's own).
 // softHands: { force (N), omega (rad/s), mass (kg) }: the hands are not kinematic but light bodies pulled to the tracked hand by a spring of limited
 // force, so a fingertip pressing a block against another one stops at it instead of driving one into the other (Marek's run, 2026-10-28: "it
@@ -195,7 +196,7 @@ async function load() {
       this._clean(b);
       const shape = b.ball ? this._ball(b.ball) : this._box(b.size[0] / 2, b.size[1] / 2, b.size[2] / 2, b.round);
       this.rv.Set(b.p[0], b.p[1], b.p[2]); const rot = this._quat(b.q);
-      const cs = new J.BodyCreationSettings(shape, this.rv, rot, J.EMotionType_Dynamic, MOVING);
+      const cs = new J.BodyCreationSettings(shape, this.rv, rot, b.kinematic ? J.EMotionType_Kinematic : J.EMotionType_Dynamic, MOVING);
       cs.mFriction = b.friction.k; cs.mRestitution = b.restitution; cs.mAngularDamping = b.angularDamping; cs.mLinearDamping = 0;
       cs.mMotionQuality = J.EMotionQuality_LinearCast; cs.mMaxLinearVelocity = V_MAX; cs.mMaxAngularVelocity = W_MAX;
       cs.mOverrideMassProperties = J.EOverrideMassProperties_CalculateInertia; cs.mMassPropertiesOverride.mMass = b.mass;

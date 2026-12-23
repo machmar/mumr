@@ -90,6 +90,9 @@ turns white. Never tell the sides apart by colour alone: give each its own runes
 | **Moss bed** | A thick, soft mat of moss across the lane, with torn patches where boulders passed |
 | **Gold from the sky** | A small glowing nugget with a thin gold streak, a soft chime and a puff of dust; a bigger one is worth more (built 2026-12-23) |
 | **Ward** | Two small standing stones on the road's walls, and from between them a long box of thin, pale shimmer, with fine bright edges and a ceiling, over the gate and on to the ear, in one piece: exactly as big as the space no block may enter. Slow bands of light rise through it. A block that touches it bursts into flying pieces with a pale flash |
+| **Dew pool** | A small, still puddle against the lane's wall, dark green at its rim and pale and bright in the middle, with slow rings of light. A splash of pale drops when a boulder takes its light (built 2026-12-23, not seen by Marek yet) |
+| **Millstone** | The round of runes in the fork's big plaza itself, turning slowly in its floor, plain stone (both sides use it), with a low grinding (built 2026-12-23, not seen by Marek yet) |
+| **Snore** | Soft white mist: thin, drawn off the lane into the sleeping giant's mouth, then thick, out of the mouth and over the lane (built 2026-12-23, not seen by Marek yet) |
 | **Shooter** | A carved stone owl on a pedestal beside the lane, spitting pebbles; a stone sling at the end of its side route |
 | **Fixed block** | A standing stone with a rune in its owner's colour |
 | **Loose block** | Bones, round rocks: lighter in colour and clearly not attached |
@@ -107,7 +110,7 @@ It bends down over the wall of the road from a round stone hinge. Its post is a 
 road like a broken cliff, bare stone below, 4.5 cm or more over the road beneath. It never goes through anything (`hand.test.js`): that is why it swings past the boulder only 60% as far as it is pulled back.
 
 Not built yet, and only proposals until Marek sees them: the hand that makes the boulder, the owl, the ramp as a tilted slab, the swinging trunk,
-the moss bed, the map features in the design doc, and the PC and webcam views with morning mist in place of a plain background.
+the moss bed, the map features in the design doc other than the kick, the snore, the dew pool and the millstone, and the PC and webcam views with morning mist in place of a plain background.
 
 ## The giants on each map
 

@@ -5,6 +5,7 @@
 //         boulders: [{ state: 'building' | 'ready' | 'rolling', since, hp }, x2], gates: [side 0's gate health, side 1's], gold: [g0, g1],
 //         hits: [side 0's gate hits, side 1's], winner: null | 0 | 1, numb: { [hand id]: { until (s), shape } }, say, rev,
 //         nuggets: [{ n (its number), lane, p (on the lane, common), sum, at (s: when its glint began), down (it lies there) }],
+//         snore: null | { side (whose giant), what: 'in' | 'out' (it breathes), n (which breath) },
 //         next: [the boulder that builds up while side 0's last one still rolls, side 1's], set: { [setting]: its value }, page: 'main' | 'settings' }
 //   How hard a crash is, is counted in `u`: 1 is the speed a boulder gets on this course by rolling all the way down it (referee.js full()). So the
 //   numbers below hold for every map, table, course height and boulder weight.
@@ -19,6 +20,8 @@
     // their chances for a lane whose side is level, far behind and far ahead: a gate with FAR less left than the other's, in between they slide
     SKY: { FALL: 2, MOST: 2, OFF: 0.026, R: { 10: 0.0045, 20: 0.006, 40: 0.0078 }, SUMS: [10, 20, 40], LEVEL: [0.5, 0.35, 0.15], BEHIND: [0.2, 0.35, 0.45], AHEAD: [0.7, 0.25, 0.05], FAR: 50 },
     BOULDER_HP: 100, BOULDER_R: 0.015, IMPACT_MIN: 0.3, IMPACT_K: 20, GATE_HP: 100, GATE_K: 44, GATE_U: [0.3, 0.6, 0.9],     // a whole boulder takes GATE_K x (0.3 for its weight alone, and 0.6 more if it arrives as fast as a clean run on this map, at most 0.9) off a gate that stands three good hits
+    // DEW: the health a pool gives back, how near its middle a boulder's must pass, and how far from it a fixed block stays. SNORE: the giants breathe in turn: EVERY s one of them, IN s in, then OUT s out
+    DEW: { HEAL: 20, R: 0.018, FREE: 0.02 }, SNORE: { EVERY: 5, IN: 1.6, OUT: 1.8 },
     BLOCK_HP: 100 };
   // the blocks' sizes (m): a fixed block lies across the lane at turn 0; a loose one is a cube
   const BLOCK = { fixed: [0.016, 0.05, 0.03], loose: [0.025, 0.025, 0.025] };
@@ -36,6 +39,7 @@
     { id: 'meteor', label: 'Meteorites', def: 2.5, choices: [[0, 'off'], [1, 'few'], [2.5, 'normal'], [6, 'gold rain']] },  // (a minute, for the whole table)
     { id: 'help', label: 'Help if behind', def: 1, choices: [[0, 'off'], [1, 'on']] },
     { id: 'moss', label: 'Mossy hand', def: 10, choices: [[0, 'off'], [5, '5 s'], [10, '10 s']] },
+    { id: 'features', label: 'Map features', def: 1, setup: true, choices: [[1, 'on'], [0, 'off']] },
     { id: 'sounds', label: 'Sounds', def: 1, choices: [[0.4, 'quiet'], [1, 'normal'], [1.8, 'loud']] },
   ];
   const normal = () => Object.fromEntries(SETTINGS.map((x) => [x.id, x.def]));
@@ -46,7 +50,7 @@
 
   class Rules {
     // opts: { random (() -> 0..1, for the gold; only the host runs the rules, everybody sees what came of it) }
-    constructor(opts = {}) { this.random = opts.random || Math.random; this.made = 0; this.s = { phase: 'setup', set: normal(), page: 'main', map: K.MAPS[0].id, table: null, sides: {}, boulders: [], next: [null, null], gates: [R.GATE_HP, R.GATE_HP], gold: [0, 0], hits: [0, 0], winner: null, numb: {}, nuggets: [], events: [], evn: 0, bursts: [], say: '', rev: 0 }; this.s.gold = [this.s.set.gold, this.s.set.gold]; this._sky(); this._boulders(0); }
+    constructor(opts = {}) { this.random = opts.random || Math.random; this.made = 0; this.s = { phase: 'setup', set: normal(), page: 'main', map: K.MAPS[0].id, table: null, sides: {}, boulders: [], next: [null, null], gates: [R.GATE_HP, R.GATE_HP], gold: [0, 0], hits: [0, 0], winner: null, numb: {}, nuggets: [], snore: null, events: [], evn: 0, bursts: [], say: '', rev: 0 }; this.s.gold = [this.s.set.gold, this.s.set.gold]; this._sky(); this._boulders(0); }
     // the gold's clock: how far it is from the last fall to the next (`need`, 1 on average), and whose lane is next: both once, in either order
     _sky() { this.fall = { far: 0, need: 0.5 + this.random(), turns: [] }; }
     _boulder(nowS) { return { n: ++this.made, state: 'building', since: nowS, hp: R.BOULDER_HP, build: this.s.set.build, weight: this.s.set.weight }; }
@@ -59,7 +63,7 @@
     // a block burst on a barrier, at p: the last few, numbered by the same count (the pages show the pieces fly)
     burst(p, kind, side) { this.s.bursts.push({ n: ++this.s.evn, p: p.map((v) => +v.toFixed(3)), kind, side }); if (this.s.bursts.length > 6) this.s.bursts.shift(); return this._touch(); }
     // End: back to Setup with the same table, to change the map or the table
-    endMatch() { if (this.s.phase === 'setup') return false; Object.assign(this.s, { phase: 'setup', winner: null, nuggets: [], numb: {}, say: '' }); this._boulders(0); return this._touch(); }
+    endMatch() { if (this.s.phase === 'setup') return false; Object.assign(this.s, { phase: 'setup', winner: null, nuggets: [], snore: null, numb: {}, say: '' }); this._boulders(0); return this._touch(); }
     _touch() { this.s.rev++; return true; }
     say(text) { this.s.say = text; return this._touch(); }
     setTable(t) { if (this.s.phase !== 'setup') return false; this.s.table = t ? Object.assign({}, t) : null; return this._touch(); }
@@ -76,7 +80,7 @@
     setBack() { for (const x of SETTINGS) this.set(x.id, x.def); return this._touch(); }
     showPage(p) { if (p !== 'main' && p !== 'settings') return false; this.s.page = p; return this._touch(); }
     resetBoulders(nowS) { this._boulders(nowS); return this._touch(); }
-    toSetup(why) { Object.assign(this.s, { phase: 'setup', table: null, winner: null, nuggets: [], numb: {}, say: why || '' }); this._boulders(0); return this._touch(); }
+    toSetup(why) { Object.assign(this.s, { phase: 'setup', table: null, winner: null, nuggets: [], snore: null, numb: {}, say: why || '' }); this._boulders(0); return this._touch(); }
     // slots: the players here; sideOf(slot) -> 0 | 1
     start(slots, sideOf, nowS) {
       if (this.s.phase !== 'setup' || !this.s.table) return false;
@@ -86,18 +90,27 @@
     again(nowS, force) {
       if (!force && this.s.phase === 'setup') return false;
       Object.assign(this.s, { phase: 'match', page: 'main', gates: [R.GATE_HP, R.GATE_HP], gold: [this.s.set.gold, this.s.set.gold], hits: [0, 0], winner: null, numb: {}, nuggets: [], events: [], bursts: [], say: '' });
-      this._sky(); this._boulders(nowS);
+      this.began = nowS; this._sky(); this._boulders(nowS);
       return this._touch();
     }
     // the clock: gold comes in, boulders finish building, numb hands wake (the gold is not published on every tick: whole coins only)
     tick(nowS, dt) {
-      if (this.s.phase !== 'match') return false;
-      let did = false;
+      let did = this.breathe(nowS);
+      if (this.s.phase !== 'match') return did;
       for (const k of [0, 1]) { const before = Math.floor(this.s.gold[k]); this.s.gold[k] += this.s.set.trickle * (dt || 0); if (Math.floor(this.s.gold[k]) !== before) did = true; }
       for (const b of this.s.boulders) if (b.state === 'building' && nowS - b.since >= b.build) { b.state = 'ready'; b.since = nowS; did = true; }
       for (const id of Object.keys(this.s.numb)) if (this.s.numb[id].until <= nowS) { delete this.s.numb[id]; did = true; }
       return did && this._touch();
     }
+    // on a map whose giants snore: which one breathes now
+    breathe(nowS) {
+      const S = R.SNORE, s = this.s, on = s.phase === 'match' && s.set.features && K.MAPS.find((m) => m.id === s.map).snore, t = nowS - this.began, n = Math.floor(t / S.EVERY), u = t - n * S.EVERY - (S.EVERY - S.IN - S.OUT);
+      const x = !on || u < 0 ? null : { side: n % 2, what: u < S.IN ? 'in' : 'out', n }, was = s.snore;
+      if (x ? was && was.n === x.n && was.what === x.what : !was) return false;
+      s.snore = x; return this._touch();
+    }
+    // side k's boulder rolls through a dew pool at p: once per boulder, and one that is whole leaves it
+    drink(k, p) { const b = this.s.boulders[k]; if (b.dew || b.state !== 'rolling' || b.hp >= R.BOULDER_HP) return false; b.dew = true; b.hp = Math.min(R.BOULDER_HP, b.hp + R.DEW.HEAL); return this.burst(p, 'dew', k); }
     // gold from the sky: the next one glints on a lane when its time has come and spotFor(lane) finds a place there (or waits for one), and lies there FALL s later
     sky(nowS, dt, spotFor) {
       const s = this.s, f = this.fall; let did = false;
@@ -196,7 +209,7 @@
       if (there.s < K.C.BUILD || there.open || Math.abs(there.d - S.OFF) > 0.004 || Math.abs(there.z - p[2]) > 0.003) continue;              // (on the inside of a sharp corner it would lie on two pieces of the road)
       if (j && !there.side && there.at > j.from - 0.01 && there.at < j.land + 0.02) continue;
       if ([-0.02, 0, 0.02].some((d) => K.inWard(course, [p[0] + there.dir[0] * d, p[1] + there.dir[1] * d, p[2] + 0.01]) !== null)) continue;
-      if (blocks.concat(ruins).some((b) => rectDist(b, p) < 0.02) || nuggets.some((n) => Math.hypot(n.p[0] - p[0], n.p[1] - p[1]) < 0.15)) continue;
+      if (blocks.concat(ruins).some((b) => rectDist(b, p) < 0.02) || nuggets.some((n) => Math.hypot(n.p[0] - p[0], n.p[1] - p[1]) < 0.15) || course.dew.some((d) => Math.hypot(d.p[0] - p[0], d.p[1] - p[1]) < 0.06)) continue;
       if (rolls.some((b) => { const h = K.locate(course, k, b.p), gap = there.at - h.at; return h.d < K.C.LANE_W && h.side === there.side && gap > -0.03 && gap < 0.1 + (S.FALL + 0.5) * Math.hypot(...b.v); })) continue;
       return p.map((v) => +v.toFixed(4));
     }
@@ -229,6 +242,9 @@
     const room = here.open ? K.C.LANE_W / 2 : Math.max(0, K.C.LANE_W / 2 - half(kind, turn)[1] - 0.003);
     const off = Math.max(-room, Math.min(room, Math.round(here.sd / R.GRID) * R.GRID)), n = [-there.dir[1], there.dir[0]];
     const p = [there.x + n[0] * off, there.y + n[1] * off, there.z];
+    // on the millstone it stands wholly on it, so that it never sweeps over the still floor: one over its edge is drawn in
+    const m = course.mill, far = m ? Math.hypot(p[0] - m.p[0], p[1] - m.p[1]) : 9, in_ = m ? m.r - Math.hypot(BLOCK[kind][0], BLOCK[kind][1]) / 2 : 0;
+    if (m && far > in_ && far < 2 * m.r - in_ && Math.abs(p[2] - m.p[2]) < 0.01) for (const j of [0, 1]) p[j] = m.p[j] + ((p[j] - m.p[j]) * in_) / far;
     // (no part of it inside the barrier before a gate)
     const u = there.dir; if ([-e, 0, e].some((x) => K.inWard(course, [p[0] + u[0] * x, p[1] + u[1] * x, p[2] + 0.01]) !== null)) return { ok: false, why: 'zone' };
     if (rolls.some((rp) => Math.hypot(p[0] - rp[0], p[1] - rp[1]) < near)) return { ok: false, why: 'boulder' };      // (never on or against a boulder, before or behind it)
@@ -237,6 +253,7 @@
     if (blocks.some((b) => near2(here_, b, kind === 'fixed' && (b.kind || 'fixed') === 'fixed' ? R.GAP - 0.0005 : 0))) return { ok: false, why: 'overlap' };
     if (kind === 'fixed' && ruins.some((r) => near2(here_, { p: r.p, q: r.q, kind: 'fixed' }, 0))) return { ok: false, why: 'ruins' };
     if (kind === 'fixed' && gold.some((g) => rectDist(here_, g.p) < 0.007)) return { ok: false, why: 'gold' };
+    if (kind === 'fixed' && course.dew.some((d) => rectDist(here_, d.p) < R.DEW.FREE)) return { ok: false, why: 'dew' };
     const Q = (typeof module !== 'undefined' ? require('../../engine/client/index.js') : globalThis.MUMR).physics.quat;
     const q = Q.normalize(K.mul(K.mul(Q.fromAxisAngle([0, 0, 1], Math.atan2(there.dir[1], there.dir[0])), Q.fromAxisAngle([0, 1, 0], Math.atan2(-there.grade, 1))), Q.fromAxisAngle([0, 0, 1], turn)));
     return { ok: true, p, q, turn, s: there.s };

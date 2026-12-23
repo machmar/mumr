@@ -1,6 +1,7 @@
-// Tumblekeep's sounds, made on the spot with Web Audio (no files): each boulder rumbles with its speed, and the game's moments are read off
+// Tumblekeep's sounds, made on the spot with Web Audio (no files): each boulder rumbles with its speed, the millstone grinds, and the game's moments are read off
 // the shared state and the host's packet on every page alike: a launch whoosh, a knock thump, a gate boom, a block's click and crack, a
 // ready chime, a gate falling, a giant's end. A setting makes the game quieter or louder for everybody. A page may make no sound before a tap or a click (or entering the headset): start() is called then.
+const T_ = window.TUMBLE.T.SNORE;
 export function createSound() {
   let ctx = null, master = null, noise = null;
   const rolls = [], ends = [], last = { hits: 0, phase: null, states: [null, null], blocks: new Map(), p: [null, null], v: [0, 0] };
@@ -10,7 +11,7 @@ export function createSound() {
     master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination);
     noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    for (let k = 0; k < 2; k++) {
+    for (let k = 0; k < 3; k++) {                                                    // (the third is the millstone's grinding)
       const src = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
       src.buffer = noise; src.loop = true; lp.type = 'lowpass'; lp.frequency.value = 180; g.gain.value = 0;
       src.connect(lp); lp.connect(g); g.connect(master); src.start();
@@ -32,6 +33,16 @@ export function createSound() {
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
   }
+  // noise that swells and fades over dur s, with a rattle of so many beats a second (0: none)
+  function snore(dur, vol, from, to, rattle) {
+    if (!ctx) return;
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = now();
+    s.buffer = noise; f.type = 'lowpass'; f.Q.value = 3; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.35); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); let out = g;
+    if (rattle) { const o = ctx.createOscillator(), d = ctx.createGain(); out = ctx.createGain(); out.gain.value = 0.55; d.gain.value = 0.45; o.type = 'sawtooth'; o.frequency.value = rattle; o.connect(d); d.connect(out.gain); g.connect(out); o.start(t); o.stop(t + dur); }
+    out.connect(master); s.start(t, Math.random() * (1.9 - dur > 0 ? 1.9 - dur : 0)); s.stop(t + dur + 0.05);
+  }
   const fx = {
     launch: () => hiss(0.5, 0.25, 300, 2400),
     blast: () => { tone(48, 1.1, 0.9, 'sine', 0.5); hiss(0.9, 0.7, 3000, 150, 'lowpass'); hiss(1.6, 0.25, 500, 3500); },
@@ -44,6 +55,9 @@ export function createSound() {
     fall: () => { tone(40, 1.6, 0.8, 'sine', 0.5); hiss(1.4, 0.5, 1400, 90, 'lowpass'); setTimeout(() => hiss(0.8, 0.35, 700, 80, 'lowpass'), 450); },
     burst: () => { hiss(0.3, 0.55, 4200, 500, 'highpass'); tone(190, 0.28, 0.5, 'sawtooth', 0.25); hiss(0.5, 0.3, 900, 200); },
     chime: () => { tone(1568, 0.9, 0.09); setTimeout(() => tone(2349, 1.1, 0.05), 90); hiss(0.25, 0.08, 900, 300); },      // (gold came down)
+    dew: () => [0, 90, 170, 300].forEach((ms, i) => setTimeout(() => { tone(700 + 260 * i, 0.16, 0.12, 'sine', 1.9); if (i === 3) tone(2093, 0.9, 0.05); }, ms)),      // (drops, and the light comes back)
+    // a sleeping giant breathes: a rattling breath in, then a long one out
+    snoreIn: () => snore(T_.IN, 0.34, 130, 420, 21), snoreOut: () => { snore(T_.OUT, 0.42, 700, 160, 0); tone(64, T_.OUT, 0.16, 'triangle', 0.7); },
     moss: () => { hiss(0.7, 0.16, 500, 1500, 'bandpass'); tone(110, 0.5, 0.12, 'triangle', 0.6); },
     // a giant dies (ending.js END: the same moments): its life breaks, one long breath out, it cracks all over, falls and settles
     end: () => { const at = (s, f) => ends.push(setTimeout(f, s * 1000)); hiss(0.18, 0.6, 5200, 900, 'highpass'); tone(2093, 0.5, 0.1, 'triangle', 0.4); tone(62, 1.2, 0.8, 'sine', 0.5);
@@ -62,8 +76,9 @@ export function createSound() {
     if (last.evn === undefined) last.evn = state.evn || top;                           // (a page that starts its sound mid-match plays nothing old)
     for (const e of evs) if (e.n > last.evn) (e.amount < 0 ? fx.pay : fx.gain)();
     const br = state.bursts || [], bt = br.length ? br[br.length - 1].n : 0;
-    for (const b of br) if (b.n > last.evn) (b.kind === 'crumble' ? fx.crumble : fx.burst)();
+    for (const b of br) if (b.n > last.evn) (b.kind === 'crumble' ? fx.crumble : b.kind === 'dew' ? fx.dew : fx.burst)();
     last.evn = Math.max(last.evn, top, bt);
+    const sn = state.snore ? `${state.snore.n} ${state.snore.what}` : ''; if (last.sn !== undefined && sn !== last.sn && sn) (state.snore.what === 'in' ? fx.snoreIn : fx.snoreOut)(); last.sn = sn;
     const gold = (state.nuggets || []).filter((n) => n.down).map((n) => n.n), numb = Object.keys(state.numb || {}).length;
     if (last.gold && gold.some((n) => !last.gold.includes(n))) fx.chime();
     if (last.numb !== undefined && numb !== last.numb) fx.moss();                          // (it grows over a hand, or falls off)
@@ -76,6 +91,7 @@ export function createSound() {
     last.down = down;
     if (state.phase !== last.phase) { ends.splice(0).forEach(clearTimeout); if (last.phase && state.phase === 'over') fx.end(); }
     last.phase = state.phase;
+    if (rolls[2]) { const on = state.phase === 'match' && snap && snap.items.some((x) => x.kind === 7); rolls[2].lp.frequency.value = 130; rolls[2].g.gain.setTargetAtTime(on ? 0.09 : 0, now(), 0.6); }
     for (let k = 0; k < 2; k++) {
       const st = snap ? snap.boulders[k] : null;
       if ((last.states[k] === 0 || last.states[k] === 2) && st === 1) fx.ready();

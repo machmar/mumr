@@ -231,3 +231,8 @@ test('a ball rolls down a tilted fixture, turning as it goes (round bodies, make
   assert.ok(Math.hypot(b.w[0], b.w[1], b.w[2]) > 1, `it turns (rolls), not slides: w ${b.w}`);
   w.destroy();
 });
+t('a kinematic body goes where its caller puts it, shoves what is in its way, and nothing stops it', () => {
+  const wall = P.makeBox({ size: [0.1, 0.4, 0.2], p: [0, 0, 0.1] }), c = cube({ p: [0.3, 0, H] }); wall.kinematic = true; const W = worldWith([wall, c]);
+  let x = 0; run(W, 1, () => { x += 0.5 / 72; wall.p[0] = x; wall.v[0] = 0.5; W.wake(wall); });
+  near(wall.p[0], 0.5, 0.02, 'the wall'); near(wall.p[2], 0.1, 1e-3, 'it does not fall'); assert.ok(c.p[0] > wall.p[0] + 0.1, `shoved along: ${c.p[0]}`);
+});

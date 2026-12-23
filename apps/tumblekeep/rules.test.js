@@ -280,3 +280,34 @@ test('no fixed block goes on top of gold', () => {
 test('every boulder has its own number, for its pattern', () => {
   const r = started(), seen = new Set(r.s.boulders.map((b) => b.n)); r.broke(0, 'worn', 1); seen.add(r.s.boulders[0].n); assert.strictEqual(seen.size, 3);
 });
+// ---- map features (step 3, 2026-12-23)
+test('the giants breathe in turn, in and then out, only on a map whose giants snore, in a match, and with the features on', () => {
+  const run = (map, on) => { const r = new R.Rules(); r.setTable(TABLE); r.setMap(map); r.set('features', on); r.start([0, 1], (k) => k, 10); const seen = []; for (let t = 10; t < 31; t += 0.05) { r.tick(t, 0.05); const s = r.s.snore, k = s && `${s.side} ${s.what}`; if (k !== seen[seen.length - 1]) seen.push(k); } return [r, seen]; };
+  const [r, seen] = run('crossing', 1); assert.deepStrictEqual(seen, [null, '0 in', '0 out', null, '1 in', '1 out', null, '0 in', '0 out', null, '1 in', '1 out', null]);
+  assert.ok(r.set('features', 0) === false, 'not during a match'); r.endMatch(); assert.strictEqual(r.s.snore, null);
+  for (const [map, on] of [['s', 1], ['crossing', 0]]) assert.deepStrictEqual(run(map, on)[1], [null], map);
+});
+test('dew gives a boulder some of its light back, once per boulder, and never more than it had', () => {
+  const r = started(); r.s.boulders[0].state = 'rolling'; assert.ok(!r.drink(0, [0, 0, 0]), 'a whole one leaves it'); r.s.boulders[0].hp = 50; const n = r.s.bursts.length;
+  assert.ok(r.drink(0, [0, 0, 0])); assert.strictEqual(r.s.boulders[0].hp, 50 + R.T.DEW.HEAL); assert.strictEqual(r.s.bursts[n].kind, 'dew'); assert.strictEqual(r.s.bursts[n].side, 0);
+  assert.ok(!r.drink(0, [0, 0, 0]), 'once'); r.broke(0, 'worn', 1); r.s.boulders[0].state = 'rolling'; r.s.boulders[0].hp = 95; assert.ok(r.drink(0, [0, 0, 0])); assert.strictEqual(r.s.boulders[0].hp, 100);
+});
+test('no block and no gold on a dew pool, and a way past it stays free', () => {
+  const c = T.fitCourse(TABLE, 'spiral'), d = c.dew[0], at = T.locate(c, 0, d.p), yaw = Math.atan2(at.dir[1], at.dir[0]);
+  assert.strictEqual(R.placeBlock(c, 1, 'fixed', [d.p[0], d.p[1], d.p[2] + 0.02], yaw, null).why, 'dew');
+  const p = T.along(c.lanes[0].main, c.lanes[0].cumMain, at.at + 0.07); assert.ok(R.placeBlock(c, 1, 'fixed', [p[0], p[1], p[2] + 0.02], yaw, null).ok, '7 cm on');
+  const random = seeded(3); for (let i = 0; i < 300; i++) { const q = R.goldSpot(c, 0, random); assert.ok(!q || Math.hypot(q[0] - d.p[0], q[1] - d.p[1]) > 0.05); }
+});
+test('a block on the millstone stands wholly on it, or wholly beside it', () => {
+  for (const [hx, hy] of [[0.6, 0.3], [0.7, 0.35], [1.2, 0.5]]) {
+    const c = T.fitCourse(Object.assign({}, TABLE, { hx, hy }), 'fork'), m = c.mill; let on = 0;
+    for (let a = 0; a < 6.28; a += 0.3) for (let r = 0; r < m.r + 0.06; r += 0.007) {
+      const at = [m.p[0] + r * Math.cos(a), m.p[1] + r * Math.sin(a), m.p[2] + 0.02], q = R.placeBlock(c, 0, 'fixed', at, a * 1.7, null); if (!q.ok) continue;
+      const far = Math.hypot(q.p[0] - m.p[0], q.p[1] - m.p[1]), e = Math.hypot(R.BLOCK.fixed[0], R.BLOCK.fixed[1]) / 2; assert.ok(far <= m.r - e + 1e-6 || far >= m.r + e - 1e-6, `${hx}: ${far} of ${m.r}`); if (far < m.r) { on++; assert.ok(Math.abs(q.p[2] - m.p[2]) < 0.002); }
+    }
+    assert.ok(on > 60, `${on} on it`);
+  }
+});
+test('gold never comes down on the millstone', () => {
+  const c = T.fitCourse(TABLE, 'fork'), random = seeded(4); let n = 0; for (let i = 0; i < 400; i++) { const q = R.goldSpot(c, i % 2, random); if (q) { n++; assert.ok(Math.hypot(q[0] - c.mill.p[0], q[1] - c.mill.p[1]) > c.mill.r + 0.02, `${q}`); } } assert.ok(n > 300);
+});

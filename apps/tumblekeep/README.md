@@ -10,7 +10,8 @@ gate damage and winning, mossy hands, a display for each side and a general boar
 revised gameplay** (the design doc, "The order to build it in") is in too: the slow heavy boulder, the flick, courses that rise by 15%, the win in
 the ear, and the Game settings page. Marek tried step 1 on a headset on 2026-12-22, all five maps, and it was changed as he played (his notes: the design doc,
 "The third headset run"). **Step 2** (2026-12-23, not tried on a headset yet): gold from the sky, fixed blocks that are real things from the grab, mossy hands, and
-boulders whose lights fail. Not yet: steps 3 and 4 and the webcam page.
+boulders whose lights fail. **Step 3, begun** (2026-12-23, not tried on a headset yet): the first map features, the giants' snore on the crossing, the dew pools on the double spiral and the millstone on the fork.
+Not yet: the rest of step 3, step 4 and the webcam page.
 
 ## Run it
 
@@ -41,11 +42,14 @@ boulders whose lights fail. Not yet: steps 3 and 4 and the webcam page.
    middle. Any boulder that rolls over it has it; hands cannot take it. The side whose gate is worse off gets bigger ones.
 5. A hand only nudges a boulder. A **palm** held on the other side's boulder is overgrown with moss for 10 s: it drops what it holds and can take nothing. Hard knocks wear the
    boulder: the ten sections of its glowing bands fail one by one, cracks grow and chips fly; a worn boulder hits a gate softer.
+   **Map features:** on the crossing the sleeping giants breathe in turn; the breath out pushes boulders and loose blocks sideways on the lane just before that giant's gate (you hear it breathe in
+   first; hold against it with the stick). On the double spiral a dew pool lies against the inner wall of each lane: a worn boulder that rolls through gets about two of its lights back, once.
+   On the fork the round of runes in the middle turns slowly (one turn in about 9 s): it carries off a boulder that has stopped there, leaves a rolling one alone, and the blocks you put on it ride round with it.
 6. A gate hit does damage by the boulder's speed into the gate and by its health; about three good hits break a gate, and the dots in its lintel show
    what is left. **Its doors swing open and the boulder that broke it rolls on**, on a short track to the giant's ear. It may wait there as long as it
    likes. The first boulder in an ear wins; **Again** starts a new match.
 7. **Game settings**, on the general board: next boulder, build-up time, boulder weight, gate strength, head start, course height, starting gold, the trickle, meteorites, help for whoever is behind,
-   mossy hands, sounds. A light stone is a button; a mossy one cannot be pressed now. One for the whole table; each press goes on to the next choice. Head start, course height and starting gold only before a match.
+   mossy hands, map features, sounds. A light stone is a button; a mossy one cannot be pressed now. One for the whole table; each press goes on to the next choice. Head start, course height, map features and starting gold only before a match.
 
 ## What to try on the headset
 

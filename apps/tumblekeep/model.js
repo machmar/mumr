@@ -5,7 +5,7 @@
 // When a giant falls (wake.js draws that), it, its pines and its life are left out here: they lie at the ends of their lists, so that takes no draw call.
 //   const kit = await loadKit(THREE);  kit.giants(map, ready) -> are this map's giants here? If not they are fetched now, and ready() is called when they are
 //   kit.stone(points): a mesh of the kit's stone from a list as land.js makes them (the hands' posts on a map without giants)
-//   kit.land(landscape(...)) -> Group (its map's giants must be here; dispose() it; open(side, f): that gate's doors, 0 shut to 1 swung open; turn(side, f): its stone screw, on a map that has them;
+//   kit.land(landscape(...)) -> Group (its map's giants must be here; dispose() it; open(side, f): that gate's doors, 0 shut to 1 swung open; turn(side, f): its stone screw, mill(f): its millstone, on a map that has them;
 //     for a giant's ending: whole(side, yes): is that giant there; dark(side, from, reach): its side's lines are out up to `reach` m from there; ruin(pines, still): the pines that fall and the bare ground, with their bones; parts, skin, stone, reach);  kit.stick(side) -> Group, its foot at its origin
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -66,7 +66,7 @@ export async function loadKit(THREE) {
     const lying = L.giants.filter((q) => q.part === 'giant'), where = (q) => at(q.x, q.y, 0, q.yaw, q.s, q.flip); let both;
     if (lying.some((q) => q.flip)) { const o = list(); for (const q of lying) add(o, { geometry: giant, matrixWorld: new THREE.Matrix4() }, where(q)); const j = geometry(o); j.deleteAttribute('color'); both = new THREE.Mesh(j, skin); }      // (instances cannot be mirrored)
     else { both = new THREE.InstancedMesh(giant, skin, 2); lying.forEach((q, k) => both.setMatrixAt(k, where(q))); both.computeBoundingSphere(); }
-    const set = window.TUMBLE.limbs(L, flat), limbs = [];
+    const set = window.TUMBLE.limbs(Object.assign({}, L, { giants: L.giants.filter((q) => !q.turns) }), flat), limbs = [];
     if (set.i.length) { const o = geometry(own(list(), Object.assign(set, { c: [] }))); o.deleteAttribute('color'); limbs.push(new THREE.Mesh(o, skin)); }
     const one = (part, shines) => { const o = list(); add(o, part, new THREE.Matrix4()); return geometry(o, shines); };
     const leaves = Object.keys(doors).map((n) => new THREE.InstancedMesh(one(part[n]), stone, 2)), lit = eyes.map((q, k) => { const m = new THREE.Mesh(one(part.eye, true), glow[k]); m.applyMatrix4(at(q.x, q.y, q.z, q.yaw, 1)); return m; });
@@ -80,6 +80,9 @@ export async function loadKit(THREE) {
       g.turn = (k, f) => { for (const m of screws) { m.setMatrixAt(k, at(W[k].x, W[k].y, W[k].z0, W[k].yaw + f, 1)); m.instanceMatrix.needsUpdate = true; } };
       for (const k of [0, 1]) g.turn(k, 0); for (const m of screws) m.computeBoundingSphere();
     }
+    // the millstone: the round in the plaza's floor, turned by mill(how far)
+    const M_ = L.giants.find((q) => q.turns), mill = M_ && new THREE.Mesh(one(mine.round), skin);
+    if (mill) { mill.geometry.deleteAttribute('color'); mill.matrixAutoUpdate = false; g.mill = (f) => { mill.matrix.copy(at(M_.x, M_.y, M_.z, M_.yaw + f, M_.s)); mill.matrixWorldNeedsUpdate = true; }; g.mill(0); limbs.push(mill); }
     // each side's lines go dark from its giant outwards when it dies
     const out = [0, 1].map(() => ({ from: { value: new THREE.Vector3() }, reach: { value: 0 } })), runes = shine.map((x, k) => {
       const m = glow[k].clone(); m.onBeforeCompile = (s) => {

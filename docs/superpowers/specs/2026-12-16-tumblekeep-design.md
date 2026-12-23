@@ -365,6 +365,20 @@ same places.
 | 14 | **Hollow log** | A tunnel nobody can build in. The defender sees only a glow moving through, and must guess which of two ends it takes |
 | 15 | **Pressure stone** | Roll over it and a flap opens or closes on the *other* lane: spend a moment helping your own defence |
 
+**Built so far** (2026-12-23, tested in Node and looked at in a browser, not yet on a headset): the kick (2, before), the **snore**, the **dew pool**, the **millstone** and the setting.
+They lie on the roads Marek approved and change none of them. The numbers are starting values.
+- **Snore**, on the crossing: each giant breathes across the last 16 cm of open lane before its own gate's ward, so it helps to guard that gate. The two take turns, one breath every
+  5 s: 1.6 s in (a rattle, and mist drawn off the lane into the mouth, which shows where it will blow), 1.8 s out. It pushes sideways with 0.55 of the boulder's own pull; the stick has 0.75, so it can be held.
+  Loose blocks slide to the far wall.
+- **Dew pool**, on the double spiral: one on each lane, 40% of the way down, against the inner wall; a boulder in the middle just misses it. 20 health (about two sections), once per boulder; a whole one leaves it.
+- **Millstone**, on the fork: the round of runes in the big plaza, as large as it was; the plaza and the roads are unchanged. Its rim goes 6 cm a second (one turn in about 9 s on a 1.4 m table), always the
+  same way round. It drags along only a boulder slower than twice that: both roads cross on the same side of its middle, so a stone that also dragged at rolling ones braked Orange and not Blue. Blocks (standing,
+  loose, and what is left of broken ones) ride round and turn with it; a standing one is drawn in so that it is wholly on the stone or wholly beside it. No gold comes down there.
+  No fixed block within 2 cm of it, and no gold falls there.
+- **Off** also makes the crossing's gaps plain bridges, with room for a boulder below.
+
+Not built: the valley, the banked bends, the big drop and the breathing belly (they change roads that are approved and modelled in Blender), the hollow log, the crumbling bridge, the pressure stone.
+
 ### A character for each map
 
 | Map | Features | What it is about |
@@ -434,7 +448,7 @@ there is then a strip about 30 x 15 cm for the giant's head and ear, instead of 
 - **While it goes up off the surface** (after hitting a wall) the boulder is pulled normally: pulled weakly it nearly climbed over the walls. To look at again with the kicks.
 - **The spiral is turned inside out already**: with 50 cm it would have been a pit. It still needs its features and its look.
 - **The fork** got a new last stretch: both routes join before the gate, because the side route came back where the track to the ear has to be. A boulder that is not steered
-  can still come to rest on its plaza, until the millstone is there.
+  could come to rest on its plaza. (The millstone is there since 2026-12-23: nothing rests on it, but the plaza's flat corners beside it still can hold a boulder nobody steers.)
 - The four maps without giants have a plain ring for an ear. The gate's doors swing open; the giant's end (STYLE.md) is built since 2026-12-23 (`ending.js`, `wake.js`).
 - A loose block let go on the way to an ear is gone at once (the first ward, still without its shimmer).
 

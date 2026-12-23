@@ -25,7 +25,7 @@
   function settingsBoard(s, info) {
     const set = s.set || {}, n = R.changed(set), stones = R.SETTINGS.map((x, i) => {
       const v = set[x.id] === undefined ? x.def : set[x.id], c = x.choices.find((q) => q[0] === v) || x.choices[0];
-      return cell(`set:${x.id}`, x.label, c[1], 60 + (i % 3) * 365, 266 + Math.floor(i / 3) * 116, 350, 104, { active: v !== x.def, off: !!x.setup && s.phase !== 'setup' });
+      return cell(`set:${x.id}`, x.label, c[1], 60 + (i % 3) * 365, 264 + Math.floor(i / 3) * 95, 350, 86, { active: v !== x.def, off: !!x.setup && s.phase !== 'setup' });
     });
     return lay(FACE.main, { kind: 'settings', title: 'Game settings', note: info.note || (s.phase === 'setup' ? 'Press a stone for its next choice' : 'The mossy ones only before a match') },
       stones.concat([cell('normal', 'Back to normal', n ? `${n} changed` : 'nothing changed', 60, 738, 532, 112, { off: !n }), cell('main', 'Done', 'back to the display', 607, 738, 533, 112)]));
