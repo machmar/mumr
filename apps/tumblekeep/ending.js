@@ -1,10 +1,10 @@
 // The giant's ending (STYLE.md, "What the gates protect"): its moments, and how a giant breaks into stones and settles into a hill of rocks. Worked out from the map and its model alone, so every page
 // sees the same (Rule 1). No THREE, no DOM (wake.js draws it, sound.js plays it). Points are the land's own (metres, z up).
 //   END: { FALL, LAST } (s after a boulder is in the ear);  endAt(t) -> { lids, beam, eyes, crack, dark (all 0..1), fall (s since the first stone fell) }
-//   ending(landscape, side, { giant, eyelids }) -> {
+//   ending(landscape, side, { giant, eyelids }) -> {      (giant: as it is seen asleep: model.js `asleep`)
 //     bones: [{ at, to, axis, angle, from, takes }]: the stones: where one was (its middle), where it comes to lie, how it turns, and when;  bonePose(bone, fall) -> { p, q }
 //     lids: [{ bone (the stone it sits in), at, axis, turn }] x 4: bones too, after the stones: an eye's upper lid, its lower one, the other eye's
-//     stone: { p, n, t, b, r, m, w }: three points a triangle; b: the bone it moves with; r, m: the point and its normal once the stone lies there as a round rock; w: [from, takes] of its bone
+//     stone: { p, n, t, s, b, r, m, w, limb }: three points a triangle; s: the shade it lay in (giant-hand.js asleep); limb: [from, to], the points that have the arm's own picture; b: the bone it moves with; r, m: the point and its normal once the stone lies there as a round rock; w: [from, takes] of its bone
 //     cracks: { p, b, d, eye }: what glows: strips along the stones' edges, d: how far that is from the ear (0..1); eye: 1 for the eyeballs
 //     light: [{ p, n, r }] x 4: both eyes, the mouth, the ear: where light bursts out;  pines: [{ ...place, bone }];  heart: where its life is }
 //   turn(q, v): v turned by the quaternion q
@@ -26,7 +26,7 @@
   function ending(land, side, parts) {
     const G = GIANTS[land.map], q = land.giants.find((g) => g.part === 'giant' && g.side === side), flip = !!q.flip, spin = [Math.cos(q.yaw), Math.sin(q.yaw)];
     const dir = (v) => { const x = flip ? -v[0] : v[0]; return [spin[0] * x - spin[1] * v[1], spin[1] * x + spin[0] * v[1], v[2]]; }, at = (v) => plus([q.x, q.y, 0], dir(v), q.s);
-    const lay = (m) => { const P = [], N = []; for (let k = 0; k < m.p.length; k += 3) { P.push(at([m.p[k], m.p[k + 1], m.p[k + 2]])); N.push(dir([m.n[k], m.n[k + 1], m.n[k + 2]])); } const tri = []; for (let k = 0; k < m.i.length; k += 3) tri.push(flip ? [m.i[k], m.i[k + 2], m.i[k + 1]] : [m.i[k], m.i[k + 1], m.i[k + 2]]); return { P, N, t: m.t, tri }; };
+    const lay = (m) => { const P = [], N = []; for (let k = 0; k < m.p.length; k += 3) { P.push(at([m.p[k], m.p[k + 1], m.p[k + 2]])); N.push(dir([m.n[k], m.n[k + 1], m.n[k + 2]])); } const tri = []; for (let k = 0; k < m.i.length; k += 3) tri.push(flip ? [m.i[k], m.i[k + 2], m.i[k + 1]] : [m.i[k], m.i[k + 1], m.i[k + 2]]); return { P, N, t: m.t, dark: m.dark, tri }; };
     const M = lay(parts.giant), ear = at([G.ear[0], G.ear[1], 0.03]);
 
     // ---- the face: from the two lids, each the front half of an ellipsoid (build.py, lids): z out of the face, x to the ear the boulder came in by, y up to the forehead
@@ -40,20 +40,21 @@
     let area = 0; for (const t of M.tri) area += len(cross(sub(M.P[t[1]], M.P[t[0]]), sub(M.P[t[2]], M.P[t[0]]))) / 2;
     const count = Math.round(Math.min(84, Math.max(30, area / 0.0021))), bend = (p) => [p[0] + 0.006 * Math.sin(p[1] * 95 + p[2] * 60), p[1] + 0.006 * Math.sin(p[0] * 88 + p[2] * 75 + 1), p[2] + 0.005 * Math.sin(p[0] * 71 + p[1] * 83 + 2)], W_ = M.P.map(bend), away = new Float64Array(M.P.length).fill(9), uneven = W_.map((_, i) => 0.6 + 0.8 * chance(i, 5)), nearest = new Int32Array(M.P.length), seeds = []; let next = 0;
     for (let c = 0; c < count; c++) { const s = W_[next]; seeds.push(s); let most = -1; for (let i = 0; i < W_.length; i++) { const p = W_[i], x = p[0] - s[0], y = p[1] - s[1], z = p[2] - s[2], d = x * x + y * y + z * z; if (d < away[i]) { away[i] = d; nearest[i] = c; } const w = away[i] * uneven[i]; if (w > most) { most = w; next = i; } } }
-    const from2 = (i, c) => { const p = W_[i], s = seeds[c]; return (p[0] - s[0]) ** 2 + (p[1] - s[1]) ** 2 + (p[2] - s[2]) ** 2; }, uv = (a) => [M.t[2 * a], M.t[2 * a + 1]], mixed = (a, b, f) => a.map((x, j) => x + (b[j] - x) * f);
+    const from2 = (i, c) => { const p = W_[i], s = seeds[c]; return (p[0] - s[0]) ** 2 + (p[1] - s[1]) ** 2 + (p[2] - s[2]) ** 2; }, uv = (a) => [M.t[2 * a], M.t[2 * a + 1], M.dark ? M.dark[a] : 0], mixed = (a, b, f) => a.map((x, j) => x + (b[j] - x) * f);
     const faces = [], face_ = (own, V) => { for (let j = 1; j < V.length - 1; j++) faces.push({ own, V: [V[0], V[j], V[j + 1]] }); };      // V: { p, n, t }
-    for (const t of M.tri) {
+    let limb = 0; for (const [m, t] of M.tri.entries()) {
+      if (m === parts.giant.limb) limb = 3 * faces.length;
       const near = [...new Set(t.map((a) => nearest[a]))], V = t.map((a) => ({ p: M.P[a], n: M.N[a], t: uv(a), d: near.map((c) => from2(a, c)) })); if (near.length === 1) { face_(near[0], V); continue; }
       near.forEach((c, i) => {
-        let P = V; near.forEach((_, o) => { if (o === i || !P.length) return; const Q = []; P.forEach((a, j) => { const b = P[(j + 1) % P.length], x = a.d[i] - a.d[o], y = b.d[i] - b.d[o]; if (x <= 0) Q.push(a); if ((x < 0 && y > 0) || (x > 0 && y < 0)) { const f = x / (x - y); Q.push({ p: mixed(a.p, b.p, f), n: mixed(a.n, b.n, f), t: mixed(a.t, b.t, f), d: mixed(a.d, b.d, f) }); } }); P = Q; });
+        let P = V; near.forEach((_, o) => { if (o === i || !P.length) return; const Q = []; P.forEach((a, j) => { const b = P[(j + 1) % P.length], x = a.d[i] - a.d[o], y = b.d[i] - b.d[o]; if (x <= 0) Q.push(a); if ((x < 0 && y > 0) || (x > 0 && y < 0)) { const f = x / (x - y); Q.push({ p: mixed(a.p, b.p, f), n: mixed(a.n, b.n, f), t: mixed(a.t, b.t, f), d: mixed(a.d, b.d, f), split: true }); } }); P = Q; });
         if (P.length > 2) face_(c, P);
       });
     }
     const sum = seeds.map(() => ({ p: [0, 0, 0], n: [0, 0, 0], a: 0 })); for (const f of faces) { const [a, b, c] = f.V, s = sum[f.own], n = cross(sub(b.p, a.p), sub(c.p, a.p)), w = len(n) / 2; f.mid = [0, 1, 2].map((j) => (a.p[j] + b.p[j] + c.p[j]) / 3); s.p = plus(s.p, f.mid, w); s.n = plus(s.n, n, 0.5); s.a += w; }
-    const stone = { p: [], n: [], t: [], b: [], r: [], m: [], w: [] }, cracks = { p: [], b: [], d: [], eye: [] }, heart = sum.map((s) => { const c = s.p.map((x) => x / (s.a || 1)), r = Math.sqrt(s.a / Math.PI), out = unit(s.n), h = plus(c, out, -0.6 * r), e = unit(cross(out, Math.abs(out[2]) < 0.8 ? [0, 0, 1] : [1, 0, 0])); h[2] = Math.max(h[2], Math.min(0.004, c[2])); return { c, h, r, out, e, mid: mixed_(c, h) }; });
+    const stone = { p: [], n: [], t: [], s: [], b: [], r: [], m: [], w: [], limb: limb ? [limb, 3 * faces.length] : null }, cracks = { p: [], b: [], d: [], eye: [] }, heart = sum.map((s) => { const c = s.p.map((x) => x / (s.a || 1)), r = Math.sqrt(s.a / Math.PI), out = unit(s.n), h = plus(c, out, -0.6 * r), e = unit(cross(out, Math.abs(out[2]) < 0.8 ? [0, 0, 1] : [1, 0, 0])); h[2] = Math.max(h[2], Math.min(0.004, c[2])); return { c, h, r, out, e, mid: mixed_(c, h) }; });
     // (a piece of the giant is a crooked shell; while it falls it turns into a lump: every point goes out from its middle about as far as a rock of that size reaches)
     const lump = (p, o) => { const h = heart[o], q = sub(p, h.mid), d = unit(q), R = 0.78 * h.r; return plus(h.mid, d, Math.max(0.8 * R, Math.min(1.08 * R, len(q))) * (1 + 0.09 * Math.sin(7 * d[0] + o) * Math.sin(6 * d[1] + 2 * o) + 0.07 * Math.sin(9 * d[2] + 3 * o))); };
-    const push = (p, n, t, b, o = b) => { const r = lump(p, o); stone.p.push(...p); stone.n.push(...n); stone.t.push(...t); stone.b.push(b); stone.r.push(...r); stone.m.push(...unit(plus(unit(sub(r, heart[o].mid)), n, 0.35))); };
+    const push = (p, n, t, b, o = b, at_ = p) => { const r = lump(p, o); stone.p.push(...at_); stone.n.push(...n); stone.t.push(t[0], t[1]); stone.s.push(t[2] || 0); stone.b.push(b); stone.r.push(...r); stone.m.push(...unit(plus(unit(sub(r, heart[o].mid)), n, 0.35))); };
     for (const f of faces) for (const a of f.V) push(a.p, a.n, a.t, f.own);
     // each is closed with sides that run from its edge to one point inside the giant: bare stone, painted like the forehead
     const brow = plus(plus(between, Y, 0.42 * S), Z, 0.05 * S); let spot = null, best_ = 9; for (const t of M.tri) { const m = [0, 1, 2].map((j) => (M.P[t[0]][j] + M.P[t[1]][j] + M.P[t[2]][j]) / 3), d = len(sub(m, brow)); if (d < best_) { best_ = d; spot = t; } }
@@ -62,8 +63,9 @@
     const key = (p) => `${Math.round(p[0] * 2e4)},${Math.round(p[1] * 2e4)},${Math.round(p[2] * 2e4)}`, id = new Map(), num = (p) => { const k = key(p); if (!id.has(k)) id.set(k, id.size); return id.get(k); }, edges = new Map(); let far = 0; for (const p of M.P) far = Math.max(far, len(sub(p, ear)));
     for (const f of faces) { const N = f.V.map((a) => num(a.p)); f.V.forEach((a, j) => { const b = f.V[(j + 1) % 3], x = N[j], y = N[(j + 1) % 3]; if (x === y) return; const k = `${f.own}:${Math.min(x, y)}:${Math.max(x, y)}`; edges.set(k, edges.has(k) ? null : [a, b, f.own, x, y]); }); }
     for (const e of edges.values()) if (e) {
-      const [a, b, o, x, y] = e, h = heart[o], A = a.p, B = b.p, n = unit(cross(sub(A, B), sub(h.h, B))); push(B, n, bare(h, B), o); push(A, n, bare(h, A), o); push(h.h, n, bare(h, h.h), o);
-      if (Math.max(A[2], B[2]) < 0.003) continue;                       // (the table's edge of it is no crack)
+      const [a, b, o, x, y] = e, h = heart[o], A = a.p, B = b.p, n = unit(cross(sub(A, B), sub(h.h, B))), low = Math.max(A[2], B[2]) < 0.003, skin = !low && !(a.split && b.split), at_ = skin ? A : undefined;
+      push(B, n, bare(h, B), o, o, at_); push(A, n, bare(h, A), o); push(h.h, n, bare(h, h.h), o, o, at_);      // (where the giant's skin ends, as under its arm, no side shows until the stone rounds off)
+      if (low || skin) continue;                       // (nor is that a crack, nor is the table's edge of it)
       const m = unit(plus(a.n, b.n)), w = unit(cross(m, sub(B, A))), wide = (k) => 0.0007 + 0.0009 * chance(k, 9), P = [[A, x], [B, y]].flatMap(([p, k]) => [plus(plus(p, m, 0.0006), w, wide(k)), plus(plus(p, m, 0.0006), w, -0.0002)]), d = len(sub(A, ear)) / far; for (const j of [0, 1, 2, 2, 1, 3]) { cracks.p.push(...P[j]); cracks.b.push(o); cracks.d.push(d); cracks.eye.push(0); }
     }
 

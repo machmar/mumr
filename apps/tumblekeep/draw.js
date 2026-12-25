@@ -89,7 +89,7 @@ export function createDraw({ THREE, parent }) {
     const landed = drawLand(c);
     if (!c) return;
     const groups = {};
-    if (!landed) for (const f of c.fixtures) { if (f.kind === 'shelf' || f.kind === 'stop') continue; const g = f.kind === 'gate' ? `gate${f.side}` : f.kind; (groups[g] = groups[g] || []).push(f); }     // (the shelves are drawn below with their posts; where the stop is, a hand stands)
+    if (!landed) for (const f of c.fixtures) { if (f.kind === 'shelf' || f.kind === 'stop' || f.bank) continue; const g = f.kind === 'gate' ? `gate${f.side}` : f.kind; (groups[g] = groups[g] || []).push(f); }     // (the shelves are drawn below with their posts; where the stop is, a hand stands)
     if (!landed) { if (kit) courseG.add(kit.stone(T.postStone(c))); else groups.post = T.postSolids(c); }
     const m4 = new THREE.Matrix4(), sc = new THREE.Vector3();
     for (const [g, list] of Object.entries(groups)) {

@@ -7,6 +7,6 @@ onmessage = ({ data }) => {
   postMessage([0, 1].map((k) => {
     const e = T.ending(L, k, data.parts), join = (list) => { const o = new Uint16Array(4 * list.length); list.forEach((b, i) => { o[4 * i] = b; }); return o; };
     return Object.assign(e, { lids: e.lids.map((l) => Object.assign(l, { at: up(l.at), axis: up(l.axis) })), light: e.light.map((l) => Object.assign(l, { p: up(l.p), n: up(l.n) })),
-      stone: { p: points(e.stone.p), n: points(e.stone.n), r: points(e.stone.r), m: points(e.stone.m), w: new Float32Array(e.stone.w), t: new Float32Array(e.stone.t), b: join(e.stone.b) }, cracks: { p: points(e.cracks.p), b: join(e.cracks.b), d: new Float32Array(e.cracks.d), eye: new Float32Array(e.cracks.eye) } });
+      stone: { p: points(e.stone.p), n: points(e.stone.n), r: points(e.stone.r), m: points(e.stone.m), w: new Float32Array(e.stone.w), t: new Float32Array(e.stone.t), s: new Float32Array(e.stone.s), b: join(e.stone.b), limb: e.stone.limb }, cracks: { p: points(e.cracks.p), b: join(e.cracks.b), d: new Float32Array(e.cracks.d), eye: new Float32Array(e.cracks.eye) } });
   }));
 };

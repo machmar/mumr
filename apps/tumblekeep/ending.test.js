@@ -3,9 +3,10 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const T = Object.assign({}, require('./land.js'), require('./ending.js'));
-const glb = require('./models/glb.js');
+const glb = require('./models/glb.js'), { wholeGiant } = require('./giant-hand.js'), file = (n) => glb(path.join(__dirname, 'models', `${n}.glb`));
 const MAPS = ['s', 'crossing', 'switchbacks', 'fork', 'spiral'], TABLE = { hx: 0.7, hy: 0.35 };
-const parts = Object.fromEntries(MAPS.map((id) => { const f = glb(path.join(__dirname, 'models', `${id}.glb`)); return [id, { giant: f.part('giant'), eyelids: f.part('eyelids') }]; })), lands = Object.fromEntries(MAPS.map((id) => [id, T.landscape(TABLE, id, 1)]));
+// (the giants as model.js has them for the ending)
+const parts = Object.fromEntries(MAPS.map((id) => { const f = file(id), h = file(`giant_hand_${id}`), d = h.extras('arm'), giant = f.part('giant'); return [id, { giant: d.part === 'giant' ? wholeGiant(giant, d, h.part('arm')) : giant, eyelids: f.part('eyelids') }]; })), lands = Object.fromEntries(MAPS.map((id) => [id, T.landscape(TABLE, id, 1)]));
 const made = new Map(), of = (id, k) => { const n = `${id}${k}`; if (!made.has(n)) made.set(n, T.ending(lands[id], k, parts[id])); return made.get(n); };
 const each = (fn) => { for (const id of MAPS) for (const k of [0, 1]) fn(of(id, k), `${id} ${k}`, id, k); };
 
@@ -18,10 +19,18 @@ test('its moments: the life breaks, the eyes open and burn, the light runs out a
 test('a giant breaks into closed stones: every one of its triangles is in one of them, and no stone has a hole', () => {
   each((e, label, id) => {
     const n = e.stone.p.length / 9, tri = parts[id].giant.i.length / 3; assert.ok(n > tri && n < 2.8 * tri, `${label}: ${n} triangles of ${tri}`); assert.ok(e.bones.length >= 24 && e.bones.length <= 90, `${label}: ${e.bones.length} stones`);
-    const key = (k) => [0, 1, 2].map((j) => Math.round(e.stone.p[3 * k + j] * 2e4)).join(), sides = new Map();
+    const key = (k) => [0, 1, 2].map((j) => Math.round(e.stone.r[3 * k + j] * 2e4)).join(), sides = new Map();
     for (let t = 0; t < n; t++) { const b = e.stone.b[3 * t]; assert.ok(b === e.stone.b[3 * t + 1] && b === e.stone.b[3 * t + 2]); if (b >= e.bones.length) continue; const K = [0, 1, 2].map((j) => key(3 * t + j)); if (new Set(K).size < 3) continue; K.forEach((a, j) => { const c = K[(j + 1) % 3], q = a < c ? `${b}:${a}|${c}` : `${b}:${c}|${a}`; sides.set(q, (sides.get(q) || 0) + 1); }); }
     const open = [...sides.values()].filter((v) => v % 2).length; assert.ok(open < 0.01 * sides.size, `${label}: ${open} open edges of ${sides.size}`);
   });
+});
+test('the S\'s giant falls with the arm it has now, as it lies asleep: the old one is gone, the pines on it are no stones, and it keeps its own picture and shade', () => {
+  const f = file('s'), h = file('giant_hand_s'), d = h.extras('arm'), arm = h.part('arm'), old = f.part('giant'), g = parts.s.giant, n = old.p.length / 3, P = (k) => g.p.slice(3 * k, 3 * k + 3);
+  assert.ok(d.cut.length > 100); assert.strictEqual(g.limb, old.i.length / 3 - d.cut.length);
+  assert.ok(g.i.slice(0, 3 * g.limb).every((k) => k < n) && g.i.slice(3 * g.limb).every((k) => k >= n)); assert.strictEqual(g.i.length / 3 - g.limb, arm.i.length / 3 - 24 * d.pines.length, 'only the pines are left out');
+  // its thumb and fingers lie where the arm's own rest has them: every bone's end is inside the giant's box there, near a point of its skin
+  const at = (b) => b[3].map((v, j) => (v - d.origin[j]) / 10); for (const b of d.bones.filter((q) => d.fingers.flat().includes(q[0]))) { const p = at(b); let near = 9; for (let k = n; k < g.p.length / 3; k++) near = Math.min(near, Math.hypot(...P(k).map((v, j) => v - p[j]))); assert.ok(near < 0.02, `${b[0]}: ${near}`); }
+  each((e, label, id) => { const L = e.stone.limb; assert.strictEqual(!!L, id === 's', label); assert.strictEqual(e.stone.s.length, e.stone.b.length); if (L) { assert.strictEqual((L[1] - L[0]) % 3, 0); assert.ok(L[1] - L[0] > 3000); } assert.strictEqual(e.stone.s.some((v) => v > 0.2), id === 's', label); assert.ok(e.stone.s.every((v) => v >= 0 && v <= 1)); });
 });
 test('before it falls every stone is where the giant had it; after, they lie on the table, lower than the giant was and within it', () => {
   each((e, label, id, k) => {

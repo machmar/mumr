@@ -22,6 +22,10 @@
 //   poseHand(plan, h) -> { bones: { name: { q, p } }: where each takes the points that lie on it at rest (arm units), ball: { p, q } in the common frame or null, at: the same in arm units }
 //   aimHand(plan, course): the table is somewhere else now
 //   toHand(plan, p), fromHand(plan, p): course frame <-> arm units
+//   asleep(data, P, by, high) -> { p, q, dark }: each of the arm's points P (arm units, as the .glb has them; by: the bones each hangs on, [[name, share], ..]) as it lies asleep: where, how it is turned, and how
+//     much of the ground's shade (high: how high the ground is; left out: none) or of the hand's own it has then, 0 to 1
+//   wholeGiant(giant, data, arm) -> the giant whose arm this is, asleep, in one piece with it: { p, n, t, i, dark, limb: the first triangle of the arm's, which have a picture of their own }: what falls to stones (ending.js)
+//     giant, arm: { p, n, t, i } (metres round the giant's own middle, z up), the arm with `by`; the pines on it are left out
 (function (T) {
   const node = typeof module !== 'undefined', K = node ? require('./course.js') : T, Q = (node ? require('../../engine/client/index.js') : globalThis.MUMR).physics.quat, LAT = (node ? require('./marble.js') : T).BAND_LAT;
   // the stages, as shares of the time until the drawing ends
@@ -66,6 +70,29 @@
       out[name] = join(out[parent], rigid(R, from, from));
     });
     return { bones: out, E, W, roll: b.r, k, short: Math.max(0, far - 0.995 * (l1 + l2)) };
+  }
+
+  // ---- as it lies asleep
+  function asleep(d, P, by, high) {
+    const back = Object.fromEntries(Object.entries(d.bind).map(([n, m]) => { const q = inv(m.slice(0, 4)); return [n, { q, p: turn(q, m.slice(4)).map((v) => -v) }]; })), STILL = { q: [0, 0, 0, 1], p: [0, 0, 0] }, over = d.shapes.filter((s) => s[0] !== 'upper');
+    // (the body under the hand lies in its shade while it is there)
+    const shade = (p) => 0.55 * (1 - ease(Math.min(...over.map(([, a, b, ra, rb]) => { const e = sub(b, a), l = dot(e, e), t = l ? clamp(dot(e, sub(p, a)) / l) : 0; return len(sub(p, add(a, e, t))) - ra - (rb - ra) * t; })) / 0.35));
+    const o = { p: [], q: [], dark: [] };
+    P.forEach((v, i) => {
+      let p = [0, 0, 0], main = by[i][0]; for (const b of by[i]) if (b[1]) { p = add(p, on(back[b[0]] || STILL, v), b[1]); if (b[1] > main[1]) main = b; }
+      o.p.push(p); o.q.push((back[main[0]] || STILL).q); o.dark.push((by[i][0][0] === 'still' && shade(v)) || (high === undefined ? 0 : 0.6 * (1 - ease((p[2] - high) / 0.3))));
+    });
+    return o;
+  }
+  function wholeGiant(giant, d, arm) {
+    const at = (P, k) => [P[3 * k], P[3 * k + 1], P[3 * k + 2]], o = d.origin, n = giant.p.length / 3, m = arm.p.length / 3, gone = new Set(d.cut), R = asleep(d, Array.from({ length: m }, (_, k) => at(arm.p, k).map((v, j) => 10 * v + o[j])), arm.by, o[2]), P = R.p.map((p) => p.map((v, j) => (v - o[j]) / 10));
+    // (a pine is made of pieces of its own; ending.js has the pines)
+    const id = new Map(), piece = P.map((p, k) => { const s = p.map((v) => Math.round(v * 2e4)).join(); if (!id.has(s)) id.set(s, k); return id.get(s); }), root = (k) => { while (piece[k] !== k) k = piece[k] = piece[piece[k]]; return k; };
+    for (let k = 0; k < arm.i.length; k += 3) for (const j of [1, 2]) piece[root(arm.i[k + j])] = root(arm.i[k]);
+    const body = new Set(); P.forEach((p, k) => { if (!d.pines.some(([x, y, z, h]) => Math.hypot(p[0] - x, p[1] - y) < 0.04 * h && p[2] > z - 0.01 && p[2] < z + 0.11 * h)) body.add(root(k)); });
+    const kept = giant.i.filter((_, k) => !gone.has(Math.floor(k / 3))), own = arm.i.filter((_, k) => body.has(root(arm.i[k - (k % 3)]))).map((k) => k + n);
+    // (what lies under the table top is not drawn while it sleeps: here it is pressed flat)
+    return { p: giant.p.concat(P.flatMap(([x, y, z]) => [x, y, Math.max(-0.003, z)])), n: giant.n.concat(R.q.flatMap((q, k) => turn(q, at(arm.n, k)))), t: giant.t.concat(arm.t), i: kept.concat(own), dark: new Array(n).fill(0).concat(R.dark), limb: kept.length / 3 };
   }
 
   // ---- where it is on the table
@@ -144,5 +171,5 @@
   }
 
   const handMoves = (map) => { const name = `moves_${map}`; if (!node) return T[name] || null; const f = require('node:path').join(__dirname, `giant-hand-${map}.js`); return require('node:fs').existsSync(f) ? require(f)[name] : null; };
-  Object.assign(T, { MAKING, landAt, smoothMade, makeArm, planHand, aimHand, handAt, poseHand, handMoves, mixHand: mixP, toHand, fromHand, handTurn, bendHand: bend });
+  Object.assign(T, { MAKING, landAt, smoothMade, makeArm, planHand, aimHand, handAt, poseHand, handMoves, mixHand: mixP, toHand, fromHand, handTurn, bendHand: bend, asleep, wholeGiant });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.TUMBLE = globalThis.TUMBLE || {}));

@@ -1,5 +1,5 @@
-// What only the fork's giants do while they make their boulders (giant-hand-fork.js; the rest: giant-hand.test.js): a pillar holds the plaza as long as a hand is away, and the hand gets past the owls'
-// pedestals, one of which stands right beside its thumb. No THREE, no DOM.
+// What only the fork's giants do while they make their boulders (giant-hand-fork.js; the rest: giant-hand.test.js): a pillar holds the plaza as long as a hand is away, and the hand never touches an
+// owl or its pedestal. No THREE, no DOM.
 const test = require('node:test'), assert = require('node:assert'), path = require('node:path');
 const K = require('./course.js'), P = require('./post.js'), Ln = require('./land.js'), Ow = require('./owl.js'), G = require('./giant-hand.js'), Q = require('../../engine/client/index.js').physics.quat;
 const d = require('./models/glb.js')(path.join(__dirname, 'models', 'giant_hand_fork.glb')).extras('arm'), moves = G.handMoves('fork'), a = G.makeArm(d), mm = (v) => (v * 1000).toFixed(1), at = (M, p) => Q.rotate(M.q, p).map((v, i) => v + M.p[i]);
@@ -24,15 +24,14 @@ test('the pillars come up where there is room: under their own half of the plaza
     const hung = L.columns.filter((c) => c.foot && Math.hypot(c.x - q[0], c.y - q[1]) < r); assert.ok(q[2] > 0.01 && (hung.length ? Math.min(...hung.map((c) => c.foot)) < q[2] : q[2] > pz.z - K.C.FLOOR_T - 0.012), `${label}: it ends below the stone it should hold`);
   }); t.diagnostic(`least room: ${mm(least)} mm`);
 });
-test('the hand never touches a pillar, and gets past the owls and their pedestals', (t) => {
+test('the hand never touches a pillar, nor an owl or its pedestal, at rest or on its way', (t) => {
   const w = { pillar: [9], owl: [9] }; all((h, label, L) => {
-    if (h.k) return; const c = L.course, pe = Ow.perches(c, Ln.solids({ ...L, giants: L.giants.filter((g) => g.part !== 'cradle') }, c)), B = [...Ow.perchSolids(c, pe), ...pe.flat().filter(Boolean).flatMap((p) => ['sleeper', 'screecher'].map((k) => Ow.owlBox(p, k)))].map((b) => ({ ...b, q: Q.conj(b.q) }));
+    if (h.k) return; const c = L.course, pe = Ow.perches(c, Ln.solids(L, c).concat(P.postSolids(c))), B = [...Ow.perchSolids(c, pe), ...pe.flat().filter(Boolean).flatMap((p) => ['sleeper', 'screecher'].map((k) => Ow.owlBox(p, k)))].map((b) => ({ ...b, q: Q.conj(b.q) }));
     const far = (p) => Math.min(...B.map((b) => { const u = Q.rotate(b.q, p.map((v, i) => v - b.p[i])).map((v, i) => Math.abs(v) - b.size[i] / 2), m = Math.max(...u); return m < 0 ? m : Math.hypot(...u.map((v) => Math.max(v, 0))); }));
-    const was = balls(h, G.poseHand(h, G.handAt(h, null, 40))).map(([, p, r]) => far(p) - r), both = [0, 1].map((k) => { const x = moves.pillar(G.planHand(a, moves, L, c, k).x_).at; return G.fromHand({ ...h, flip: !!k }, x.map((v, i) => v + d.origin[i])); });
-    for (const s of times(40)) balls(h, G.poseHand(h, G.handAt(h, s, 40))).forEach(([n, p, r], i) => {
-      if (p[2] + r < 0) return; const say = `${n} at ${s.toFixed(2)} s, ${label}`; for (const q of both) if (p[2] - r < q[2]) { const e = Math.hypot(p[0] - q[0], p[1] - q[1]) - (R * h.s) / 10 - r; if (e < w.pillar[0]) w.pillar = [e, say]; }
-      // (the thumb lies inside the pedestal beside it at rest: what touches it there may, but goes no deeper; the same rule as in giant-hand.test.js)
-      const e = far(p) - r; if (was[i] < 0.001) { assert.ok(e > was[i] - 0.001, `${mm(was[i] - e)} mm deeper into an owl's pedestal: ${say}`); return; } if (e < w.owl[0]) w.owl = [e, say];
+    const both = [0, 1].map((k) => { const x = moves.pillar(G.planHand(a, moves, L, c, k).x_).at; return G.fromHand({ ...h, flip: !!k }, x.map((v, i) => v + d.origin[i])); });
+    for (const s of [null, ...times(40)]) balls(h, G.poseHand(h, G.handAt(h, s, 40))).forEach(([n, p, r]) => {
+      if (p[2] + r < 0) return; const say = `${n} at ${s === null ? 'rest' : `${s.toFixed(2)} s`}, ${label}`; for (const q of both) if (p[2] - r < q[2]) { const e = Math.hypot(p[0] - q[0], p[1] - q[1]) - (R * h.s) / 10 - r; if (e < w.pillar[0]) w.pillar = [e, say]; }
+      const e = far(p) - r; if (e < w.owl[0]) w.owl = [e, say];
     });
   });
   t.diagnostic(`least room: ${mm(w.pillar[0])} mm to a pillar (${w.pillar[1]}), ${mm(w.owl[0])} mm to an owl (${w.owl[1]})`); assert.ok(w.pillar[0] > 0.001, `${mm(w.pillar[0])} mm: ${w.pillar[1]}`); assert.ok(w.owl[0] > 0, `${mm(w.owl[0])} mm: ${w.owl[1]}`);

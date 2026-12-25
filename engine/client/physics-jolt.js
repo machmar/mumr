@@ -170,7 +170,7 @@ async function load() {
     }
     _buildRoom(room, force) {
       const walls = room ? M.room.walls(room) : [], blocks = room ? M.room.blocks(room) : [], mm = (v) => Math.round(v * 1000), fx = this.fixtures || [];
-      const sig = JSON.stringify([this.floor, walls.map((w) => [w.x0, w.y0, w.x1, w.y1, w.lo, w.hi].map(mm)), blocks.map((k) => [k.lo, k.hi, k.pts.map((q) => [mm(q[0]), mm(q[1])])]), fx.map((f) => f.size.concat(f.p).map(mm).concat(f.q.map((v) => Math.round(v * 1e4))))]);
+      const sig = JSON.stringify([this.floor, walls.map((w) => [w.x0, w.y0, w.x1, w.y1, w.lo, w.hi].map(mm)), blocks.map((k) => [k.lo, k.hi, k.pts.map((q) => [mm(q[0]), mm(q[1])])]), fx.map((f) => f.size.concat(f.p).map(mm).concat(f.q.map((v) => Math.round(v * 1e4)), f.hulls || []))]);
       if (!force && sig === this._roomSig) return false;
       // more still things than the system has room for: a bigger one (Jolt itself does not check, and reads past its memory)
       const need = walls.length + blocks.length + fx.length + this.bodies.length + 65;
@@ -192,10 +192,10 @@ async function load() {
         this._static(shape, [0, 0, 0], [0, 0, 0, 1]);
         shape.Release();
       }
-      for (const f of fx) this._static(this._box(f.size[0] / 2, f.size[1] / 2, f.size[2] / 2), f.p, f.q, f.friction);
+      for (const f of fx) this._static(f.hulls ? this._hulls(f.hulls, 0) : this._box(f.size[0] / 2, f.size[1] / 2, f.size[2] / 2), f.p, f.q, f.friction);
       return true;
     }
-    // static boxes of the app's own (turned any way; the room planes are only level tops and upright walls): [{ size, p, q, friction (0.4) }]
+    // static boxes of the app's own (turned any way; the room planes are only level tops and upright walls): [{ size, p, q, friction (0.4) }]; one with `hulls` (as a body's, corners round its p) is those instead of a box
     setFixtures(list) { this.fixtures = (list || []).filter((f) => f && fin(f.size) && fin(f.p) && fin(f.q)); if (this._buildRoom(this.room, false)) for (const b of this.bodies) this.wake(b); }
     setRoom(room) {
       this.room = room || null;

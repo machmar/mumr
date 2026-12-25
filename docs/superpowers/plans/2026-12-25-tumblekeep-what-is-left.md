@@ -11,12 +11,17 @@ Rearranged on 2026-12-25 *(M)*: everything that still has to be built comes befo
 
 ## 2. Small fixes the chats left open
 
-Marek's answers, 2026-12-25. Nothing is built until he says so.
+Marek's answers, 2026-12-25.
 
-To fix:
-- The S: when the giant falls to stones at the end, the stones still have the old thumb, on the wrong side. Remake them from the new giant. *(M: "okay fair")*
-- Fork: the owl pedestal beside the plaza stands 11 to 24 mm inside the giant's thumb (both sides). Move it clear of the hand, its movement included, with a clear shot at the road (a task card is waiting).
-- Fork: the plaza's flat corners beside the millstone can still hold a boulder nobody steers. Fill each corner with a gentle slope of stone, highest at the wall, so a boulder there rolls back onto the millstone or the road; blocks can still stand on it. *(M, 2026-12-25: "a good solution", no pictures needed first, built with best judgement.)*
+To fix (all three done 2026-12-25, not tried on a headset):
+- [x] The S: when the giant falls to stones at the end, the stones still had the old thumb, on the wrong side. They are now cut from the giant as it lies there, its own arm and hand with it. *(M: "okay fair")*
+- [x] Fork: the owl pedestal beside the plaza stood 11 to 24 mm inside the giant's thumb (both sides). It now stands at the plaza's inner edge, between the two plazas, more than 10 cm from the hand in all its movement. A test checks every map's pedestals against the giants' hands.
+- [x] Fork: the plaza's flat corners beside the millstone could still hold a boulder nobody steers. Each is now a gentle slope of stone, highest at the wall (2 to 8 mm), so a boulder there rolls back onto the millstone or the road; blocks can still stand on it. *(M, 2026-12-25: "a good solution", no pictures needed first, built with best judgement.)*
+
+Found on the way:
+- [x] Crossing: each side's third owl pedestal had the giant's arm through it. Taken away, so this map has two a side. *(M, 2026-12-25: "just remove them")*
+- [x] Crossing: the giant's hand was only right on a table standing straight in the middle of the room; anywhere else it steered round roads that were not there. Fixed (`giant-hand-crossing.js`), and a test moves every map's table.
+- Crossing, smallest table, lowest course: a very slow boulder hugging the wall can stop dead, under the other road's wall where they cross (about 0.69 along) or on a seam between two floor pieces (0.06, 0.56). Older than these fixes; `referee.test.js` ("map features off: even the slowest boulder...") passed by luck and now fails. *(M, 2026-12-25: "Leave it")*
 
 Allowed exceptions *(M: "make an exception")*: the tests and the rule "through nothing" let these pass.
 - Double spiral: a finger brushes one of the hand's own rim stones by 0.9 mm on the smallest table.

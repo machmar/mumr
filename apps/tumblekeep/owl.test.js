@@ -15,9 +15,9 @@ function pass(ref, x, back, v, how = () => [0, 0]) {
   ref.sticks[0].tilt = [0, 0]; ref.owls.hits = real; const took = hits * O.OWLS[owl(ref).kind].hurts; if (ref.rolling(0) === b) assert.ok(hp - ref.rules.s.boulders[0].hp >= took - 0.01, 'its health'); return took;
 }
 
-test('the pedestals: three for each side on every map, whatever the table, beside the other side\'s road, clear of every road, of the land and of the traps, and apart', () => {
+test('the pedestals: three for each side on every map, two on the crossing, whatever the table, beside the other side\'s road, clear of every road, of the land and of the traps, and apart', () => {
   for (const m of K.MAPS) for (const [l, w, h] of [[1.4, 0.7, 1], [1.4, 0.7, 0.5], [1.4, 0.7, 1.5], [2, 1, 1], [K.minTable(m.id).l, K.minTable(m.id).w, 1]]) {
-    const { c, scenery } = world(l, w, m.id, h), all = O.perches(c, scenery), name = `${m.id} ${l} x ${w}, height ${h}`; assert.deepStrictEqual(all.map((a) => a.length), [3, 3], name);
+    const { c, scenery } = world(l, w, m.id, h), all = O.perches(c, scenery), name = `${m.id} ${l} x ${w}, height ${h}`; const many = m.id === 'crossing' ? 2 : 3; assert.deepStrictEqual(all.map((a) => a.length), [many, many], name);
     all.forEach((list, side) => list.forEach((P) => {
       const [u, v] = K.fromCommon(c, P.p); assert.ok(Math.abs(u) < c.table.hx && Math.abs(v) < c.table.hy, `${name}: on the table`); assert.ok(P.p[2] > P.foot && P.foot >= c.table.z - 0.003, name);
       for (const j of [0, 1]) for (const P_ of [c.lanes[j].main, c.lanes[j].side].filter(Boolean)) for (let i = 1; i < P_.length; i++) for (const f of [0, 0.5]) { const q = P_[i - 1].map((a, n) => a + (P_[i][n] - a) * f); if (q[2] < P.p[2] + O.PERCH.UP && q[2] > P.foot - 0.033) assert.ok(Math.hypot(q[0] - P.p[0], q[1] - P.p[1]) > K.C.LANE_W / 2 + O.PERCH.R, `${name}: in a road`); }
@@ -27,6 +27,17 @@ test('the pedestals: three for each side on every map, whatever the table, besid
       for (const o of all.flat()) if (o !== P) assert.ok(Math.hypot(o.p[0] - P.p[0], o.p[1] - P.p[1]) > 0.06 || Math.abs(o.p[2] - P.p[2]) > 0.1, `${name}: two together`);
     }));
   }
+});
+for (const m of K.MAPS) test(`${m.id}: no pedestal, and no owl on one, stands in a giant's hand, whether it sleeps or makes a boulder`, (tt) => {
+  const G = require('./giant-hand.js'), at = (b, p) => add(Q.rotate(b.q, p), b.p), d = require('./models/glb.js')(path.join(__dirname, 'models', `giant_hand_${m.id}.glb`)).extras('arm'), arm = G.makeArm(d), moves = G.handMoves(m.id); let least = [9];
+  for (const [l, w, high] of [[1.4, 0.7, 1], [1.4, 0.7, 0.5], [1.4, 0.7, 1.5], [2.4, 1, 1], [K.minTable(m.id).l, K.minTable(m.id).w, 1]]) {
+    const { c, scenery } = world(l, w, m.id, high), L = Ln.landscape(c.table, m.id, high), pe = O.perches(c, scenery), boxes = O.perchSolids(c, pe).concat(pe.flat().flatMap((P) => KINDS.map((k) => O.owlBox(P, k)))).map((b) => ({ ...b, q: Q.conj(b.q) }));
+    const far = (p) => Math.min(...boxes.map((b) => { const u = Q.rotate(b.q, p.map((v, i) => v - b.p[i])).map((v, i) => Math.abs(v) - b.size[i] / 2), n = Math.max(...u); return n < 0 ? n : Math.hypot(...u.map((v) => Math.max(v, 0))); }));
+    for (const k of [0, 1]) { const h = G.planHand(arm, moves, L, c, k); for (let s = 0; s < 40 + moves.back; s += s < 8 || s > 33 ? 0.25 : 3) { const o = G.poseHand(h, G.handAt(h, s || null, 40)); for (const [n, x, y, ra, rb] of d.shapes) for (const f of [0, 0.25, 0.5, 0.75, 1]) {
+      const p = G.fromHand(h, at(o.bones[n], x.map((v, j) => v + (y[j] - v) * f))), r = ((ra + (rb - ra) * f) * h.s) / 10; if (p[2] + r < 0) continue;      // (under the grass)
+      const e = far(K.toCommon(c, p)) - r; if (e < least[0]) least = [e, `${n} at ${s ? `${s} s` : 'rest'}, side ${k}, ${l} x ${w}, height ${high}`]; } } }
+  }
+  tt.diagnostic(`${m.id}: ${(least[0] * 1000).toFixed(1)} mm, ${least[1]}`); assert.ok(least[0] > 0.001, `${m.id}: ${(least[0] * 1000).toFixed(1)} mm: ${least[1]}`);
 });
 test('there is still room for swinging trunks beside the pedestals', () => {
   for (const m of K.MAPS) { const { c, scenery } = world(1.4, 0.7, m.id), all = O.perches(c, scenery), more = scenery.concat(O.perchSolids(c, all), all.flat().map((P) => O.owlBox(P, 'screecher'))); let n = 0; const l = c.lanes[0];
@@ -70,7 +81,7 @@ t('no pebble leaves the table or stays: six owls and boulders for a minute, on e
   for (const m of K.MAPS) {
     const ref = started(m.id), g = ref.rules.s, c = ref.course; let most = 0, seen = 0, slow = 0; for (const side of [0, 1]) g.perches[side].forEach((_, i) => ref.owls.stand(side, i, KINDS[i % 2]));
     for (let i = 0; i < 60 * 20; i++) {
-      if (i % 90 === 0) for (const k of [0, 1]) { const P = g.perches[1 - k][(i / 90) % 3]; if (g.boulders[k].state !== 'rolling') { g.boulders[k].since = -1e3; run(ref, 0.05); ref.flick(k, 0.05); } const b = ref.rolling(k); if (b) { g.boulders[k].hp = 100; b.p = add(P.road, [0, 0, 0.0155]); b.v = [0, 0, 0]; ref.world.wake(b); } }
+      if (i % 90 === 0) for (const k of [0, 1]) { const P = g.perches[1 - k][(i / 90) % g.perches[1 - k].length]; if (g.boulders[k].state !== 'rolling') { g.boulders[k].since = -1e3; run(ref, 0.05); ref.flick(k, 0.05); } const b = ref.rolling(k); if (b) { g.boulders[k].hp = 100; b.p = add(P.road, [0, 0, 0.0155]); b.v = [0, 0, 0]; ref.world.wake(b); } }
       const t0 = performance.now(); run(ref, 1 / 60); slow = Math.max(slow, i > 60 ? performance.now() - t0 : 0); most = Math.max(most, ref.owls.pebbles.length); seen += ref.owls.pebbles.length > 0;
       for (const p of ref.owls.pebbles) { const [u, v, z] = K.fromCommon(c, p.b.p); assert.ok(Math.abs(u) <= c.table.hx && Math.abs(v) <= c.table.hy && z > -0.002, `${m.id}: a pebble off the table: ${[u, v, z]}`); }
     }

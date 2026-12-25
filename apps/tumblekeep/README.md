@@ -45,6 +45,7 @@ Not yet: the valley, banked bends, big drop, breathing belly and hollow log, the
    **Map features:** on the crossing the sleeping giants breathe in turn; the breath out pushes boulders and loose blocks sideways on the lane just before that giant's gate (you hear it breathe in
    first; hold against it with the stick). On the double spiral a dew pool lies against the inner wall of each lane: a worn boulder that rolls through gets about two of its lights back, once.
    On the fork the round of runes in the middle turns slowly (one turn in about 9 s): it carries off a boulder that has stopped there, leaves a rolling one alone, and the blocks you put on it ride round with it.
+   The corners beside it slope up to the wall, so a boulder nobody steers rolls back out of them; a block stays there.
    Each short road there crosses a crumbling bridge just after the plaza: every boulder that rolls over cracks it, the third brings it down (with any block on it), and then only the long road leads to that gate.
    **It can be mended by hand:** it lies below as four broken stones of different shapes, which anybody can take, carry off or put back; each fits only its own gap. An outline shows where the one in your hand belongs; let go near it, or held still in it, it clicks in.
    The light keystone goes in last, and then the bridge stands again, cracked: it carries two more boulders.
@@ -60,7 +61,7 @@ Not yet: the valley, banked bends, big drop, breathing belly and hollow log, the
    - **Swinging trunk** (40 gold): a stone frame on the road's walls with a trunk swinging in it. Pass at the right moment, or it knocks the boulder into the wall. Each crash wears it; broken, it leaves ruins.
    - **Moss bed** (15 gold): lies across the whole road and brakes every boulder. Each pass tears it; after three it is gone.
    - **Ramp** (30 gold): lies across the whole road, with a giant's fist under it. It throws every boulder up over the walls and over what stands behind it; 21 to 30 cm further along the same road it comes down hard, which costs a fifth of its health. In the air nobody can steer it. It goes only where there is room to throw, and it stays for the match.
-   - **Two stone owls** (60 gold each): they stand only on the pedestals beside the roads, three for each side, and shoot at the other side's boulders. They stay for the match.
+   - **Two stone owls** (60 gold each): they stand only on the pedestals beside the roads, three for each side (two on the crossing), and shoot at the other side's boulders. They stay for the match.
      **The sleeper** wakes when a boulder comes, breathes in and blows five pebbles across the road, 6 health each, then rests 4 s. Race past it or brake, and only one or two hit. Three hits with a thrown block break it.
      **The screecher** spits one big stone every 3 s: 15 health, and a shove against the wall. The stone is slow enough to dodge by braking. It never breaks; a thrown block silences it for 5 s.
    The trunk, the moss and the ramp do not go in a tight bend or where a bridge, a trap or a wall is in the way: the outline is red there, and let go there it is back on the stand and paid back.

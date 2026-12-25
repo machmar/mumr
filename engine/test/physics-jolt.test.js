@@ -245,3 +245,8 @@ t('a body of several parts is hollow where they leave room: a ball lies in the c
   const u = P.makeBox({ size: [0.2, 0.3, 0.12], p: [0, 0, 0.1] }); u.hulls = cornersOf([{ size: [0.2, 0.3, 0.04], p: [0, 0, -0.04] }, { size: [0.2, 0.04, 0.08], p: [0, 0.13, 0.02] }, { size: [0.2, 0.04, 0.08], p: [0, -0.13, 0.02] }]);
   const ball = P.makeBall({ r: 0.03, p: [0, 0, 0.4] }), W = worldWith([u, ball]); run(W, 3); near(u.p[2], 0.06, 0.004, 'on its floor'); near(ball.p[2], 0.07, 0.005, 'in the channel'); assert.ok(Math.abs(u.q[0]) < 0.02 && Math.abs(u.q[1]) < 0.02);
 });
+t('a still thing with `hulls` has their shape, not its box\'s; other corners in the same box are built anew', () => {
+  const wedge = (z) => [[-0.1, -0.1, -0.05], [-0.1, 0.1, -0.05], [0.1, -0.1, -0.05], [0.1, 0.1, -0.05], [-0.1, -0.1, z], [-0.1, 0.1, z]], fixture = (z) => [{ size: [0.2, 0.2, 0.1], p: [0, 0, 0.05], q: [0, 0, 0, 1], hulls: [wedge(z)] }];
+  const drop = () => P.makeBall({ r: 0.02, p: [0.05, 0, 0.3] }), a = drop(), W = worldWith([a]); W.setFixtures(fixture(0.05)); run(W, 2); assert.ok(a.p[0] > 0.1, `it rolls down the slant: ${a.p[0]}`);
+  W.remove(a); W.setFixtures(fixture(-0.045)); const b = W.add(drop()); let low = 1; run(W, 0.6, () => { low = Math.min(low, b.p[2]); }); assert.ok(low < 0.03, `the low one now: ${low}`);
+});

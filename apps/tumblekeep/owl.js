@@ -1,4 +1,4 @@
-// The stone owls that spit pebbles (STYLE.md, art/owl-2.jpg, art/owl-3.jpg): a side buys one on the stand between the tunnels and sets it on one of its three pedestals beside the other side's road, for the whole match.
+// The stone owls that spit pebbles (STYLE.md, art/owl-2.jpg, art/owl-3.jpg): a side buys one on the stand between the tunnels and sets it on one of its pedestals (three, on the crossing two) beside the other side's road, for the whole match.
 //   sleeper: sleeps until a boulder comes, breathes in, and blows five pebbles along the road, each to where the boulder would be if it rolled on as it did when the owl began to breathe in; then it rests. Thrown blocks break it
 //   screecher: spits one big slow stone at where the boulder is going, which shoves it to the far wall; a thrown block silences it for a while
 // The host does all of it: the pebbles are bodies in its physics that everybody is sent (net.js KIND.pebble), like which way each owl looks (KIND.owl). Where the pedestals are and what each owl does now is in the shared state:
@@ -17,8 +17,8 @@
   };
   // a pebble is gone LIFE s after it was spat, and there are never more than MOST; TURN: rad/s; a block faster than THROWN m/s hits an owl, once in AGAIN s
   const PEBBLE = { LIFE: 2.2, MOST: 24 }, TURN = 5, WALLS = 0.25, THROWN = 0.5, AGAIN = 0.4, WIDE = 0.034, G = 9.81;
-  // where the map's three are: how far along the lane (on the fork its long road), and on which side of it (1: the left). plaza: at the outer edge of the plaza, there
-  const WANT = { s: [[0.32, 1], [0.56, 1], [0.8, 1]], crossing: [[0.2, 1], [0.47, -1], [0.65, 1]], switchbacks: [[0.28, 1], [0.52, 1], [0.76, 1]], spiral: [[0.22, -1], [0.47, -1], [0.72, -1]], fork: [['plaza', 0.62], [0.5, 1], [0.75, 1]] };
+  // where the map's pedestals are: how far along the lane (on the fork its long road), and on which side of it (1: the left). plaza: between the two plazas, at the big one's edge, there (its outer edge lies in the giants' hands). The crossing has only two: a third stood in the giant's arm (Marek, 2026-12-25)
+  const WANT = { s: [[0.32, 1], [0.56, 1], [0.8, 1]], crossing: [[0.2, 1], [0.47, -1]], switchbacks: [[0.28, 1], [0.52, 1], [0.76, 1]], spiral: [[0.22, -1], [0.47, -1], [0.72, -1]], fork: [['plaza', 0.62], [0.5, 1], [0.75, 1]] };
   const owlSmall = (kind) => Ru.HELD[kind][2] / OWLS[kind].high, sub = (a, b) => a.map((v, i) => v - b[i]), flat = (a) => Math.hypot(a[0], a[1]), turnTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), about = (yaw) => Q.fromAxisAngle([0, 0, 1], yaw);
 
   function perches(c, scenery) {
@@ -40,7 +40,7 @@
       const beside = (f, side) => { for (const e of [side, -side]) for (let i = 0; i * 0.004 < 0.3 * L; i++) for (const s of i ? [1, -1] : [1]) {
         const d = f * L + s * i * 0.004; if (d < 0.12 * L || d > L) continue; const p = K.along(P, cum, d), h = K.locate(c, k, p); if (h.open || K.inWard(c, [p[0], p[1], p[2] + 0.01]) !== null) continue;
         if (put(p[0] - h.dir[1] * X.OFF * e, p[1] + h.dir[0] * X.OFF * e, p)) return; } };
-      const plaza = (f) => { const z = c.plazas[0], out_ = Math.sign(z.v), far = z.size[1] / 2 + X.OFF - K.C.LANE_W / 2; for (let i = 0; i < 40; i++) for (const s of i ? [1, -1] : [1]) {
+      const plaza = (f) => { const z = c.plazas[0], out_ = -Math.sign(z.v), far = z.size[1] / 2 + X.OFF - K.C.LANE_W / 2; for (let i = 0; i < 40; i++) for (const s of i ? [1, -1] : [1]) {
         const u = z.u + (f - 0.5 + s * i * 0.01) * z.size[0] * (k ? -1 : 1), at = K.toCommon(c, [u, z.v + out_ * far, 0]), road = K.toCommon(c, [u, z.v + out_ * (z.size[1] / 2 - K.C.LANE_W / 2), 0]); if (put(at[0], at[1], [road[0], road[1], z.p[2]])) return; } };
       for (const [f, side] of want) if (f === 'plaza') plaza(side); else beside(f, side * mirror);
     }

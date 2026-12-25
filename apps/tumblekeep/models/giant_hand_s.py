@@ -87,7 +87,7 @@ def extra(a, T):
         at = V(x, y, z) * 10 + ORIGIN
         for j, (v, F, _) in enumerate(b.pine(*at, h, t)):
             v = [Vector(p) for p in v]; mid = [sum((v[i] for i in q), Vector()) / len(q) - Vector(at) for q in F]; G = []
-            for q, m_ in zip(F, mid): w = m_ - Vector((0, 0, .3)) if j < 3 else Vector((m_.x, m_.y, 0)); n_ = (v[q[1]] - v[q[0]]).cross(v[q[2]] - v[q[0]]); G.append(tuple(q) if n_.dot(w) >= 0 else tuple(q)[::-1])
+            for q, m_ in zip(F, mid): w = Vector((m_.x, m_.y, 0)); n_ = (v[q[1]] - v[q[0]]).cross(v[q[2]] - v[q[0]]); G.append(tuple(q) if n_.dot(w) >= 0 else tuple(q)[::-1])
             s.add(v, G, b.M('pine' if j < 3 else 'bark')); PF += [tuple(i + len(PV) for i in q) for q in G]; PV += [tuple(p) for p in v]; like += [at] * len(v)
     b.done(s); out.append(dict(V=PV, F=PF, like=like, highs=('hi.ride',), ext=.02, ray=.06)); print('patch', len(out[0]['F']), 'triangles; pines', len(pines_on(a)), flush=True); return out
 def cut(b, a):

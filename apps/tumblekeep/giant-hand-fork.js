@@ -1,11 +1,11 @@
 // The fork: how the giants' joined hands, which carry the big plaza, make the boulders (what the words mean: giant-hand.js). Before a hand lets go, a pillar rises out of the ground under its giant's
-// half of the plaza, and it sinks again once the hand holds it again; each giant has its own, so the plaza stands when both hands are away. The hand draws back beside the owl's pedestal, scoops rubble out of
+// half of the plaza, and it sinks again once the hand holds it again; each giant has its own, so the plaza stands when both hands are away. The hand draws back from under the plaza, scoops rubble out of
 // the moss at its own wrist, works before the plaza, where no road is, and throws over the road onto its start pad. Units: models/build.py's (1 = 10 cm), from O, the middle of the plaza's long edge.
 (function (T) {
   const node = typeof module !== 'undefined', turnTo = (...q) => (node ? require('./giant-hand.js') : T).handTurn(...q), rot = (node ? require('../../engine/client/index.js') : globalThis.MUMR).physics.quat.rotate;
   const O = [3.0, 1.2, 2.2], at = (x, y, z) => [O[0] + x, O[1] + y, O[2] + z], DEEP = 0.6, BACK = 4.3, HELD = 3.6, RISE = [0.003, 0.026];
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), unit = (a) => { const l = Math.hypot(...a); return a.map((v) => v / l); };
-  // its way out from under the plaza, back between the owl's pedestal and the rock at the plaza's corner, and home again: the wrist, the ways of the fingers and the palm, the fingers
+  // its way out from under the plaza, back past the rock at the plaza's corner, and home again: the wrist, the ways of the fingers and the palm, the fingers
   const OUT = [
     [[-1.04, -0.244, -1.102], [0.753, 0.149, 0.64], [-0.429, 0.85, 0.307], { index: [0, 0, 0], middle: [0, 0, 0], ring: [0, 0, 0], little: [0, 0, 0], thumb: [-0.266, -0.527, -0.598, 0, 0] }],
     [[-1.266, -0.622, -1.345], [0.626, 0.509, 0.591], [-0.736, 0.635, 0.233], { index: [0, 0, 0], middle: [0, 0, 0], ring: [0, 0, 0], little: [0, 0, 0], thumb: [-0.004, -0.298, -0.466, 0, 0] }],
@@ -37,7 +37,7 @@
       const ball = (when, p, o = {}, size = 1) => { const R = turnTo(x.arm, o.f, o.p), W = add(at(...p), rot(R, add(x.arm.W, held(size), -1))); return { ...when, ball: at(...p), ...elbow(x, W), ...o }; };
       const SHOW = { f: [0.40, -0.02, 0.92], p: [-0.69, -0.67, 0.28] }, BLOW = { f: [0.25, -0.34, 0.91], p: [-0.97, -0.08, 0.23] }, WIND = { f: [0.39, -0.53, 0.76], p: [-0.58, 0.50, 0.64] }, THROW = { f: [-0.48, -0.39, 0.78], p: [-0.72, 0.69, -0.10] }, RAKE = { f: [0.95, -0.21, 0.23], p: [-0.16, -0.97, -0.20] };
       const way = (i, when) => wrist(when, OUT[i][0], { f: OUT[i][1], p: OUT[i][2], g: `out${i}` });
-      const sink = (when, o) => wrist(when, [-1.261, -0.162, -1.608], o);            // (straight down and straight up at first, as it lies: the plaza's rim and the owl's pedestal are close to its thumb)
+      const sink = (when, o) => wrist(when, [-1.261, -0.162, -1.608], o);            // (straight down and straight up at first, as it lies: the plaza's rim is close to its thumb)
       return [
         { at: RISE[1], rest: true }, sink({ at: 0.039 }), way(0, { at: 0.0545 }), way(1, { at: 0.0684 }), way(2, { at: 0.082 }),
         wrist({ at: 0.096 }, [-1.80, -0.75, g + 0.30], { ...RAKE, g: 'claw' }),

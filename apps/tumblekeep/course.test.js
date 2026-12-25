@@ -212,10 +212,11 @@ test('the fork\'s starts point straight at the gate', () => {
 // ---- the fork's edges are round (2026-12-23): Marek's wish of 2026-12-22, from the start ramp to the plaza and the long road, and from the plaza to its ramps down
 const FORKS = [[1.2, 0.6], [1.4, 0.7], [1.4, 1.0], [2.4, 0.8], [2.4, 1.0], [1.5, 1.5]].flatMap(([l, w]) => [1, 0.5, 1.5].map((h) => ({ label: `${l} x ${w}, height ${h}`, c: T.fitCourse({ cx: 0, cy: 0, ang: 0, z: 0, hx: l / 2, hy: w / 2 }, 'fork', h) })));
 // the height of the floor a boulder rolls on at a place (the highest box there, not a road that passes over it), or null
+const onBank = (P, x, y) => P.every((p, i) => { const e = P[(i + 1) % P.length]; return (e[0] - p[0]) * (y - p[1]) - (e[1] - p[1]) * (x - p[0]) > -1e-9; });      // (a piece of the plaza's corners has corners of its own, not a box's; this table's frame is the course's)
 function floorAt(c, x, y, z) {
   const Q = require('../../engine/client/index.js').physics.quat; let best = null;
   for (const f of c.fixtures) {
-    if ((f.kind !== 'floor' && f.kind !== 'plaza') || Math.hypot(f.p[0] - x, f.p[1] - y) > Math.hypot(f.size[0], f.size[1]) / 2 + 0.01) continue;
+    if ((f.kind !== 'floor' && f.kind !== 'plaza') || (f.bank && !onBank(f.bank, x, y)) || Math.hypot(f.p[0] - x, f.p[1] - y) > Math.hypot(f.size[0], f.size[1]) / 2 + 0.01) continue;
     const n = Q.rotate(f.q, [0, 0, 1]), o = f.p.map((v, j) => v + (n[j] * f.size[2]) / 2), h = o[2] - ((x - o[0]) * n[0] + (y - o[1]) * n[1]) / n[2], l = Q.rotate(Q.conj(f.q), [x - o[0], y - o[1], h - o[2]]);
     if (Math.abs(l[0]) <= f.size[0] / 2 + 1e-9 && Math.abs(l[1]) <= f.size[1] / 2 + 1e-9 && Math.abs(h - z) < 0.03 * Math.max(1, c.height) && (best === null || h > best)) best = h;
   }

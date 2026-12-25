@@ -15,16 +15,18 @@ export function createGiantHands(THREE, nature) {
   function setLand(l) {
     if (on) { on.mesh.skeleton.dispose(); on.mesh.material.dispose(); land.remove(on.mesh); on.mesh.geometry.dispose(); if (on.rock) { land.remove(on.rock); on.rock.geometry.dispose(); on.rock.material.dispose(); } on = null; } land = l; if (!l || !l.hands) return;
     const { plans, mesh: from, data: d } = l.hands, A = from.geometry.attributes, I = from.geometry.index.array, names = from.skeleton.bones.map((b) => b.name), n = A.position.count, o = d.origin, at = plans.map((h) => new THREE.Matrix4().compose(v.set(h.x, h.z, -h.y).clone(), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), h.yaw), new THREE.Vector3(h.flip ? -h.s : h.s, h.s, h.s)));
-    const back = names.map((b) => { const m = d.bind[b]; return inverse(m ? { q: m.slice(0, 4), p: m.slice(4) } : STILL); }), N = { position: [], normal: [], uv: [], skinIndex: [], skinWeight: [], swell: [], tip: [] }, index = [], fore = d.shapes.filter((q) => q[0] !== 'upper');
+    const back = names.map((b) => { const m = d.bind[b]; return inverse(m ? { q: m.slice(0, 4), p: m.slice(4) } : STILL); }), N = { position: [], normal: [], uv: [], skinIndex: [], skinWeight: [], swell: [], tip: [] }, index = [];
     // the glowing end of the index finger; and how far each point goes along with the giant's breath, as the nearest point of the giant does (giants-draw.js)
     const last = d.fingers[0].at(-1), end = mul({ q: d.bind[last].slice(0, 4), p: d.bind[last].slice(4) }, { q: [0, 0, 0, 1], p: d.bones.find((b) => b[0] === last)[3] }).p, r = d.radii[last][1], live = d.part === 'giant' && l.live.breath, ground = plans[0].moves.ground, high = plans[0].x_.ground, tips = [], swell = [];
     const unit = Array.from({ length: n }, (_, i) => [A.position.getX(i) * 10 + o[0], -A.position.getZ(i) * 10 + o[1], A.position.getY(i) * 10 + o[2]]), G = live && l.parts.giant.p, bones = Array.from({ length: n }, (_, i) => [0, 1, 2, 3].map((j) => [A.skinIndex.getComponent(i, j), A.skinWeight.getComponent(i, j)]));
+    const lies = T.asleep(d, unit, bones.map((q) => q.map(([b, w]) => [names[b], w])), ground ? high : undefined);
     // (a rune, on a bone `rune0` or `rune1`, always shines in its side's colour: `tip` 2; and what is on a bone `hole` is always dark: `tip` -2)
-    // (the body under the hand lies in its shade while it is there: `tip` less than 0)
-    const shade = (p) => 0.55 * (1 - ease(Math.min(...fore.map(([, a, b, ra, rb]) => { const e = b.map((x, j) => x - a[j]), w = p.map((x, j) => x - a[j]), l = e.reduce((q, x) => q + x * x, 0), t = l ? Math.max(0, Math.min(1, e.reduce((q, x, j) => q + x * w[j], 0) / l)) : 0; return Math.hypot(...w.map((x, j) => x - e[j] * t)) - ra - (rb - ra) * t; })) / 0.35));
-    unit.forEach((p, i) => { tips.push(names[bones[i][0][0]].startsWith('rune') ? 2 : names[bones[i][0][0]] === 'hole' ? -2 : names[bones[i][0][0]] === 'still' ? -shade(p) : bones[i].some(([b, w]) => names[b] === last && w > 0.5) ? 1 - ease((Math.hypot(...p.map((x, j) => x - end[j])) - r) / (0.35 * r)) : 0); if (!live && !ground) return swell.push([0, 0, 0]);
-      const rest = [0, 0, 0]; for (const [b, w] of bones[i]) if (w) mul(back[b], { q: STILL.q, p }).p.forEach((x, j) => { rest[j] += (w * (x - o[j])) / 10; }); if (ground && tips[i] === 0) tips[i] = -0.6 * (1 - ease((rest[2] * 10 + o[2] - high) / 0.3)); if (!live) return swell.push([0, 0, 0]);
-      let best = 1e9, k = 0; for (let j = 0; j < G.length; j += 3) { const x = G[j] - rest[0], y = G[j + 1] - rest[1], z = G[j + 2] - rest[2], e = x * x + y * y + z * z; if (e < best) { best = e; k = j; } } swell.push([l.live.S[k], l.live.S[k + 1], l.live.S[k + 2]]); });
+    // (what lies in the shade of the ground or of the hand while it sleeps: `tip` less than 0)
+    unit.forEach((p, i) => {
+      const first = names[bones[i][0][0]], shine = first !== 'still' && bones[i].some(([b, w]) => names[b] === last && w > 0.5) ? 1 - ease((Math.hypot(...p.map((x, j) => x - end[j])) - r) / (0.35 * r)) : 0;
+      tips.push(first.startsWith('rune') ? 2 : first === 'hole' ? -2 : shine || -lies.dark[i]); if (!live) return swell.push([0, 0, 0]);
+      const rest = lies.p[i].map((x, j) => (x - o[j]) / 10); let best = 1e9, k = 0; for (let j = 0; j < G.length; j += 3) { const x = G[j] - rest[0], y = G[j + 1] - rest[1], z = G[j + 2] - rest[2], e = x * x + y * y + z * z; if (e < best) { best = e; k = j; } } swell.push([l.live.S[k], l.live.S[k + 1], l.live.S[k + 2]]);
+    });
     plans.forEach((h, k) => {
       for (let i = 0; i < n; i++) { N.position.push(A.position.getX(i), A.position.getY(i), A.position.getZ(i)); N.normal.push(A.normal.getX(i), A.normal.getY(i), A.normal.getZ(i)); N.uv.push(A.uv.getX(i), A.uv.getY(i)); for (const [b, w] of bones[i]) { N.skinIndex.push(b + k * names.length); N.skinWeight.push(w); } const s = swell[i]; v.set(s[0], s[2], -s[1]).transformDirection(at[k]).multiplyScalar(Math.hypot(...s) * h.s); N.swell.push(v.x, v.y, v.z, k + (names[bones[i][0][0]] === 'still' ? 2 : 0)); N.tip.push(tips[i]); }
       for (let i = 0; i < I.length; i += 3) index.push(I[i] + k * n, I[i + (h.flip ? 2 : 1)] + k * n, I[i + (h.flip ? 1 : 2)] + k * n);      // (in a mirror a triangle's corners go round the other way)
@@ -39,7 +41,7 @@ export function createGiantHands(THREE, nature) {
     };
     // (the bones stand in the land's own frame and are set by hand: nothing else moves them)
     const joints = plans.flatMap(() => names.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; })), mesh = new THREE.SkinnedMesh(g, look); mesh.bindMode = 'detached'; mesh.bind(new THREE.Skeleton(joints, joints.map(() => new THREE.Matrix4())), new THREE.Matrix4()); mesh.frustumCulled = false; mesh.name = 'giants\' hands';
-    on = { mesh, names, back, at, u, plans, o }; land.add(mesh); land.userData.triangles += index.length / 3; rocks(l); land.handAway = (k) => !!sides[k].away; for (const k of [0, 1]) { sides[k] = {}; put(k, T.poseHand(plans[k], T.handAt(plans[k], null, 40)).bones); }
+    on = { mesh, names, back, at, u, plans, o, falls: d.part === 'giant' }; land.add(mesh); land.userData.triangles += index.length / 3; rocks(l); land.handAway = (k) => !!sides[k].away; for (const k of [0, 1]) { sides[k] = {}; put(k, T.poseHand(plans[k], T.handAt(plans[k], null, 40)).bones); }
   }
   // the columns that move for a hand out of the rock (giant-hand.js `stones`, `lifts`): one mesh for both sides, each set of them moved up and down by its own number
   function rocks(l) {
@@ -50,7 +52,8 @@ export function createGiantHands(THREE, nature) {
     };
     on.rock = new THREE.Mesh(l.hands.stones, look); on.rock.name = 'giants\' rocks'; on.rock.frustumCulled = false; on.lifts = lifts.value; land.add(on.rock); land.userData.triangles += l.hands.stones.index.count / 3;
   }
-  function put(k, bones) { const { mesh, names, back, at, o } = on; names.forEach((n, i) => { const b = mesh.skeleton.bones[k * names.length + i]; if (!land.live.here[k]) b.matrixWorld.copy(NONE); else b.matrixWorld.multiplyMatrices(at[k], matrix(mul(bones[n] || STILL, back[i]), o)); }); }
+  // (an arm that is part of the giant itself falls with it, in wake.js's stones; one that holds a road or lies apart stays, as the giant's other pieces do)
+  function put(k, bones) { const { mesh, names, back, at, o } = on; names.forEach((n, i) => { const b = mesh.skeleton.bones[k * names.length + i]; if (on.falls && !land.live.here[k]) b.matrixWorld.copy(NONE); else b.matrixWorld.multiplyMatrices(at[k], matrix(mul(bones[n] || STILL, back[i]), o)); }); }
 
   function side(k, c, playing, secs, made, now) {
     if (!on) return null; const h = on.plans[k], s = sides[k]; if (c) T.aimHand(h, c);

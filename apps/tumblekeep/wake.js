@@ -2,7 +2,7 @@
 // outwards, it cracks and settles into a hill of rocks. Again puts it back together: the same, fast and backwards. Everything follows from the shared state (Rule 1).
 //   const w = createWake(THREE, root, fly);  w.land(land or null, course)  (model.js; whenever another one is built)
 //   w.update(state, now)      fly(kind, p, n, side, now): nature.js
-// While it runs it draws four more things: the stones, what glows on them, the pines on them with the ground under them, and the light.
+// While it runs it draws four more things (six where the giant's own arm falls with it): the stones, what glows on them, the pines on them with the ground under them, and the light.
 const T = window.TUMBLE, GLOW = window.APP.SIDES.map((s) => s.glow), BACK = 5;      // (BACK: how many times faster it goes together again)
 
 export function createWake(THREE, root, fly) {
@@ -22,18 +22,19 @@ export function createWake(THREE, root, fly) {
   function setLand(l, c) {
     drop(); land = l; course = c; ways = null; ask++; if (!l) return;
     if (!worker) { worker = new Worker(new URL('ending-worker.js', import.meta.url)); worker.onmessage = ({ data }) => { if (--worker.waits === 0) ways = data; }; worker.onerror = (e) => console.error('tumblekeep: the giants cannot fall', e.message); worker.waits = 0; }
-    worker.waits++; worker.postMessage({ table: { hx: c.table.hx, hy: c.table.hy }, map: c.map, height: c.height, features: c.features, parts: land.parts });
+    worker.waits++; worker.postMessage({ table: { hx: c.table.hx, hy: c.table.hy }, map: c.map, height: c.height, features: c.features, parts: land.asleep });
   }
 
   function build(k) {
     const e = ways[k], bones = [], bone = (at, into) => { const b = new THREE.Bone(); b.position.set(...at); (into || mesh).add(b); bones.push(b); return b; }, geo = (a) => { const g = new THREE.BufferGeometry(); for (const [n, x, s] of a) g.setAttribute(n, new THREE.BufferAttribute(x, s)); return g; };
     const weights = (n) => { const w = new Float32Array(4 * n); for (let i = 0; i < n; i++) w[4 * i] = 1; return w; }, skinned = (g, m, b) => { g.setAttribute('skinIndex', new THREE.BufferAttribute(b, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(weights(b.length / 4), 4)); const s = new THREE.SkinnedMesh(g, m); s.frustumCulled = false; return s; };
     // (a piece rounds off into a rock while it falls)
-    const fall = { value: 0 }, rockM = land.skin.clone(); rockM.onBeforeCompile = (s) => {
-      s.uniforms.fall = fall; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float fall;\nattribute vec3 rock;\nattribute vec3 rockNormal;\nattribute vec2 when;')
-        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nfloat round_ = smoothstep(0.1, 0.8, (fall - when.x) / when.y);\nobjectNormal = normalize(mix(objectNormal, rockNormal, round_));').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = mix(transformed, rock, round_);');
-    };
-    const mesh = skinned(geo([['position', e.stone.p, 3], ['normal', e.stone.n, 3], ['uv', e.stone.t, 2], ['rock', e.stone.r, 3], ['rockNormal', e.stone.m, 3], ['when', e.stone.w, 2]]), rockM, e.stone.b);
+    const fall = { value: 0 }, limb = e.stone.limb, rocks = [land.skin, ...(limb ? [land.hands.mesh.material] : [])].map((skin) => { const m = skin.clone(); m.onBeforeCompile = (s) => {
+      s.uniforms.fall = fall; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float fall;\nattribute vec3 rock;\nattribute vec3 rockNormal;\nattribute vec2 when;\nattribute float shade;\nvarying float vShade;')
+        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nfloat round_ = smoothstep(0.1, 0.8, (fall - when.x) / when.y);\nobjectNormal = normalize(mix(objectNormal, rockNormal, round_));').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = mix(transformed, rock, round_);\nvShade = 1.0 - shade * (1.0 - round_);');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShade;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vShade;');
+    }; return m; });
+    const mesh = skinned(geo([['position', e.stone.p, 3], ['normal', e.stone.n, 3], ['uv', e.stone.t, 2], ['rock', e.stone.r, 3], ['rockNormal', e.stone.m, 3], ['when', e.stone.w, 2], ['shade', e.stone.s, 1]]), limb ? rocks : rocks[0], e.stone.b); if (limb) { const [a, b] = limb; mesh.geometry.addGroup(0, a, 0); mesh.geometry.addGroup(a, b - a, 1); mesh.geometry.addGroup(b, e.stone.s.length - b, 0); }      // (its own arm has a picture of its own)
     const up = (p) => [p[0], p[2], -p[1]]; for (const b of e.bones) bone(up(b.at)); for (const l of e.lids) bone(l.at.map((x, j) => x - bones[l.bone].position.getComponent(j)), bones[l.bone]); const still = bones.length; bone([0, 0, 0]);
     const u = { reach: { value: 0 }, eyes: { value: 0 }, crack: { value: 1 } }, litM = new THREE.MeshBasicMaterial({ color: GLOW[k], side: THREE.DoubleSide });
     litM.onBeforeCompile = (s) => {
@@ -43,7 +44,7 @@ export function createWake(THREE, root, fly) {
     const lit = skinned(geo([['position', e.cracks.p, 3], ['far', e.cracks.d, 1], ['eye', e.cracks.eye, 1]]), litM, e.cracks.b), r = land.ruin(e.pines, still), wood = skinned(r.geometry, land.stone, r.bones);
     const beams = new THREE.InstancedMesh(cone, beamM, 4); beams.frustumCulled = false; for (let i = 0; i < 4; i++) beams.setColorAt(i, new THREE.Color(GLOW[k]).lerp(new THREE.Color(0xffffff), 0.12));
     mesh.updateMatrixWorld(true); const skeleton = new THREE.Skeleton(bones), one = new THREE.Matrix4(); for (const m of [mesh, lit, wood]) m.bind(skeleton, one);
-    on = { k, e, bones, skeleton, own: [litM, rockM], fall, u, beams, meshes: [mesh, lit, wood, beams], down: new Set(), lit: false }; root_.add(...on.meshes); land.whole(k, false);
+    on = { k, e, bones, skeleton, own: [litM, ...rocks], fall, u, beams, meshes: [mesh, lit, wood, beams], down: new Set(), lit: false }; root_.add(...on.meshes); land.whole(k, false);
   }
 
   function show(t, now, forward) {

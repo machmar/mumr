@@ -9,7 +9,9 @@ const COURSES = (map) => { const s = K.minTable(map); return [[s.l, s.w], ...SIZ
 const [PART, PARTS] = (process.env.PART || '1/1').split('/').map(Number);
 const MAPS = K.MAPS.map((m) => m.id).filter((m) => (!process.env.MAP || process.env.MAP === m) && G.handMoves(m) && fs.existsSync(file(m)));
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), at = (M, p) => Q.rotate(M.q, p).map((v, i) => v + M.p[i]);
-const matrix = (q) => [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((a) => Q.rotate(q, a)), boxOf = (f) => { const [a, b, c] = matrix(f.q); return { kind: f.kind, p: f.p, a, b, c, h: f.size.map((v) => v / 2) }; };
+// (a slanted piece of the plaza's corners: the box round it as it lies comes out past the plaza's edge, the piece itself does not. The tables here lie straight)
+const upright = ({ kind, bank }) => { const [lo, hi] = [Math.min, Math.max].map((m) => [0, 1, 2].map((d) => m(...bank.map((p) => p[d])))); lo[2] -= C.FLOOR_T / 2; return { kind, p: lo.map((v, d) => (v + hi[d]) / 2), q: [0, 0, 0, 1], size: lo.map((v, d) => hi[d] - v) }; };
+const matrix = (q) => [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((a) => Q.rotate(q, a)), boxOf = (f) => { if (f.bank) f = upright(f); const [a, b, c] = matrix(f.q); return { kind: f.kind, p: f.p, a, b, c, h: f.size.map((v) => v / 2) }; };
 const far = ({ p, a, b, c, h }, v) => { const x = v[0] - p[0], y = v[1] - p[1], z = v[2] - p[2], u = Math.abs(x * a[0] + y * a[1] + z * a[2]) - h[0], w = Math.abs(x * b[0] + y * b[1] + z * b[2]) - h[1], t = Math.abs(x * c[0] + y * c[1] + z * c[2]) - h[2], m = Math.max(u, w, t); return m < 0 ? m : Math.hypot(Math.max(u, 0), Math.max(w, 0), Math.max(t, 0)); };
 // how far a point is from the round stone between a and b
 const round = (v, a, b, ra, rb) => { const d = b.map((x, i) => x - a[i]), l = d[0] * d[0] + d[1] * d[1] + d[2] * d[2], t = l < 1e-12 ? 0 : Math.max(0, Math.min(1, ((v[0] - a[0]) * d[0] + (v[1] - a[1]) * d[1] + (v[2] - a[2]) * d[2]) / l)); return Math.hypot(v[0] - a[0] - d[0] * t, v[1] - a[1] - d[1] * t, v[2] - a[2] - d[2] * t) - ra - (rb - ra) * t; };
@@ -25,6 +27,12 @@ test('a page that draws slowly has the boulder on the pad before the host\'s is 
     let made = 0, last = 0, real = start; for (; real < secs; real += frame) { last = made; made = G.smoothMade(made, Math.round((real / secs) * 255) / 255, frame, secs); assert.ok(made >= last, 'it goes back'); assert.ok(Math.abs(made * secs - real) < 0.13 || made === 1, `${(made * secs - real).toFixed(3)} s off at ${real.toFixed(2)} of ${secs} s, ${frame.toFixed(3)} s a frame`); }
     assert.ok(made * secs >= G.landAt(secs), `still in the air at ${(made * secs).toFixed(2)} of ${secs} s, ${frame.toFixed(3)} s a frame`);
   }
+});
+// (the crossing's hand once looked for the roads in the wrong frame: it was only right on a table that stands straight in the room's middle)
+for (const id of MAPS) test(`${id}: the hand moves the same over its table wherever that stands in the room`, () => {
+  const d = glb(file(id)).extras('arm'), a = G.makeArm(d), moves = G.handMoves(id), bone = d.shapes[d.shapes.length - 1][0];
+  const path_ = (t) => { const c = K.fitCourse({ hx: 0.7, hy: 0.35, ...t }, id, 1), L = Ln.landscape(c.table, id, 1); return [0, 1].flatMap((k) => { const h = G.planHand(a, moves, L, c, k); return [null, 2, 5, 7, 20, 38, 40.5].map((s) => G.fromHand(h, at(G.poseHand(h, G.handAt(h, s, 40)).bones[bone], [0, 0, 0]))); }); };
+  const here = path_({ cx: 0, cy: 0, ang: 0, z: 0 }); path_({ cx: 0.3, cy: -0.2, ang: 0.4, z: 0.74 }).forEach((p, i) => assert.ok(dist(p, here[i]) < 1e-6, `${mm(dist(p, here[i]))} mm off, moment ${i}`));
 });
 // a hand that comes out of the rock (the switchbacks, the double spiral): its own place, its own end for the boulder, set down or rolled there instead of thrown. Tried with the S's arm
 test('a hand may stand anywhere, and set the boulder down or let it roll to a place of its own', { skip: !!process.env.MAP && process.env.MAP !== 's' }, () => {

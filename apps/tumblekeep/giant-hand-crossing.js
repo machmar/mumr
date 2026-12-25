@@ -7,7 +7,7 @@
   // what stands round the hand (x, y, how wide, how high; nothing of it may hang over a road, so a road counts as endlessly high), where most room is between it, and how high the walls are there
   function shaft(x) {
     const g = x.land.giants.find((q) => q.part === 'reach' && q.side === x.k), h = { x: g.x, y: g.y, z: g.z, yaw: g.yaw, s: g.s, o: O }, m = 10 / g.s, at = (p) => add(hand().toHand(h, p), O, -1), mid = at([0, 0, 0])[0], P = []; let wall = 0;
-    x.course.lanes.forEach((l, i) => { const gap = x.course.cross[x.k].p; for (const p of l.main) { const q = at(p); if (q[0] > -0.5 && q[0] < 4 && Math.abs(q[1]) < 2.4) P.push([q[0], q[1], m * (WALL + (i === x.k && Math.hypot(p[0] - gap[0], p[1] - gap[1]) < 0.14 ? ARCH : 0)), 99, q[2] + m * C.RAIL_H, i === x.k]); } });
+    x.course.lanes.forEach((l, i) => { const gap = x.course.cross[x.k].p; for (const p of l.main) { const q = at(K.fromCommon(x.course, p)); if (q[0] > -0.5 && q[0] < 4 && Math.abs(q[1]) < 2.4) P.push([q[0], q[1], m * (WALL + (i === x.k && Math.hypot(p[0] - gap[0], p[1] - gap[1]) < 0.14 ? ARCH : 0)), 99, q[2] + m * C.RAIL_H, i === x.k]); } });
     for (const e of x.land.place) if (e.part === 'pine') { const q = at([e.x, e.y, 0]); P.push([q[0], q[1], m * PINE[0] * e.s + 0.06, m * PINE[1] * e.s, 0]); }
     for (const e of x.land.columns) { const q = at([e.x, e.y, e.h]); if (q[0] > 0.4 && q[0] < 3 && Math.abs(q[1]) < 1.4 && q[2] > 0.04) P.push([q[0], q[1], m * COLUMN, q[2], 0]); }
     let best = [-9]; for (let a = 1.3; a < 1.81; a += 0.025) for (let b = -0.3; b < 0.26; b += 0.025) { let r = mid - a; for (const p of P) r = Math.min(r, Math.hypot(p[0] - a, p[1] - b) - p[2]); if (r > best[0] + 1e-9) best = [r, a, b]; }

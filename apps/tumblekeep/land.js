@@ -84,8 +84,9 @@
   // ---- floors that meet (the fork: roads, ramps and plazas on one level): each is a flat piece with straight edges, its corners [x, y, z, u, v] with their places in the picture.
   // Whoever comes first keeps its place, the others are cut off at its edge, so no two lie on top of each other
   const area = (P) => P.reduce((a, p, i) => { const q = P[(i + 1) % P.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
-  function cut(P, a, b) {                                                     // (what lies to the left of the line from a to b)
-    const s = P.map((p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])), out = [];
+  const cut = (P, a, b) => part(P, (p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]));      // (what lies to the left of the line from a to b)
+  function part(P, f) {                                                       // (where f, which changes evenly over it, is not less than 0)
+    const s = P.map(f), out = [];
     P.forEach((p, i) => { const j = (i + 1) % P.length; if (s[i] >= 0) out.push(p); if (s[i] * s[j] < 0) out.push(p.map((v, m) => lerp(v, P[j][m], s[i] / (s[i] - s[j])))); });
     return out;
   }
@@ -99,13 +100,17 @@
     const all = [], add = (P, hole) => { if (area(P) < 0) P = P.slice().reverse(); const X = P.map((p) => p[0]), Y = P.map((p) => p[1]); all.push({ P, hole, z: P.reduce((a, p) => a + p[2], 0) / P.length, lo: [Math.min(...X), Math.min(...Y)], hi: [Math.max(...X), Math.max(...Y)] }); };
     const wide = C.LANE_W, len = KIT.lane.len, meet = (a, b, e = 0) => a !== b && Math.abs(a.z - b.z) < 0.02 && a.lo[0] < b.hi[0] + e && b.lo[0] < a.hi[0] + e && a.lo[1] < b.hi[1] + e && b.lo[1] < a.hi[1] + e;
     for (const pz of c.plazas) add([...Array(ROUND.n).keys()].map((i) => { const a = (2 * Math.PI * i) / ROUND.n, r = ROUND.r * roundOf(pz); return [pz.u + r * Math.cos(a), pz.v + r * Math.sin(a), pz.z, 0, 0]; }), true);
+    // (the rising corners of the fork's plaza, course.js: their faces, and how high one is at a place)
+    const banks = c.fixtures.filter((f) => f.bank).map(({ bank: B }) => { const [a, b, e] = [B[0], B[1], B.slice(2).reduce((x, y) => (Math.abs(area([B[0], B[1], y])) > Math.abs(area([B[0], B[1], x])) ? y : x))], u = b.map((v, i) => v - a[i]), w = e.map((v, i) => v - a[i]), d = u[0] * w[1] - u[1] * w[0], g = [(u[2] * w[1] - w[2] * u[1]) / d, (w[2] * u[0] - u[2] * w[0]) / d]; return { B, z: (p) => a[2] + g[0] * (p[0] - a[0]) + g[1] * (p[1] - a[1]) }; });
+    const split = (P, keep) => banks.reduce((ps, k) => ps.flatMap((p) => { const q = inside(p, k.B); return big(q) ? without(p, k.B).concat(keep(q, k)) : [p]; }), [P]);
     // the ramps: slabs as wide as a lane, along the short road
     for (const f of c.fixtures) if (f.top) {
       const l = c.lanes[f.side].main, a = l[0], b = l[1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n = [-d[1], d[0]], Y = f.top.map((p) => (p[0] - a[0]) * n[0] + (p[1] - a[1]) * n[1]);
       for (let m = Math.floor(Math.min(...Y) / wide + 0.5); m * wide - HALF < Math.max(...Y) - 1e-6; m++) {
         const at = (y, x) => [a[0] + n[0] * y + d[0] * x, a[1] + n[1] * y + d[1] * x], low = m * wide - HALF; let P = f.top.map((p) => p.concat(0, 0)); if (area(P) < 0) P.reverse();
         P = cut(P, at(low, 0), at(low, 1)); if (P.length > 2) P = cut(P, at(low + wide, 1), at(low + wide, 0)); if (!big(P)) continue;
-        add(P.map((p) => { const x = p[0] - a[0], y = p[1] - a[1]; return [p[0], p[1], p[2], (x * d[0] + y * d[1]) / len + m * 0.37, lerp(V[3], V[4], (low + wide - x * n[0] - y * n[1]) / wide)]; }));
+        P = P.map((p) => { const x = p[0] - a[0], y = p[1] - a[1]; return [p[0], p[1], p[2], (x * d[0] + y * d[1]) / len + m * 0.37, lerp(V[3], V[4], (low + wide - x * n[0] - y * n[1]) / wide)]; });
+        for (const p of split(P, (q, k) => [part(q, (p) => p[2] - k.z(p))])) if (big(p)) add(p);      // (where a corner beside it is higher, that is what one sees)
       }
     }
     const pieces = roads.flatMap(({ W, has }) => W.P.slice(1).flatMap((_, i) => { if (!has(i)) return []; const e = [W.cum[i], W.cum[i + 1]]; return [[[e[0], HALF], [e[0], -HALF], [e[1], -HALF], [e[1], HALF]].map(([s, y]) => { const p = W.at(s, y, 0); return [p[0], p[1], Math.max(p[2], LIFT), s / len, y > 0 ? V[3] : V[4]]; })]; }));
@@ -122,7 +127,7 @@
       const [hx, hy] = pz.size.map((v) => v / 2), rect = [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]].map(([x, y]) => [pz.u + x, pz.v + y]);
       for (let r = ROUND.r * roundOf(pz) * Math.cos(Math.PI / ROUND.n), j = 0, from = r; r < Math.hypot(hx, hy); r += wide, j++) {
         const n = Math.max(12, Math.round((2 * Math.PI * (r + wide)) / 0.08)), a = (i) => (2 * Math.PI * i) / n, at = (q, i) => [pz.u + q * Math.cos(a(i)), pz.v + q * Math.sin(a(i)), pz.z, (a(i) * (r + wide / 2)) / len + j * 0.41, q === from ? V[3] : V[4]];
-        for (let i = 0; i < n; i++) { const P = inside([at(from, i), at(r + wide, i), at(r + wide, i + 1), at(from, i + 1)], rect); if (big(P)) add(P); }
+        for (let i = 0; i < n; i++) { const P = inside([at(from, i), at(r + wide, i), at(r + wide, i + 1), at(from, i + 1)], rect); if (big(P)) for (const p of split(P, (q, k) => [q.map((v) => [v[0], v[1], k.z(v), v[3], v[4]])])) if (big(p)) add(p); }
         from = (r + wide) * Math.cos(Math.PI / n);                            // (the next ring begins under this one's straight edges: no slit between two rings)
       }
     }

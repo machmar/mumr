@@ -720,6 +720,20 @@ t('a fixed block on the millstone rides round with it, turned with it, and stand
   build(ref, 0); ref.flick(0, 0.05); const B = ref.boulderBody(0), x = Q2.rotate(b.q, [1, 0, 0]), hit = (u) => { B.p = [b.p[0] - x[0] * 0.045, b.p[1] - x[1] * 0.045, m.p[2] + 0.0155]; B.v = [x[0] * u, x[1] * u, 0]; B.w = [-B.v[1] / 0.015, B.v[0] / 0.015, 0]; ref.rules.s.boulders[0].hp = 100; run(ref, 0.3); const d = [B.p[0] - b.p[0], B.p[1] - b.p[1]]; return d[0] * x[0] + d[1] * x[1]; };
   assert.ok(hit(0.3) < 0, 'stopped'); assert.strictEqual(ref.blocks.length, 1); hit(2.5 * ref.full(0)); assert.strictEqual(ref.blocks.length, 0, 'broken'); assert.strictEqual(ref.world.bodies.filter((y) => y.kinematic).length, 0); const r0 = around(c, ref.ruins[0].p).a; run(ref, 1); assert.ok(Math.abs(apart(around(c, ref.ruins[0].p).a, r0 + m.spin)) < 0.03, 'its ruins ride on');
 });
+// the plaza's corners beside it, which no road crosses, rise to the wall (2026-12-25): flat, they held a boulder nobody steers
+for (const [l, w, h] of [[1.2, 0.6, 1], [1.4, 0.7, 0.5], [1.4, 0.7, 1.5], [2.4, 0.8, 1], [1.5, 1.5, 1]]) t(`the fork, ${l} x ${w} m, height ${h}: a boulder left in a corner of the plaza rolls out of it, a loose block stays`, () => {
+  const ref = started('fork', { planes: [M.room.tablePlane(Object.assign({}, TABLE, { hx: l / 2, hy: w / 2 }))] }, h), c = ref.course, pz = c.plazas[0], r = 0.0155, banks = c.fixtures.filter((f) => f.bank); assert.ok(banks.length > 20); ref.rules.s.set.meteor = 0; ref.rules.s.nuggets = [];
+  const over = (p) => { const [x, y] = K.fromCommon(c, p); return banks.find(({ bank: P }) => P.every((a, i) => { const e = P[(i + 1) % P.length]; return (e[0] - a[0]) * (y - a[1]) - (e[1] - a[1]) * (x - a[0]) >= 0; })); };
+  const all = []; for (let u = 0.006 + r; u < pz.size[0] - 0.006 - r; u += 0.003) for (let v = 0.006 + r; v < pz.size[1] - 0.006 - r; v += 0.003) { const p = K.toCommon(c, [pz.u - pz.size[0] / 2 + u, pz.v - pz.size[1] / 2 + v, pz.z]), f = over(p); if (f) all.push([p[0], p[1], c.table.z + Math.max(...f.bank.map((q) => q[2])) + r]); }
+  assert.ok(all.length, 'a corner a boulder fits in'); build(ref, 0);
+  for (let i = 0; i < all.length; i += Math.max(1, all.length / 16)) {
+    const p = all[Math.floor(i)]; if (!ref.rolling(0)) { ref.rules.s.boulders[0].since = -1e3; run(ref, 0.05); ref.flick(0, 0.05); }
+    const B = ref.boulderBody(0); B.p = p.slice(); B.v = [0, 0, 0]; B.w = [0, 0, 0]; ref.world.wake(B);
+    assert.ok(until(ref, 4, () => ref.rolling(0) !== B || !over(B.p)), `it stays at ${K.fromCommon(c, B.p).map((v) => v.toFixed(3))}`);
+  }
+  if (all.length < 40) return;                                                // (on the smallest tables a block is wider than the corner)
+  const high = all.reduce((a, b) => (b[2] > a[2] ? b : a)); carry(ref, 1, c.trays[1].loose, [high[0], high[1], high[2] + 0.005]); run(ref, 1); const L = ref.blocks.find((b) => b.body && !b.log); assert.ok(L, 'it lies there'); const a = L.body.p.slice(); run(ref, 3); assert.ok(Math.hypot(L.body.p[0] - a[0], L.body.p[1] - a[1]) < 0.002 && over(L.body.p), `it slid ${(Math.hypot(L.body.p[0] - a[0], L.body.p[1] - a[1]) * 1000).toFixed(1)} mm`);
+});
 t('a loose block rides on the millstone and a boulder left on it does not stay there', () => {
   const ref = started('fork'), c = ref.course, m = c.mill; carry(ref, 1, c.trays[1].loose, [m.p[0] + 0.03, m.p[1], m.p[2] + 0.02]); run(ref, 0.6); const L = ref.blocks[0]; assert.ok(L); const a = around(c, L.body.p); run(ref, 2); const b = around(c, L.body.p);
   assert.ok(Math.abs(apart(b.a, a.a + 2 * m.spin)) < 0.15 && Math.abs(b.r - a.r) < 0.006, `${apart(b.a, a.a)} of ${2 * m.spin}`); ref.drop(L);

@@ -174,10 +174,10 @@ The boulder then waits, as long as the player likes.
 
 **Built** 2026-12-24 on the S (`giant-hand.js`, `giant-hand-s.js`, `giant-hand-draw.js`), 2026-12-25 on the fork and the crossing; on all five maps since 2026-12-25, not tried on a headset yet. The times are shares of the build-up time, so they fit every setting. Everything follows from how far the
 host says each boulder is, so every page shows the same pose. The boulder lands 0.3 s before it is ready, and lies exactly where the host's real one then appears. If the match ends meanwhile, the loser's
-hand goes back first and only then does the giant fall to stones (those stones still have the old thumb, on the wrong side). An earlier version, where the hand that flicks rolled a heap on the pad, is out:
+hand goes back first and only then does the giant fall to stones, made from the giant as it lies there: on the S its own arm and hand fall with it, on the other maps the hands are not part of the giant and stay standing. An earlier version, where the hand that flicks rolled a heap on the pad, is out:
 Marek did not like it.
 
-**On the fork** (built 2026-12-25) the giants' joined hands carry the big plaza. Before a hand lets go, a stone pillar rises out of the ground under its giant's half of the plaza, and it sinks again once the hand holds it again; each giant has its own, so the plaza stands when both boulders are made at once. The hand draws back beside the owl's pedestal, scoops rubble out of the moss at its wrist, works before the plaza, where no road is, and throws over the road onto its pad (`giant-hand-fork.js`).
+**On the fork** (built 2026-12-25) the giants' joined hands carry the big plaza. Before a hand lets go, a stone pillar rises out of the ground under its giant's half of the plaza, and it sinks again once the hand holds it again; each giant has its own, so the plaza stands when both boulders are made at once. The hand draws back past the plaza's outer edge (the owls' pedestals stand at the inner one, between the two plazas, clear of both hands), scoops rubble out of the moss at its wrist, works before the plaza, where no road is, and throws over the road onto its pad (`giant-hand-fork.js`).
 
 **On the crossing** (built 2026-12-25) each giant's hand lies loose in the middle of the table, its forearm half under its giant's own road. Between the two roads there is one free shaft, at another place on each table: the arm slides into it under the grass, stands up in it, works over the walls and throws from there, and its fingers never come over a road (`giant-hand-crossing.js`). *(M, 2026-12-25)* It may pass through its own giant's broken arm and the low road it sleeps under.
 
@@ -306,7 +306,7 @@ Not too many: at least half of every lane must stay open for building.
 
 *(M.)* The shooter (a carved stone owl that spits pebbles) stands only on **pedestals: two or three fixed places beside each lane**, the same for both sides.
 
-**As built** *(M, 2026-12-24: two owls out of three looks, and these places)*: three pedestals a side on every map, beside the roads as they are. **No side route and no sling**: Marek had approved all the roads by then, so the owl changes none.
+**As built** *(M, 2026-12-24: two owls out of three looks, and these places)*: three pedestals a side on every map, beside the roads as they are; on the crossing two *(M, 2026-12-25: "just remove them")*, because the giant's arm went through the third. **No side route and no sling**: Marek had approved all the roads by then, so the owl changes none.
 Thrown blocks do the sling's work.
 
 | Owl, 60 gold | Shoots | The way past | Against it |
@@ -407,7 +407,7 @@ They lie on the roads Marek approved and change none of them. The numbers are st
   No fixed block within 2 cm of it, and no gold falls there.
 - **Millstone**, on the fork: the round of runes in the big plaza, as large as it was; the plaza and the roads are unchanged. Its rim goes 6 cm a second (one turn in about 9 s on a 1.4 m table), always the
   same way round. It drags along only a boulder slower than twice that: both roads cross on the same side of its middle, so a stone that also dragged at rolling ones braked Orange and not Blue. Blocks (standing,
-  loose, and what is left of broken ones) ride round and turn with it; a standing one is drawn in so that it is wholly on the stone or wholly beside it. No gold comes down there.
+  loose, and what is left of broken ones) ride round and turn with it; a standing one is drawn in so that it is wholly on the stone or wholly beside it. No gold comes down there. The plaza's corners beside it, which no road crosses, rise gently to the wall (12 cm a metre, so 2 to 8 mm high, by the size of the table; `addBanks` in `course.js`): a boulder nobody steers rolls back out of them, a loose block stays where it is put (2026-12-25).
 - **Crumbling bridge**, on the fork: 15 cm of each short road (as much of it as there is room for on the smallest table, about 10; M, 2026-12-23: it was 10 and should be bigger), between the plaza and the barrier before the gate, where the road already ran over an open arch. Every boulder that has rolled over it cracks it, whoever's
   it is; the third brings it down. A boulder that rocks to and fro on it counts once, one that breaks on it not at all. Blocks may stand on it and go down with it. Then the short road is shut: whatever
   the flick, a boulder falls through and is lost, and the player has to turn onto the long road (simulated: possible after a pull of up to 16 cm; a very hard flick shoots past the turn). No gold falls there.
@@ -488,7 +488,7 @@ there is then a strip about 30 x 15 cm for the giant's head and ear, instead of 
 - **While it goes up off the surface** (after hitting a wall) the boulder is pulled normally: pulled weakly it nearly climbed over the walls. To look at again with the kicks.
 - **The spiral is turned inside out already**: with 50 cm it would have been a pit. It still needs its features and its look.
 - **The fork** got a new last stretch: both routes join before the gate, because the side route came back where the track to the ear has to be. A boulder that is not steered
-  could come to rest on its plaza. (The millstone is there since 2026-12-23: nothing rests on it, but the plaza's flat corners beside it still can hold a boulder nobody steers.)
+  could come to rest on its plaza. (The millstone is there since 2026-12-23: nothing rests on it; and since 2026-12-25 the plaza's corners beside it slope, so nothing rests there either.)
 - The four maps without giants have a plain ring for an ear. The gate's doors swing open; the giant's end (STYLE.md) is built since 2026-12-23 (`ending.js`, `wake.js`).
 - A loose block let go on the way to an ear is gone at once (the first ward, still without its shimmer).
 

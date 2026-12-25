@@ -69,7 +69,7 @@ test('the lanes and walls lie on the physics\' boxes, on every table size', () =
   every((L, t, label) => liesOnBoxes(L, label));
 });
 test('the fork: what is drawn is the floor a boulder rolls on, all over its roads, ramps and plazas', () => {
-  const roll = (F, x, y, z) => { let top = null; for (const f of F) { const n = Q.rotate(f.q, [0, 0, 1]), o = move(f, [0, 0, f.size[2] / 2]), h = o[2] - ((x - o[0]) * n[0] + (y - o[1]) * n[1]) / n[2], l = Q.rotate(Q.conj(f.q), [x - f.p[0], y - f.p[1], h - f.p[2]]); if (Math.abs(l[0]) <= f.size[0] / 2 && Math.abs(l[1]) <= f.size[1] / 2 && h < z + 0.012 && (top === null || h > top)) top = h; } return top; };
+  const roll = (F, x, y, z) => { let top = null; for (const f of F) { if (f.bank && !f.bank.every((p, i) => { const e = f.bank[(i + 1) % f.bank.length]; return (e[0] - p[0]) * (y - p[1]) - (e[1] - p[1]) * (x - p[0]) > -1e-9; })) continue; const n = Q.rotate(f.q, [0, 0, 1]), o = move(f, [0, 0, f.size[2] / 2]), h = o[2] - ((x - o[0]) * n[0] + (y - o[1]) * n[1]) / n[2], l = Q.rotate(Q.conj(f.q), [x - f.p[0], y - f.p[1], h - f.p[2]]); if (Math.abs(l[0]) <= f.size[0] / 2 && Math.abs(l[1]) <= f.size[1] / 2 && h < z + 0.012 && (top === null || h > top)) top = h; } return top; };
   for (const [l, w, h] of [[1.2, 0.6, 1], [2.4, 1, 1], [1.5, 1.5, 1], [1.4, 0.7, 0.5]]) {
     const L = landOf({ hx: l / 2, hy: w / 2 }, 'fork', h), hit = grid(L), F = L.course.fixtures.filter((f) => ['floor', 'plaza'].includes(f.kind)), rounds = L.course.plazas.map((p) => [p.u, p.v, Math.min(...p.size.slice(0, 2)) / 0.157 * 0.075]); let n = 0, open = 0;
     const look = (x, y, z) => {
