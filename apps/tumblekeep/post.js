@@ -34,7 +34,7 @@
 
   function pose(s, x) {
     const past = x < 0 ? FORWARD : 1, about = turn(s.yaw - s.hand * LEAN * x * past), q = mul(about, Q.fromAxisAngle([1, 0, 0], s.hand * s.pitch));
-    const p = add([s.hinge[0], s.hinge[1], s.tip[2]], Q.rotate(about, [-HAND.AXIS[0] * s.size, -HAND.AXIS[1] * s.size * s.hand, 0])), t = x > 0 ? TILT : 0;
+    const p = add([s.hinge[0], s.hinge[1], s.wrist], Q.rotate(about, [-HAND.AXIS[0] * s.size, -HAND.AXIS[1] * s.size * s.hand, s.tip[2] - s.wrist])), t = x > 0 ? TILT : 0;
     return { hinge: { p: [s.hinge[0], s.hinge[1], s.wrist], q: about }, hand: { p, q },
       index: { p: add(p, Q.rotate(q, HAND.KNUCKLE.map((v, i) => v * s.size * (i === 1 ? s.hand : 1)))), q: mul(q, Q.fromAxisAngle([Math.sin(t), 0, Math.cos(t)], -s.hand * BEND * x * past)) } };
   }

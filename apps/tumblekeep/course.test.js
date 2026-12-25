@@ -373,3 +373,49 @@ test('the fork\'s bridges break into four stones, no two alike: together they fi
     });
   }
 });
+// ---- the traps (2026-12-23)
+const B = require('./traps/base.js');
+const SIZES = (id) => [[T.minTable(id).l, T.minTable(id).w], [1.4, 0.7], [1.8, 0.8], [2.4, 1.0], [1.5, 1.5]];
+test('every map has three places for a trap on each road, two where the road has no more: a mouth fits there, and a way out of the rock further up; none with the features off', () => {
+  const few = { crossing: 2, fork: 2 };
+  for (const m of T.MAPS) for (const [l, w] of SIZES(m.id)) for (const h of [0.5, 1, 1.5]) {
+    const c = T.fitCourse(Object.assign({}, TABLE, { hx: l / 2, hy: w / 2 }), m.id, h), label = `${m.id} ${l} x ${w}, ${h}`; assert.deepStrictEqual(c.traps.map((x) => x.length), [few[m.id] || 3, few[m.id] || 3], label);
+    c.traps.forEach((places, k) => {
+      for (const x of places) for (const y of [x, x.out]) for (const u of [-0.024, 0, 0.024]) {
+        const at = T.locate(c, k, [y.p[0] + y.dir[0] * u, y.p[1] + y.dir[1] * u, y.p[2]]), J = c.cross[k]; assert.ok(!at.open && at.s > T.C.BUILD && at.d < 0.006, `${label}: at ${u} (${at.d})`);
+        assert.strictEqual(T.inWard(c, [at.x, at.y, at.z + 0.01]), null, label); assert.ok(!J || at.at < J.from || at.at > J.land, `${label}: not at the jump`);
+      }
+      for (const x of places) assert.ok(x.at - x.out.at > 0.15 && x.at - x.out.at < 0.401, `${label}: out ${x.at - x.out.at} further up`);
+      const all = places.flatMap((x) => [x.at, x.out.at]).sort((a, b) => a - b); for (let i = 1; i < all.length; i++) assert.ok(all[i] - all[i - 1] > 0.05, `${label}: ${all}`);
+    });
+    c.traps[0].forEach((x, i) => { const [a, b] = [x, c.traps[1][i]].map((q) => T.fromCommon(c, q.p)); assert.ok(Math.hypot(a[0] + b[0], a[1] - (m.sym === 'mirror' ? 1 : -1) * b[1], a[2] - b[2]) < 1e-6, label); });
+  }
+  const off = T.fitCourse(TABLE, 'fork', 1, false); assert.deepStrictEqual(off.traps, []); assert.strictEqual(off.trays[0].trap, undefined);
+});
+test('a trap\'s button goes where a hand lets it go: up to 30 cm before the trap, along the road and across it, with a way past; near a spot that is not free it goes to the nearest one that is', () => {
+  const R = T.C.TRAP.button;
+  for (const m of T.MAPS) for (const [l, w] of SIZES(m.id)) {
+    const c = T.fitCourse(Object.assign({}, TABLE, { hx: l / 2, hy: w / 2 }), m.id, 1);
+    for (const k of [0, 1]) c.traps[k].forEach((x, i) => {
+      let n = 0; for (let d = 0.02; d < 0.33; d += 0.02) for (const off of [-0.03, 0, 0.012]) {
+        const s = T.spotOn(c, k, x.at - d, off), b = B.buttonAt(c, k, { i }, [s.p[0], s.p[1], s.p[2] + 0.02]); if (!b) continue; n++; const e = x.at - b.at, label = `${m.id} ${l}, ${i}: ${d} ${off}`;
+        assert.ok(e > 0.059 && e < 0.301, `${label}: ${e} before it`); assert.ok(Math.abs(b.off) <= T.C.LANE_W / 2 - R && 0.025 + Math.abs(b.off) - R > 0.0045, `${label}: a way past`); assert.ok(Math.abs(b.at - (x.at - d)) < 0.055, label);
+        const q = T.spotOn(c, k, b.at, b.off), g = T.locate(c, k, q.p); assert.ok(!g.open && g.s > T.C.BUILD && T.inWard(c, q.p) === null, label);
+      }
+      assert.ok(n >= 12, `${m.id} ${l} x ${w}, place ${i}: only ${n} spots for its button`);
+    });
+  }
+  const c = T.fitCourse(TABLE, 's'), x = c.traps[1][1], at = (d, off, up = 0.02) => { const s = T.spotOn(c, 1, x.at - d, off); return [s.p[0], s.p[1], s.p[2] + up]; };
+  const b = B.buttonAt(c, 1, { i: 1 }, at(0.15, 0.01)); assert.ok(Math.abs(b.off - 0.01) < 0.002 && Math.abs(x.at - b.at - 0.15) < 0.01); assert.strictEqual(B.buttonAt(c, 1, { i: 1 }, at(0.15, 0.09)), null, 'beside the road'); assert.strictEqual(B.buttonAt(c, 1, { i: 1 }, at(0.15, 0, 0.2)), null, 'high over it');
+  const next = B.buttonAt(c, 1, { i: 1 }, at(0.15, 0.01), [{ i: 0, ...b }]); assert.ok(!next || Math.abs(next.at - b.at) >= 0.1, 'apart from the other buttons on that road');
+});
+test('the traps have their own stand between two tunnels, on a ledge beside the shelf, far enough from the trays; the displays stand clear of it', () => {
+  const A = require('./logic.js'); for (const m of T.MAPS) for (const [l, w] of SIZES(m.id)) {
+    const c = T.fitCourse(Object.assign({}, TABLE, { hx: l / 2, hy: w / 2 }), m.id); assert.strictEqual(c.fixtures.filter((f) => f.kind === 'shelf').length, 8);
+    for (const k of [0, 1]) {
+      const p = c.trays[k].trap, L = c.tunnels[k], far = (q) => { const d = [q[0] - L.p[0], q[1] - L.p[1]], a = L.yaw; return Math.hypot(Math.max(0, Math.abs(d[0] * Math.cos(a) + d[1] * Math.sin(a)) - 0.07), Math.max(0, Math.abs(d[1] * Math.cos(a) - d[0] * Math.sin(a)) - 0.1)); };
+      for (const q of [c.trays[k].fixed, c.trays[k].loose, c.sticks[k]]) { assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.0735); assert.ok(far(q) > 0.03); } assert.ok(far(p) === 0 && Math.abs(p[2] - c.table.z) < 1e-9);
+      for (const q of [A.sidePose(c, 0), A.sidePose(c, 1), A.mainPose(c)]) assert.ok(far([q.x, q.y]) > 0.1, `${m.id} ${l} x ${w}: ${far([q.x, q.y])}`);
+    }
+  }
+});

@@ -1,7 +1,7 @@
 // The stone hands that flick the boulders (STYLE.md): a small one beside each stick, reaching in from the side, whose index finger (its tip glows) a player pulls back, and a big copy of it
 // behind each start pad, whose finger does the same at the same time. They bend like springs, with a glowing band to the fingers that pull. Where they stand and how they turn: post.js; their
 // shape: models/hand.glb (models/hand.py); their posts are part of the map (land.js). All four are one skinned mesh, three bones a hand, their glowing tips another and the bands a third.
-//   const h = createHands(THREE);  h.group;  h.update(course, pulls, states, now, made)      made: how far each side's boulder is made; where a screw brings it (screw.js), the big hand bends back to let it past
+//   const h = createHands(THREE);  h.group;  h.update(course, pulls, states, now, made)      made: how far each side's boulder is made: where a screw brings it (screw.js), the big hand bends back to let it past
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const T = window.TUMBLE, GLOW = window.APP.SIDES.map((s) => s.glow);

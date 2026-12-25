@@ -324,3 +324,35 @@ test('a fallen bridge is mended stone by stone; whole again it is cracked, and c
   r.crack(0, p); assert.ok(!r.gone(0)); r.crack(0, p); assert.ok(N.every((n) => r.gone(0, n)), 'all four stones fall again');
   r.lay(0, 1, p); r.endMatch(); r.start([0, 1], (k) => k, 0); assert.deepStrictEqual([r.s.bridges, r.s.laid], [[0, 0], [0, 0]]);
 });
+test('a trap is bought for the whole match, one in each place, and does nothing until it has its button; a boulder on that sets it off', () => {
+  const r = started(), P = [0, 0, 0]; assert.deepStrictEqual(r.s.traps, []); assert.ok(R.T.COST.trap >= 5 * R.T.COST.fixed); assert.ok(!r.pay(0, 'trap'), 'more than one starts with'); r.s.gold[0] = R.T.COST.trap; assert.ok(r.pay(0, 'trap')); assert.strictEqual(r.s.gold[0], 0);
+  assert.ok(r.trap(0, 1, P)); assert.ok(!r.trap(0, 1, P), 'there is one already'); assert.ok(r.trap(0, 2, P)); assert.ok(r.trap(1, 1, P), 'the other side has its own places'); assert.strictEqual(r.s.traps.length, 3);
+  assert.ok(!r.press(0, P, 5), 'it has no button yet'); assert.ok(r.aim(0, 0.4, 0.01, P)); assert.ok(!r.aim(0, 0.5, 0, P), 'the button stays where it is'); assert.ok(!r.aim(7, 0.5, 0, P)); assert.deepStrictEqual([r.s.traps[0].at, r.s.traps[0].off], [0.4, 0.01]);
+  assert.ok(r.press(0, P, 5)); assert.strictEqual(r.s.traps[0].open, 5); assert.strictEqual(r.s.bursts.at(-1).kind, 'press'); assert.ok(!r.press(0, P, 6), 'it is open already'); assert.ok(!r.press(1, P, 6));
+  assert.ok(r.put(0, { open: null, spit: 7 }, P, 'spit'), 'its kind changes it'); assert.strictEqual(r.s.traps[0].spit, 7); assert.strictEqual(r.s.bursts.at(-1).kind, 'spit'); assert.ok(r.press(0, P, 20), 'and it works again');
+  assert.deepStrictEqual(r.s.pick, [{ trap: 0, button: 0 }, { trap: 0, button: 0 }]); assert.ok(!r.choose(0, 0)); assert.ok(!r.choose(0, 99)); assert.ok(!r.choose(0, 0, 99)); assert.ok(r.trap(0, 0, P, 'mouth', 'round')); assert.deepStrictEqual([r.s.traps[3].kind, r.s.traps[3].button], ['mouth', 'round']);
+  r.again(5); assert.deepStrictEqual(r.s.traps, []);
+});
+test('no block and no gold on a trap, on its button, nor where its boulder comes out; on the empty places they may stand', () => {
+  const c = T.fitCourse(TABLE, 'fork'), yaw = (d) => Math.atan2(d[1], d[0]), x = c.traps[1][1], b = T.spotOn(c, 1, x.at - 0.15, 0.01), traps = [{ side: 0, i: 1, at: b.at, off: b.off, open: null, spit: null }], at = (y, turn, list) => R.placeBlock(c, 0, 'fixed', [y.p[0], y.p[1], y.p[2] + 0.02], yaw(y.dir) + turn, null, [], [], [], list);
+  for (const y of [x, x.out, b]) for (const turn of [0, Math.PI / 2]) { assert.strictEqual(at(y, turn, traps).why, 'trap'); assert.ok(at(y, turn, []).ok); assert.ok(at(y, turn, [{ ...traps[0], i: 0, at: null }]).ok); }
+  assert.ok(at(b, 0, [{ ...traps[0], at: null }]).ok, 'its button lies on it still');
+  const random = seeded(4); let n = 0; for (let i = 0; i < 400; i++) { const q = R.goldSpot(c, 1, random, { traps }); if (q) { n++; for (const y of [x, x.out, b]) assert.ok(Math.hypot(q[0] - y.p[0], q[1] - y.p[1]) > 0.03, `${q}`); } } assert.ok(n > 300);
+});
+test('the chisel splits a rolling boulder into three small ones: a third of its health each, and a third of the damage at the gate; the next one is made when the last is gone', () => {
+  const r = started(), P = [0, 0, 0]; assert.ok(!r.split(0), 'it does not roll yet'); r.tick(100, 0); r.launch(0, 100); const n = r.s.boulders[0].n; r.knock(0, 1.3); const hp = r.s.boulders[0].hp; assert.ok(Math.abs(hp - 80) < 1e-9);
+  const whole = started(); whole.tick(100, 0); whole.launch(0, 100); whole.s.boulders[0].hp = hp; const dmg = whole.gateHit(0, 0.6, 101);
+  assert.ok(r.split(0)); assert.ok(!r.split(0), 'a small one is not split again'); const b = r.s.boulders[0]; assert.deepStrictEqual([b, ...b.more].map((x) => +x.hp.toFixed(6)), [1, 1, 1].map(() => +(hp / 3).toFixed(6))); assert.ok(Math.abs(r.view().boulders[0].hp - hp) < 1e-9, 'the display shows what is left of all three');
+  assert.ok(!r.knock(0, 0.8, 2)); assert.ok(Math.abs(b.more[1].hp - (hp / 3 - 10)) < 1e-9); assert.ok(Math.abs(b.hp - hp / 3) < 1e-9, 'only that one');
+  assert.ok(Math.abs(r.gateHit(0, 0.6, 101, 1) - dmg / 3) < 1e-6); assert.strictEqual(r.s.boulders[0].n, n, 'two still roll'); assert.strictEqual(b.more.length, 1); assert.ok(Math.abs(b.more[0].hp - (hp / 3 - 10)) < 1e-9);
+  r.broke(0, 'lost', 102); assert.ok(Math.abs(b.hp - (hp / 3 - 10)) < 1e-9, 'the next one takes the place of the first'); assert.deepStrictEqual(b.more, []); assert.ok(!r.split(0)); assert.strictEqual(r.s.boulders[0].state, 'rolling');
+  r.ownGate(0, 0.6, 103); assert.notStrictEqual(r.s.boulders[0].n, n); assert.strictEqual(r.s.boulders[0].state, 'building'); assert.strictEqual(r.s.boulders[0].more, undefined);
+});
+test('each of the three shines again in the dew by its own third, and once', () => {
+  const r = started(), P = [0, 0, 0]; r.tick(100, 0); r.launch(1, 100); r.s.boulders[1].hp = 60; r.split(1); const b = r.s.boulders[1]; assert.ok(r.drink(1, P, 2)); assert.ok(Math.abs(b.more[1].hp - (20 + R.T.DEW.HEAL / 3)) < 1e-9); assert.ok(!r.drink(1, P, 2)); assert.ok(r.drink(1, P)); b.more[0].hp = 100 / 3; assert.ok(!r.drink(1, P, 1), 'it is whole');
+  const d = started(); d.tick(100, 0); d.launch(1, 100); d.s.boulders[1].hp = 60; d.drink(1, P); d.split(1); assert.ok(!d.drink(1, P, 1), 'that boulder has had it');
+});
+test('where a kind of trap may go: the free places of the other side\'s road where it has the room it needs', () => {
+  const small = T.fitCourse({ ...TABLE, hx: 0.6, hy: 0.3 }, 'crossing'), all = R.freePlaces(small, 0, 'mouth', []); assert.deepStrictEqual(all.map((x) => x.i), [0, 1]); assert.deepStrictEqual(R.freePlaces(small, 0, 'mouth', [{ side: 0, i: 0 }, { side: 1, i: 1 }]).map((x) => x.i), [1]);
+  assert.deepStrictEqual(R.freePlaces(small, 0, 'chisel', []).map((x) => x.i), [0], 'a pier stands beside the second one');
+});

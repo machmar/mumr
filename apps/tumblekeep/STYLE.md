@@ -35,7 +35,8 @@ inside its head, and its ear is the way in. The gate closes the way to the ear.
 
 So the match is won in the ear, not at the gate (Marek, 2026-12-20). The rules are in the design doc, "Gameplay, revised 2026-12-20".
 The ending (4) is built since 2026-12-23 (`ending.js`, `wake.js`; seven seconds; not seen on a headset yet): the life breaks, the eyes open and burn, glowing cracks run from the ear over the whole giant, its lines go dark, and it falls into
-a hill of rocks about half as high (5 to 8 cm at its top), its pines among them. While a giant lies broken the map has more triangles than the limit above: 54,000 (fork) to 99,000 (S). **Again** runs it backwards, five times as fast. Not built: the life's glow and heartbeat before that (2). The gore stays out of it: a giant is stone and light, nothing else.
+a hill of rocks about half as high (5 to 8 cm at its top), its pines among them. While a giant lies broken the map has more triangles than the limit above: 54,000 (fork) to 99,000 (S). **Again** runs it backwards, five times as fast.
+The glow and the heartbeat before that (2) are built since 2026-12-24 (`giants.js`, `giants-draw.js`; not seen on a headset yet). The gore stays out of it: a giant is stone and light, nothing else.
 
 **Room behind the gates** on the 1.4 x 0.7 m table: about 15 cm to the table's edge on the S and the crossing, 22 cm (but narrow) on the
 switchbacks, 28 cm (narrow) on the fork, and only 9 cm deep and 6 cm wide on the spiral as it is today (about 30 x 15 cm once it is turned inside out). Where the track has no room to curve, it runs straight
@@ -79,25 +80,30 @@ turns white. Never tell the sides apart by colour alone: give each its own runes
 | **Lane walls** | Rough kerb stones with **one unbroken line** of the side's colour along the top, and a rune on every third stone. |
 | **What carries the lanes** | Basalt columns, six-sided, at uneven heights, mossy on top. Bridges are natural stone arches |
 | **Plaza** | A round of fitted slabs with a worn ring of runes, in plain stone because both sides use it |
-| **Gate** | Two stone doors under a heavy lintel, with a round eye in the **defender's** colour, lit by the giant's life behind it. Damage cracks the stone, and the light comes through the cracks. The seven dots in its lintel, front and back, are its health: they go out one by one like broken lights |
+| **Gate** | Two stone doors under a heavy lintel, with a round eye in the **defender's** colour, lit by the giant's life behind it. It has stone lids: half shut while all is calm, wide open when a boulder comes near, squeezed shut by a hit (built 2026-12-24, not seen by Marek on a headset yet). Damage cracks the stone, and the light comes through the cracks. The seven dots in its lintel, front and back, are its health: they go out one by one like broken lights |
 | **Track behind the gate** | The lane's slabs, narrower, with low kerbs; it ends level with the ear's floor |
 | **Ear** | Big and clearly an ear: rolled rim, lobe, a round hole about 5 cm wide for the 3 cm boulder, a glow deep inside |
-| **Life stone** | A rough crystal in the side's colour in a hollow of the head, the brightest thing on that side |
+| **Life stone** | A rough crystal in the side's colour in a hollow of the head, the brightest thing on that side. It beats, faster the weaker the gate (built 2026-12-24) |
 | **Boulder** | A carved stone marble with two glowing bands in its side's colour, cut into ten uneven sections that fail like broken lights, in no order: flicker, back for a moment, dead. Cracks grow and chips fall (built 2026-12-23: `marble.js`, `nature.js`) |
-| **Making the boulder** | A stone hand rises beside the pad and rolls it from rubble like a ball of clay, draws the bands with a fingertip, and cocks its finger behind it |
+| **Making the boulder** | The sleeping giant makes it itself. Its own hand lets go of its body, scoops rubble and moss off its belly, rolls the lump between thumb and fingers like clay, draws one band and then the other with its glowing fingertip, blows the dust off, throws the boulder over its head onto the start pad and goes back to sleep. The viewer must always see the ball, so the thumb's side of the hand faces up and out. At rest the giant looks exactly as before; the skin where the hand always lies is bare stone. The hands that flick (behind the pad and on the shelf) only cock their finger. Pictures: `art/making-strip.jpg`, `art/making-close.jpg` (the S, built 2026-12-24, not seen by Marek on a headset yet). **On the switchbacks** the giant's other hand comes up out of the rock behind the start (Marek of its pictures: "This is perfect, implement"): the columns there sink, the hand rises through the gap and takes rubble from beside the pad, the columns come back as high as its arm leaves room and slim pillars stand up round it, from the ground, it makes the boulder over the start, sets it down on the pad and sinks, and the rock closes; then nothing shows that it was there (`art/switchbacks-hand.jpg`, built 2026-12-25, not on a headset yet). **On the double spiral** a giant's other hand sleeps under a round, mossy patch of cracked rock beside each screw, a small rune of its side glowing on it (Marek of its pictures: "This is perfect, implement"): the rock splits, the hand comes up and scoops rubble, the broken stones stand round its wrist while it kneads and draws, it lets the boulder roll down the screw's lowest step to where the ride begins, sinks, and the rock is whole again. A gate in the wall beside the giant's arm lets one look in from the long side (`art/spiral-hand.jpg`, built 2026-12-25, not on a headset yet) |
 | **The flick** | A small stone copy of that hand beside the stick, and the big one behind the boulder. Both reach in from the side, thumb up, hinged on a stone post right beside the track (no arm), the index finger's tip glowing in its side's colour. Pull that finger back: both swing back on their hinge like a spring, with a glowing band to your fingers; let go, and they whip forward (built 2026-12-23, `art/hand-whole.jpg`, `art/hand-in-game.jpg`, **not seen by Marek yet**) |
-| **Swinging trunk** | A mossy tree trunk on two root ropes between stone posts |
-| **Moss bed** | A thick, soft mat of moss across the lane, with torn patches where boulders passed |
+| **Swinging trunk** | A mossy tree trunk on two root ropes in a stone frame that stands on the road's walls, runes in its side's colour. Worn, pieces of bark are gone; broken, stumps and splinters stay. It is bought at the tunnels, where it comes round with the traps, as small as they are (built 2026-12-24, `models/extras.glb`, `art/trunk-in-game.jpg`, not seen by Marek yet) |
+| **Moss bed** | A thick, soft mat of moss across the lane, torn open to the road where boulders passed. At the tunnels and in a hand, a small roll (built 2026-12-24, `models/extras.glb`, `art/moss-in-game.jpg`, not seen by Marek yet) |
+| **Ramp** | A slab of the road, lifted by a sleeping giant's fist: four mossy fingers bent over its free edge, two arrows of light in its side's colour cut into the slab. When a boulder rolls up it the fist shoves: the fingers are drawn out of the road and the slab goes up with them, with stone dust; dust again where the boulder comes down (Marek's pick of three looks, `art/ramp-1.jpg`; built 2026-12-24, `models/ramp.glb`, `art/ramp-in-game.jpg`) |
 | **Gold from the sky** | A small glowing nugget with a thin gold streak, a soft chime and a puff of dust; a bigger one is worth more (built 2026-12-23) |
 | **Ward** | Two small standing stones on the road's walls, and from between them a long box of thin, pale shimmer, with fine bright edges and a ceiling, over the gate and on to the ear, in one piece: exactly as big as the space no block may enter. Slow bands of light rise through it. A block that touches it bursts into flying pieces with a pale flash |
 | **Dew pool** | A small, still puddle against the lane's wall, dark green at its rim and pale and bright in the middle, with slow rings of light. A splash of pale drops when a boulder takes its light (built 2026-12-23, not seen by Marek yet) |
 | **Millstone** | The round of runes in the fork's big plaza itself, turning slowly in its floor, plain stone (both sides use it), with a low grinding (built 2026-12-23, not seen by Marek yet) |
 | **Crumbling bridge** | A stretch of the road's own slabs and wall blocks over open ground. Each boulder opens the joints and lets them sink a little; then it drops in four jagged stones, the lighter keystone last, slowly and one after another, that lie on the grass until somebody sets them back (built 2026-12-23, not seen by Marek yet) |
+| **Where a trap is chosen** | `art/tunnels-whole.jpg`, `models/tunnels.glb`: two mossy hills with a tunnel in each, a stepped stand between them, a rail from one to the other, on a grassy ledge with a stone rim. The light round the arches and the stand is its side's, and goes out while it cannot buy one. Marek likes it as it is (2026-12-23): do not change the model. |
+| **Trap: the mouth** | A stone mouth across the road, in the light of the side that set it. Shut, two flat lips; open, they rise round a black throat. The hole a boulder comes out of is the same, a little smaller, and only there for that moment. An empty place is a broken ring of light. The button is a round flagstone, a little proud of the road, with a ring and a dot of light; it sinks when pressed. A swallowed boulder shows as a glow travelling under the slabs. On its ledge the trap lies on a round stone, a little open, its light out while its side cannot pay (built 2026-12-23, not seen by Marek on a headset yet) |
+| **Trap: the falling road** | Pieces of the road itself, about 3.5 cm long, floor and kerbs together: they sink 5 cm and leave a real hole with dark ends. While it waits, only a thin line in the light of the side that set it where it begins and where it ends, and short ticks at its joints (built 2026-12-24, not seen by Marek on a headset yet) |
+| **Trap: the chisel** | A stone frame over the road, its posts outside the kerbs, a broad chisel hanging in it with a thin line of light along its edge, and a line of light on the road where it lands. The three small boulders are the side's own boulder, smaller (built 2026-12-23, not seen by Marek on a headset yet) |
 | **Snore** | Soft white mist: thin, drawn off the lane into the sleeping giant's mouth, then thick, out of the mouth and over the lane (built 2026-12-23, not seen by Marek yet) |
-| **Shooter** | A carved stone owl on a pedestal beside the lane, spitting pebbles; a stone sling at the end of its side route |
-| **Fixed block** | A standing stone with a rune in its owner's colour |
-| **Loose block** | Bones, round rocks: lighter in colour and clearly not attached |
-| **Ruins** | The stump of the standing stone and its broken pieces, with no glow left |
+| **Shooter** | Two carved stone owls (Marek's picks of three looks, `art/owl-2.jpg`, `art/owl-3.jpg`). **The sleeper**: round, moss on its head, half asleep, the light in its eyes low; it breathes in, swells and brightens, then blows. Hit, it loses an ear and a wing, then an eye. **The screecher**: thin, wings up, wide awake. Each stands on a short basalt column beside the road, a mossy cap with a ring of light in its side's colour; the column is always there, dim while it is empty (built 2026-12-24, `models/owl.glb`, `art/owl-in-game.jpg`, not seen by Marek on a headset yet) |
+| **Fixed block** | `art/block-5.jpg`, `models/blocks.glb` (Marek's choice, 2026-12-24): a mossy stone with a sleeping face on both sides, the light under its lids in its owner's colour. As it is worn its eyes open and light shines out of its cracks |
+| **Loose block** | A small pale cube with the same sleeping face. It never cracks and never breaks |
+| **Ruins** | The block falls into nine pieces that lie there for a moment and go; its foot stays, a low jagged edge with a few bits round it, so that one sees where it stood. No glow left |
 | **Shelf** | A flat mossy ledge at the end of the table |
 | **Stick** | A small standing stone with the side's colour at its tip |
 | **Trays** | Shallow stone bowls |
@@ -110,8 +116,7 @@ turns white. Never tell the sides apart by colour alone: give each its own runes
 It bends down over the wall of the road from a round stone hinge. Its post is a basalt column of the map, whole ones on top of each other down to the table; where a road runs under it, a few columns hang from under the start's own
 road like a broken cliff, bare stone below, 4.5 cm or more over the road beneath. It never goes through anything (`hand.test.js`): that is why it swings past the boulder only 60% as far as it is pulled back.
 
-Not built yet, and only proposals until Marek sees them: the hand that makes the boulder, the owl, the ramp as a tilted slab, the swinging trunk,
-the moss bed, the map features in the design doc other than the kick, the snore, the dew pool, the millstone and the crumbling bridge, and the PC and webcam views with morning mist in place of a plain background.
+Not built yet, and only proposals until Marek sees them: the hand that makes the boulder, the map features in the design doc other than the kick, the snore, the dew pool, the millstone, the crumbling bridge and the mouth, and the PC and webcam views with morning mist in place of a plain background.
 
 ## The giants on each map
 
@@ -167,8 +172,8 @@ Each giant belongs to the side whose gate is nearest its head: that gate guards 
 |---|---|
 | ![The double spiral, a basalt mountain with a stone screw in it](art/spiral-whole.jpg) | ![The double spiral in the game](art/spiral-in-game.jpg) |
 
-- **Big because it is steep, and because one looks into it.** Basalt walls go straight up from road to road. Round each screw the mountain is hollow, so one sees through it from side to side, with small pines at the bottom.
-- **The stone screw is a machine as old as the hill:** worn stone steps round a thin core between two rods, the edge lit in its side's colour. It turns only while it carries a boulder, and only as far as that boulder has gone up.
+- **Big because it is steep, and because one looks into it.** Basalt walls go straight up from road to road. Round each screw the mountain is hollow, so one sees through it from side to side, with small pines at the bottom, and into the place where the giant's hidden hand makes the boulder.
+- **The stone screw is a machine as old as the hill:** worn stone steps round a thin core beside one slender column, the edge lit in its side's colour. It turns only while it carries a boulder, and only as far as that boulder has gone up.
 - **A square corner stays square.** Outside, the wall bends round it in one line without a slit. Inside, one slanting stone cuts off the tip, a little higher than the walls it joins, so a boulder is turned and not stopped.
 - **Over a sleeping face the rock ends like a brow:** its columns hang, and none stands in front of the face.
 
@@ -178,10 +183,13 @@ Slow and heavy. The giants breathe (about one breath in 6 s, under 2 mm at table
 hard hits. The gate's eye follows the nearest boulder and squeezes shut when hit. The life stone beats. A side's giant opens its eyes once, when it dies. Anything that
 moves is worked out from the shared game state and shared time, so everybody sees the same thing at once.
 
+Built 2026-12-24 (`giants.js`, `giants-draw.js`): the breath (on the crossing in step with the snore), the gate's eye and the beating life. Not built: the
+giants' own eyelids twitching at hard hits.
+
 ## Sound
 
 Wind, birds far away, deep slow stone rumbles, a giant's breathing. Hits are stone on stone with a low thud under them. A hard gate hit gets a
-grumble. The life's heartbeat is a low thump, heard only when the gate is weak. The end is a crack, a long breath out, and settling rock. No metal clangs and no electronic beeps. Coins may ring. Sounds are made in `sound.js`, like the ones there now.
+grumble. The life's heartbeat is a low thump, heard only when the gate is weak (at 40% of its health or less; built 2026-12-24). The end is a crack, a long breath out, and settling rock. No metal clangs and no electronic beeps. Coins may ring. Sounds are made in `sound.js`, like the ones there now.
 
 ## Limits: light models, detail in the textures
 
@@ -197,7 +205,7 @@ detail in textures**. Geometry is for what changes the outline from above or at 
 
 Starting limits for a whole map, scenery included (guesses until measured on a headset):
 
-- **50,000 triangles and 15 draw calls.** (A high course on the longest table may have 53,000.) Most of the triangles go to the two giants, which are one mesh drawn twice.
+- **50,000 triangles and 15 draw calls.** (A high course on the longest table may have 53,000. The traps that players set come on top: 700 each with its button, 1,200 a falling road; and the tunnels where they are chosen, with the traps in sight, 3,000 a side and four draw calls for both. Claude's allowance, 2026-12-23, not measured on a headset.) Most of the triangles go to the two giants, which are one mesh drawn twice.
 - **Two materials at most for the still parts**, each with a 2048 x 2048 colour texture, with soft contact shadows baked in, and a 1024 x 1024
   normal map (it looks the same as 2048 and takes a quarter of the memory: the headset unpacks every texture in full). Folds and places where things touch (a hand on the chest, under the brows, joints between stones) are darker, but
   soft and never black, and on a face only lightly: a first try with near-black folds was too much (Marek, 2026-12-20; `art/s-shade.jpg`). Share the stone, moss and slab textures between the maps. No 4K textures.
@@ -233,7 +241,7 @@ public and the pictures belong to other people. On another computer, use the lin
 ## Making something new
 
 1. Look at the three pictures above and the references that fit.
-2. Say in one line what it is in the giants' world ("a ramp is a tilted slab").
+2. Say in one line what it is in the giants' world ("a ramp is a slab with a giant's fist under it").
 3. Build it with the colours and surfaces above. Use a side's glow only if it belongs to that side.
 4. Check it from above at arm's length on the darkest and the lightest part of a map, in a real room: can you tell what it is and whose it is?
 5. Show Marek a picture next to `art/whole-map.jpg`. When he agrees, add it to the table above.

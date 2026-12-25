@@ -1,0 +1,84 @@
+// The chisel: a stone frame over the road with a wide chisel hanging in it. Its button lets it go; it lands FALL s later, whatever is there, and is pulled up again at once. A whole boulder under it is split into three small ones
+// (referee.js split), a loose block is broken. One gets past by being further on, or not there yet. What each function is: base.js.
+(function (T) {
+  const node = typeof module !== 'undefined', K = node ? require('../course.js') : T, B = node ? require('./base.js') : T, X = K.C.TRAP;
+  const Q = (node ? require('../../../engine/client/index.js') : globalThis.MUMR).physics.quat;
+  // UP: s until it hangs there again, ready; REACH: what has its middle this near the blade is hit (a boulder's radius: what the blade touches); HIGH: how high the frame stands over the road, WIDE: how far to each side
+  const CHISEL = { FALL: 0.6, UP: 0.6, REACH: 0.015, HIGH: 0.05, WIDE: 0.053 }, WAITS = 0.0335, LANDS = 0.0004;      // (WAITS: how high its edge hangs: a boulder is 3 cm)
+
+  // is there room for the frame in place i of lane k: nothing of the course (another road, the pier beside it) where its beam and the tops of its posts go
+  const known = new WeakMap();
+  function chiselFits(c, k, i) {
+    if (!known.has(c)) known.set(c, {}); const seen = known.get(c), id = `${k} ${i}`; if (id in seen) return seen[id];
+    const s = c.traps[k][i], own = (o) => o.kind === 'rail' && o.side === k && !o.drop && o.p[2] - o.size[2] / 2 < s.p[2] + 0.01, near = c.fixtures.filter((o) => !own(o) && Math.hypot(o.p[0] - s.p[0], o.p[1] - s.p[1]) < 0.07 + Math.hypot(...o.size) / 2);      // (own: its own road's wall, on which it stands; a corner stone of the spiral's is higher, and a post grows out of it)
+    const taken = (a, b, h) => { const p = [s.p[0] + s.dir[0] * a - s.dir[1] * b, s.p[1] + s.dir[1] * a + s.dir[0] * b, s.p[2] + s.grade * a + h]; return near.some((o) => Q.rotate(Q.conj(o.q), p.map((v, j) => v - o.p[j])).every((v, j) => Math.abs(v) < o.size[j] / 2)); };
+    let free = true; for (const a of [-0.006, 0, 0.006]) for (const h of [0.036, 0.043, CHISEL.HIGH]) for (let n = -13; n <= 13; n++) if (taken(a, (n / 13) * CHISEL.WIDE, h)) free = false;
+    return (seen[id] = free);
+  }
+
+  // a stone with four sides, from [a0, a1, b0, b1, h] (along the road, across it, up) to the same at its top
+  function hewn(t, o, at, low, top, shade = 1) {
+    const ring = ([a0, a1, b0, b1, h]) => [[a0, b0, h], [a1, b0, h], [a1, b1, h], [a0, b1, h]], [L, H] = [ring(low), ring(top)], mid = at(...[0, 1, 2].map((j) => [...L, ...H].reduce((s, p) => s + p[j], 0) / 8));
+    const face = (F, s) => {
+      const P = F.map((p) => at(...p)), u = P[1].map((v, j) => v - P[0][j]), w = P[2].map((v, j) => v - P[0][j]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n) || 1, out = n.reduce((a, v, j) => a + v * (P[0][j] - mid[j]), 0) < 0 ? -1 : 1;
+      t.quad(o, P, n.map((v) => (v / l) * out), F.map(([a, b, h]) => t.pic(0.45 * (a + h - 0.03), 1.6 * b)), s * shade);
+    };
+    face(H, 1.25); face(L, 0.6); for (let i = 0; i < 4; i++) face([L[i], L[(i + 1) % 4], H[(i + 1) % 4], H[i]], i % 2 ? 1 : 0.85);
+  }
+  const lineOf = (t, o, at, a, b, h, w = 0.0006) => t.quad(o, [at(a - w, -b, h), at(a + w, -b, h), at(a + w, b, h), at(a - w, b, h)], [0, 0, 1], null, 1);
+  // the frame: a post on each wall of the road, and a beam of two halves with a slot between them. foot: how high the posts begin
+  function frame(t, at, foot) {
+    const stone = t.list(), glow = t.list();
+    for (const s of [-1, 1]) {
+      const y = (b0, b1) => (s > 0 ? [b0, b1] : [-b1, -b0]);
+      hewn(t, stone, at, [-0.0085, 0.0085, ...y(0.0395, CHISEL.WIDE), foot], [-0.007, 0.007, ...y(0.0405, 0.0525), foot + 0.005]); hewn(t, stone, at, [-0.006, 0.006, ...y(0.041, 0.0515), foot + 0.005], [-0.005, 0.005, ...y(0.0418, 0.05), 0.0425], 0.9);
+      hewn(t, stone, at, [-0.007, 0.007, ...y(0.0405, 0.0525), 0.0425], [-0.006, 0.006, ...y(0.0415, 0.0515), 0.0495]); hewn(t, stone, at, [Math.min(s * 0.0024, s * 0.0062), Math.max(s * 0.0024, s * 0.0062), -0.0405, 0.0405, 0.0428], [Math.min(s * 0.0024, s * 0.0056), Math.max(s * 0.0024, s * 0.0056), -0.0415, 0.0415, 0.0482]);
+      lineOf(t, glow, at, s * 0.004, 0.039, 0.0485);
+    }
+    return { stone, glow };
+  }
+  // the chisel on its two root ropes, its edge h over the road, with a line of light on both its sides
+  function blade(t, at, h) {
+    const stone = t.list(), glow = t.list(), thick = 0.0021;
+    hewn(t, stone, at, [-0.0002, 0.0002, -0.0372, 0.0372, h], [-thick, thick, -0.0366, 0.0366, h + 0.0065], 1.15); hewn(t, stone, at, [-thick, thick, -0.0366, 0.0366, h + 0.0065], [-0.0017, 0.0017, -0.029, 0.029, h + 0.0145]);
+    for (const b of [-0.018, 0.018]) hewn(t, stone, at, [-0.0008, 0.0008, b - 0.0012, b + 0.0012, h + 0.014], [-0.0008, 0.0008, b - 0.0012, b + 0.0012, 0.0482], 0.55);
+    for (const s of [-1, 1]) { const a = s * (thick + 0.0004), P = [[a, -0.0345, h + 0.0062], [a, 0.0345, h + 0.0062], [a, 0.0345, h + 0.0074], [a, -0.0345, h + 0.0074]].map((p) => at(...p)), n = at(s, 0, 0).map((v, j) => v - at(0, 0, 0)[j]); t.quad(glow, P, n, null, 1); }
+    return { stone, glow };
+  }
+
+  B.trapKind({
+    id: 'chisel', name: 'The chisel', state: { stage: 0 },      // (stage: 0 it hangs there, 1 it falls, 2 it has landed and goes up)
+    fits: chiselFits,
+    takes: (c, k, x) => { const { at } = c.traps[k][x.i]; return [[at - X.r, at + X.r]]; },
+    spots: (c, k, x) => [{ p: c.traps[k][x.i].p, r: X.r }],
+    step(ref, x, n, k) {
+      if (x.open === null) return; const place = ref.course.traps[k][x.i], s = ref.t - x.open, put = (...a) => ref.rules.put(n, ...a);
+      if (!x.stage) put({ stage: 1 }, [place.p[0], place.p[1], place.p[2] + 0.04], 'rush');
+      if (x.stage === 1 && s >= CHISEL.FALL) {
+        const under = (p) => { const at = K.onRoad(ref.course, k, p), up = p[2] - at.z; return Math.abs(at.at - place.at) < CHISEL.REACH && at.d < K.C.LANE_W / 2 && up > 0 && up < WAITS; }; put({ stage: 2 }, place.p, 'chisel');
+        for (const b of ref.looseOn(under)) { ref.rules.burst(b.body.p, 'crumble', b.side); ref.drop(b); }
+        for (const j of [0, 1]) { const p = ref.split(j, under); if (p) ref.rules.burst(p, 'split', j); }
+      }
+      if (s >= CHISEL.FALL + CHISEL.UP) put({ open: null, stage: 0 });
+    },
+    want: (x) => ({ drop: x.stage === 1 ? 1 : 0 }), glide: { drop: 1000 * CHISEL.FALL },
+    pieces: (t, L, k, x) => {
+      const { at } = t.on(L.course, L.course.traps[k][x.i]), stand = frame(t, at, t.TOP - 0.0005); t.join(stand.stone, scar(t, at)); for (const a of [-0.0028, 0.0028]) lineOf(t, stand.glow, at, a, t.HALF - 0.003, 0.0008, 0.0005);
+      return { parts: [stand, { ...blade(t, at, WAITS), to: blade(t, at, LANDS) }] };
+    },
+    pose: (v, j) => (j ? { f: v.drop * v.drop } : {}),                          // (faster and faster down, and up from the road at once)
+    // (a smaller one on a piece of road, the chisel on its way down)
+    loose(t) {
+      const S = 0.8, at = (a, b, h) => [S * a, S * b, S * (h - 0.0275)], o = frame(t, at, 0.0055), b = blade(t, at, 0.016); hewn(t, o.stone, at, [-0.017, 0.017, -0.0545, 0.0545, 0], [-0.015, 0.015, -0.0535, 0.0535, 0.0055]); lineOf(t, o.glow, at, 0, 0.034, 0.006);
+      t.join(o.stone, b.stone); t.join(o.glow, b.glow); return o;
+    },
+    fx: {
+      rush: { grains: { count: 8, life: 600, v: 0.04, up: 0.02, s: 0.0025, from: 0xbcb5a6, to: 0x73736e, wide: 0.07 }, sound: ({ tone, hiss }) => { tone(92, 0.1, 0.4, 'triangle', 0.6); hiss(0.6, 0.34, 260, 2600); } },
+      chisel: { grains: { count: 26, life: 750, v: 0.16, up: 0.2, s: 0.0035, from: 0xbcb5a6, to: 0x73736e, wide: 0.05 }, sound: ({ tone, hiss }) => { tone(62, 0.5, 0.9, 'sine', 0.45); tone(230, 0.09, 0.5, 'triangle', 0.4); hiss(0.14, 0.5, 1900, 400, 'lowpass'); } },
+      split: { grains: { count: 34, life: 900, v: 0.24, up: 0.45, s: 0.005, from: 0xa9a498, to: 0x73736e, wide: 0.015 }, sound: ({ tone, hiss }) => { hiss(0.13, 0.6, 4200, 900, 'highpass'); tone(165, 0.22, 0.5, 'triangle', 0.4); setTimeout(() => { hiss(0.22, 0.3, 2400, 500); tone(118, 0.18, 0.35, 'triangle', 0.6); }, 80); } },
+    },
+  });
+  // the scar it has cut into the road where it lands
+  function scar(t, at) { const o = t.list(), y = t.HALF - 0.003; t.quad(o, [at(-0.0012, -y, 0.0006), at(0.0012, -y, 0.0006), at(0.0012, y, 0.0006), at(-0.0012, y, 0.0006)], [0, 0, 1], [0, 1, 2, 3].map(() => t.pic(0, 0)), 0.12); return o; }
+  Object.assign(T, { CHISEL, chiselFits });
+})(typeof module !== 'undefined' ? module.exports : (globalThis.TUMBLE = globalThis.TUMBLE || {}));

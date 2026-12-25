@@ -32,7 +32,7 @@ const boxes = (F, s, starts) => F.filter((f) => f.kind !== 'stop' && Math.hypot(
 const far = ({ p, a, b, c, h }, v) => { const x = v[0] - p[0], y = v[1] - p[1], z = v[2] - p[2], u = Math.abs(x * a[0] + y * a[1] + z * a[2]) - h[0], w = Math.abs(x * b[0] + y * b[1] + z * b[2]) - h[1], t = Math.abs(x * c[0] + y * c[1] + z * c[2]) - h[2], m = Math.max(u, w, t); return m < 0 ? m : Math.hypot(Math.max(u, 0), Math.max(w, 0), Math.max(t, 0)); };
 // the least room between a hand and the boxes in its whole swing, if it is less than `worst` has
 function swing(s, B, worst, label) {
-  for (const x of XS) { const at = P.pose(s, x); for (const q of PIECES) {
+  for (const [x, at] of XS.map((x) => [x, P.pose(s, x)])) { for (const q of PIECES) {
     const m = place(s, at[q.on], [q.mid])[0], close = B.filter((b) => !(q.on === 'hinge' && b.kind === 'post') && far(b, m) - q.r * s.size < worst.d); if (!close.length) continue;      // (it stands on its post)
     for (const v of place(s, at[q.on], q.pts)) for (const b of close) { const d = far(b, v); if (d < worst.d) { worst.d = d; worst.what = `${q.name} and ${b.kind} at x ${x.toFixed(2)}, ${label}, side ${s.side}`; } }
   } }

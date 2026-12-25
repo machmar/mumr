@@ -63,7 +63,7 @@ function frame() {
   }
   for (const [slot, o] of [...drawn]) if (!here.has(slot)) { world.remove(o.head, o.dots); drawn.delete(slot); }
   const smp = feed.sample(T.TOKEN, null, at);
-  draw.update({ state: s, held: smp && smp.data.drag, course: courseOf(s), snap: smp ? smp.data : null, tables: [], pointed: null, now: performance.now(), hands });
+  draw.update({ state: s, held: smp && smp.data.drag, course: courseOf(s), snap: smp ? smp.data : null, tables: [], pointed: null, now: performance.now(), clock: at, hands });
   const st = feed.status();
   hud.textContent = `${feed.ready ? 'connected' : 'waiting for the server'}, ${st.players} player(s)` +
     (s ? `\n${s.phase}, map ${s.map}, gates orange ${Math.round(s.gates[0])} : ${Math.round(s.gates[1])} blue, gold ${s.gold.join(' : ')}${s.phase === 'over' ? `, ${['orange', 'blue'][s.winner]} wins` : ''}` : '\nno game state yet (is the host running?)');

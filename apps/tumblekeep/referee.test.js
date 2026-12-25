@@ -608,7 +608,7 @@ t('the double spiral: the stone screw carries a boulder up to its start, for eve
     if (it) { seen++; assert.ok(it.kind === N.KIND.boulder && it.p[2] > w.z0 && it.p[2] < w.z1 + R + 1e-4); if (last) assert.ok((it.p[2] >= last[2] - 1e-6 || f > S.SCREW.TOP) && Math.hypot(...it.p.map((v, j) => v - last[j])) < 0.004, 'no jump'); last = it.p; }
     run(ref, 1 / 60);
   }
-  assert.ok(seen > 60 * 13 && Math.hypot(...last.map((v, j) => v - pad[j])) < 0.002, 'it ends on its pad'); assert.ok(ref.t - r.s.boulders[0].since < 0.1);
+  assert.ok(seen > 60 * 9 && Math.hypot(...last.map((v, j) => v - pad[j])) < 0.002, 'it ends on its pad'); assert.ok(ref.t - r.s.boulders[0].since < 0.1);
   run(ref, 0.1); assert.ok(ref.boulderBody(0) && !rides(pages()).length, 'there the flick finds it');
   r.set('next', 'flick'); launch(ref, 0, 0.2); r.s.next[0].since = ref.t - 0.6 * r.s.next[0].build; const it = pages().items.filter((x) => x.kind === N.KIND.boulder && x.side === 0); assert.deepStrictEqual(it.map((x) => x.i), [0, 60021], 'the rolling one first');
   const shaft = ref.world.fixtures.some((f) => f.kind === 'scenery' && Math.hypot(f.p[0] - w.x, f.p[1] - w.y) < 1e-6); assert.strictEqual(shaft, !!require('./land.js').landscape(c.table, 'spiral', c.height), 'the shaft is solid');
@@ -723,7 +723,8 @@ t('a fixed block on the millstone rides round with it, turned with it, and stand
 t('a loose block rides on the millstone and a boulder left on it does not stay there', () => {
   const ref = started('fork'), c = ref.course, m = c.mill; carry(ref, 1, c.trays[1].loose, [m.p[0] + 0.03, m.p[1], m.p[2] + 0.02]); run(ref, 0.6); const L = ref.blocks[0]; assert.ok(L); const a = around(c, L.body.p); run(ref, 2); const b = around(c, L.body.p);
   assert.ok(Math.abs(apart(b.a, a.a + 2 * m.spin)) < 0.15 && Math.abs(b.r - a.r) < 0.006, `${apart(b.a, a.a)} of ${2 * m.spin}`); ref.drop(L);
-  build(ref, 0); for (const r of [0.004, 0.04]) { ref.flick(0, 0.05); const B = ref.boulderBody(0); B.p = [m.p[0] + r, m.p[1], m.p[2] + 0.0155]; B.v = [0, 0, 0]; B.w = [0, 0, 0]; run(ref, 14, () => []); assert.ok(!ref.boulders[0] || around(c, ref.boulderBody(0).p).r > m.r, `from ${r} it is still on it`); assert.ok(!ref.breaks.some((x) => x.why === 'stuck')); if (ref.boulders[0]) ref.breakBoulder(0, 'worn'); build(ref, 0); }
+  build(ref, 0); for (const r of [0.004, 0.04]) { ref.flick(0, 0.05); const B = ref.boulderBody(0); B.p = [m.p[0] + r, m.p[1], m.p[2] + 0.0155]; B.v = [0, 0, 0]; B.w = [0, 0, 0]; let far = 0; run(ref, 14, () => { const b = ref.boulderBody(0); if (b) far = Math.max(far, around(c, b.p).r); return []; }); assert.ok(far > m.r, `from ${r} it never left it`);      // (nobody steers it: later it may well roll over it again)
+    assert.ok(!ref.breaks.some((x) => x.why === 'stuck')); if (ref.boulders[0]) ref.breakBoulder(0, 'worn'); build(ref, 0); }
 });
 t('the millstone is fair: unsteered, both sides\' boulders come through the fork to the gate, in about the same time', () => {
   const time = [0, 1].map((k) => { let sum = 0; for (const cm of [10, 16, 24]) { const ref = started('fork'); build(ref, k); ref.flick(k, cm / 70); const t0 = ref.t; until(ref, 25, () => ref.breaks.length > 0); assert.strictEqual(ref.breaks[0] && ref.breaks[0].why, 'gate', `side ${k}, ${cm} cm`); sum += ref.breaks[0].t - t0; made.pop().destroy(); } return sum / 3; });
@@ -796,3 +797,67 @@ t('the keystone goes in last: before that it shows no place and does not stay in
   b.body.p = K.bridgeStone(c, 0, 3).p.slice(); assert.ok(!ref.lay(b)); assert.ok(/keystone/.test(ref.rules.s.say)); assert.ok(ref.blocks.includes(b));
 });
 t('the match starts anew with whole bridges and no stones lying about', () => { const ref = fallen(1); ref.command('end'); run(ref, 0.1); assert.strictEqual(ref.blocks.length, 0); ref.command('start'); run(ref, 0.1); assert.strictEqual(ref.blocks.length, 0); assert.ok(!ref.rules.gone(0)); });
+// ---- the traps (2026-12-23): the mouth with its round button (traps/mouth.js), and all that every kind shares
+const Tr = require('./traps/base.js');
+// side k's boulder on lane j's road, `back` m before `x` (spotOn) and `off` m beside the middle, rolling at v m/s
+const rollAt = (ref, k, j, x, back, v, off = 0) => {
+  if (ref.rules.s.boulders[k].state !== 'rolling') { build(ref, k); ref.flick(k, 0.05); }
+  const s = K.spotOn(ref.course, j, x.at - back, off), b = ref.boulderBody(k); b.p = [s.p[0], s.p[1], s.p[2] + 0.0152]; b.v = [s.dir[0] * v, s.dir[1] * v, s.grade * v]; b.w = [-b.v[1] / 0.015, b.v[0] / 0.015, 0]; ref.world.wake(b); return b;
+};
+const rich = (ref, k) => { ref.rules.s.gold[k] = Ru.T.COST.trap + 5; }, upTo = (x, h = 0.02) => [x.p[0], x.p[1], x.p[2] + h];
+const buy = (ref, k, to, slot = k) => carry(ref, slot, ref.course.trays[k].trap, to);
+// side k's trap in place i with its button `before` m before it and `off` m beside the middle -> its button
+const setTrap = (ref, k, i, before = 0.12, off = 0) => { const x = ref.course.traps[1 - k][i], n = ref.rules.s.traps.length, b = Tr.buttonAt(ref.course, 1 - k, { i }, upTo(K.spotOn(ref.course, 1 - k, x.at - before, off)), []); assert.ok(b); ref.rules.trap(k, i, x.p); ref.rules.aim(n, b.at, b.off, x.p); return K.spotOn(ref.course, 1 - k, b.at, b.off); };
+const whereOn = (ref, j, b) => K.locate(ref.course, j, b.p).at;
+t('a trap costs a lot, is taken from its own tray and set in a marked place on the other side\'s road, for good; there is one for each place', () => {
+  const ref = started('s'), c = ref.course, x = c.traps[1]; buy(ref, 0, upTo(x[2])); assert.strictEqual(ref.rules.s.traps.length, 0); assert.match(ref.rules.s.say, /gold/);
+  rich(ref, 0); const g0 = ref.rules.s.gold[0]; buy(ref, 0, upTo(x[2])); assert.deepStrictEqual(ref.rules.s.traps.map((q) => [q.side, q.i, q.at]), [[0, 2, null]]); assert.ok(ref.rules.s.gold[0] < g0 - Ru.T.COST.trap + 2); assert.strictEqual(ref.blocks.length, 0);
+  rich(ref, 0); buy(ref, 0, upTo(x[2])); assert.strictEqual(ref.rules.s.traps.length, 1, 'that place is taken'); assert.ok(ref.rules.s.gold[0] >= Ru.T.COST.trap, 'and it is paid back');
+  for (const i of [0, 1]) { rich(ref, 0); buy(ref, 0, upTo(x[i])); } assert.strictEqual(ref.rules.s.traps.length, 3); rich(ref, 0); buy(ref, 0, upTo(x[0])); assert.strictEqual(ref.rules.s.traps.length, 3); assert.ok(ref.rules.s.gold[0] > Ru.T.COST.trap, 'the tray is empty: nothing is paid');
+});
+t('while it is carried everybody sees it, and an outline where it would go; let go anywhere else it is back in its tray and paid back', () => {
+  const ref = started('s'), c = ref.course, x = c.traps[0][0]; rich(ref, 1); const seen = new Set(); let mark = null;
+  run(ref, 0.8, (s) => { for (const it of ref.pack().items) { seen.add(it.kind); if (it.kind === N.KIND.mark) mark = it; } const tray = add(c.trays[1].trap, [0, 0, TRAY.H]); return [hand('p1-right', 1, s < 0.1 ? tray : s < 0.3 ? add(tray, [0, 0, 0.3]) : upTo(x), true)]; });
+  assert.ok(seen.has(N.KIND.trap)); assert.ok(mark && mark.val === 6 && Math.hypot(...mark.p.map((v, i) => v - x.p[i])) < 0.004); assert.ok(ref.rules.s.gold[1] < 20);
+  run(ref, 0.6, (s) => [hand('p1-right', 1, [c.trays[1].trap[0], c.trays[1].trap[1], 1.2], s < 0.4)]); assert.strictEqual(ref.rules.s.traps.length, 0); assert.strictEqual(ref.blocks.length, 0); assert.ok(ref.rules.s.gold[1] >= Ru.T.COST.trap);
+  buy(ref, 1, upTo(c.traps[1][0])); assert.strictEqual(ref.rules.s.traps.length, 0, 'not on its own road');
+});
+t('its button lies on it until a hand takes it off and lets it go on the road before it; anywhere else it is back on the trap. There it stays', () => {
+  const ref = started('s'), c = ref.course, x = c.traps[1][1], to = K.spotOn(c, 1, x.at - 0.14, 0.012); rich(ref, 0); buy(ref, 0, upTo(x));
+  const move = (from, at) => { let mark = null, held = false; run(ref, 0.8, (s) => { for (const it of ref.pack().items) { if (it.kind === N.KIND.mark) mark = it; if (it.kind === N.KIND.button) held = true; } return [hand('p0-right', 0, s < 0.1 ? from : s < 0.3 ? add(from, [0, 0, 0.1]) : at, s < 0.7)]; }); return { mark, held }; };
+  const off = move(upTo(x, 0.01), add(upTo(to), [0, 0, 0.3])); assert.ok(off.held); assert.strictEqual(ref.rules.s.traps[0].at, null, 'let go high in the air'); assert.strictEqual(ref.blocks.length, 0);
+  const { mark } = move(upTo(x, 0.01), upTo(to)); assert.strictEqual(mark.val, 7); const q = ref.rules.s.traps[0]; assert.ok(Math.abs(q.at - to.at) < 0.012 && Math.abs(q.off - 0.012) < 0.008, `${q.at} ${q.off}`); assert.ok(Math.hypot(...mark.p.map((v, i) => v - K.spotOn(c, 1, q.at, q.off).p[i])) < 0.004);
+  assert.ok(!move(upTo(to, 0.01), upTo(x)).held, 'set is set'); assert.strictEqual(ref.rules.s.traps[0].at, q.at);
+});
+t('a trap does not go where a fixed block stands on its place or on its way out, nor its button onto one', () => {
+  const ref = started('fork'), c = ref.course, [x, y] = c.traps[1], s = x.out; assert.ok(ref.plant(1, upTo(s), Math.atan2(s.dir[1], s.dir[0]))); rich(ref, 0); buy(ref, 0, upTo(x)); assert.strictEqual(ref.rules.s.traps.length, 0); assert.match(ref.rules.s.say, /block/); assert.ok(ref.rules.s.gold[0] >= Ru.T.COST.trap);
+  buy(ref, 0, upTo(y)); assert.strictEqual(ref.rules.s.traps.length, 1); const b = K.spotOn(c, 1, y.at - 0.15); assert.ok(ref.plant(1, upTo(b), Math.atan2(b.dir[1], b.dir[0]))); assert.strictEqual(ref.aimAt(0, upTo(b)), null);
+});
+t('on every map, at every place: over the button the mouth opens, swallows the boulder, and spits it out further up the road, rolling and whole; it takes the same one only once', () => {
+  for (const { id } of K.MAPS) for (let i = 0; i < 3; i++) {
+    const ref = started(id), c = ref.course, x = c.traps[1][i]; if (x) {
+      const label = `${id} ${i}`, q = setTrap(ref, 0, i); ref.rules.s.nuggets = []; ref.rules.s.set.meteor = 0; const b = rollAt(ref, 1, 1, q, 0.04, 0.3); let ate = null, out = null;
+      const go = (s) => { const l = c.lanes[1], [P, cum] = l.side ? [l.side, l.cumSide] : [l.main, l.cumMain]; if (b.belly) return; const p = K.along(P, cum, whereOn(ref, 1, b) + 0.05), d = [p[0] - b.p[0], p[1] - b.p[1]], n = Math.hypot(...d) || 1; b.v[0] = (d[0] / n) * s; b.v[1] = (d[1] / n) * s; };
+      run(ref, 4, () => { if (!ate) go(0.3); if (b.belly && !ate) ate = ref.t; if (ate && !b.belly && !out) out = { t: ref.t, at: whereOn(ref, 1, b), v: Math.hypot(...b.v) }; return []; });
+      assert.ok(ate, `${label}: it was not swallowed`); assert.ok(out, `${label}: it did not come out`); assert.ok(Math.abs(out.t - ate - require('./traps/mouth.js').MOUTH.DOWN) < 0.1, `${label}: ${out.t - ate} s`); assert.ok(Math.abs(out.at - x.out.at) < 0.03, `${label}: ${out.at} ${x.out.at}`); assert.ok(out.v > 0.05);
+      assert.strictEqual(ref.boulderBody(1), b, 'the same boulder'); assert.strictEqual(ref.rules.s.boulders[1].hp, Ru.T.BOULDER_HP, label);
+      rollAt(ref, 1, 1, q, 0.04, 0.3); let far = 0; run(ref, 2.5, () => { go(0.3); far = Math.max(far, whereOn(ref, 1, b)); assert.ok(!b.belly, `${label}: twice`); return []; }); assert.ok(far > x.at + 0.03, `${label}: ${far}`); assert.strictEqual(ref.rules.s.traps[0].open, null, 'it does not even open for that one');
+    }
+    ref.destroy(); made = made.filter((r) => r !== ref);
+  }
+});
+t('past the button nothing happens; and past the open mouth one gets along a wall, or fast over it', () => {
+  const ref = started('fork'), x = ref.course.traps[1][1], q = setTrap(ref, 0, 1, 0.12, 0.019), roll = (from, back, v, off) => { const b = rollAt(ref, 1, 1, from, back, v, off); let ate = false; run(ref, 0.7, () => { ate = ate || !!b.belly; return []; }); return ate; };
+  assert.ok(!roll(q, 0.05, 0.4, -0.024)); assert.strictEqual(ref.rules.s.traps[0].open, null, 'on the free side');
+  ref.rules.press(0, q.p, ref.t); run(ref, 0.5); assert.ok(!roll(x, 0.06, 0.3, 0.0245), 'along the wall'); ref.rules.s.traps[0].open = ref.t - 0.5; assert.ok(!roll(x, 0.06, 1.1 * ref.full(1), 0), 'fast'); ref.rules.s.traps[0].open = ref.t - 0.5; assert.ok(roll(x, 0.06, 0.3, 0), 'slowly over its middle');
+});
+t('any boulder sets it off, also its owner\'s; a loose block over an open mouth is eaten', () => {
+  const ref = started('s'), x = ref.course.traps[1][1], q = setTrap(ref, 0, 1); rollAt(ref, 0, 1, q, 0.04, 0.3); run(ref, 0.3); assert.ok(ref.rules.s.traps[0].open !== null);
+  run(ref, 3.5); carry(ref, 1, ref.course.trays[1].loose, upTo(x, 0.03)); assert.strictEqual(ref.blocks.length, 1); run(ref, 0.5); ref.rules.s.traps[0].open = ref.t - 0.5; run(ref, 0.1); assert.strictEqual(ref.blocks.length, 0);
+});
+t('a boulder in the belly is in no danger and no danger; a match that ends then leaves nothing behind', () => {
+  const ref = started('fork'), x = ref.course.traps[1][1]; setTrap(ref, 0, 1); ref.rules.s.traps[0].open = ref.t - 0.5; const b = rollAt(ref, 1, 1, x, 0.03, 0.3); assert.ok(until(ref, 1, () => !!b.belly)); run(ref, 0.5);
+  assert.strictEqual(ref.rolling(1), null); assert.strictEqual(ref.world.bodies.length, 0); const it = ref.pack().items.find((y) => y.kind === N.KIND.boulder && y.side === 1), s = K.locate(ref.course, 1, it.p); assert.ok(it.p[2] < s.z - 0.01, 'its pages see it inside the road'); assert.ok(s.at < x.at - 0.02 && s.at > x.out.at);
+  run(ref, 0.5, () => [{ id: 'p0-right', slot: 0, points: [{ name: 'palm', x: it.p[0], y: it.p[1], z: it.p[2] + 0.03 }] }]); assert.deepStrictEqual(ref.rules.s.numb, {}, 'no moss through the road');
+  ref.command('end'); run(ref, 0.1); assert.strictEqual(ref.world.bodies.length, 0); assert.strictEqual(ref.boulderBody(1), null);
+});

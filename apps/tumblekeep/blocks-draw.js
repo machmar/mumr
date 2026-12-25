@@ -1,0 +1,78 @@
+// Draws the blocks (models/blocks.glb, made in Blender by models/blocks.py): sleeping stone faces, one on each side. A fixed one opens its eyes and cracks as it is worn, and falls into pieces; its foot stays. A loose one
+// never breaks. And the moss bed and the swinging trunk (models/extras.glb, made by models/extras.py), and the ramp (models/ramp.glb, models/ramp.py). Everything comes from the shared state (Rule 1): how much of a block is left, and that its ruins are there. THREE is handed in. A block's own frame: x its thin way, about its middle (rules.js BLOCK).
+//   const blocks = createBlocks(THREE, root);
+//   blocks.make(kind: 'fixed' | 'loose' | 'foot' | 'moss' | 'trunk' | 'ramp' | 'ruin' (a trunk's), side, small: as it is in a hand) -> a thing to place, plain boxes until the model is there;  blocks.look(o, how): 'side' | 'dim' (its side cannot pay) | 'refused' (red)
+//   blocks.wear(o, left: 0..127) -> true when it got worse;  blocks.fall(o, from: { x, z } | null, now): the block o has just been broken, pushed that way;  blocks.update(now)
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const T = window.TUMBLE, GLOW = window.APP.SIDES.map((s) => s.glow), COLOUR = window.APP.SIDES.map((s) => s.colour);
+const STAGES = { fixed: [[126, 'whole'], [64, 'cracked'], [0, 'worn']], moss: [[126, 'moss'], [64, 'moss_2'], [0, 'moss_1']], trunk: [[64, 'trunk'], [0, 'trunk_worn']], ramp: [[0, 'ramp']] };                                    // (from how much on)
+const FALL = { G: 2.2, LIE: 1.4, GO: 1.0, PUSH: 0.16, OUT: 4, UP: 0.14 };                       // the pieces: how fast they come down (slow, they are giants' things), how long they lie there and take to go (s), their speeds (m/s; OUT: for each m off the middle)
+
+export function createBlocks(THREE, root) {
+  const waiting = [], falling = [], half = T.BLOCK.fixed[2] / 2, rnd = (i, j) => { const x = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return x - Math.floor(x); }; let part = null, bits = [], looks = null, extra = null, skins = null, ramp = null;
+  const paints = (m) => { const look = (o) => Object.assign(m.clone(), o); return { side: GLOW.map((g) => look({ emissive: new THREE.Color(g), emissiveIntensity: 1.3 })), dim: look({ emissive: new THREE.Color(0), color: new THREE.Color(0x777777) }), refused: look({ emissive: new THREE.Color(0xff2010), emissiveIntensity: 1.5, color: new THREE.Color(0xff5a4a) }) }; };
+  const plain = new THREE.BoxGeometry(1, 1, 1), stone = COLOUR.map((color) => new THREE.MeshStandardMaterial({ color, roughness: 0.9 }));
+  new GLTFLoader().loadAsync(new URL('models/blocks.glb', import.meta.url).href).then(({ scene }) => {
+    part = {}; scene.updateMatrixWorld(true); scene.traverse((o) => { if (o.isMesh) part[o.name] = o; }); bits = Object.keys(part).filter((n) => /^bit\d/.test(n)).sort().map((n) => part[n]);
+    looks = paints(part.whole.material);
+    for (const o of waiting.splice(0)) dress(o);
+  }, (e) => console.error('tumblekeep: the blocks did not load', e));
+  new GLTFLoader().loadAsync(new URL('models/extras.glb', import.meta.url).href).then(({ scene }) => {
+    const all = {}; scene.updateMatrixWorld(true); scene.traverse((o) => { if (o.isMesh) all[o.name] = o.geometry.applyMatrix4(o.matrixWorld); if (o.isMesh && !skins) skins = paints(o.material); }); extra = all; for (const o of late.splice(0)) fill(o);
+  }, (e) => console.error('tumblekeep: the moss bed and the trunk did not load', e));
+  // the ramp: its slab turns about its hinge; its fingers are drawn out of the road with it (their feet stay where they are): one shape for that, `up`
+  new GLTFLoader().loadAsync(new URL('models/ramp.glb', import.meta.url).href).then(({ scene }) => {
+    const all = {}, R = T.RAMP; let skin = null; scene.updateMatrixWorld(true); scene.traverse((o) => { if (o.isMesh) { all[o.name] = o.geometry.applyMatrix4(o.matrixWorld); skin ||= paints(o.material); } });
+    const p = all.fist.attributes.position, up = p.clone(), c = Math.cos(R.UP - R.REST), s = Math.sin(R.UP - R.REST); for (let i = 0; i < p.count; i++) { const x = p.getX(i) - R.FOOT, y = p.getY(i), t = Math.max(0, Math.min(1, y / 0.009)), w = t * t * (3 - 2 * t); up.setXYZ(i, w * (x * c - y * s - x), w * (x * s + y * c - y), 0); }
+    all.fist.morphAttributes.position = [up]; all.fist.morphTargetsRelative = true; ramp = { ...all, skin }; for (const o of lateRamps.splice(0)) fillRamp(o);
+  }, (e) => console.error('tumblekeep: the ramp did not load', e));
+  const lateRamps = [], SMALL = T.HELD.ramp[1] / T.BLOCK.ramp[1];
+  function fillRamp(o) {
+    const b = o.userData.block, m = ramp.skin[b.how][b.side] || ramp.skin[b.how], g = new THREE.Group(); o.clear(); b.hung = new THREE.Mesh(ramp.slab, m); b.hung.position.x = T.RAMP.FOOT; b.fist = new THREE.Mesh(ramp.fist, m); b.fist.frustumCulled = false; g.add(b.hung, b.fist); o.add(g);
+    if (b.small) { g.scale.setScalar(SMALL); g.position.y = -T.HELD.ramp[2] / 2; } swing(o, b.angle === undefined ? T.RAMP.REST : b.angle);
+  }
+  // the moss bed and the trunk: a group with its meshes in it (the trunk swings about the point it hangs from); in a hand and on the stand (selector-draw.js) the bed is a small roll, and the trunk small, on a bit of road
+  const late = [], H = T.HELD, HALF = H.trunk[1] / T.BLOCK.trunk[1];
+  function fill(o) {
+    const b = o.userData.block, m = skins[b.how][b.side] || skins[b.how]; o.clear(); const put = (n) => { const x = new THREE.Mesh(extra[n], m); o.add(x); return x; };
+    if (b.kind === 'ruin') return void put('ruin'); if (b.kind === 'moss') return void (b.small ? put('moss_roll').scale.setScalar(H.moss[1] / 0.05) : put(b.stage));
+    put('frame'); const hung = put(b.stage); hung.position.y = T.TRUNK.TOP; hung.rotation.x = b.angle || 0; b.hung = hung; if (b.small) { put('base'); for (const x of o.children) { x.scale.setScalar(HALF); x.position.y = (x === hung ? T.TRUNK.TOP : 0) * HALF - (T.TRUNK.HIGH * HALF - H.trunk[2] / 2); } }
+  }
+  function swing(o, a) { const b = o.userData.block; b.angle = a; if (b.fist) { b.hung.rotation.z = a; b.fist.morphTargetInfluences[0] = (a - T.RAMP.REST) / (T.RAMP.UP - T.RAMP.REST); } else if (b.hung) b.hung.rotation.x = a; }
+
+  function dress(o) { const { stage, side, how } = o.userData.block; o.geometry = part[stage].geometry; o.scale.setScalar(1); o.material = looks[how][side] || looks[how]; }
+  function make(kind, side, small = false) {
+    if (kind === 'ramp') { const o = new THREE.Group(); o.userData.block = { kind, stage: kind, side, how: 'side', small }; if (ramp) fillRamp(o); else lateRamps.push(o); return o; }
+    if (kind === 'moss' || kind === 'trunk' || kind === 'ruin') { const o = new THREE.Group(); o.userData.block = { kind, stage: kind, side, how: 'side', small }; if (extra) fill(o); else late.push(o); return o; }
+    const o = new THREE.Mesh(plain, stone[side]), s = T.BLOCK[kind] || [T.BLOCK.fixed[0], T.BLOCK.fixed[1], 0.004]; o.userData.block = { kind, stage: kind === 'fixed' ? 'whole' : kind, side, how: 'side' };
+    if (part) dress(o); else { o.scale.set(s[0], s[2], s[1]); waiting.push(o); } return o;
+  }
+  function look(o, how) { const b = o.userData.block; if (b.how !== how) { b.how = how; again(o); } }
+  function again(o) { if (o.userData.block.kind === 'ramp') { if (ramp) fillRamp(o); } else if (o.isMesh ? part : extra) (o.isMesh ? dress : fill)(o); }
+  function wear(o, left) { const b = o.userData.block, was = b.stage, first = b.left === undefined; b.left = left; b.stage = STAGES[b.kind].find(([n]) => left >= n)[1]; if (b.stage !== was) again(o); return b.stage !== was && !first; }
+
+  // the pieces start where they are in the block and move in its frame (y up off the road): each has one flight, a little hop of its own, and then lies there until it is gone
+  function fall(o, from, now) {
+    if (!part) return; const g = new THREE.Group(); g.position.copy(o.position); g.quaternion.copy(o.quaternion); root.add(g);
+    const way = from ? new THREE.Vector3(o.position.x - from.x, 0, o.position.z - from.z).normalize().applyQuaternion(o.quaternion.clone().invert()).multiplyScalar(FALL.PUSH) : new THREE.Vector3(), n = o.id;
+    const list = bits.map((b, j) => {
+      const m = new THREE.Mesh(b.geometry, looks.side[0]); m.position.copy(b.position); g.add(m); b.geometry.computeBoundingSphere();
+      const p = b.position, up = FALL.UP * (0.3 + rnd(j, 2)), k = (p.y + half) / (2 * half), v = new THREE.Vector3(way.x * (0.4 + k) + p.x * FALL.OUT + (rnd(j, 3) - 0.5) * 0.05, up, way.z * (0.4 + k) + p.z * FALL.OUT + (rnd(j, 4) - 0.5) * 0.05);
+      const drop = Math.max(0, p.y + half - b.geometry.boundingSphere.radius * 0.45), land = (up + Math.sqrt(up * up + 2 * FALL.G * drop)) / FALL.G;
+      return { m, p, v, land, axis: new THREE.Vector3(rnd(j, 5) - 0.5, rnd(j, 6) - 0.5, rnd(j, 7) - 0.5).normalize(), spin: 3 + 6 * rnd(j, 8) };
+    });
+    falling.push({ g, list, t0: now, n });
+  }
+  function update(now) {
+    for (const f of falling.slice()) {
+      const t = (now - f.t0) / 1000; let left = false;
+      for (const { m, p, v, land, axis, spin } of f.list) {
+        const a = Math.min(t, land), roll = t > land ? 0.12 * (1 - Math.exp(-(t - land) * 8)) : 0, s = 1 - Math.max(0, Math.min(1, (t - land - FALL.LIE) / FALL.GO)); left ||= s > 0; m.visible = s > 0; if (!m.visible) continue;
+        m.position.set(p.x + v.x * (a + roll), p.y + v.y * a - (FALL.G * a * a) / 2 - (1 - s) * 0.003, p.z + v.z * (a + roll)); m.quaternion.setFromAxisAngle(axis, spin * (a + roll)); m.scale.setScalar(s);
+      }
+      if (!left) { root.remove(f.g); falling.splice(falling.indexOf(f), 1); }
+    }
+  }
+  return { make, look, wear, swing, fall, update };
+}

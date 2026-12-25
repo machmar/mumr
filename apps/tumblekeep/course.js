@@ -4,10 +4,12 @@
 // page get the same course (Rule 1). No THREE, no DOM.
 //   The course frame: u along the table's long side (side 0's end at u < 0), v across, z up from the table top.
 //   fitCourse(table, mapId, height = 1, features = true) -> null (too small) | { table, map, height, rise, lanes: [{ main, side, sJoin, length }], fixtures, gates, sticks, flicks,
-//     trays, shelves, open, plazas (size, u, v, z; floor: its boxes [from u, to u, from v, to v]), tracks, wards }: tracks[k]: from behind side k's gate to its giant's ear { P, cum, length, r (its tightest bend) }
+//     trays, tunnels (each side's ledge with the traps: the middle of its top, its yaw), shelves, open, plazas (size, u, v, z; floor: its boxes [from u, to u, from v, to v]), tracks, wards }: tracks[k]: from behind side k's gate to its giant's ear { P, cum, length, r (its tightest bend) }
 //   Map features (features: false switches them off; then `jumps` is empty too, and a plain bridge goes over the gap: `cross` says where): dew: [{ lane, p, dir }] a pool on each lane, off its
 //     middle on the inner side; snore: [side 0's giant, side 1's]: { lane, from, to (m along the lane that comes at its gate), p (the middle of that stretch), mouth, push (level, across the lane there) }; mill: null | { p (the middle of its top, level with the plaza), r, spin (rad/s) };
 //     bridge: [side 0's lane, side 1's]: { from, to (m along its main road) } a stretch that breaks (rules.js `bridges`); its floors and rails among the fixtures have `bridge`
+//     traps: [side 0's lane, side 1's]: [{ p, at, off, dir, grade, q (spotOn), out: the same }] the two or three places where the other side may set a trap, and where a boulder that one swallowed comes out again, further up
+//   spotOn(course, k, at, off) -> { p, at, off, dir, grade, q (lying on the slope) }: what is `at` m along the road of lane k that carries the traps; onRoad(course, k, p) -> { at, d, z, sd }: the nearest place on it; clearRoad(course, k, at, e): is it free e m to both sides (the traps themselves: traps/)
 //   bridgeStone(course, k, n) -> { p, q, size, volume, parts: [{ size, p }], hulls: [[corner, ...]], edge: [closed line, closed line] } where stone n (0 to 3, KEY: the keystone, which goes in last) of the bridge of side k's lane lies in the road: p its centre of mass; in its own
 //     axes parts, the boxes it is made of as road, hulls, its solid pieces when it is loose, and edge, its outline on top and underneath. BREAK: their shapes, breakBands(shape, finest): a shape's floor cut across into four-sided pieces [[v0, from, to], [v1, from, to]]
 //   courseOf(s): the course of the shared state (doc.tumble): its table, its map, and the course height and map features of its settings
@@ -25,7 +27,7 @@
   const Q = M.physics.quat, GIANTS = (node ? require('./models/giants.js') : T).GIANTS;
   const C = { RISE: [0.15, 0.5], LANE_W: 0.08, RAIL_T: 0.01, RAIL_H: 0.025, FLOOR_T: 0.01, GATE_T: 0.015, GATE_H: 0.05, MARGIN: 0.05, SHELF: 0.14, EXT: 0.012,
     BUILD: 0.12, WARD: { len: 0.2, h: 0.055 }, JUMP: { run: 0.04, kick: 0.03, up: 0.06, half: 0.04, need: 0.66, high: 1.15 }, TRACK: { half: 0.028, wall: 0.037, top: 0.016 },
-    DEW: 0.026, SNORE: { len: 0.16, mouth: [0.121, 0, 0.096] }, MILL: { r: 0.075 / 0.157, rim: 0.06 }, BRIDGE: { len: 0.15, free: 0.01 },
+    DEW: 0.026, SNORE: { len: 0.16, mouth: [0.121, 0, 0.096] }, MILL: { r: 0.075 / 0.157, rim: 0.06 }, BRIDGE: { len: 0.15, free: 0.01 }, LEDGE: 0.004, TUNNELS: { wide: 0.2, stand: -0.0136, hill: [0.05, 0.05, 0.05], at: [0.044, 0.06] }, TRAP: { r: 0.024, over: 0.055, free: 0.07, back: 0.3, button: 0.02, near: 0.06, far: 0.3, apart: 0.1 },
     JOIN: 0.2, ROUND: { ramp: 0.04, edge: 0.03, step: 0.012 } };      // DEW: how far off a lane's middle its pool lies. SNORE: how long a stretch a giant breathes across, and where its mouth is (its own frame and size: models/crossing.glb). MILL: its radius, as a share of the plaza's short side (land.js ROUND), and how fast its rim goes (m/s). BRIDGE: how long one is at most, and how far it stays from the barrier before the gate. ROUND: a map with a start ramp has round edges: so far to both sides of the ramp's foot and of a plaza's edge (m), in pieces this long. RISE: a course rises by 15% of its lanes' length, at most 50 cm (a map may have its own)
   const MIN_TABLE = { l: 1.0, w: 0.5 };
   const mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
@@ -200,20 +202,52 @@
       // (ends: the boxes next to it as they are once it has fallen, a little short of it, not past it like all others, nor leaning into it: nobody saw the ledge on which its stones, or a boulder, would stay)
       for (const f of c.fixtures) if (f.side === k && f.way === 'main') for (const [e, s] of [[l.cumMain[f.i + 1] - D[0], -1], [l.cumMain[f.i] - D[1], 1]]) if (Math.abs(e) < 1e-6) { const cut = (f.size[0] - (l.cumMain[f.i + 1] - l.cumMain[f.i])) / 2 + 0.003 + (f.kind === 'rail' ? C.RAIL_H : C.FLOOR_T) * Math.abs(l.main[f.i + 1][2] - l.main[f.i][2]) / (l.cumMain[f.i + 1] - l.cumMain[f.i]), x = Q.rotate(f.q, [(s * cut) / 2, 0, 0]); f.ends = { size: [f.size[0] - cut, f.size[1], f.size[2]], p: f.p.map((v, i) => v + x[i]) }; }
       return { from: D[0], to: D[1] }; }) : [];
+    c.traps = features && map.traps ? trapPlaces(c, map.traps) : [];
     c.mill = features && map.mill ? { p: c.plazas[0].p.slice(), r: C.MILL.r * Math.min(c.plazas[0].size[0], c.plazas[0].size[1]) } : null; if (c.mill) c.mill.spin = C.MILL.rim / c.mill.r;
     // the walls have no friction at all, so a boulder that rolls along one keeps its speed, and a clear track is a very fast one (they gripped like the floor: headset run 2026-12-22)
     for (const f of c.fixtures) if (f.kind === 'rail' || f.kind === 'rim' || f.kind === 'kerb') f.friction = 0;
-    // each side's shelf just beyond its end of the table: the small hand that flicks, the stick, the tray of fixed blocks and the tray of loose ones
+    // each side's shelf just beyond its end of the table: the small hand that flicks, the stick, the trays
     const end = (k, v) => { const u = -(table.hx + C.SHELF / 2), q = k ? [-u, -v, 0] : [u, v, 0]; return toCommon(c, q); };
     c.shelves = [0, 1].map((k) => ({ p: end(k, 0), yaw: table.ang + (k ? Math.PI : 0), size: [C.SHELF, 0.32, 0.02] }));
     c.flicks = [0, 1].map((k) => end(k, 0.109));             // (its post stands 4.4 cm further out, just on the shelf)
     c.hinges = [0, 1].map((k) => hingeOf(c, k));
     c.sticks = [0, 1].map((k) => end(k, 0.031));
+    c.tunnels = [];
     c.trays = [0, 1].map((k) => ({ fixed: end(k, -0.046), loose: end(k, -0.12) }));
+    if (c.traps.length) for (const k of [0, 1]) {                          // (and beside it, a little lower, the ledge with the tunnels the traps ride through (carousel.js: its own frame); a trap is taken off the stand in its middle)
+      const p = end(k, -0.16 - C.TUNNELS.wide / 2), q = Q.fromAxisAngle([0, 0, 1], c.shelves[k].yaw), box = (size, at) => c.fixtures.push({ kind: 'shelf', size, p: p.map((v, i) => v + Q.rotate(q, at)[i]), q }); p[2] -= C.LEDGE; c.tunnels[k] = { p, yaw: c.shelves[k].yaw };
+      c.trays[k].trap = p.map((v, i) => v + Q.rotate(q, [C.TUNNELS.stand, 0, C.LEDGE])[i]); box([C.SHELF, C.TUNNELS.wide, 0.02], [0, 0, -0.01]); for (const s of [1, -1]) box(C.TUNNELS.hill, [C.TUNNELS.at[0], s * C.TUNNELS.at[1], C.TUNNELS.hill[2] / 2]);
+    }
     // the shelves are solid: a loose block taken from a tray, or put down, rests on them
     for (const sh of c.shelves) c.fixtures.push({ kind: 'shelf', size: sh.size, p: [sh.p[0], sh.p[1], sh.p[2] - sh.size[2] / 2], q: Q.fromAxisAngle([0, 0, 1], sh.yaw) });
     return c;
   }
+
+  // the road of lane k that carries the traps (on the fork its long one: the short one has no room before the plaza), and what is `at` m along it, `off` m to the left of its middle
+  const roadOf = (c, k) => { const l = c.lanes[k]; return l.side ? [l.side, l.cumSide] : [l.main, l.cumMain]; };
+  function spotOn(c, k, at, off = 0) {
+    const e = locate(c, k, along(...roadOf(c, k), at)), d = e.dir;
+    return { p: [e.x - d[1] * off, e.y + d[0] * off, e.z], at, off, dir: d.slice(0, 2), grade: e.grade, q: Q.normalize(mul(Q.fromAxisAngle([0, 0, 1], Math.atan2(d[1], d[0])), Q.fromAxisAngle([0, 1, 0], Math.atan2(-e.grade, 1)))) };
+  }
+  // is that road free `e` m to both sides of `at`: walls on both sides, clear of the start, the barrier, a jump and the dew, and bending no more than `bend` (the cosine)
+  function clearRoad(c, k, at, e, bend = -1) {
+    const [P, cum] = roadOf(c, k), J = c.cross[k]; let dir = null;
+    return at > e && at < cum[cum.length - 1] - e && [-e, 0, e].every((x) => {
+      const p = along(P, cum, at + x), h = locate(c, k, p); dir = dir || h.dir;
+      return !!h.side === !!c.lanes[k].side && !h.open && h.s > C.BUILD + 0.005 && h.dir[0] * dir[0] + h.dir[1] * dir[1] > bend && inWard(c, [p[0], p[1], p[2] + 0.01]) === null && !(J && at + x > J.from - 0.01 && at + x < J.land + 0.03)
+        && !c.dew.some((w) => w.lane === k && Math.hypot(w.p[0] - p[0], w.p[1] - p[1]) < 0.05);
+    });
+  }
+  // the places for the traps, on both lanes alike: near where the map wants them, where no other road is close beside or over them, and apart from each other; and for each the way out further up. One with no room is left out
+  function trapPlaces(c, want) {
+    const [P, cum] = roadOf(c, 0), len = cum[cum.length - 1], taken = [], roads = [], X = C.TRAP;
+    for (const n of c.lanes) for (const [R, q] of [[n.main, n.cumMain], [n.side, n.cumSide]]) if (R && R !== P) for (let d = 0; d < q[q.length - 1]; d += 0.01) roads.push(along(R, q, d));
+    const alone = (d, bend) => taken.every((t) => Math.abs(t - d) > X.free) && clearRoad(c, 0, d, X.r, bend), free = (d, bend) => alone(d, bend) && [-X.r, 0, X.r].every((x) => { const p = along(P, cum, d + x); return !roads.some((q) => { const h = q[2] - p[2], r = Math.hypot(q[0] - p[0], q[1] - p[1]); return (r < 0.082 && Math.abs(h) < 0.03) || (r < 0.09 && h > 0 && h < X.over); }); });
+    const seek = (from, most, bend) => { for (let i = 0; i * 0.004 < most; i++) for (const s of [1, -1]) if (free(from + s * i * 0.004, bend)) { taken.push(from + s * i * 0.004); return taken[taken.length - 1]; } return null; };
+    const places = want.map((f) => seek(f * len, 0.15 * len, 0.93)).filter((x) => x !== null).map((at) => { for (let i = 0; i < 38; i++) for (const s of i < 25 ? [1, -1] : [-1]) { const d = at - X.back - s * i * 0.004; if (alone(d, 0.93)) { taken.push(d); return [at, d]; } } return null; }).filter(Boolean);
+    return [0, 1].map((k) => places.map(([at, out]) => ({ ...spotOn(c, k, at), out: spotOn(c, k, out) })));
+  }
+  const onRoad = (c, k, p) => nearest(...roadOf(c, k), p);
 
   // a giant lies in its corner, or in the middle of its end, and never stretches; on a map with `grow` it is bigger on a table bigger than the map's smallest, up to that many times
   function giantHome(c, k) {
@@ -540,5 +574,5 @@
   }
   function padAt(c, k, r) { const l = c.lanes[k], p = along(l.main, l.cumMain, 0.021); return [p[0], p[1], p[2] + r + 0.002]; }
 
-  Object.assign(T, { C, MIN_TABLE, MAPS: MP.MAPS, minTable: MP.minTable, plazaAt, padAt, fitCourse, courseOf, giantHome, onTrack, inWard, sideLean, bridgeStone, BREAK, KEY, breakBands, breakWalls, way, trackWay, toCommon, fromCommon, locate, along, mul });
+  Object.assign(T, { C, MIN_TABLE, MAPS: MP.MAPS, minTable: MP.minTable, plazaAt, padAt, fitCourse, courseOf, giantHome, onTrack, inWard, sideLean, bridgeStone, BREAK, KEY, breakBands, breakWalls, way, trackWay, toCommon, fromCommon, locate, along, spotOn, onRoad, clearRoad, mul });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.TUMBLE = globalThis.TUMBLE || {}));

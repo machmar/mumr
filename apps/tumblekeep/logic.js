@@ -52,7 +52,7 @@
     s = Object.assign({}, EMPTY, s || {});
     const b = s.boulders[k] || {}, hp = b.state === 'rolling' ? b.hp || 0 : 100;
     return lay(FACE.side, { kind: 'side', side: k, title: s.phase === 'over' ? (s.winner === k ? 'You win' : 'You lose') : SIDES[k].label, gold: Math.floor(s.gold[k]), gate: Math.round(s.gates[k]),
-      making: b.state === 'building', lit: R.marble(b.n || 1 + k).sections.filter((x) => hp > x.dies).length, boulder: b.state === 'building' ? 'being made' : b.state === 'ready' ? 'ready!' : b.state || '-', prices: R.T.COST, players: players(s, k) });
+      making: b.state === 'building', lit: R.marble(b.n || 1 + k).sections.filter((x) => hp > x.dies).length, boulder: b.state === 'building' ? 'being made' : b.state === 'ready' ? 'ready!' : b.state || '-', prices: R.T.COST, trap: s.set && s.set.features === 0 ? null : (s.traps || []).filter((x) => x.side === k).length >= MP.MAPS.find((m) => m.id === s.map).traps.length ? 'all set' : 'trap', players: players(s, k) });
   }
 
   // where they stand (common frame; c: the course, null: no table yet): the general one beside the table, each side's at its end, turned to the player there. h: a slab's middle over the floor

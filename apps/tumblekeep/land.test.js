@@ -12,7 +12,7 @@ const glb = require('./models/glb.js');
 const Q = require('../../engine/client/index.js').physics.quat;
 
 const SIZES = [[1.1, 0.55], [1.4, 0.7], [1.5, 0.75], [1.6, 0.8], [1.8, 0.7], [1.4, 1.0], [2.0, 1.0], [2.4, 0.8], [2.4, 1.0], [1.5, 1.5], [1.2, 0.6]].map(([l, w]) => ({ hx: l / 2, hy: w / 2 }));
-const MAPS = Object.keys(GIANTS), sizes = (id) => SIZES.filter((t) => K.fitCourse(Object.assign({ cx: 0, cy: 0, ang: 0, z: 0 }, t), id)), S14 = SIZES[1];
+const MAPS = Object.keys(GIANTS).filter((id) => !process.env.MAP || id === process.env.MAP), sizes = (id) => SIZES.filter((t) => K.fitCourse(Object.assign({ cx: 0, cy: 0, ang: 0, z: 0 }, t), id)), S14 = SIZES[1];
 const lands = new Map(), landOf = (t, id, h) => { const k = [id, t.hx, t.hy, h].join(); lands.has(k) || lands.set(k, T.landscape(t, id, h)); return lands.get(k); };      // (each is built once for all the tests that only look at it)
 const HIGH = new Set(['1.2 x 0.6', '1.4 x 0.7', '2.4 x 1.0', '1.5 x 1.5']);      // (a high course: on the smallest, the usual, the longest and the widest table)
 const every = (fn, ids = MAPS) => { for (const id of ids) { const T_ = sizes(id); assert.ok(T_.length >= 9, `${id} fits only ${T_.length} of the tables`); for (const t of T_) for (const h of HIGH.has(name(t)) ? [1, 0.5, 1.5] : [1, 0.5]) fn(landOf(t, id, h), t, `${id}, ${name(t)}, height ${h}`); } };
@@ -39,7 +39,7 @@ function grid(L) {
     return best;
   };
 }
-const models = Object.fromEntries(['kit', ...MAPS].map((f) => { const m = glb(path.join(__dirname, 'models', `${f}.glb`)), had = {}, read = m.part; m.part = (n) => (had[n] ??= read(n)); return [f, m]; }));
+const models = Object.fromEntries(['kit', ...new Set([...MAPS, 'fork'])].map((f) => { const m = glb(path.join(__dirname, 'models', `${f}.glb`)), had = {}, read = m.part; m.part = (n) => (had[n] ??= read(n)); return [f, m]; }));
 const list = () => ({ p: [], n: [], t: [], c: [], i: [] });
 const lanesOf = (t, id) => { const L = { stone: list(), course: K.fitCourse(Object.assign({ cx: 0, cy: 0, ang: 0, z: 0 }, t), id) }; L.bridges = T.laneStrips(L.course, L.stone, [list(), list()]).bridges; return L; };
 const outOf = (G, x, y) => { x *= G.flip ? -G.s : G.s; y *= G.s; return [G.x + Math.cos(G.yaw) * x - Math.sin(G.yaw) * y, G.y + Math.sin(G.yaw) * x + Math.cos(G.yaw) * y]; };      // (a place in a giant's frame -> the table's; flip: seen in a mirror)
@@ -229,8 +229,8 @@ test('a whole map stays within STYLE.md\'s limit of 50,000 triangles on tables u
   for (const id of MAPS) assert.ok(models.kit.bytes + models[id].bytes < 8e6, `${id}: ${models.kit.bytes + models[id].bytes} bytes`);
   every((L, t, label) => {
     const M = models[L.map], tris = (n) => (M.names.includes(n) ? M : models.kit).part(n).i.length / 3;
-    const all = [L.stone, ...L.glow, T.limbs(L, M.part)].reduce((a, x) => a + x.i.length / 3, 0) + L.place.reduce((a, p) => a + tris(p.part), 0) + 2 * (tris('giant') + tris('eyelids')) + (L.screws || []).reduce((a, w) => { const s = T.screwShape(w); return a + (s.stone.i.length + s.rim.i.length) / 3; }, 0);
-    assert.ok(all < (L.course.height > 1 ? 53000 : 50000), `${label}: ${all} triangles`);
+    const still = [L.stone, ...L.glow, T.limbs(L, M.part)].reduce((a, x) => a + x.i.length / 3, 0) + L.place.reduce((a, p) => a + tris(p.part), 0) + 2 * (tris('giant') + tris('eyelids')) + (L.screws || []).reduce((a, w) => { const s = T.screwShape(w); return a + (s.stone.i.length + s.rim.i.length) / 3; }, 0);
+    assert.ok(still < (L.course.height > 1 ? 53000 : 50000), `${label}: ${still} triangles`);      // (the traps that players set come on top, each with a limit of its own: STYLE.md)
   });
 });
 test('the scenery is solid where it is seen: boxes under the giants and the columns, none in a lane or on the way to the ear, not too many', () => {
@@ -257,6 +257,7 @@ test('no column just past a lane\'s open end is drawn without its top (it left a
   for (const L of MAPS.map((id) => T.landscape(S14, id))) for (const c of L.columns) {
     const { p, n, i } = L.stone;
     const start = L.course.lanes.some((l) => { const a = l.main[0], b = l.main[1], d = Math.hypot(b[0] - a[0], b[1] - a[1]), u = ((c.x - a[0]) * (b[0] - a[0]) + (c.y - a[1]) * (b[1] - a[1])) / d; return u < 0 && Math.hypot(c.x - a[0], c.y - a[1]) < 0.06; });
+    if (c.taken) continue;      // (a hand comes up there: it is drawn with the stones that move, and shut at rest: giant-hand-switchbacks.test.js)
     if (!start || (L.course.ramp && L.roads.slice(2).some((D) => D.some((q) => Math.hypot(q[0] - c.x, q[1] - c.y) < 0.03 && q[2] > c.h)))) continue;      // (the fork's long road passes there: it hides that top)
     let top = false; for (let k = 0; k < i.length && !top; k += 3) { const v = [i[k], i[k + 1], i[k + 2]]; top = v.every((q) => n[3 * q + 2] > 0.99 && Math.abs(p[3 * q + 2] - c.h) < 1e-6 && Math.hypot(p[3 * q] - c.x, p[3 * q + 1] - c.y) < KIT.column.r + 1e-6); }
     assert.ok(top, `the column at ${c.x.toFixed(3)}, ${c.y.toFixed(3)}`);
@@ -289,4 +290,20 @@ test('the fork\'s bridges: loose stones that fill the gap in the road; cracked t
       const Q = require('../../engine/client/index.js').physics.quat; all(1, at).forEach((p, i) => { const l = Q.rotate(Q.conj(at.q), p.map((v, m) => v - at.p[m])), l0 = Q.rotate(Q.conj(h.q), all(1)[i].map((v, m) => v - h.p[m])); assert.ok(Math.hypot(...l.map((v, m) => v - l0[m])) < 1e-9, 'it goes with its stone'); const d = Math.min(...h.parts.map((x) => Math.hypot(...l.map((v, m) => Math.max(0, Math.abs(v - x.p[m]) - x.size[m] / 2))))); assert.ok(d < 0.006, `${j}: drawn ${(d * 1000).toFixed(1)} mm outside what is solid`); });
     }); }
   }
+});
+const Tr = require('./traps/base.js');
+test('the traps: each free place on a road has a ring in the colour of the side that may use it; and every kind of trap, with every kind of button, has a shape that lies on its road, light enough, and one for the hand', () => {
+  const tris = (x) => (x.stone.i.length + x.glow.i.length) / 3;
+  for (const [id, h] of [['fork', 0.5], ['s', 1.5], ['spiral', 1]]) {
+    const L = T.landscape(S14, id, h), c = L.course; assert.strictEqual(L.rings.length, 2 * c.traps[0].length); assert.strictEqual(L.place.filter((p) => p.part === 'tray').length, 4);
+    for (const r of L.rings) { const z0 = K.fromCommon(c, c.traps[r.lane][r.i].p); assert.strictEqual(r.side, 1 - r.lane); assert.ok(r.glow.i.length); for (let i = 0; i < r.glow.p.length; i += 3) assert.ok(Math.hypot(r.glow.p[i] - z0[0], r.glow.p[i + 1] - z0[1]) < 0.0275); }
+    for (const kind of Tr.TRAPS) for (const button of Tr.BUTTONS) for (const [i, y] of c.traps[1].entries()) {
+      const x = Tr.newTrap(0, i, kind, button), s = K.spotOn(c, 1, y.at - 0.12), b = Tr.buttonAt(c, 1, x, [s.p[0], s.p[1], s.p[2] + 0.02]), label = `${id} ${i} ${kind} ${button}`; if (!b) continue;
+      const lies = Tr.trapShape(T.tools, L, x, false).parts, alone = Tr.trapShape(T.tools, L, x, true).parts; assert.ok(lies.some((p) => p.by.id === button) && !alone.some((p) => p.by.id === button), label);
+      const parts = Tr.trapShape(T.tools, L, Object.assign(x, b), false).parts, sum = parts.reduce((a, p) => a + tris(p), 0); assert.ok(sum > 20 && sum < (kind === 'road' ? 1200 : 700), `${label}: ${sum} triangles`);
+      const live = x.at !== null && (Tr.buttonOf(x).live !== null); assert.ok(live);
+      for (const p of parts) { if (p.to) for (const w of ['stone', 'glow']) assert.strictEqual(p.to[w].p.length, p[w].p.length, label); for (const w of ['stone', 'glow']) { assert.ok(p[w].p.every(Number.isFinite) && p[w].i.every((q) => q < p[w].p.length / 3), label); for (let q = 0; q < p[w].p.length; q += 3) { const at = K.onRoad(c, 1, K.toCommon(c, p[w].p.slice(q, q + 3))); assert.ok(at.d < 0.062, `${label}: ${at.d} off its road`); } } }
+    }
+  }
+  for (const [ids, of] of [[Tr.TRAPS, (id) => Tr.trapOf({ kind: id })], [Tr.BUTTONS, (id) => Tr.buttonOf({ button: id })]]) for (const id of ids) { const o = of(id).loose(T.tools); assert.ok(tris(o) > 20 && tris(o) < 400 && o.glow.i.length, id); assert.ok(o.stone.p.every((v, i) => Math.abs(v) < (i % 3 === 2 ? 0.03 : 0.045)), `${id}: it fits in a hand`); assert.ok(of(id).name); }
 });

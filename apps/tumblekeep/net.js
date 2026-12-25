@@ -9,7 +9,10 @@
   const M = typeof module !== 'undefined' ? require('../../engine/client/index.js') : globalThis.MUMR;
   const Q = M.physics.quat;
   const TYPE = 24, TOKEN = 'tumble', HEAD = 24, ENTRY = 24, MAX = 255;
-  const KIND = { boulder: 0, loose: 1, ghost: 2, refused: 3, fixed: 4, ruin: 5, mark: 6, mill: 7, stone: 8 };   // stone: one of a fallen bridge's four (val: which); mill: the millstone, its turn in q; mark: where a carried fixed block will snap (val 2 to 5: where a carried stone, 0 to 3, belongs)   // ghost: a carried block where it would land; refused: one that may not go here
+  const KIND = { boulder: 0, loose: 1, ghost: 2, refused: 3, fixed: 4, ruin: 5, mark: 6, mill: 7, stone: 8, trap: 9, button: 10, live: 11, small: 12, spin: 13, moss: 14, trunk: 15, swing: 16, punch: 17, ramp: 18, owl: 19, pebble: 20 }, KINDS = Math.max(...Object.values(KIND)) + 1;   // small: one of the three a boulder was split into (val: its health, 127: whole for its size); trap: side k's in a hand (val: which of the TRAPS, + 16 x which of the BUTTONS); live: what of trap val moves all the time (traps/base.js); button: one in a hand (val: which trap's); spin: side k's row of traps on its stand (selector.js), its turn in p[0]; moss, trunk: one that lies or stands on the road (p: on the road, val: how much is left of it); swing: the angle of the trunk it follows, in p[0]; owl: where one stands and which way it looks (val: which of its side's pedestals; what it does: the shared state's owls), pebble: one it spat (val: 1 a screecher's big one)
+    // stone: one of a fallen bridge's four (val: which); mill: the millstone, its turn in q; mark: where a carried fixed block will snap (val 2 to 5: where a carried stone, 0 to 3, belongs; 6: a trap's place, 7: where its button goes, 8: a moss bed, 9: a trunk, 10: a ramp, 12: an owl)   // ghost: a carried block where it would land; refused: one that may not go here (val of both, and of ruins: which of FORMS)
+  const FORMS = ['loose', 'fixed', 'moss', 'trunk', 'sleeper', 'screecher', 'ramp'];
+  const swingOf = (i) => 51000 + (i % 9000);                                   // (the number of the swing that belongs to trunk i, or of the punch of ramp i: how steep its slab lies now, in p[0])
   const STATE = { building: 0, ready: 1, rolling: 2 };
   const s8 = (v) => Math.max(-127, Math.min(127, Math.round((v || 0) * 127)));
 
@@ -40,7 +43,7 @@
     const items = [];
     for (let k = 0; k < n; k++) {
       const at = HEAD + k * ENTRY, kind = d.getUint8(at + 2);
-      if (kind > 8) return null;
+      if (kind >= KINDS) return null;
       const p = [0, 1, 2].map((j) => d.getFloat32(at + 4 + j * 4, true)), q = [0, 1, 2, 3].map((j) => d.getInt16(at + 16 + j * 2, true) / 32767);
       if (!p.every(Number.isFinite)) return null;
       const sv = d.getUint8(at + 3);
@@ -69,5 +72,5 @@
   const pageAdapter = (stream) => ({ reach: () => false, touching: () => false, pack: () => EMPTY, apply: (d, info) => { stream.feed(d, info); return true; }, settle: () => {}, do: () => false, moving: () => false });
   const makeStream = (delay = 60) => new M.stream.Stream(delay, blend);
 
-  Object.assign(T, { TYPE, TOKEN, KIND, STATE, pack, unpack, blend, register, pageAdapter, makeStream });
+  Object.assign(T, { TYPE, TOKEN, KIND, FORMS, swingOf, STATE, pack, unpack, blend, register, pageAdapter, makeStream });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.TUMBLE = globalThis.TUMBLE || {}));

@@ -52,19 +52,35 @@ export function createNature(THREE, root) {
       const l = T.crackLevel(hp), broke = level >= 0 && l > level; if (l !== level) { level = l; g.setDrawRange(0, ends[l]); }
       return broke ? l : 0;
     };
+    // while the hand draws its bands: lit(band, angle) says what is drawn already (giant-hand.js)
+    o.userData.draw = (lit) => {
+      const a = g.attributes.color; let did = false; now_.forEach((x) => { x.was = -1; }); if (level !== 0) { level = 0; g.setDrawRange(0, ends[0]); }
+      M.sections.forEach((s, i) => { const n = (runs[i][1] - runs[i][0]) / 2; for (let j = 0; j < n; j++) { const k = runs[i][0] + 2 * j, t = lit(s.band, s.from + ((s.to - s.from) * j) / (n - 1)) ? GLOW[side] : OUT; if (Math.abs(a.getX(k) - t.r) + Math.abs(a.getZ(k) - t.b) > 0.01) { did = true; for (const e of [0, 1]) a.setXYZ(k + e, t.r, t.g, t.b); } } });
+      if (did) a.needsUpdate = true;
+    };
     o.userData.n = n; o.userData.dispose = () => g.dispose();
     return o;
   }
+
+  // ---- a boulder that is being made (giant-hand.js): a lump of rubble and moss, one a side, that gets rounder until it is one
+  const lumpG = lump(new THREE.IcosahedronGeometry(1, 3), 0.2, [col(0x6d6b62), col(0xa09c90)]); {
+    const p = lumpG.attributes.position, c = lumpG.attributes.color, round = new THREE.IcosahedronGeometry(1, 3).attributes.position; lumpG.morphAttributes.position = [round]; lumpG.morphAttributes.normal = [round];
+    for (let i = 0; i < p.count; i++) if (Math.sin(p.getX(i) * 6 + 1) * Math.sin(p.getZ(i) * 5) + p.getY(i) * 0.5 > 0.62) c.setXYZ(i, 0.09, 0.17, 0.045);      // (moss)
+  }
+  const lumps = [0, 1].map(() => { const o = new THREE.Mesh(lumpG, stoneM); o.visible = false; root.add(o); return o; });
 
   // ---- pieces that fly: a burst block, a crumbled one, chips off a boulder, dust where gold lands, moss off a hand, a giant's life in splinters, rubble where it settles. Their ways come from the number n
   const KINDS = { burst: { count: 18, life: 900, v: 0.35, up: 0.6, s: 0.008 }, crumble: { count: 18, life: 900, v: 0.14, up: 0.3, s: 0.009, to: 0x6f6a62 }, chip: { count: 7, life: 800, v: 0.2, up: 0.45, s: 0.004, from: 0x9b9790 },
     dust: { count: 12, life: 700, v: 0.09, up: 0.16, s: 0.005, from: 0xbcb5a6 }, moss: { count: 22, life: 1000, v: 0.12, up: 0.12, s: 0.013, from: 0x537e34, to: 0x3c5d24, wide: 0.05 },
     life: { count: 26, life: 1300, v: 0.42, up: 0.75, s: 0.009, glow: true }, rubble: { count: 7, life: 900, v: 0.13, up: 0.3, s: 0.009, from: 0x95938b, to: 0x73736e, wide: 0.04 } };
+  KINDS.splinter = { count: 20, life: 1000, v: 0.16, up: 0.4, s: 0.006, from: 0xb39468, to: 0x5a4530, wide: 0.03 };
   KINDS.dew = { count: 44, life: 800, v: 0.12, up: 0.42, s: 0.0026, from: 0xe6f6f1, wide: 0.012 };
-  Object.assign(KINDS, { crack: { count: 16, life: 800, v: 0.1, up: 0.2, s: 0.004, from: 0x95938b, to: 0x73736e, wide: 0.08 }, laid: { count: 10, life: 700, v: 0.08, up: 0.1, s: 0.003, from: 0xbcb5a6, to: 0x73736e, wide: 0.08 }, collapse: { count: 44, life: 1300, v: 0.14, up: 0.22, s: 0.008, from: 0xbcb5a6, to: 0x73736e, wide: 0.1 } });
+  Object.assign(KINDS, { crack: { count: 16, life: 800, v: 0.1, up: 0.2, s: 0.004, from: 0x95938b, to: 0x73736e, wide: 0.08 }, laid: { count: 10, life: 700, v: 0.08, up: 0.1, s: 0.003, from: 0xbcb5a6, to: 0x73736e, wide: 0.08 }, press: { count: 12, life: 800, v: 0.07, up: 0.1, s: 0.003, from: 0xbcb5a6, to: 0x73736e, wide: 0.05 }, collapse: { count: 44, life: 1300, v: 0.14, up: 0.22, s: 0.008, from: 0xbcb5a6, to: 0x73736e, wide: 0.1 } });
+  Object.assign(KINDS, { punch: { count: 14, life: 700, v: 0.16, up: 0.32, s: 0.004, from: 0xbcb5a6, to: 0x73736e, wide: 0.05 }, slam: { count: 20, life: 800, v: 0.2, up: 0.22, s: 0.004, from: 0xbcb5a6, to: 0x73736e, wide: 0.02 } });      // (a ramp's slab goes up; a boulder comes down)
   const MOST = 300, shards = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), MOST); shards.frustumCulled = false; shards.count = 0; root.add(shards);
   let flying = []; const pale = col(0xf2fbf7), to = new THREE.Color();
-  function fly(kind, p, n, side, now) { flying.push({ k: KINDS[kind], kind, p, n, t0: now, from: col(KINDS[kind].glow ? SIDES[side].glow : KINDS[kind].from === undefined ? SIDES[side].colour : KINDS[kind].from) }); }
+  for (const [n, x] of Object.entries(T.trapFx())) if (x.grains) KINDS[n] = x.grains;
+  function fly(kind, p, n, side, now) { if (!KINDS[kind]) kind = 'burst'; flying.push({ k: KINDS[kind], kind, p, n, t0: now, from: col(KINDS[kind].glow ? SIDES[side].glow : KINDS[kind].from === undefined ? SIDES[side].colour : KINDS[kind].from) }); }
   function drawFlying(now) {
     flying = flying.filter((f) => now - f.t0 < f.k.life); let i = 0;
     for (const { k, kind, p, n, t0, from } of flying) for (let j = 0; j < k.count && i < MOST; j++) {
@@ -154,5 +170,5 @@ export function createNature(THREE, root) {
     }
     P.needsUpdate = C.needsUpdate = true;
   }
-  return { boulder, fly, update(state, hands, now, course) { drawFeatures(state, course, now); drawGold(state, now); drawMoss(state, hands, now); drawFlying(now); } };
+  return { boulder, lumps, fly, update(state, hands, now, course) { drawFeatures(state, course, now); drawGold(state, now); drawMoss(state, hands, now); drawFlying(now); } };
 }

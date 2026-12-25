@@ -80,8 +80,13 @@ function paintSide(g, f, lay, made) {
   g.lineCap = 'butt'; for (let i = 0; i < 10; i++) { g.strokeStyle = i < on ? c : DEAD; g.lineWidth = 17; g.beginPath(); g.arc(x, y, 88, -1.5708 + i * 0.62832 + 0.06, -1.5708 + (i + 1) * 0.62832 - 0.06); g.stroke(); }
   say(g, 'Your boulder', 290, 514, 34, { align: 'left' }); cut(g, s.boulder, 290, 574, 48, { align: 'left', w: 300 });
   g.strokeStyle = 'rgba(255,255,255,0.14)'; g.lineWidth = 3; g.beginPath(); g.moveTo(60, 682); g.lineTo(W - 60, 682); g.stroke();
-  g.fillStyle = COLOUR[s.side]; g.fillRect(80, 712, 46, 92); g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(114, 712, 12, 92); cut(g, String(s.prices.fixed), 146, 760, 58, { fill: GOLD, align: 'left' }); say(g, 'fixed', 234, 764, 32, { align: 'left' });
-  g.fillStyle = '#e1d7bf'; g.fillRect(352, 728, 64, 64); g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(400, 728, 16, 64); cut(g, String(s.prices.loose), 434, 760, 58, { fill: GOLD, align: 'left' }); say(g, 'loose', 510, 764, 32, { align: 'left' });
+  // the prices: what each thing looks like, what it costs, what it is
+  const price = (x, y, w, name, cost, draw) => { g.save(); g.translate(x, y); draw(); g.restore(); cut(g, String(cost), x + w + 10, y, 42, { fill: GOLD, align: 'left' }); say(g, name, x + w + (cost > 99 ? 92 : 68), y + 2, 25, { align: 'left' }); }, up = 726, down = 796;
+  price(46, up, 30, 'fixed', s.prices.fixed, () => { g.fillStyle = COLOUR[s.side]; g.fillRect(0, -26, 30, 52); g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(22, -26, 8, 52); });
+  price(212, up, 40, 'loose', s.prices.loose, () => { g.fillStyle = '#e1d7bf'; g.fillRect(0, -20, 40, 40); g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(30, -20, 10, 40); });
+  if (s.trap) price(46, down, 52, 'moss bed', s.prices.moss, () => { g.fillStyle = '#537e34'; for (let i = 0; i < 9; i++) { g.beginPath(); g.arc(6 + 5 * i, 6 - 4 * (i % 3), 10, 0, 7); g.fill(); } g.fillStyle = '#3c5d24'; g.fillRect(0, 8, 52, 12); });
+  if (s.trap) price(330, down, 60, 'trunk', s.prices.trunk, () => { g.fillStyle = '#9b9992'; g.fillRect(0, -26, 60, 10); g.fillRect(2, -16, 9, 42); g.fillRect(49, -16, 9, 42); g.strokeStyle = '#8a6a48'; g.lineWidth = 3; g.beginPath(); g.moveTo(30, -16); g.lineTo(24, 6); g.stroke(); g.fillStyle = '#6d4f35'; g.beginPath(); g.arc(24, 12, 11, 0, 7); g.fill(); g.fillStyle = '#c9a877'; g.beginPath(); g.arc(24, 12, 6, 0, 7); g.fill(); });
+  if (s.trap) price(388, up, 52, s.trap, s.prices.trap, () => { g.fillStyle = '#8d8a82'; g.beginPath(); g.arc(26, 0, 26, 0, 7); g.fill(); g.fillStyle = '#15130f'; g.strokeStyle = c; g.lineWidth = 4; g.beginPath(); g.ellipse(26, 0, 19, 10, 0, 0, 7); g.fill(); g.stroke(); });
   say(g, `Players: ${s.players}`, W / 2, 848, 30, { w: W - 120 });
 }
 

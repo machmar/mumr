@@ -35,6 +35,7 @@ test('each side\'s display: its gold, its gate, its boulder, the prices and its 
   assert.deepStrictEqual([f(1).gold, f(1).gate, f(1).boulder], [12, 64, 'rolling']);
   assert.strictEqual(f(1).lit, require('./marble.js').marble(2).sections.filter((x) => 40 > x.dies).length, 'as many lights as the boulder itself still has');
   assert.deepStrictEqual(f(0).prices, require('./rules.js').T.COST); assert.strictEqual(A.sideBoard(s, 0).buttons.length, 0);
+  assert.strictEqual(f(0).trap, 'trap'); assert.strictEqual(A.sideBoard(Object.assign({}, s, { traps: require('./maps.js').MAPS.find((m) => m.id === s.map).traps.map((_, i) => ({ side: 0, i })) }), 0).face.trap, 'all set'); assert.strictEqual(A.sideBoard(Object.assign({}, s, { set: Object.assign({}, s.set, { features: 0 }) }), 0).face.trap, null);
   assert.match(A.sideBoard(Object.assign({}, s, { phase: 'over', winner: 1 }), 0).face.title, /you lose/i);
   assert.strictEqual(A.sideBoard(null, 0).face.gold, 0);
 });

@@ -27,3 +27,8 @@ test('the millstone\'s turn is in the packet', () => {
   const T = require('./net.js'), b = T.pack({ items: [{ i: 60200, kind: T.KIND.mill, side: 0, val: 0, p: [1, 2, 0.8], q: [0, 0, Math.sin(0.4), Math.cos(0.4)] }] }), u = T.unpack(new DataView(b.buffer));
   assert.strictEqual(u.items[0].kind, T.KIND.mill); assert.ok(Math.abs(2 * Math.atan2(u.items[0].q[2], u.items[0].q[3]) - 0.8) < 1e-3);
 });
+test('every kind of thing gets through the packet, and one that nobody knows does not', () => {
+  for (const [name, kind] of Object.entries(N.KIND)) { const u = N.unpack(new DataView(N.pack({ items: [{ i: 60030, kind, side: 1, val: 5, p: [1, 2, 0.8], q: [0, 0, 0, 1] }] }).buffer)); assert.ok(u && u.items[0].kind === kind, name); }
+  const turned = N.unpack(new DataView(N.pack({ items: [{ i: 60301, kind: N.KIND.spin, side: 1, val: 0, p: [-17.25, 0, 0], q: [0, 0, 0, 1] }] }).buffer)).items[0]; assert.deepStrictEqual([turned.side, turned.p[0]], [1, -17.25], 'the turn of a row of traps, also after many turns');
+  assert.strictEqual(N.unpack(new DataView(N.pack({ items: [{ i: 1, kind: 99, side: 0, p: [0, 0, 0], q: [0, 0, 0, 1] }] }).buffer)), null);
+});

@@ -23,7 +23,7 @@ test('a screw stands clear of every road and every other post, and its top is no
     for (const p of P.posts(c)) assert.ok(Math.hypot(p.x - w.x, p.y - w.y) > round + p.r * 0.87 || p.foot > w.z1 - 0.005, `${label}: the post of a hand stands in side ${k}'s screw`);
   }
 });
-test('a boulder on its way up lies on the flight, held by the two slender columns, under the next flight and beside the core; all of it goes on without a jump', () => {
+test('a boulder on its way up lies on the flight, held by the slender column, under the next flight and beside the core; all of it goes on without a jump', () => {
   for (const { c, label } of COURSES) for (const k of [0, 1]) {
     const w = S.screwOf(c, k), T_ = 0.006; let last = null; assert.ok(w.pitch - T_ > 2 * R + 0.004, `${label}: the next flight is too low`); assert.ok(Math.abs((w.z1 - w.z0) / w.pitch - Math.round((w.z1 - w.z0) / w.pitch)) < 1e-9);
     assert.ok(Math.abs(Math.hypot(w.ride[0] - w.x, w.ride[1] - w.y) - R - w.core) < 0.0005, `${label}: the core`); for (const q of w.rods) assert.ok(Math.abs(Math.hypot(q[0] - w.ride[0], q[1] - w.ride[1]) - R - w.rod) < 0.0002 && Math.hypot(q[0] - w.x, q[1] - w.y) > w.r + w.rod, `${label}: a slender column`);

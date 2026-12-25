@@ -91,8 +91,8 @@ app = await createApp({
   draw: (a, now) => {
     const s = state(), tables = s && s.phase === 'setup' ? M.room.tables(serverRoom(), T.minTable(s.map)) : [], snap = stream.at(now);
     if (s && s.phase === 'setup') pickTables(a, now, s, tables);
-    draw.update({ state: s, held: heldTable(a, now, s, snap), course: courseOf(s), snap, tables, pointed, now, hands: handsCommon(a), note: hostHere() ? '' : NO_HOST, touches: { main: a.boardTouches('main') } });
-    sound.update(s, snap, Math.min(0.1, (now - lastFrame) / 1000));
+    draw.update({ state: s, held: heldTable(a, now, s, snap), course: courseOf(s), snap, tables, pointed, now, clock: a.S.serverNow(), hands: handsCommon(a), note: hostHere() ? '' : NO_HOST, touches: { main: a.boardTouches('main') } });
+    sound.update(s, snap, Math.min(0.1, (now - lastFrame) / 1000), a.S.serverNow());
     lastFrame = now;
   },
   status: () => { const s = state(); return s ? `${s.phase}, ${s.map}${s.table ? (s.table.virtual ? ', virtual table' : ', real table') : ''}, gates ${s.gates.map(Math.round).join(':')}, gold ${s.gold.join(':')}${hostHere() ? '' : '   NO HOST'}` : 'waiting for the host'; },

@@ -1,0 +1,78 @@
+// Draws the stands where the two sides choose their traps (selector.js): the ledges with the two tunnels (models/tunnels.glb, made in Blender by models/tunnels.py), and the traps on their way out of one
+// tunnel, over the stand and into the other (carousel.js), from the turn that the host sends (Rule 1); with them the trunk and the moss bed (rules.js ROW; blocks-draw.js makes them). THREE is handed in.
+//   const sel = createSelector(THREE, blocks);  sel.group;  sel.ready() -> is it loaded
+//   sel.update(course, turns: [side 0's, 1's], dear: [cannot this side buy one now, ...]);  sel.mini(id, side) -> the small trap by itself, for a hand, about its own middle (null: there is none)
+// Draw calls: the stone that stands, the stone that moves, the lights and the prices: four for both sides together, and up to four more for a trunk or a moss bed that is out of the tunnels.
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const T = window.TUMBLE, GLOW = window.APP.SIDES.map((s) => s.glow), DIM = 0.12;
+const SLATE = { p: [-0.0563, 0, 0.0036], size: [0.036, 0.0095], lean: (13 * Math.PI) / 180 };      // where the price goes (its middle; across, up)
+
+export function createSelector(THREE, blocks) {
+  const group = new THREE.Group(), colours = GLOW.map((c) => new THREE.Color(c)), V = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1); group.visible = false;
+  let part = null, key = null, still = null, moving = null, light = null, prices = null, looks = null, rows = [], goods = [], shown = '';
+  new GLTFLoader().loadAsync(new URL('models/tunnels.glb', import.meta.url).href).then(({ scene }) => { const all = {}; scene.updateMatrixWorld(true); scene.traverse((o) => { if (o.isMesh) all[o.name] = o; }); looks = { stone: all.tunnels.material, light: new THREE.MeshBasicMaterial({ vertexColors: true }) }; looks.stone.map.anisotropy = 4; part = all; },
+    (e) => console.error('tumblekeep: the tunnels did not load', e));
+
+  // joins parts: [{ mesh, m (Matrix4), side }] into one geometry. lit: with the side's colour instead of a picture -> it, with where each part begins
+  function join(list, lit) {
+    const g = new THREE.BufferGeometry(), a = { position: [], normal: [], uv: [], color: [] }, I = [], at = [];
+    for (const { mesh, m, side } of list) {
+      const full = m.clone().multiply(mesh.matrixWorld), G = mesh.geometry, P = G.attributes, k = a.position.length / 3, i0 = I.length;
+      for (let j = 0; j < P.position.count; j++) {
+        V.fromBufferAttribute(P.position, j).applyMatrix4(full); a.position.push(V.x, V.y, V.z);
+        if (lit) { const c = colours[side]; a.color.push(...['r', 'g', 'b'].map((n, i) => c[n] * (P.color ? P.color.getComponent(j, i) : 1))); } else { V.fromBufferAttribute(P.normal, j).transformDirection(full); a.normal.push(V.x, V.y, V.z); a.uv.push(P.uv.getX(j), P.uv.getY(j)); }
+      }
+      for (const i of G.index.array) I.push(k + i); at.push({ v: k, n: P.position.count, i: I.slice(i0) });
+    }
+    for (const [n, w] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) if (a[n].length) g.setAttribute(n, new THREE.Float32BufferAttribute(a[n], w)); g.setIndex(I); return { g, at };
+  }
+  const mesh = (g, look) => { const m = new THREE.Mesh(g, look); m.frustumCulled = false; group.add(m); return m; };
+  const pose = ({ p, q, size }) => new THREE.Matrix4().compose(new THREE.Vector3(p[0], p[2], -p[1]), new THREE.Quaternion(q[0], q[2], -q[1], q[3]), new THREE.Vector3(size, size, size));
+
+  // everything in the table's frame, so that a table that is moved takes it along
+  function build(c) {
+    for (const m of [still, moving, light, prices]) if (m) m.geometry.dispose(); group.clear(); shown = '';
+    const homes = c.tunnels.map((L, k) => { const [u, v, z] = T.fromCommon(c, L.p); return new THREE.Matrix4().compose(new THREE.Vector3(u, z, -v), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), k ? Math.PI : 0), ONE); });
+    still = mesh(join(homes.map((m, side) => ({ mesh: part.tunnels, m, side }))).g, looks.stone);
+    // the traps in both rows, each as it is by itself; update() puts them in their places
+    const I = new THREE.Matrix4(), ids = T.TRAPS.filter((id) => part[`mini_${id}`]), stone = [], lights = homes.map((m, side) => ({ mesh: part.glow, m, side })), fixed = lights.length; rows = [];
+    homes.forEach((home, side) => ids.forEach((id) => { const row = { side, home, i: T.TRAPS.indexOf(id), stone: stone.length, light: null }; stone.push({ mesh: part[`mini_${id}`], m: I, side }); if (part[`mini_${id}_glow`]) { row.light = lights.length; lights.push({ mesh: part[`mini_${id}_glow`], m: I, side }); } rows.push(row); }));
+    goods = homes.flatMap((home, side) => T.ROW.flatMap((id, i) => { if (T.goods(i) === 'trap') return []; const o = blocks.make(id, side, true); o.matrixAutoUpdate = false; group.add(o); return [{ o, home, side, i, up: new THREE.Matrix4().makeTranslation(0, T.HELD[id][2] / 2, 0) }]; }));
+    const s = join(stone), l = join(lights, true); moving = mesh(s.g, looks.stone); light = mesh(l.g, looks.light);
+    moving.userData = { at: s.at, p: s.g.attributes.position.array.slice(), n: s.g.attributes.normal.array.slice() }; light.userData = { at: l.at, p: l.g.attributes.position.array.slice(), c: l.g.attributes.color.array.slice(), fixed, sides: lights.map((x) => x.side) };
+    prices = mesh(slates(homes), looks.price ||= new THREE.MeshBasicMaterial({ map: priceTag(), transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  }
+  function slates(homes) {
+    const g = new THREE.BufferGeometry(), P = [], [w, h] = SLATE.size;
+    for (const home of homes) for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { V.set(SLATE.p[0] + (b * h * Math.cos(SLATE.lean)) / 2, SLATE.p[2] + (b * h * Math.sin(SLATE.lean)) / 2, (a * w) / 2).applyMatrix4(home); P.push(V.x, V.y, V.z); }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1].flatMap(() => [0, 0, 1, 0, 1, 1, 0, 1]), 2)); g.setIndex([0, 4].flatMap((k) => [k, k + 1, k + 2, k, k + 2, k + 3])); return g;
+  }
+  function priceTag() {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 68 * T.ROW.length; const g = cv.getContext('2d'), t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    T.ROW.forEach((_, i) => { g.setTransform(1, 0, 0, 1, 0, 68 * i);                  // (one under the other; update() shows the one of what stands there)
+    g.fillStyle = '#ffd84a'; g.beginPath(); g.arc(70, 34, 22, 0, 7); g.fill(); g.strokeStyle = '#a8801a'; g.lineWidth = 4; g.beginPath(); g.arc(70, 34, 15, 0, 7); g.stroke(); g.fillStyle = '#ffd84a'; g.font = '800 52px Georgia, serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(String(T.T.COST[T.goods(i)]), 104, 37); }); return t;
+  }
+
+  function update(c, turns, dear) {
+    group.visible = !!(part && c && c.tunnels.length); if (!group.visible) return;
+    const k = JSON.stringify([c.table.hx, c.table.hy, T.ROW]); if (k !== key) { key = k; build(c); }
+    group.position.set(c.table.cx, c.table.z, -c.table.cy); group.rotation.y = c.table.ang;
+    const now = JSON.stringify([turns, dear]); if (now === shown) return; shown = now;
+    const S = moving.userData, L = light.userData, n = [0, 0], N = T.ROW.length, turn = (side) => ((turns[side] % N) + N) % N, m3 = new THREE.Matrix3();
+    const put = (mesh_, from, { v, n: many, i }, m, o) => { const G = mesh_.geometry; if (m) for (let j = v; j < v + many; j++) { V.fromArray(from.p, 3 * j).applyMatrix4(m); G.attributes.position.setXYZ(j, V.x, V.y, V.z); if (from.n) { V.fromArray(from.n, 3 * j).applyMatrix3(m3).normalize(); G.attributes.normal.setXYZ(j, V.x, V.y, V.z); } } G.index.array.set(i, n[o]); n[o] += i.length; };
+    for (let j = 0; j < L.fixed; j++) put(light, L, L.at[j], null, 1);
+    for (const r of rows) { const w = T.carouselPose(r.i, turn(r.side), N); if (w.hidden) continue; const m = r.home.clone().multiply(pose(w)); m3.setFromMatrix4(m); put(moving, S, S.at[r.stone], m, 0); if (r.light !== null) put(light, L, L.at[r.light], m, 1); }
+    for (const r of goods) { const w = T.carouselPose(r.i, turn(r.side), N); r.o.visible = !w.hidden; if (w.hidden) continue; r.o.matrix.copy(r.home).multiply(pose(w)).multiply(r.up); r.o.matrixWorldNeedsUpdate = true; blocks.look(r.o, dear[r.side] ? 'dim' : 'side'); }
+    const uv = prices.geometry.attributes.uv; for (const side of [0, 1]) { const i = Math.round(turn(side)) % N; [i + 1, i + 1, i, i].forEach((y, j) => uv.setY(4 * side + j, 1 - y / N)); } uv.needsUpdate = true;
+    L.at.forEach(({ v, n: many }, j) => { const f = dear[L.sides[j]] ? DIM : 1; for (let q = 3 * v; q < 3 * (v + many); q++) light.geometry.attributes.color.array[q] = L.c[q] * f; });
+    for (const [mesh_, count] of [[moving, n[0]], [light, n[1]]]) { const G = mesh_.geometry; G.setDrawRange(0, count); G.index.needsUpdate = true; for (const a of Object.values(G.attributes)) a.needsUpdate = true; }
+  }
+  const minis = {};
+  function mini(id, side) {
+    if (!part || !part[`mini_${id}`]) return null;
+    const made = minis[`${id} ${side}`] ||= (() => { const o = new THREE.Matrix4().makeTranslation(0, -0.01, 0), a = [new THREE.Mesh(join([{ mesh: part[`mini_${id}`], m: o, side }]).g, looks.stone)]; if (part[`mini_${id}_glow`]) a.push(new THREE.Mesh(join([{ mesh: part[`mini_${id}_glow`], m: o, side }], true).g, looks.light)); return a; })();
+    const g = new THREE.Group(); g.add(...made.map((m) => m.clone())); return g;
+  }
+  return { group, update, mini, ready: () => !!part };
+}

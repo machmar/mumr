@@ -160,7 +160,7 @@ After a gate has fallen:
 
 ### The boulder is made by the giant's hand
 
-*(M, 2026-12-20: "I love this".)* A stone hand rises beside the pad and **rolls the boulder between finger and thumb, like a ball of clay**. How far it is
+*(M, 2026-12-20: "I love this"; 2026-12-24: it must be the sleeping giant's own hand.)* The side's giant lifts its own hand off its body and **rolls the boulder between finger and thumb, like a ball of clay**. How far it is
 can be read from across the table:
 
 | Time | What you see |
@@ -168,16 +168,31 @@ can be read from across the table:
 | 0 to 8 s | The hand scoops up rubble and moss: a rough lump |
 | 8 to 28 s | It rolls and presses; chips fall, and the lump gets rounder and bigger |
 | 28 to 38 s | A fingertip draws the bands, and they light up patch by patch |
-| 38 to 40 s | The hand blows the dust off, sets the boulder on the pad and cocks its finger behind it: ready, with the ring as now |
+| 38 to 40 s | The hand blows the dust off and throws the boulder in an arc onto the pad. The hand that flicks cocks its finger behind it: ready, with the ring as now. The giant's hand goes back to sleep |
 
-It then waits, as long as the player likes.
+The boulder then waits, as long as the player likes.
+
+**Built** 2026-12-24 on the S (`giant-hand.js`, `giant-hand-s.js`, `giant-hand-draw.js`). The times are shares of the build-up time, so they fit every setting. Everything follows from how far the
+host says each boulder is, so every page shows the same pose. The boulder lands 0.3 s before it is ready, and lies exactly where the host's real one then appears. If the match ends meanwhile, the loser's
+hand goes back first and only then does the giant fall to stones (those stones still have the old thumb, on the wrong side). An earlier version, where the hand that flicks rolled a heap on the pad, is out:
+Marek did not like it.
+
+**On the switchbacks** (built 2026-12-25; M of the pictures: "This is perfect, implement") the visible hand holds the road, so the giant's **other hand comes up out of the rock** behind the start. Shares of the same
+time: the columns behind the pad sink into the table (to 0.045) and the hand rises (0.04 to 0.09), it takes rubble from beside the pad (0.11 to 0.15) while the columns come back as high as the arm leaves room and slim pillars rise from the ground round its forearm, makes the boulder over the start, and 0.5 s before the
+boulder is ready lets it fall the last 4.6 cm onto the pad. Then the hand sinks within 3 s, and the rock is shut again after 4. One set of places, measured from the pad, serves every table and height
+(`giant-hand-switchbacks.js`). The arm goes down under the table, so it has no end that shows; on the smallest table (1.2 x 0.6 m) it leans at most 1.4 mm over the edge. It touches nothing over the table at any depth (least room 0.2 mm, beside a column on a low 1.4 x 1 m course).
+
+**On the double spiral** (built 2026-12-25; M of the pictures: "This is perfect, implement") the visible hand holds the road too, so the giant's **other hand sleeps under the rock beside its screw**. It has the first
+half of the build-up time (`SCREW.MADE`), the ride up has the rest. The rock splits at once, the hand scoops rubble, kneads and draws with the broken stones round its wrist, and 1.3 s before its half is over it lets the
+boulder go: a hop onto the screw's lowest step, a roll down it, and it lies exactly where the ride begins. The hand sinks within 2 s and the rock is whole again. How far round the screw the hand lies follows the table's
+shape (`screwHand` in `screw.js`), so that it misses roads, posts and the sleeping giant on every table; no column or pine stands there, and the wall has a gate on its side. One of the screw's two columns is gone, to make room.
 
 ### The flick
 
 *(M: the player starts the roll, with the other hand, while the first keeps the stick. He approved this way of doing it.)* Beside the stick on your shelf stands a **small stone hand, a copy of
 the giant's**. Its finger is the trigger:
 
-1. While the boulder is being made, the small hand makes the same movements as the big one, so it also shows how far it is.
+1. While the boulder is being made, both hands that flick are at rest: the giant's own hand shows how far it is.
 2. Ready: both hands cock their finger. **Pinch the small finger, pull it back, let go.** The big finger follows yours live, and flicks when you do.
 3. **How far you pull is how hard it flicks:** from a soft nudge to a strong start. Because the boulder gathers speed so slowly, a full pull is a real
    head start, but it also arrives faster at the first bend or block.
@@ -285,6 +300,18 @@ Not too many: at least half of every lane must stay open for building.
 
 *(M.)* The shooter (a carved stone owl that spits pebbles) stands only on **pedestals: two or three fixed places beside each lane**, the same for both sides.
 
+**As built** *(M, 2026-12-24: two owls out of three looks, and these places)*: three pedestals a side on every map, beside the roads as they are. **No side route and no sling**: Marek had approved all the roads by then, so the owl changes none.
+Thrown blocks do the sling's work.
+
+| Owl, 60 gold | Shoots | The way past | Against it |
+|---|---|---|---|
+| **Sleeper** | Wakes for a boulder, breathes in 0.8 s, blows five pebbles across the road, 6 health each, rests 4 s | Race past or brake: only one or two hit | Three hits with a thrown block break it |
+| **Screecher** | One big stone every 3 s: 15 health and a shove against the wall | Brake: it aims when it breathes in, and the stone is slow | Never breaks; a thrown block silences it for 5 s |
+
+The pebbles are real bodies the host moves, at most 24 at once, gone after about 2 s. The setting "Shooters" is not built.
+
+The first plan, for the record:
+
 - You buy it (proposal: 60 gold) and set it on a free pedestal beside the lane coming at you.
 - It shoots a passing boulder about every 1.5 s. One whole pass costs the boulder about a quarter of its health.
 - **Each pedestal has a side route**: a short spur leading off the track to a sling. A player can steer the boulder into it, and the sling hurls it at the
@@ -298,8 +325,8 @@ Not too many: at least half of every lane must stay open for building.
 |---|---|---|
 | **Swinging trunk** *(M)* | 40 *(M)* | A tree trunk on two ropes between posts on both sides of the lane, swinging across it like a pendulum. Pass at the right moment, or it knocks you into the wall. Put it across any free stretch of lane; it stays put, wears with each crash, and leaves ruins |
 | **Moss bed** *(M)* | 15 *(M)* | A soft mat as wide as the lane, about 8 cm long, that brakes a boulder. Against something this slow to speed up, that hurts. Each pass tears some of it away; after three it is gone |
-| **Ramp** | 30 (proposal) | A wedge that throws a boulder up or to the side. To be tried with the slow boulder first |
-| **Shooter** *(M)* | 60 (proposal) | The owl above, only on pedestals |
+| **Ramp** *(M)* | 30 | A slab across the road with a giant's fist under it *(M, 2026-12-24: picked from three looks)*. It throws every boulder, whatever its weight and speed, over the walls and over what stands behind it, and it comes down 21 to 30 cm further on the same road, no faster than it came. That costs a fifth of its health (to be tuned on a headset). A plain wedge did nothing: the heavy boulder only hopped over it, unharmed |
+| **Shooter** *(M)* | 60 | The two owls above, only on pedestals |
 
 ### Game settings
 
@@ -363,9 +390,9 @@ same places.
 | 12 | **Crumbling bridge** | A short cut that cracks with each pass and is gone after the third, until somebody sets its stones back by hand |
 | 13 | **Seesaw slab** | Tips under the boulder. Blocks on it change which way it leans |
 | 14 | **Hollow log** | A tunnel nobody can build in. The defender sees only a glow moving through, and must guess which of two ends it takes |
-| 15 | **Pressure stone** | Roll over it and a flap opens or closes on the *other* lane: spend a moment helping your own defence |
+| 15 | **Pressure stone** (became the bought traps, see below) | Roll over it and a flap opens or closes on the *other* lane: spend a moment helping your own defence |
 
-**Built so far** (2026-12-23, tested in Node and looked at in a browser, not yet on a headset): the kick (2, before), the **snore**, the **dew pool**, the **millstone**, the **crumbling bridge** and the setting.
+**Built so far** (2026-12-23, tested in Node and looked at in a browser, not yet on a headset): the kick (2, before), the **snore**, the **dew pool**, the **millstone**, the **crumbling bridge**, the first **trap** and the setting.
 They lie on the roads Marek approved and change none of them. The numbers are starting values.
 - **Snore**, on the crossing: each giant breathes across the last 16 cm of open lane before its own gate's ward, so it helps to guard that gate. The two take turns, one breath every
   5 s: 1.6 s in (a rattle, and mist drawn off the lane into the mouth, which shows where it will blow), 1.8 s out. It pushes sideways with 0.55 of the boulder's own pull; the stick has 0.75, so it can be held.
@@ -381,9 +408,10 @@ They lie on the roads Marek approved and change none of them. The numbers are st
 - **Mending it by hand** *(M, 2026-12-23: the first of five ideas)*: it falls as four jagged pieces of road (M: "keystone", of three breaks drawn for him, four pieces at most), real bodies that every player can take, hide, throw or set back. Each has its own place, shown by an outline while
   it is held. Let go within 5 cm of it, or held still within 1.5 cm, it clicks in, however it was turned; not onto a boulder. The keystone, lighter than the rest, goes in last. One missing stone is still a hole, and nothing helps a boulder over it: one that is fast enough jumps it (M). With all four the bridge stands again as if one boulder had
   rolled over it, so it carries two more. A stone that touches a barrier before a gate is back under its bridge, so that it cannot be destroyed; one thrown off the table stays where it lies.
+- **Traps**, bought, on every map *(M, 2026-12-23)*: each goes on the other side's road and has a button that must be avoided. Built: the mouth that swallows. The whole design, with the numbers and what is still to come: `2026-12-23-tumblekeep-traps-design.md`. They replaced a bought pressure stone that raised a wall in the other road (M: nobody likes to get stuck).
 - **Off** also makes the crossing's gaps plain bridges, with room for a boulder below.
 
-Not built: the valley, the banked bends, the big drop and the breathing belly (they change roads that are approved and modelled in Blender), the hollow log, the pressure stone.
+Not built: the valley, the banked bends, the big drop and the breathing belly (they change roads that are approved and modelled in Blender), the hollow log.
 
 ### A character for each map
 
@@ -393,7 +421,7 @@ Not built: the valley, the banked bends, the big drop and the breathing belly (t
 | **The crossing** | Kicks, snore | Nerve: be fast enough, or fall |
 | **Switchbacks** | Big drop, breathing belly | Timing |
 | **The double spiral** | Half a metre high; dew pool, hollow log | A long siege: keeping the boulder alive |
-| **The fork** | Millstone plaza, crumbling bridge, pressure stone | Choosing a route, and a fight in the middle |
+| **The fork** | Millstone plaza, crumbling bridge, traps | Choosing a route, and a fight in the middle |
 
 **The crossing's kicks** *(M)*. The lanes cross twice, and at each one is about 10 cm above the other (with the new height, on a 1.4 x 0.7 m table); which one is on top swaps. The upper lane has a
 small kick over a short gap:
@@ -477,7 +505,7 @@ Each step ends with a headset run. **The settings come with the things they cont
    ear, the gate inside it, with no split.
    **Clean walls in the spiral's corners** *(M)*: the walls' boxes run into each other there; the real walls run round them cleanly, in the look and in the physics. The corners themselves stay
    square *(M, 2026-12-22: "I like them like this more. It makes more sense for this map")*. (Built 2026-12-23: `squareWalls` in `course.js`.) The switchbacks have no tight corners any more.
-4. **More to build with.** Moss bed and swinging trunk; the owl with its pedestals and slings; the ramp; the hand that makes the boulder. Setting: shooters.
+4. **More to build with.** Moss bed and swinging trunk (built 2026-12-24, not tried on a headset yet; *(M, 2026-12-24)* they come round with the traps on the stand between the tunnels, not from trays); the ramp (built 2026-12-24, not tried on a headset yet); the two owls on their pedestals (built 2026-12-24, not tried on a headset yet); the hand that makes the boulder. Setting: shooters.
    **The hand and its post are remade in Blender earlier, together with the maps** (`plans/2026-12-22-tumblekeep-four-maps.md`; the post is part of each map) *(M, 2026-12-22: he likes where the hands stand, not the hand and its post)*: one model for the big hand and the small one, with textures like
    the giants', a post or hinge that fits the place, and at no moment of its movement going through the track, its walls or the columns. It replaces `hand.js`'s simple shapes.
 
@@ -666,11 +694,30 @@ He played alone on the S, on a virtual table. *(All of it is his; what was done 
 - **The double spiral: 10 cm higher**, 60 cm, so that it feels like a huge mountain. (Built.)
 - **The double spiral, an idea for its design** *(M)*: a **spiral conveyor**, something like a turning stone screw, carries the boulder up the mountain to its start when it has been made,
   instead of it being flicked up there. Open: whether the player still flicks it off at the top (Claude's proposal: yes, so that the start plays the same on every map).
-  (Built 2026-12-23, not seen by Marek yet, with the flick at the top. The boulder is made at the screw's foot for the first 30% of its 40 s, rides up until 92%, and is pushed onto its start; it takes no longer than on
+  (Built 2026-12-23, not seen by Marek yet, with the flick at the top. The boulder is made at the screw's foot for the first 30% (since 2026-12-25, with the giant's hand: 50%) of its 40 s, rides up until 92%, and is pushed onto its start; it takes no longer than on
   other maps. The host sends the boulder's place, and the screw is drawn turned as far as that place says. The big hand bends back while the boulder arrives.)
 
 The numbers of "A boulder that feels heavy", "The flick" and "Wards" further up are replaced by these. His wish of 30 s for a roll with three or four stops now depends on how well the
 player rams: a simulated one needs about 20 to 25 s on the S.
+
+### To do: how the blocks look, crack and break (Marek, 2026-12-23)
+
+Today both blocks are plain coloured boxes. Marek wants their finished look, with realistic crumbling. When a block is destroyed, not only debris is left: mainly
+the broken edge of its base stays at the bottom, so that one sees where it stood.
+
+When we get to it, show him **five looks of each block**, the fixed one and the loose one, and for each look:
+- how it looks while it cracks,
+- what is left of it when it is destroyed.
+
+**The five looks** (2026-12-24, Claude's proposals; **Marek chose 5, the sleeping face**; made by `apps/tumblekeep/art/concept/blocks.py`). In all of them the light is the owner's colour, shines out of the cracks while the block is worn, and is out when it is destroyed; the fixed block is dark and rooted, the loose one pale.
+
+1. **Standing stone** (`art/block-1.jpg`): one rough stone with carved runes. Left: a jagged edge of its foot.
+2. **Fitted wall** (`art/block-2.jpg`): stones stacked without mortar, light in the joints; they fall out one by one. Left: the bottom row.
+3. **Basalt columns** (`art/block-3.jpg`): a row of six-sided columns, light between them; they snap one by one. Left: a row of stumps.
+4. **Giant's teeth** (`art/block-4.jpg`): three molars in a gum of stone; the loose one is a pulled tooth. Left: broken, hollow roots.
+5. **Sleeping face** (`art/block-5.jpg`): a wide stone face with closed eyes that open when it is hit. Left: its chin.
+
+**Built** 2026-12-24: `models/blocks.py`, `blocks-draw.js`, `blocks.test.js`; three states (whole, cracked below full, badly cracked below half), the pieces and the foot. Not tried on a headset. **Movable blocks do not break, and will not** (M, 2026-12-24): they have the face, but no cracks and no debris. The base that stays of a fixed one must be so low that a boulder still rolls over it as it does over the ruins now.
 
 ### Later: the maps modelled in Blender
 

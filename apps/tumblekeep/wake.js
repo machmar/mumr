@@ -65,7 +65,7 @@ export function createWake(THREE, root, fly) {
     if (t0 === null) return;
     const t = back ? back.t - (BACK * (now - back.at)) / 1000 : Math.min(E, (now - t0) / 1000);
     if (t <= 0 && back) { t0 = back = null; drop(); return; }
-    if (!on && over && land && ways) build(1 - state.winner);
+    if (!on && over && land && ways && !(land.handAway && land.handAway(1 - state.winner))) build(1 - state.winner);      // (its hand goes back to rest first: giant-hand-draw.js)
     if (!on) return;
     const still = t === E && !back; if (still && on.rests) return; on.rests = still; show(t, now, !back);
   }

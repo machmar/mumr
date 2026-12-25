@@ -1,0 +1,45 @@
+// What only the switchbacks' hand does (giant-hand-switchbacks.js; the rest: giant-hand.test.js): it comes up out of the rock, the columns there sink out of its way, slim pillars close round its forearm.
+// Every table size and course height, every moment. LAND=0/4: only every fourth course, to run it in parts. No THREE, no DOM.
+const test = require('node:test'), assert = require('node:assert'), path = require('node:path');
+const K = require('./course.js'), P = require('./post.js'), Ln = require('./land.js'), G = require('./giant-hand.js'), Q = require('../../engine/client/index.js').physics.quat;
+const d = require('./models/glb.js')(path.join(__dirname, 'models', 'giant_hand_switchbacks.glb')).extras('arm'), moves = G.handMoves('switchbacks'), a = G.makeArm(d), C = K.C, mm = (v) => (v * 1000).toFixed(1), at = (M, p) => Q.rotate(M.q, p).map((v, i) => v + M.p[i]);
+const m0 = K.minTable('switchbacks'), SIZES = [[m0.l, m0.w], [1.4, 0.7], [1.8, 0.7], [1.4, 1], [2, 1], [2.4, 0.8], [2.4, 1], [1.5, 1.5]], SIDES = (process.env.LAND || '0/1').split('/').map(Number);
+const LANDS = SIZES.flatMap(([l, w]) => [1, 0.5, 1.5].map((h) => ({ label: `${l} x ${w}, height ${h}`, L: Ln.landscape({ cx: 0, cy: 0, ang: 0, z: 0, hx: l / 2, hy: w / 2 }, 'switchbacks', h) })).filter((q) => q.L)).filter((_, i) => i % SIDES[1] === SIDES[0]);
+const all = (f) => { for (const { L, label } of LANDS) for (const k of [0, 1]) f(G.planHand(a, moves, L, L.course, k), `${label}, side ${k}`, L); };
+const times = (secs) => { const out = []; for (let t = 0.05; t < secs + moves.back; t += t < 0.22 * secs || t > secs - 6 ? 0.06 : 0.37) out.push(t); return out; };
+// the arm at a moment as balls [bone, place (course frame), radius] in metres
+const balls = (o, h) => d.shapes.flatMap(([n, x, y, ra, rb]) => { const A = at(o.bones[n], x), B = at(o.bones[n], y); return (n === 'upper' || n === 'fore' ? [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1] : [0, 0.25, 0.5, 0.75, 1]).map((f) => [n, G.fromHand(h, A.map((v, j) => v + (B[j] - v) * f)), (ra + (rb - ra) * f) / 10]); });
+// how far a ball is from an upright round stone
+const off = (p, r, s, up, wide) => { const e = Math.hypot(p[0] - s.x, p[1] - s.y) - wide, z = Math.max(p[2] - s.top - up, s.foot + up - p[2]); return (z < 0 ? Math.max(z, e) : Math.hypot(z, Math.max(0, e))) - r; };
+
+test('the rock is shut at rest, as if there were no hand; the pillars are out of sight', () => all((h, label, L) => {
+  const S = moves.stones(h.x_), up = moves.lifts(G.handAt(h, null, 40), h.x_), taken = L.columns.filter((q) => q.taken); assert.strictEqual(up.length, 16);
+  assert.ok(taken.length >= 6 && taken.length <= 60, `${label}: ${taken.length} columns`); const mine = S.filter((s) => s.set < 12); assert.strictEqual(moves.stones(G.planHand(a, moves, L, L.course, 1 - h.k).x_).filter((s) => s.set < 12).length + mine.length, taken.length, `${label}: a column nobody draws`);
+  for (const s of mine) assert.ok(Math.abs(up[s.set]) < 1e-9, `${label}: a column is ${mm(up[s.set])} mm off`); for (const s of S.filter((q) => q.set >= 12)) assert.ok(s.top + up[s.set] < -0.001, `${label}: a pillar stands ${mm(s.top + up[s.set])} mm high at rest`);
+}));
+test('nothing jumps while the rock opens and closes, and it is shut again at the end', () => { const { L } = LANDS[0], h = G.planHand(a, moves, L, L.course, 0); for (const secs of [20, 40, 60]) { let was = moves.lifts(G.handAt(h, null, secs), h.x_); for (let t = 0.01; t < secs + moves.back + 0.1; t += 0.014) { const now = moves.lifts(G.handAt(h, t, secs), h.x_); now.forEach((v, i) => assert.ok(Math.abs(v - was[i]) < 0.03, `set ${i}: ${mm(v - was[i])} mm at ${t.toFixed(2)} of ${secs} s`)); was = now; } } });
+test('the arm touches nothing over the table, however deep: no column that stands or sinks, no pillar, no giant, pine or course; and it hangs over no road but its own start', (t) => {
+  const w = [9], road = [9], box = (b) => ({ kind: b.kind, p: b.p, m: [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((x) => Q.rotate(b.q, x)), h: b.size.map((v) => v / 2), far: Math.hypot(...b.size) / 2 }), less = (q, e, say) => { if (e < q[0]) { q[0] = e; q[1] = say(); } };
+  all((h, label, L) => {
+    const c = L.course, near = (q) => Math.hypot(q.x - h.x, q.y - h.y) < 0.25, stones = moves.stones(h.x_).map((q) => ({ ...q, wide: q.r * 0.95 })).concat(L.columns.filter((q) => !q.taken && near(q)).map((q) => ({ x: q.x, y: q.y, top: q.h, foot: q.foot || 0, wide: 0.0147 })));
+    const things = c.fixtures.concat(Ln.solids({ ...L, columns: [] }, c), P.postSolids(c)).filter((b) => b.kind !== 'stop').map(box).filter((b) => Math.hypot(b.p[0] - h.x, b.p[1] - h.y) < b.far + 0.25);
+    const roads = c.lanes.flatMap((l, k) => (k === h.k ? [] : [l.main, l.side].filter(Boolean))).flatMap((R) => R.slice(1).map((b, i) => [R[i], b])).filter(([p]) => Math.hypot(p[0] - h.x, p[1] - h.y) < 0.3);
+    for (const secs of [20, 40]) for (const s of times(secs)) { const m = G.handAt(h, s, secs), up = moves.lifts(m, h.x_), o = G.poseHand(h, m);
+      for (const [n, p, r] of balls(o, h)) {
+        if (p[2] + r < 0.001) continue; const say = (what) => () => `${n} and ${what} at ${s.toFixed(2)} of ${secs} s, ${label}, ${p.map((v, i) => ((v - [h.x, h.y, h.z][i]) * (h.k && i < 2 ? -10 : 10)).toFixed(2))} from the pad`;
+        for (const q of stones) { if (Math.abs(p[0] - q.x) > r + 0.03 || Math.abs(p[1] - q.y) > r + 0.03) continue; const lift = q.set === undefined ? 0 : up[q.set]; if (q.top + lift < 0.001) continue; less(w, off(p, r, q, lift, q.wide), say(q.set === undefined ? 'a column that stays' : q.set < 12 ? 'a column that sinks' : 'a pillar')); }
+        for (const b of things) { const v = p.map((x, i) => x - b.p[i]); if (Math.abs(v[0]) > b.far + r || Math.abs(v[1]) > b.far + r) continue; const e = b.m.map((x, i) => Math.abs(v[0] * x[0] + v[1] * x[1] + v[2] * x[2]) - b.h[i]), most = Math.max(...e); less(w, (most < 0 ? most : Math.hypot(...e.map((x) => Math.max(0, x)))) - r, say(b.kind)); }
+        for (const [A, B] of roads) { const x = B[0] - A[0], y = B[1] - A[1], f = Math.max(0, Math.min(1, ((p[0] - A[0]) * x + (p[1] - A[1]) * y) / (x * x + y * y || 1))); if (p[2] + r > A[2] + (B[2] - A[2]) * f - C.FLOOR_T) less(road, Math.hypot(p[0] - A[0] - x * f, p[1] - A[1] - y * f) - r - C.LANE_W / 2, say('the other road')); }
+      } }
+  }); t.diagnostic(`least room: ${mm(w[0])} mm (${w[1]}); beside the other road ${mm(road[0])} mm (${road[1]})`); assert.ok(w[0] > 0, `${mm(w[0])} mm: ${w[1]}`); assert.ok(road[0] > 0, `${mm(road[0])} mm: ${road[1]}`);
+});
+test('the arm has no end that shows: that is always under the table', () => all((h, label) => { for (const s of times(40)) { const o = G.poseHand(h, G.handAt(h, s, 40)), z = G.fromHand(h, at(o.bones.upper, d.S))[2]; assert.ok(z < -0.02, `${label}: ${mm(z)} mm over the table at ${s.toFixed(2)} s`); } }));
+test('the pillars stand on the table, clear of the roads, the flick hands and their posts', (t) => {
+  let n = [99, 0]; all((h, label, L) => { const S = moves.stones(h.x_).filter((s) => s.set >= 12), c = L.course; n = [Math.min(n[0], S.length), Math.max(n[1], S.length)];
+    for (const s of S) { assert.ok(Math.abs(s.x) < c.table.hx - s.r && Math.abs(s.y) < c.table.hy - s.r, `${label}: over the edge`);
+      for (const l of c.lanes) for (const p of l.main) if (p[2] - C.FLOOR_T < s.top) assert.ok(Math.hypot(p[0] - s.x, p[1] - s.y) > C.LANE_W / 2 + C.RAIL_T + s.r, `${label}: in a road`);
+      for (const p of P.posts(c)) assert.ok(Math.hypot(p.x - s.x, p.y - s.y) > p.r + s.r * 0.8 || p.foot > s.top, `${label}: in a flick hand's post`); } });
+  t.diagnostic(`${n[0]} to ${n[1]} pillars a side`); assert.ok(n[0] >= 6 && n[1] <= 20);
+});
+test('it lets go of the boulder without a finger in its way, right over the pad', (t) => { const w = [9]; const { L } = LANDS[0], h = G.planHand(a, moves, L, L.course, 0); for (let s = G.landAt(40) - moves.flight; s < 41; s += 0.008) { const o = G.poseHand(h, G.handAt(h, s, 40)), p = o.ball ? o.ball.p : h.padAt; assert.ok(Math.hypot(p[0] - h.padAt[0], p[1] - h.padAt[1]) < 0.0005, `${mm(Math.hypot(p[0] - h.padAt[0], p[1] - h.padAt[1]))} mm beside the pad at ${s.toFixed(2)} s`); const at_ = K.fromCommon(L.course, p); for (const [n, q, r] of balls(o, h)) { const e = Math.hypot(...q.map((v, i) => v - at_[i])) - r - 0.015; if (e < w[0]) { w[0] = e; w[1] = `${n} at ${s.toFixed(2)} s`; } } } t.diagnostic(`least room: ${mm(w[0])} mm (${w[1]})`); assert.ok(w[0] > -0.0015, `${mm(w[0])} mm: ${w[1]}`); });
+test('how far the arm leans over the edge of the table, and how much stone moves', (t) => { let lean = [-9], n = 0; all((h, label, L) => { if (h.k) return; for (const s of times(40)) for (const [b, p, r] of balls(G.poseHand(h, G.handAt(h, s, 40)), h)) if (p[2] + r > h.z - 0.09 && -p[1] + r - L.course.table.hy > lean[0]) lean = [-p[1] + r - L.course.table.hy, `${b} at ${s.toFixed(1)} s, ${label}`]; n = Math.max(n, Ln.pillars(moves.stones(h.x_)).i.length / 3); }); t.diagnostic(`${mm(lean[0])} mm (${lean[1]}); at most ${n} triangles of stone a side`); assert.ok(lean[0] < 0.008 && n < 2100, `${mm(lean[0])} mm, ${n} triangles`); });
