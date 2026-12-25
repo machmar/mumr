@@ -20,7 +20,7 @@
       const e = at + far; if (e > cum[cum.length - 1] - 0.03 || (J && e > J.from - 0.02 && e < J.land + 0.03)) continue;
       const mid = K.locate(c, k, K.along(P, cum, e)); if (!!mid.side !== !!side) continue;
       for (const y of off ? [off, 0] : [0]) {
-        const to = [mid.x - mid.dir[1] * y, mid.y + mid.dir[0] * y, mid.z + r + 0.0005], D = Math.hypot(to[0] - from[0], to[1] - from[1]); if (D < 0.09 || to[2] > from[2] + 0.02 || K.inWard(c, to) !== null || bad(to)) continue;
+        const to = [mid.x - mid.dir[1] * y, mid.y + mid.dir[0] * y, mid.z + mid.lean * y + r + 0.0005], D = Math.hypot(to[0] - from[0], to[1] - from[1]); if (D < 0.09 || to[2] > from[2] + 0.02 || K.inWard(c, to) !== null || bad(to)) continue;
         const top = Math.max(from[2], to[2]) + RAMP.OVER, up = Math.sqrt(2 * g * (top - from[2])), T_ = up / g + Math.sqrt((2 * (top - to[2])) / g), v = [(to[0] - from[0]) / T_, (to[1] - from[1]) / T_, up];
         let free = true; for (let s = 0.05; free && s < T_ - 0.02; s += 0.012) { const p = [from[0] + v[0] * s, from[1] + v[1] * s, from[2] + up * s - (g * s * s) / 2]; free = !near.some(({ o, d, c: q }) => { const e = [p[0] - o.p[0], p[1] - o.p[1], p[2] - o.p[2]]; return e[0] * e[0] + e[1] * e[1] + e[2] * e[2] < d * d && Math.hypot(...Q.rotate(q, e).map((x, j) => Math.max(0, Math.abs(x) - o.size[j] / 2))) < r + 0.003; }); }
         if (free) return { v, to, T: T_, dir: [mid.dir[0], mid.dir[1], mid.grade] };

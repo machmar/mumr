@@ -72,6 +72,8 @@ export function createSound() {
     dew: () => [0, 90, 170, 300].forEach((ms, i) => setTimeout(() => { tone(700 + 260 * i, 0.16, 0.12, 'sine', 1.9); if (i === 3) tone(2093, 0.9, 0.05); }, ms)),      // (drops, and the light comes back)
     // a sleeping giant breathes: a rattling breath in, then a long one out
     snoreIn: () => snore(T_.IN, 0.34, 130, 420, 21), snoreOut: () => { snore(T_.OUT, 0.42, 700, 160, 0); tone(64, T_.OUT, 0.16, 'triangle', 0.7); },
+    // the switchbacks' giant is woken by a crooked landing: a gasp, and its belly comes up under the road; later one long breath out as it sinks
+    gasp: () => { snore(0.55, 0.55, 300, 2300, 0); tone(70, 0.6, 0.4, 'triangle', 1.6); setTimeout(() => hiss(0.5, 0.3, 700, 160, 'lowpass'), 300); }, sigh: () => { snore(2.8, 0.4, 800, 150, 0); tone(66, 2.6, 0.14, 'triangle', 0.7); },
     moss: () => { hiss(0.7, 0.16, 500, 1500, 'bandpass'); tone(110, 0.5, 0.12, 'triangle', 0.6); },
     // a giant dies (ending.js END: the same moments): its life breaks, one long breath out, it cracks all over, falls and settles
     end: () => { const at = (s, f) => ends.push(setTimeout(f, s * 1000)); hiss(0.18, 0.6, 5200, 900, 'highpass'); tone(2093, 0.5, 0.1, 'triangle', 0.4); tone(62, 1.2, 0.8, 'sine', 0.5);
@@ -131,6 +133,7 @@ export function createSound() {
     for (const it of (snap && snap.items) || []) if ([1, 4, 14, 15, 18].includes(it.kind)) blocks.set(it.i, it);
     for (const [i, it] of blocks) { const was = last.blocks.get(i); if (!was) (it.kind === 14 ? fx.moss : fx.place)(); else if (it.kind === 4 && was.val - it.val >= 8) fx.crack(); else if (it.kind === 15 && was.val > it.val) fx.thud(); }
     for (const [i, was] of last.blocks) if (!blocks.has(i) && (was.kind === 4 || was.kind === 15)) (was.kind === 4 ? fx.crumble : fx.snap)();
+    const bellies = [0, 1].map((k) => { const x = items.find((b) => b.kind === window.TUMBLE.KIND.belly && b.side === k); return x ? x.val : -1; }); if (last.bellies) bellies.forEach((b, k) => { if (b === 1 && last.bellies[k] !== 1) fx.gasp(); if (b === 0 && last.bellies[k] === 1) fx.sigh(); }); last.bellies = bellies;
     const swings = new Map(((snap && snap.items) || []).filter((x) => x.kind === 16).map((x) => { const w = (last.swings && last.swings.get(x.i)) || { a: x.p[0], way: 0 }, way = Math.sign(x.p[0] - w.a) || w.way; if (w.way && way !== w.way) fx.creak(); return [x.i, { a: x.p[0], way }]; })); last.swings = swings;
     last.blocks = new Map([...blocks].map(([i, it]) => [i, { kind: it.kind, val: it.val }]));
   }

@@ -384,8 +384,8 @@ same places.
 |---|---|---|
 | 1 | **Valley** *(M)* | The lane dips and climbs. Come in too slowly and you sit at the bottom, rocking out with the stick |
 | 2 | **Kick** *(M)* | A small ramp over a gap. Too slow, and you drop into the lane below |
-| 3 | **Big drop** | A third of the height in one fall. Thrilling, but landing crooked costs health |
-| 4 | **Breathing belly** | The lane runs over the giant's belly, which slowly rises and sinks: a hill at one moment, nearly flat at the next |
+| 3 | **Big drop** | A third of the height in one fall. Landing crooked wakes the giant (feature 4), and costs no health *(M, 2026-12-25)* |
+| 4 | **Breathing belly** | The lane runs over the giant's belly. Asleep it is nearly flat; a crooked landing after the big drop wakes the giant, and the belly shoots up into a hill in front of the boulder *(M, 2026-12-25; it was to rise and sink by itself, which felt random)* |
 | 5 | **Snore** | Every few seconds the giant breathes out across the lane and pushes boulders and loose blocks sideways. You hear it coming |
 | 6 | **Banked bend** | Fast boulders ride high on the outside; slow ones stay inside, where the defender builds |
 | 7 | **Moss bed** (bought) | Soft ground that brakes; see above |
@@ -415,9 +415,26 @@ They lie on the roads Marek approved and change none of them. The numbers are st
   it is held. Let go within 5 cm of it, or held still within 1.5 cm, it clicks in, however it was turned; not onto a boulder. The keystone, lighter than the rest, goes in last. One missing stone is still a hole, and nothing helps a boulder over it: one that is fast enough jumps it (M). With all four the bridge stands again as if one boulder had
   rolled over it, so it carries two more. A stone that touches a barrier before a gate is back under its bridge, so that it cannot be destroyed; one thrown off the table stays where it lies.
 - **Traps**, bought, on every map *(M, 2026-12-23)*: each goes on the other side's road and has a button that must be avoided. Built: the button, all three traps (the mouth that swallows, the falling road, the chisel) and the tunnels where one is chosen. The whole design, with the numbers and what is still to come: `2026-12-23-tumblekeep-traps-design.md`. They replaced a bought pressure stone that raised a wall in the other road (M: nobody likes to get stuck).
-- **Off** also makes the crossing's gaps plain bridges, with room for a boulder below.
+- **Big drop and breathing belly**, on the switchbacks *(M, 2026-12-25: the cliff and "the road lies on the belly", of the pictures drawn for him; no navel; the trigger is the first of five ideas)*. Right after the first bend the road breaks off over a wall of basalt and falls
+  a third of the course's height; eight kerb stones a side, the tallest first, line the landing. A light pull downwards over the edge lands every boulder on the road, whatever its speed. Land straight and the giant sleeps on. Touch the stones and it wakes with a gasp: in 0.6 s
+  its belly lifts the road ahead into a hill as high as 20% of the belly's length (about 5 cm on a 1.4 m table, half on a low course). It stays up 15 s (Game settings, "Belly stays up": 5 to 30 s; another crooked landing starts the time anew) and sinks in 3 s with a sigh.
+  The hill is the whole price: no knock between the edge and the last tall stone costs health. A boulder nobody steers gets over it, up to 2 s later. Each side's lane lies on its own giant's belly, and whoever lands there crooked wakes it. The host moves road and belly as bodies, so
+  blocks and boulders on it ride up. No trap, gold or fixed block goes at the drop or on the belly; on the smallest table the middle trap spits a boulder out above the cliff, up to 50 cm back. Between trap places the falling road can be as short as 7 cm there.
+  On a low course the road is gentler down to the belly and 2.5 times as steep behind it, so that it stays above the giant's back. All in `belly.js`.
+- **Valley and banked bends**, on the S *(M, 2026-12-25: the deep valley and two banked bends, of the pictures drawn for him)*. Seen from above the road keeps its line. It comes down steeper than before to the middle of the table, lies lowest there, and climbs
+  4 cm (on a 1.4 m table) over the middle bends before it goes down to the gate. The two outer bends, the first and the last, lean inwards by up to 42 cm a metre, round the road's middle line: a fast boulder goes round high on the outside, a slow one low on the inside.
+  A boulder nobody steers gets to the gate on every table, about a tenth slower than on the plain road. One that stops at the bottom stays there until its player pushes it out with the stick. Nothing a player buys goes on the climb (the outline is red there: "Not on the way
+  up out of a valley"), and the screecher throws no stone there (knocked back each time, a slow boulder would never get out); gold does fall there, and a loose block can still be thrown onto it. What lies right across the road (trunk, moss bed, ramp) does not go where a bend leans. The traps' places are at 0.30, 0.46 and 0.81 of the lane, off the climb.
+  In `maps.js` (`valley`, `banks`) and `course.js` (`valleyRoad`).
+- **Hollow log**, on the double spiral *(M, 2026-12-25: "build all three, the map picks randomly for each side at map selection", of the pictures drawn for him)*. A huge fallen tree lies over each side's second long road, between its first trap and its second. Inside the trunk the way
+  parts round a wedge, and the player steers left or right. The other side sees the boulder's glow behind the trunk's knot holes; from the wedge on it sees nothing, not even the steering arrow, and must guess which end it comes out of. There are three trees: **short** (one way stays on the road, the other
+  makes a small bow through the rock, the ends 6 cm apart), **long** (the way through the rock comes out past the dew pool, so whoever takes it misses the pool) and **left or right** (one limb out over the edge, one through the rock).
+  Whenever the map is picked the host draws one for each side by itself, in the shared state (`trees`), so all see the same two; they stay until the map is picked again. A boulder nobody steers gets through on every one; one that meets the wedge dead in the middle can balance there for up to 5 s, and one
+  blasted into it at full speed can break. No block, trap, gold or owl goes in a tree or right at its ends ("Not in the hollow tree, nor right at its ends"), and an owl does not see into one. The falling road in the first place ends before the tree, so its hole is only about 3 cm longer than its place.
+  In `log.js`.
+- **Off** also makes the S and the switchbacks one even slope again, as they were, and the crossing's gaps plain bridges, with room for a boulder below.
 
-Not built: the valley, the banked bends, the big drop and the breathing belly (they change roads that are approved and modelled in Blender), the hollow log.
+
 
 ### A character for each map
 
@@ -425,7 +442,7 @@ Not built: the valley, the banked bends, the big drop and the breathing belly (t
 |---|---|---|
 | **The S** | Valley, banked bends | The map to learn on: speed and a clean line |
 | **The crossing** | Kicks, snore | Nerve: be fast enough, or fall |
-| **Switchbacks** | Big drop, breathing belly | Timing |
+| **Switchbacks** | Big drop, breathing belly | A clean landing, or a hill |
 | **The double spiral** | Half a metre high; dew pool, hollow log | A long siege: keeping the boulder alive |
 | **The fork** | Millstone plaza, crumbling bridge, traps | Choosing a route, and a fight in the middle |
 

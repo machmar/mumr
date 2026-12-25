@@ -11,7 +11,7 @@
   function chiselFits(c, k, i) {
     if (!known.has(c)) known.set(c, {}); const seen = known.get(c), id = `${k} ${i}`; if (id in seen) return seen[id];
     const s = c.traps[k][i], own = (o) => o.kind === 'rail' && o.side === k && !o.drop && o.p[2] - o.size[2] / 2 < s.p[2] + 0.01, near = c.fixtures.filter((o) => !own(o) && Math.hypot(o.p[0] - s.p[0], o.p[1] - s.p[1]) < 0.07 + Math.hypot(...o.size) / 2);      // (own: its own road's wall, on which it stands; a corner stone of the spiral's is higher, and a post grows out of it)
-    const taken = (a, b, h) => { const p = [s.p[0] + s.dir[0] * a - s.dir[1] * b, s.p[1] + s.dir[1] * a + s.dir[0] * b, s.p[2] + s.grade * a + h]; return near.some((o) => Q.rotate(Q.conj(o.q), p.map((v, j) => v - o.p[j])).every((v, j) => Math.abs(v) < o.size[j] / 2)); };
+    const taken = (a, b, h) => { const p = [s.p[0] + s.dir[0] * a - s.dir[1] * b, s.p[1] + s.dir[1] * a + s.dir[0] * b, s.p[2] + s.grade * a + s.lean * b + h]; return near.some((o) => Q.rotate(Q.conj(o.q), p.map((v, j) => v - o.p[j])).every((v, j) => Math.abs(v) < o.size[j] / 2)); };
     let free = true; for (const a of [-0.006, 0, 0.006]) for (const h of [0.036, 0.043, CHISEL.HIGH]) for (let n = -13; n <= 13; n++) if (taken(a, (n / 13) * CHISEL.WIDE, h)) free = false;
     return (seen[id] = free);
   }

@@ -25,7 +25,7 @@
   function spaceFor(c, k, s, more = []) {
     const own = (o) => o.kind === 'rail' && o.side === k && !o.drop && o.p[2] - o.size[2] / 2 < s.p[2] + 0.01, near = c.fixtures.concat(more).filter((o) => !own(o) && Math.hypot(o.p[0] - s.p[0], o.p[1] - s.p[1]) < 0.08 + Math.hypot(...o.size) / 2);      // (own: the walls it stands on)
     for (const a of [-0.007, 0, 0.007]) for (const h of [0.034, 0.045, TRUNK.HIGH]) for (let n = -13; n <= 13; n++) {
-      const b = (n / 13) * TRUNK.WIDE, p = [s.p[0] + s.dir[0] * a - s.dir[1] * b, s.p[1] + s.dir[1] * a + s.dir[0] * b, s.p[2] + s.grade * a + h];
+      const b = (n / 13) * TRUNK.WIDE, p = [s.p[0] + s.dir[0] * a - s.dir[1] * b, s.p[1] + s.dir[1] * a + s.dir[0] * b, s.p[2] + s.grade * a + (s.lean || 0) * b + h];
       if (near.some((o) => Q.rotate(Q.conj(o.q), p.map((v, j) => v - o.p[j])).every((v, j) => Math.abs(v) < o.size[j] / 2))) return false;
     }
     return true;

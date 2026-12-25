@@ -116,7 +116,7 @@ turns white. Never tell the sides apart by colour alone: give each its own runes
 It bends down over the wall of the road from a round stone hinge. Its post is a basalt column of the map, whole ones on top of each other down to the table; where a road runs under it, a few columns hang from under the start's own
 road like a broken cliff, bare stone below, 4.5 cm or more over the road beneath. It never goes through anything (`hand.test.js`): that is why it swings past the boulder only 60% as far as it is pulled back.
 
-Not built yet, and only proposals until Marek sees them: the map features still missing from the design doc (the valley, the banked bends, the big drop, the breathing belly, the hollow log), and the PC and webcam views with morning mist in place of a plain background.
+Not built yet, and only proposals until Marek sees them: the map features still missing from the design doc (the hollow log), and the PC and webcam views with morning mist in place of a plain background.
 
 ## The giants on each map
 
@@ -126,8 +126,8 @@ Each giant belongs to the side whose gate is nearest its head: that gate guards 
 |---|---|
 | The S | One in each empty corner, face up, its head by its own gate, a hand resting on its belly |
 | The crossing | Built, not seen by Marek yet: heads at the two ends behind the gates, face up, only head and chest out of the ground; one arm of each reaches to the middle, and is the arch that carries its road over the other one |
-| Switchbacks | Built, not seen by Marek yet: one inside each hook, asleep in the ground up to its head, chest and shoulders, the ear in line with the gate; one hand of each comes up beside the hook and holds its round arch from below |
-| The double spiral | Built, not seen by Marek yet: a mountain 60 cm high with the starts on top; a head lies face up in a cave at its foot behind each gate, chest and shoulders go into the slope, and one forearm holds up the lowest road; a turning stone screw (Marek's idea) carries each new boulder up from the mountain's foot |
+| Switchbacks | Built, not seen by Marek yet: one inside each hook, asleep in the ground up to its head, chest and shoulders, the ear in line with the gate; one hand of each comes up beside the hook and holds its round arch from below. Its belly (2026-12-25, `models/belly.py`) is a long mossy hill of its own beside the hook, bare stone at the sides, ribs at one end, pines on it, no navel; the road lies in it and bends up with it. The big drop before it: a wall of basalt columns under the broken road, tall kerb stones with the side's light on top. Not seen by Marek in the game yet |
+| The double spiral | Built, not seen by Marek yet: a mountain 60 cm high with the starts on top; a head lies face up in a cave at its foot behind each gate, chest and shoulders go into the slope, and one forearm holds up the lowest road; a turning stone screw (Marek's idea) carries each new boulder up from the mountain's foot. On each side's second long road lies a hollow tree (2026-12-25, below) |
 | The fork | Built, not seen by Marek yet: one behind each corner gate, face up, the ear where the track ends; an arm of each comes out of the grass in the middle, and the plaza rests on their two open hands |
 
 ### Giants that carry a road (the crossing, 2026-12-22, not seen by Marek yet)
@@ -177,9 +177,17 @@ Each giant belongs to the side whose gate is nearest its head: that gate guards 
 - **A square corner stays square.** Outside, the wall bends round it in one line without a slit. Inside, one slanting stone cuts off the tip, a little higher than the walls it joins, so a boulder is turned and not stopped.
 - **Over a sleeping face the rock ends like a brow:** its columns hang, and none stands in front of the face.
 
+**The hollow trees** *(M, 2026-12-25: all three, drawn from pictures made for him; not seen by him on a headset)*. `models/log.py` makes them (`models/log.glb`), `log.js` says where they lie.
+
+![The three hollow trees in the game, and a boulder's glow inside one](art/spiral-log.jpg)
+
+- **A fallen tree far older than the road:** a trunk as wide as the road with its walls, brown bark in long furrows, moss on top, two small pines on it, pale torn wood at every open end.
+- **It hides one thing and shows another.** The trunk's knot holes shine in the boulder's own colour as it goes by. From where the way parts nothing shines any more, and the arrow over a steered boulder is gone too: from outside nobody can tell which end it will take. The open ends are black a hand's breadth in.
+- One limb of each tree goes through the mountain: the basalt columns stand under it and hang over it, as if they had grown round it.
+
 ## Movement
 
-Slow and heavy. The giants breathe (about one breath in 6 s, under 2 mm at table size, and never moving a lane), and their eyelids twitch at
+Slow and heavy. The giants breathe (about one breath in 6 s, under 2 mm at table size, and never moving a lane; only the switchbacks' belly does, when its giant is woken), and their eyelids twitch at
 hard hits. The gate's eye follows the nearest boulder and squeezes shut when hit. The life stone beats. A side's giant opens its eyes once, when it dies. Anything that
 moves is worked out from the shared game state and shared time, so everybody sees the same thing at once.
 
@@ -205,7 +213,7 @@ detail in textures**. Geometry is for what changes the outline from above or at 
 
 Starting limits for a whole map, scenery included (guesses until measured on a headset):
 
-- **50,000 triangles and 15 draw calls.** (A high course on the longest table may have 53,000. The traps that players set come on top: 700 each with its button, 1,200 a falling road; and the tunnels where they are chosen, with the traps in sight, 3,000 a side and four draw calls for both. Claude's allowance, 2026-12-23, not measured on a headset.) Most of the triangles go to the two giants, which are one mesh drawn twice.
+- **50,000 triangles and 15 draw calls.** (A high course on the longest table may have 53,000. The traps that players set come on top: 700 each with its button, 1,200 a falling road; and the tunnels where they are chosen, with the traps in sight, 3,000 a side and four draw calls for both; and the double spiral's two hollow trees, 2,200 and two draw calls. Claude's allowance, 2026-12-23, not measured on a headset.) Most of the triangles go to the two giants, which are one mesh drawn twice.
 - **Two materials at most for the still parts**, each with a 2048 x 2048 colour texture, with soft contact shadows baked in, and a 1024 x 1024
   normal map (it looks the same as 2048 and takes a quarter of the memory: the headset unpacks every texture in full). Folds and places where things touch (a hand on the chest, under the brows, joints between stones) are darker, but
   soft and never black, and on a face only lightly: a first try with near-black folds was too much (Marek, 2026-12-20; `art/s-shade.jpg`). Share the stone, moss and slab textures between the maps. No 4K textures.

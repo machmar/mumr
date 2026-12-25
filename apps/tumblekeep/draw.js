@@ -72,17 +72,17 @@ export function createDraw({ THREE, parent }) {
   loadKit(THREE).then((k) => { kit = k; stands.kit(k); courseKey = null; for (const s of [0, 1]) { const st = sticks[s]; st.g.remove(st.rod, st.knob, st.base); st.stone = k.stick(s); st.g.add(st.stone); } }, (e) => console.error('tumblekeep: the kit did not load, plain boxes instead', e));
   // the land fits a table's size, once its map's giants are here: it is built anew for another size or map, and only put in its place when the table is moved or turned
   function drawLand(c) {
-    const key = c && kit && T.giantHome(c, 0) && kit.giants(c.map, () => { courseKey = null; }) ? JSON.stringify([c.table.hx, c.table.hy, c.map, c.height, c.features]) : null;
+    const key = c && kit && T.giantHome(c, 0) && kit.giants(c.map, () => { courseKey = null; }) ? JSON.stringify([c.table.hx, c.table.hy, c.map, c.height, c.features, c.drawn]) : null;
     if (key !== landKey) {
       landKey = key; if (land) { wake.land(null); giants.land(null); giantHands.land(null); root.remove(land); land.dispose(); land = null; }
-      const L = key && T.landscape(c.table, c.map, c.height, c.features);
+      const L = key && T.landscape(c.table, c.map, c.height, c.features, c.drawn);
       if (L) { land = kit.land(L); root.add(land); giants.land(land); giantHands.land(land); wake.land(land, c); }
     }
     if (land) { land.position.copy(v3([c.table.cx, c.table.cy, c.table.z])); land.rotation.y = c.table.ang; }
     return !!land;
   }
   function drawCourse(c) {
-    const key = c ? JSON.stringify([c.table, c.map, c.height, c.features]) : null;
+    const key = c ? JSON.stringify([c.table, c.map, c.height, c.features, c.drawn]) : null;
     courseG.visible = !!c; for (const st of sticks) st.g.visible = !!c;
     if (key === courseKey) return;
     courseKey = key; courseG.clear(); gateBox[0] = gateBox[1] = null;
@@ -155,6 +155,16 @@ export function createDraw({ THREE, parent }) {
       const n = !state || state.phase === 'setup' ? 0 : state.bridges[k], down = n >= T.T.BRIDGE;
       land.bridge(k, down ? T.T.MENDED : n, T.BREAK.map((_, i) => { const it = down && !((state.laid[k] >> i) & 1) && snap && snap.items.find((x) => x.kind === 8 && x.side === k && x.val === i); return it ? { p: T.fromCommon(c, it.p), q: T.mul(back, it.q) } : null; }));
     }
+  }
+  // the giants' bellies under the switchbacks' roads, as far up as the host says (belly.js): the page's own course too, so a hand finds the road where one sees it
+  function drawBellies(snap, c) {
+    if (!c || !c.bellies.length) return;
+    for (const k of [0, 1]) { const it = snap && snap.items.find((x) => x.kind === T.KIND.belly && x.side === k), up = it ? it.p[0] : 0; if (c.bellies[k].up !== up) T.setBelly(c, k, up); if (land && land.belly) land.belly(k, up); }
+  }
+  // the light of the boulders in the hollow trees (log.js): through the knot holes of the trunk, and none any more from where the way parts
+  function drawTrees(snap, c) {
+    if (!c || !c.drawn || !land) return;
+    for (const k of [0, 1]) land.tree(k, ((snap && snap.items) || []).filter((x) => isBall(x) && T.treeGlow(c, k, x.p) > 0).map((x) => [...T.fromCommon(c, x.p), T.treeGlow(c, k, x.p)]));
   }
   // side k's trap, or its button, by itself: on its tray, or in a hand
   const looseOf = (what, n, k) => (what === 'trap' && selector.mini(T.TRAPS[n], k)) || (land && land.loose ? land.loose(what, n, k) : box(T.BLOCK[what], M.side[k]));
@@ -241,7 +251,7 @@ export function createDraw({ THREE, parent }) {
   function drawBodies(c, snap, state, now) {
     const seen = new Set();
     for (const it of (snap && snap.items) || []) {
-      if (it.kind === 8 || it.kind === T.KIND.owl || it.kind === T.KIND.pebble || it.kind === T.KIND.live || it.kind === T.KIND.spin || it.kind === T.KIND.swing || it.kind === T.KIND.punch) continue;      // (a bridge's stone: drawBridges; what of a trap moves: drawTraps; a row of traps: drawTrays; a trunk's swing, a ramp's punch: with the trunk, the ramp)
+      if (it.kind === 8 || it.kind === T.KIND.owl || it.kind === T.KIND.pebble || it.kind === T.KIND.live || it.kind === T.KIND.spin || it.kind === T.KIND.swing || it.kind === T.KIND.punch || it.kind === T.KIND.belly) continue;      // (a bridge's stone: drawBridges; what of a trap moves: drawTraps; a row of traps: drawTrays; a trunk's swing, a ramp's punch: with the trunk, the ramp)
       if (it.kind === 7) { if (land && land.mill) land.mill(2 * Math.atan2(it.q[2], it.q[3])); continue; }
       const o = place(meshFor(it, state, c, now), it.p, it.q); seen.add(it.i);
       if (it.kind === 15 || it.kind === 18) { const s = snap.items.find((x) => (x.kind === T.KIND.swing || x.kind === T.KIND.punch) && x.i === T.swingOf(it.i)); if (s) blocks.swing(o, s.p[0]); }
@@ -272,7 +282,7 @@ export function createDraw({ THREE, parent }) {
       if (ring.visible) { place(ring, [boulder.p[0], boulder.p[1], boulder.p[2] - T.BALL.r + 0.002]); ring.scale.setScalar(1 + 0.15 * Math.sin(now / 180)); }
       // the steering arrow: on top of a rolling boulder, the way its stick pushes it (forward along its lane, sideways to the lane's right)
       const tilt = (snap && snap.sticks[k]) || [0, 0], m = Math.hypot(tilt[0], tilt[1]);
-      ar.g.visible = playing && snap.boulders[k] === 2 && !!boulder && m > 0.15;
+      ar.g.visible = playing && snap.boulders[k] === 2 && !!boulder && m > 0.15 && !T.inTree(c, k, boulder.p);      // (in the hollow tree it would show which way the boulder goes)
       if (ar.g.visible) {
         const a = c.table.ang + (k ? Math.PI : 0), f = [Math.cos(a), Math.sin(a)], r = [Math.sin(a), -Math.cos(a)], L = 0.02 + 0.04 * Math.min(1, m);
         const w = [f[0] * tilt[0] + r[0] * tilt[1], f[1] * tilt[0] + r[1] * tilt[1]];          // (the stick's own directions, as the host pushes)
@@ -363,7 +373,7 @@ export function createDraw({ THREE, parent }) {
     drawTables(tables || [], pointed, !!state && state.phase === 'setup');
     drawVirtual(state && state.table);
     drawCourse(course);
-    drawGates(state, now || 0); drawBridges(state, snap, course); drawTraps(state, snap, course, now || 0);
+    drawGates(state, now || 0); drawBridges(state, snap, course); drawBellies(snap, course); drawTrees(snap, course); drawTraps(state, snap, course, now || 0);
     drawWards(course, now || 0);
     drawLamps(course, state, now || 0);
     drawBursts(state, now || 0);

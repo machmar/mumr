@@ -139,6 +139,7 @@ test('no lane loses a rail over thin air: a rail is left out only over a plaza o
         for (let i = 0; i < P.length - 1; i++) {
           const a = P[i], b = P[i + 1], mid = a.map((v, j) => (v + b[j]) / 2), d = [b[0] - a[0], b[1] - a[1]], L = Math.hypot(...d);
           if (L < 0.005 || T.plazaAt(c, mid)) continue;
+          if (P === l.main && c.drops[k] && (i === c.drops[k].i || (i >= c.bellies[k].i0 && i < c.bellies[k].i0 + 18))) continue;      // (the switchbacks' cliff, and the road on the belly, whose walls move with it: belly.test.js)
           if (c.jumps[k] && Math.abs(T.locate(c, k, mid).at - (c.jumps[k].lip + c.jumps[k].land) / 2) < 0.01) continue;      // (the crossing's jump has open edges)
           for (const s of [-1, 1]) {
             const r = [mid[0] - (d[1] / L) * s * (T.C.LANE_W + T.C.RAIL_T) / 2, mid[1] + (d[0] / L) * s * (T.C.LANE_W + T.C.RAIL_T) / 2];
@@ -377,7 +378,7 @@ test('the fork\'s bridges break into four stones, no two alike: together they fi
 // ---- the traps (2026-12-23)
 const B = require('./traps/base.js');
 const SIZES = (id) => [[T.minTable(id).l, T.minTable(id).w], [1.4, 0.7], [1.8, 0.8], [2.4, 1.0], [1.5, 1.5]];
-test('every map has three places for a trap on each road, two where the road has no more: a mouth fits there, and a way out of the rock further up; none with the features off', () => {
+test('every map has three places for a trap on each road, two where the road has no more: a mouth fits there, and a way out of the rock further up; none with the features off', () => {      // (over the switchbacks' big drop, which has no room for it, a little further)
   const few = { crossing: 2, fork: 2 };
   for (const m of T.MAPS) for (const [l, w] of SIZES(m.id)) for (const h of [0.5, 1, 1.5]) {
     const c = T.fitCourse(Object.assign({}, TABLE, { hx: l / 2, hy: w / 2 }), m.id, h), label = `${m.id} ${l} x ${w}, ${h}`; assert.deepStrictEqual(c.traps.map((x) => x.length), [few[m.id] || 3, few[m.id] || 3], label);
@@ -386,7 +387,7 @@ test('every map has three places for a trap on each road, two where the road has
         const at = T.locate(c, k, [y.p[0] + y.dir[0] * u, y.p[1] + y.dir[1] * u, y.p[2]]), J = c.cross[k]; assert.ok(!at.open && at.s > T.C.BUILD && at.d < 0.006, `${label}: at ${u} (${at.d})`);
         assert.strictEqual(T.inWard(c, [at.x, at.y, at.z + 0.01]), null, label); assert.ok(!J || at.at < J.from || at.at > J.land, `${label}: not at the jump`);
       }
-      for (const x of places) assert.ok(x.at - x.out.at > 0.15 && x.at - x.out.at < 0.401, `${label}: out ${x.at - x.out.at} further up`);
+      for (const x of places) assert.ok(x.at - x.out.at > 0.15 && x.at - x.out.at < (c.drops.length ? 0.62 : 0.401), `${label}: out ${x.at - x.out.at} further up`);
       const all = places.flatMap((x) => [x.at, x.out.at]).sort((a, b) => a - b); for (let i = 1; i < all.length; i++) assert.ok(all[i] - all[i - 1] > 0.05, `${label}: ${all}`);
     });
     c.traps[0].forEach((x, i) => { const [a, b] = [x, c.traps[1][i]].map((q) => T.fromCommon(c, q.p)); assert.ok(Math.hypot(a[0] + b[0], a[1] - (m.sym === 'mirror' ? 1 : -1) * b[1], a[2] - b[2]) < 1e-6, label); });

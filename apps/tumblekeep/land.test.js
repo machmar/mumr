@@ -55,6 +55,10 @@ function liesOnBoxes(L, label, off = L.course.height > 1 ? 0.0032 : 0.0015) {
     if (f.corner) continue;                                                                         // (the double spiral's slanting stones and the bit of floor at their feet: course.test.js)
     if (f.way && f.size[0] < (high ? 0.02 : 0.015)) continue;                                                       // (a stub up to where the fork's walls meet: no longer than its ends are cut slanting)
     const P = f.way && L.course.lanes[f.side][f.way], turn = (i) => { const [a, b, c] = [P[i - 1], P[i], P[i + 1]]; return a && c ? Math.abs(Math.sin(Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]))) : 0; }, most = P && Math.max(turn(f.i), turn(f.i + 1)) > 0.2 ? (high ? 0.009 : 0.0045) : f.way === 'side' && L.course.lanes[f.side].cumSide[f.i] > L.course.join.from ? (high ? 0.005 : 0.0035) : P ? (high ? 0.0032 : 0.002) : off;      // (where the fork's long road bends sharply on the ramp, a wall's top is drawn in one slant to the corner; and before the gate that road leans over)
+    if (f.hulls) {                                                                                  // (a road that leans: in the middle of each strip of its real shape)
+      for (const h of f.hulls) { const [a, b, c, d] = [0, 2, 4, 6].map((i) => move(f, h[i])), m = a.map((v, j) => (v + b[j] + c[j] + d[j]) / 4), t = hit([m[0], m[1], m[2] + 0.0016], [m[0], m[1], m[2] - deep]); assert.ok(t !== null && Math.abs(t * (deep + 0.0016) - 0.0016) < (high ? 0.0016 : 0.001), `${label}: the top of a leaning ${f.kind} at ${m.map((v) => v.toFixed(3))} is ${t === null ? 'not there' : `${(1.6 - t * (deep + 0.0016) * 1000).toFixed(2)} mm off`}`); }
+      continue;
+    }
     const x = f.size[0] / 2 - 0.007, z = f.size[2] / 2;                                           // (in a tight bend the rails' boxes run into each other at their ends, so only their middles are compared)
     for (const a of f.kind === 'floor' ? [-0.8, 0, 0.8] : [0]) for (const b of f.kind === 'floor' ? [-0.9, 0, 0.9] : [0]) {
       // (round a square corner's inner tip the course's boxes run into each other in steps of up to 7 mm on the smallest tables; the drawn floor goes smoothly down between them: 0.7 mm off in the middle, never more than the steps)
@@ -101,7 +105,7 @@ test('a wall\'s inner face is where the rail\'s is, and where the course leaves 
       for (let i = 0; i < l.main.length - 1; i++) {
         const a = l.main[i], b = l.main[i + 1], m = a.map((v, j) => (v + b[j]) / 2), d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / d, (b[0] - a[0]) / d], o = (C.LANE_W + C.RAIL_T) / 2;
         for (const s of [1, -1]) {
-          const has = rails.some((f) => f.side === k && Math.hypot(f.p[0] - m[0] - n[0] * s * o, f.p[1] - m[1] - n[1] * s * o) < 0.004), up = m[2] + 0.012, from = [m[0] + n[0] * s * 0.03, m[1] + n[1] * s * 0.03, up], t = hit(from, [m[0] + n[0] * s * 0.048, m[1] + n[1] * s * 0.048, up]);
+          const has = rails.some((f) => f.side === k && Math.hypot(f.p[0] - m[0] - n[0] * s * o, f.p[1] - m[1] - n[1] * s * o) < 0.004), up = m[2] + 0.012 + (l.lean ? ((l.lean[i] + l.lean[i + 1]) / 2) * s * 0.04 : 0), from = [m[0] + n[0] * s * 0.03, m[1] + n[1] * s * 0.03, up], t = hit(from, [m[0] + n[0] * s * 0.048, m[1] + n[1] * s * 0.048, up]);
           const other = !has && id === 'fork' && L.course.fixtures.some((f) => { if (f.kind !== 'rail' && f.kind !== 'rim') return false; return [0.04, 0.045, 0.05].some((q) => { const v = Q.rotate(Q.conj(f.q), [m[0] + n[0] * s * q - f.p[0], m[1] + n[1] * s * q - f.p[1], up - f.p[2]]); return Math.abs(v[0]) < f.size[0] / 2 + 0.003 && Math.abs(v[1]) < f.size[1] / 2 + 0.003 && Math.abs(v[2]) < f.size[2] / 2; }); }); if (other) continue;      // (another road's wall, or the plaza's)
           if (has) { walls++; assert.ok(t !== null && Math.abs(0.03 + t * 0.018 - C.LANE_W / 2) < 0.0003, `${id}: lane ${k} piece ${i}: the wall's inner face`); } else { gaps++; assert.strictEqual(t, null, `${id}: lane ${k} piece ${i}: a wall where the course has no rail`); }
         }
@@ -180,7 +184,7 @@ test('no side of a column is taller than its picture: higher ones are stacked', 
 });
 test('columns that hang under a lane leave an arch open: over the ground, over every other lane there, with nothing standing under the middle of it', () => {
   every((L, t, label) => {
-    const hung = L.columns.filter((c) => c.foot), arches = K.MAPS.find((m) => m.id === L.map).arches || [];
+    const hung = L.columns.filter((c) => c.foot), M_ = K.MAPS.find((m) => m.id === L.map), arches = (L.course.drops.length ? M_.dropArches : M_.arches) || [];
     assert.strictEqual(hung.length > 0, arches.length > 0, label);
     for (const e of hung) {
       assert.ok(e.foot > 0.01 && e.foot < e.h, `${label}: a column from ${e.foot} to ${e.h}`);
@@ -225,13 +229,16 @@ test('every page builds the same land, also on a table that was moved or turned;
   assert.strictEqual(T.landscape({ hx: 0.5, hy: 0.25 }, 's'), null);
   assert.strictEqual(T.landscape(null, 's'), null);
 });
-test('a whole map stays within STYLE.md\'s limit of 50,000 triangles on tables up to 2.4 x 1.0 m, and the files of any map under 8 MB', () => {
-  for (const id of MAPS) assert.ok(models.kit.bytes + models[id].bytes < 8e6, `${id}: ${models.kit.bytes + models[id].bytes} bytes`);
+test('a whole map stays within STYLE.md\'s limit of 50,000 triangles on tables up to 2.4 x 1.0 m, and the files of any map under 8 MB', (t_) => {
+  const belly = glb(path.join(__dirname, 'models', 'belly.glb')), most = {};
+  for (const id of MAPS) assert.ok(models.kit.bytes + models[id].bytes + (id === 'switchbacks' ? belly.bytes : 0) < 8e6, `${id}: ${models.kit.bytes + models[id].bytes} bytes`);
   every((L, t, label) => {
     const M = models[L.map], tris = (n) => (M.names.includes(n) ? M : models.kit).part(n).i.length / 3;
-    const still = [L.stone, ...L.glow, T.limbs(L, M.part)].reduce((a, x) => a + x.i.length / 3, 0) + L.place.reduce((a, p) => a + tris(p.part), 0) + 2 * (tris('giant') + tris('eyelids')) + (L.screws || []).reduce((a, w) => { const s = T.screwShape(w); return a + (s.stone.i.length + s.rim.i.length) / 3; }, 0);
+    const still = [L.stone, ...L.glow, T.limbs(L, M.part)].reduce((a, x) => a + x.i.length / 3, 0) + L.place.reduce((a, p) => a + tris(p.part), 0) + 2 * (tris('giant') + tris('eyelids')) + (L.screws || []).reduce((a, w) => { const s = T.screwShape(w); return a + (s.stone.i.length + s.rim.i.length) / 3; }, 0)
+      + (L.bellies.length ? T.bellies(L, belly.part('belly')).i.length / 3 + L.bellies.reduce((a, b) => a + b.pines.length, 0) * tris('pine') : 0); most[L.map] = Math.max(most[L.map] || 0, L.course.height > 1 ? 0 : still);
     assert.ok(still < (L.course.height > 1 ? 53000 : 50000), `${label}: ${still} triangles`);      // (the traps that players set come on top, each with a limit of its own: STYLE.md)
   });
+  t_.diagnostic(JSON.stringify(most));
 });
 test('the scenery is solid where it is seen: boxes under the giants and the columns, none in a lane or on the way to the ear, not too many', () => {
   every((L, t, label) => {

@@ -40,9 +40,9 @@ Left as they are *(M)*:
 ## 4. The map features never built
 
 They change roads Marek approved and that are modelled in Blender, so for each: pictures first, his OK, then build. One chat per map, side by side. *(M)*
-- The S: valley, banked bends.
-- Switchbacks: big drop, breathing belly.
-- Double spiral: hollow log.
+- [x] The S: valley, banked bends (done 2026-12-25, not tried on a headset; how it works: the design doc, "Built so far").
+- [x] Switchbacks: big drop, breathing belly (done 2026-12-25, not tried on a headset; how it works: the design doc, "Built so far").
+- [x] Double spiral: hollow log: three trees, one drawn for each side when the map is picked *(M)* (done 2026-12-25, not tried on a headset; how it works: the design doc, "Built so far").
 
 ## 5. Headset run 5 *(M)*
 

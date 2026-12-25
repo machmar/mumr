@@ -7,7 +7,7 @@
 // How it looks: owl-draw.js. No THREE, no DOM.
 //   perches(course, scenery) -> s.perches;  perchSolids(course, s.perches), owlBox(perch, kind): boxes for the physics;  owlSmall(kind): how big the one on the stand and in a hand is;  new Owls(referee): below
 (function (T) {
-  const node = typeof module !== 'undefined', need = (n) => (node ? require(`./${n}.js`) : T), K = need('course'), Ru = need('rules'), N = need('net'), M = node ? require('../../engine/client/index.js') : globalThis.MUMR, Q = M.physics.quat;
+  const node = typeof module !== 'undefined', need = (n) => (node ? require(`./${n}.js`) : T), K = need('course'), Tw = need('log'), Ru = need('rules'), N = need('net'), M = node ? require('../../engine/client/index.js') : globalThis.MUMR, Q = M.physics.quat;
   // OFF: a pedestal's middle from the road's; R: its column's radius, OWL: that of the room round it; HIGH: its top over the road; CAP: its stone's thickness; UP: how high the room over it is; HANG: how far down one goes that hangs
   const PERCH = { OFF: 0.069, R: 0.017, OWL: 0.029, HIGH: 0.0335, CAP: 0.0086, UP: 0.07, HANG: 0.045, NEAR: 0.07, APART: 0.07 };
   // in, rest: s; hurts: health of a whole boulder's 100; r: a pebble's radius; speed: m/s; pull: how fast it falls on its way, as a share of other things (a giant's world is slow); mouth: how high it is; high, wide: its box; breaks: so many thrown blocks; shove: how fast (u) a hit throws the boulder aside; gap: between two pebbles; sees: m
@@ -18,7 +18,7 @@
   // a pebble is gone LIFE s after it was spat, and there are never more than MOST; TURN: rad/s; a block faster than THROWN m/s hits an owl, once in AGAIN s
   const PEBBLE = { LIFE: 2.2, MOST: 24 }, TURN = 5, WALLS = 0.25, THROWN = 0.5, AGAIN = 0.4, WIDE = 0.034, G = 9.81;
   // where the map's pedestals are: how far along the lane (on the fork its long road), and on which side of it (1: the left). plaza: between the two plazas, at the big one's edge, there (its outer edge lies in the giants' hands). The crossing has only two: a third stood in the giant's arm (Marek, 2026-12-25)
-  const WANT = { s: [[0.32, 1], [0.56, 1], [0.8, 1]], crossing: [[0.2, 1], [0.47, -1]], switchbacks: [[0.28, 1], [0.52, 1], [0.76, 1]], spiral: [[0.22, -1], [0.47, -1], [0.72, -1]], fork: [['plaza', 0.62], [0.5, 1], [0.75, 1]] };
+  const WANT = { s: [[0.32, 1], [0.68, 1], [0.8, 1]], crossing: [[0.2, 1], [0.47, -1]], switchbacks: [[0.28, 1], [0.52, 1], [0.76, 1]], spiral: [[0.22, -1], [0.47, -1], [0.72, -1]], fork: [['plaza', 0.62], [0.5, 1], [0.75, 1]] };
   const owlSmall = (kind) => Ru.HELD[kind][2] / OWLS[kind].high, sub = (a, b) => a.map((v, i) => v - b[i]), flat = (a) => Math.hypot(a[0], a[1]), turnTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), about = (yaw) => Q.fromAxisAngle([0, 0, 1], yaw);
 
   function perches(c, scenery) {
@@ -32,14 +32,15 @@
     };
     for (const k of [0, 1]) {
       const n = c.lanes[k], P = n.side || n.main, cum = n.side ? n.cumSide : n.cumMain, L = cum[cum.length - 1], mirror = k && map.sym === 'mirror' ? -1 : 1, list = out[1 - k];
-      const put = (x, y, road) => {
-        const f = foot(x, y, road[2]), p = [x, y, road[2] + X.HIGH]; if (f === null || out.flat().some((o) => Math.hypot(o.p[0] - x, o.p[1] - y) < X.APART) || c.traps.flat().some((q) => Math.hypot(q.p[0] - x, q.p[1] - y) < 0.072 && Math.abs(q.p[2] - road[2]) < 0.055)) return false;
+      const put = (x, y, road, up = 0) => {                                   // (up: so much higher the wall beside it is where the road leans)
+        const f = foot(x, y, road[2] + up), p = [x, y, road[2] + up + X.HIGH]; if (f === null || out.flat().some((o) => Math.hypot(o.p[0] - x, o.p[1] - y) < X.APART) || c.traps.flat().some((q) => Math.hypot(q.p[0] - x, q.p[1] - y) < 0.072 && Math.abs(q.p[2] - road[2]) < 0.055)) return false;
         const r = (v) => +v.toFixed(5); list.push({ p: p.map(r), yaw: r(Math.atan2(road[1] - y, road[0] - x)), road: road.map(r), foot: r(f), hangs: f !== c.table.z }); return true;
       };
       // on the wanted side as near as can be to the wanted place, else on the other side
       const beside = (f, side) => { for (const e of [side, -side]) for (let i = 0; i * 0.004 < 0.3 * L; i++) for (const s of i ? [1, -1] : [1]) {
-        const d = f * L + s * i * 0.004; if (d < 0.12 * L || d > L) continue; const p = K.along(P, cum, d), h = K.locate(c, k, p); if (h.open || K.inWard(c, [p[0], p[1], p[2] + 0.01]) !== null) continue;
-        if (put(p[0] - h.dir[1] * X.OFF * e, p[1] + h.dir[0] * X.OFF * e, p)) return; } };
+        const d = f * L + s * i * 0.004; if (d < 0.12 * L || d > L || K.onClimb(c, k, d)) continue;      // (nor beside the way up out of a valley: a slow boulder there would be hit over and over)
+        const p = K.along(P, cum, d), h = K.locate(c, k, p); if (h.open || K.inWard(c, [p[0], p[1], p[2] + 0.01]) !== null) continue;
+        if (put(p[0] - h.dir[1] * X.OFF * e, p[1] + h.dir[0] * X.OFF * e, p, Math.max(0, h.lean * e) * (K.C.LANE_W / 2 + K.C.RAIL_T))) return; } };
       const plaza = (f) => { const z = c.plazas[0], out_ = -Math.sign(z.v), far = z.size[1] / 2 + X.OFF - K.C.LANE_W / 2; for (let i = 0; i < 40; i++) for (const s of i ? [1, -1] : [1]) {
         const u = z.u + (f - 0.5 + s * i * 0.01) * z.size[0] * (k ? -1 : 1), at = K.toCommon(c, [u, z.v + out_ * far, 0]), road = K.toCommon(c, [u, z.v + out_ * (z.size[1] / 2 - K.C.LANE_W / 2), 0]); if (put(at[0], at[1], [road[0], road[1], z.p[2]])) return; } };
       for (const [f, side] of want) if (f === 'plaza') plaza(side); else beside(f, side * mirror);
@@ -77,19 +78,21 @@
     foresee(k, b, free = 1) {
       const { ref } = this, c = ref.course, at = ref.spot(k, b.p); if (at.open) { const p = b.p.slice(), u = b.v.slice(); return Object.assign((t) => [p[0] + u[0] * t, p[1] + u[1] * t, p[2]], { side: () => 0 }); }
       const l = c.lanes[at.own ? k : 1 - k], P = at.side ? l.side : l.main, cum = at.side ? l.cumSide : l.cumMain, L = cum[cum.length - 1], room = K.C.LANE_W / 2 - b.ball, st = ref.sticks[k], ax = ref.stickAxes(k), f = Ru.stickForce(st.tilt, st.heldS), on = [0, 1].reduce((s, j) => s + (ax.f[j] * f[0] + ax.r[j] * f[1]) * at.dir[j], 0);
-      const road = (d) => { const p = K.along(P, cum, Math.max(0, Math.min(L, d) - 0.004)), q = K.along(P, cum, Math.min(L, Math.max(0, d) + 0.004)), e = sub(q, p), n = flat(e) || 1; return { p: K.along(P, cum, Math.max(0, Math.min(L, d))), dir: [e[0] / n, e[1] / n], grade: e[2] / n }; };
+      const road = (d) => { const p = K.along(P, cum, Math.max(0, Math.min(L, d) - 0.004)), q = K.along(P, cum, Math.min(L, Math.max(0, d) + 0.004)), e = sub(q, p), n = flat(e) || 1, m = K.along(P, cum, Math.max(0, Math.min(L, d))); return { p: m, dir: [e[0] / n, e[1] / n], grade: e[2] / n, lean: c.climb.length ? K.locate(c, at.own ? k : 1 - k, m).lean : 0 }; };
       // (rolled along the road in short steps: the slope, the stick, and in a bend it swings out to the wall, which slows it)
       const STEP = 0.05, way = [[at.at, at.sd]], pull = (5 / 7) * ref.pull(k); let v = b.v[0] * at.dir[0] + b.v[1] * at.dir[1], w = b.v[1] * at.dir[0] - b.v[0] * at.dir[1], d = at.at, y = at.sd;
       for (let i = 0; i < 36; i++) {
-        const { dir: e, grade } = road(d), q = road(d + 0.02).dir, bend = Math.atan2(e[0] * q[1] - e[1] * q[0], e[0] * q[0] + e[1] * q[1]) / 0.02;
-        v += free * pull * (on - grade) * STEP - Math.sign(v) * Math.min(Math.abs(v), WALLS * Math.abs(bend) * v * v * STEP); w -= bend * v * v * STEP;
+        const { dir: e, grade, lean } = road(d), q = road(d + 0.02).dir, bend = Math.atan2(e[0] * q[1] - e[1] * q[0], e[0] * q[0] + e[1] * q[1]) / 0.02;
+        v += free * pull * (on - grade) * STEP - Math.sign(v) * Math.min(Math.abs(v), WALLS * Math.abs(bend) * v * v * STEP); w -= (bend * v * v + pull * lean) * STEP;      // (on a banked bend it also rolls down to the inside)
         d = Math.max(0, Math.min(L, d + v * STEP)); y += w * STEP; if (Math.abs(y) > room) { y = Math.sign(y) * room; w = 0; } way.push([d, y]);
       }
       const mid = (t, j) => { const i = Math.min(way.length - 2, Math.floor(t / STEP)); return way[i][j] + (way[i + 1][j] - way[i][j]) * (t / STEP - i); }, side = (t) => mid(t, 1);
-      return Object.assign((t, off = side(t)) => { const r = road(mid(t, 0)); return [r.p[0] - r.dir[1] * off, r.p[1] + r.dir[0] * off, r.p[2] + b.ball]; }, { side });
+      return Object.assign((t, off = side(t)) => { const r = road(mid(t, 0)); return [r.p[0] - r.dir[1] * off, r.p[1] + r.dir[0] * off, r.p[2] + r.lean * off + b.ball]; }, { side });
     }
+    // is p at the bottom of a valley or on the way out? The screecher throws no stone there: knocked back each time, a boulder would never get out
+    climbing(k, p) { const c = this.ref.course; if (!c.climb.length) return false; const { at } = K.locate(c, k, p); return K.onClimb(c, k, at) || K.onClimb(c, k, at + 0.04); }
     // the other side's boulder that owl o sees, the nearest one: { k, b }
-    seen(o, far) { const P = this.perch(o), k = 1 - o.side; return [k, k + 2, k + 4].map((n) => this.ref.rolling(n)).filter((b) => b && Math.abs(b.p[2] - P.road[2]) < 0.08 + 0.15 * flat(sub(b.p, P.p)) && flat(sub(b.p, P.p)) < far).sort((a, b) => flat(sub(a.p, P.p)) - flat(sub(b.p, P.p)))[0] || null; }
+    seen(o, far) { const P = this.perch(o), k = 1 - o.side; return [k, k + 2, k + 4].map((n) => this.ref.rolling(n)).filter((b) => b && !Tw.inTree(this.ref.course, k, b.p) && Math.abs(b.p[2] - P.road[2]) < 0.08 + 0.15 * flat(sub(b.p, P.p)) && flat(sub(b.p, P.p)) < far).sort((a, b) => flat(sub(a.p, P.p)) - flat(sub(b.p, P.p)))[0] || null; }
 
     steps(dt) {
       const { ref } = this, held = new Set([...ref.holds.values()].map((h) => h.blk));
@@ -113,7 +116,7 @@
       // (now it is settled how far along the road each pebble goes, the first to where the boulder is if its player lets it roll, the last nearly to where it is if they keep its speed: whoever brakes or races on after this is missed. To which side of it, it sees as it spits)
       const from = [P.p[0], P.p[1], P.p[2] + X.mouth];
       const at = Array.from({ length: X.shots }, (_, j) => { const where = this.foresee(k, b, 1 - 0.2 * j); let fly = 0.12; for (let i = 0; i < 6; i++) fly = throwTo(from, where(X.in + j * X.gap + fly), X).time; return { where, t: X.in + j * X.gap + fly, fly }; });
-      L.plan = (j) => at[j].where(at[j].t, this.ref.boulders.includes(b) ? this.foresee(k, b).side(at[j].fly) : undefined); if (flat(sub(L.plan(X.shots >> 1), P.p)) < 0.3) this.go(o, 'in');
+      L.plan = (j) => at[j].where(at[j].t, this.ref.boulders.includes(b) ? this.foresee(k, b).side(at[j].fly) : undefined); const mid = L.plan(X.shots >> 1); if (flat(sub(mid, P.p)) < 0.3 && !(X.shove && this.climbing(k, mid))) this.go(o, 'in');
     }
     // a thrown block hit it -> true: it is gone
     struck(o, P, blk) {

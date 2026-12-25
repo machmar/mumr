@@ -8,11 +8,11 @@
   // PAST: how far past its place it reaches at most; DEEP: how far the steps sink; every trap keeps X.r round the places of the others
   const ROAD = { END: 0.95, LATE: 0.04, BEND: 0.05, WAIT: 0.5, FROM: 0.6, STEP: 0.035, DOWN: 5, UP: 0.08, PAST: 0.15, DEEP: 0.05 };
 
-  // the stretch of road it takes down: from just behind its button (or behind the last thing of another place that lies between: its ring, the hole its mouth spits out of) to a little past its place
+  // the stretch of road it takes down: from just behind its button (or behind the last thing of another place that lies between: its ring, the hole its mouth spits out of; or behind the tall stones under a big drop) to a little past its place
   function fallOf(c, k, { i, at }) {
     const x = c.traps[k][i].at, others = c.traps[k].flatMap((y, j) => (j === i ? [] : [y.at, y.out.at])), ends = others.filter((y) => y > x).map((y) => y - X.r - 0.004); let to = x + X.r;
     while (to + 0.005 <= Math.min(x + ROAD.PAST, ...ends) && K.clearRoad(c, k, to + 0.005, 0.01)) to += 0.005;
-    return [Math.max(at + X.button + 0.003, ...others.filter((y) => y > at && y < x).map((y) => y + X.r + 0.004)), to];
+    return [Math.max(at + X.button + 0.003, ...others.filter((y) => y > at && y < x).map((y) => y + X.r + 0.004), ...(c.drops.length && c.drops[k].land < x ? [c.drops[k].land + 0.004] : [])), to];
   }
   const fallSteps = ([a, b]) => Math.max(2, Math.round((b - a) / ROAD.STEP));
   // where its steps meet, along the road: every STEP or so, but where the road bends anyway if that is near (it is made of straight pieces: so the drawing cuts far fewer of them)

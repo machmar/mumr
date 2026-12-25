@@ -21,7 +21,7 @@ test('on every map, at every place, there is a spot for its button; it falls fro
         for (const e of [from, to]) { const p = K.spotOn(c, k, e).p; assert.strictEqual(K.inWard(c, [p[0], p[1], p[2] + 0.01]), null, label); }
         const mid = K.spotOn(c, k, (from + to) / 2).p; c.traps[k].forEach((y, j) => { const q = j !== i && B.buttonAt(c, k, { i: j }, mid, [{ i, at: b.at, kind: 'road' }]); if (q) assert.ok(q.at < from - X.button || q.at > to + X.button, label); });
       }
-      assert.ok(long > 0.12, `${m.id} ${i}: only ${long} m`);
+      assert.ok(long > (c.drops.length ? 0.1 : 0.12), `${m.id} ${i}: only ${long} m`);      // (between the switchbacks' tall stones and the belly there is a little less)
     });
   }
 });

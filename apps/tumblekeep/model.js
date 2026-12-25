@@ -5,7 +5,7 @@
 // When a giant falls (wake.js draws that), it, its pines and its life are left out here: they lie at the ends of their lists, so that takes no draw call.
 //   const kit = await loadKit(THREE);  kit.giants(map, ready) -> are this map's giants here? If not they are fetched now, and ready() is called when they are
 //   kit.stone(points): a mesh of the kit's stone from a list as land.js makes them (the hands' posts on a map without giants)
-//   kit.land(landscape(...)) -> Group (its map's giants must be here; dispose() it; open(side, f): that gate's doors, 0 shut to 1 swung open; turn(side, f): its stone screw, mill(f): its millstone, bridge(side, n, lies): its crumbling bridge after n boulders, lies: where each of its stones is ({ p, q }, null: in the road), traps(traps, wide): the shared state's traps, with their buttons where those lie, and how far a piece (land.js `traps`) is open (0 to 1), loose(what, side): a 'trap' or a 'button' for a hand or a tray, on a map that has them;
+//   kit.land(landscape(...)) -> Group (its map's giants must be here; dispose() it; open(side, f): that gate's doors, 0 shut to 1 swung open; turn(side, f): its stone screw, mill(f): its millstone, belly(side, f): its giant's belly and the road on it, 0 asleep to 1 up, tree(side, balls): the light of the boulders in its hollow tree, bridge(side, n, lies): its crumbling bridge after n boulders, lies: where each of its stones is ({ p, q }, null: in the road), traps(traps, wide): the shared state's traps, with their buttons where those lie, and how far a piece (land.js `traps`) is open (0 to 1), loose(what, side): a 'trap' or a 'button' for a hand or a tray, on a map that has them;
 //     for a giant's ending: whole(side, yes): is that giant there; dark(side, from, reach): its side's lines are out up to `reach` m from there; ruin(pines, still): the pines that fall and the bare ground, with their bones; parts: the giant and its eyelids as in the .glb, asleep: the same as they are seen, its own arm with it; skin, stone, reach);  kit.stick(side) -> Group, its foot at its origin
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -41,11 +41,12 @@ export async function loadKit(THREE) {
   // each map's giants once they are here: { part, skin, giant (its geometry), flat(name): a piece as land.js wants it, z up }. Only the map in use keeps its pictures on the graphics card
   const maps = new Map(); let shown = null;
   function giants(map, ready) {
-    if (map !== shown) { const old = maps.get(shown); if (old && old.skin) for (const m of [old.skin, ...(old.hand ? [old.hand.mesh.material] : [])]) for (const t of [m.map, m.normalMap]) t.dispose(); shown = map; }
+    if (map !== shown) { const old = maps.get(shown); if (old && old.skin) for (const m of [old.skin, ...(old.hand ? [old.hand.mesh.material] : []), ...(old.belly ? [old.belly.skin] : []), ...(old.logs ? [old.logs.short.material] : [])]) for (const t of [m.map, m.normalMap, m.emissiveMap]) if (t) t.dispose(); shown = map; }
     if (!maps.has(map)) {
       maps.set(map, {});
+      const under = window.TUMBLE.mapById(map).belly ? parts('belly') : null, trees = window.TUMBLE.mapById(map).trees ? parts('log') : null;      // (the belly under its road; its hollow trees)
       const moves = window.TUMBLE.handMoves(map), file = moves && parts(`giant_hand_${map}`).catch((e) => console.error(`tumblekeep: the hand of ${map}'s giants did not load, their boulders grow by themselves`, e));
-      Promise.all([parts(map), file]).then(([p, q]) => {
+      Promise.all([parts(map), file, under, trees]).then(([p, q, belly, logs]) => {
         const skins = list(); for (const n of ['giant', 'eyelids']) add(skins, p[n], new THREE.Matrix4());
         const giant = geometry(skins); giant.deleteAttribute('color');
         // (the arm that makes the boulders is drawn by giant-hand-draw.js, at rest too: its triangles are left out of the giant here)
@@ -53,7 +54,7 @@ export async function loadKit(THREE) {
         const flatOf = ({ geometry: g }) => { const a = g.attributes, up = (b) => { const o = []; for (let j = 0; j < b.count; j++) o.push(b.getX(j), -b.getZ(j), b.getY(j)); return o; }; return { p: up(a.position), n: up(a.normal), t: [...a.uv.array], i: [...g.index.array] }; }, flat = (n) => flatOf(p[n]);
         // (what falls to stones is the giant as it is seen asleep, with that arm: ending.js)
         const asleep = { giant: flat('giant'), eyelids: flat('eyelids') }; if (hand && hand.data.part === 'giant') { const { skinIndex: B, skinWeight: w } = q.arm.geometry.attributes, names = q.arm.skeleton.bones.map((b) => b.name); asleep.giant = window.TUMBLE.wholeGiant(asleep.giant, hand.data, { ...flatOf(q.arm), by: Array.from({ length: B.count }, (_, k) => [0, 1, 2, 3].map((j) => [names[B.getComponent(k, j)], w.getComponent(k, j)])) }); }
-        Object.assign(maps.get(map), { part: p, skin: p.giant.material, giant, hand, flat, asleep }); ready();
+        Object.assign(maps.get(map), { part: p, skin: p.giant.material, giant, hand, flat, asleep, logs, belly: belly && { skin: belly.belly.material, shape: flatOf(belly.belly) } }); ready();
       }, (e) => console.error(`tumblekeep: the giants of ${map} did not load, plain boxes instead`, e));
     }
     return !!maps.get(map).skin;
@@ -61,13 +62,15 @@ export async function loadKit(THREE) {
   const sticks = [0, 1].map((k) => { const tip = list(), foot = list(), m = new THREE.Matrix4(); add(foot, part.stick, m); add(tip, part.stick_tip, m); return [new THREE.Mesh(geometry(foot), stone), new THREE.Mesh(geometry(tip, true), glow[k])]; });
 
   function land(L) {
-    const { part: mine, skin, giant, hand, flat, asleep } = maps.get(L.map), all = Object.assign({}, part, mine), T_ = window.TUMBLE;
+    const { part: mine, skin, giant, hand, flat, asleep, belly, logs } = maps.get(L.map), all = Object.assign({}, part, mine), T_ = window.TUMBLE;
     const plans = hand && [0, 1].map((k) => T_.planHand(hand.arm, hand.moves, L, L.course, k)), rides = plans ? plans.flatMap((h) => hand.data.pines.map((p) => T_.fromHand(h, p.slice(0, 3).map((x, i) => 10 * x + h.o[i])))) : [], onArm = (q) => q.part === 'pine' && rides.some((p) => Math.hypot(p[0] - q.x, p[1] - q.y, p[2] - q.z) < 0.004);      // (the pines that ride on those arms are drawn with them)
     const g = new THREE.Group(), still = own(list(), L.stone), shine = L.glow.map((x) => own(list(), x));
     const doors = { door_left: [], door_right: [] }, eyes = [], apart = (o, some) => { const n = o.i.length; for (const q of some) add(o, all[q.part], at(q.x, q.y, q.z, q.yaw, q.s, q.flip)); return o.i.splice(n); }, stands = L.place.filter((q) => q.gate === undefined && !onArm(q));
     for (const q of L.place) if (q.gate !== undefined) { if (q.part === 'eye') eyes[q.gate] = q; else doors[q.part][q.gate] = q; }
     // (what goes with a giant is kept at the ends: side 0's pines, all that stays, side 1's pines; the life last)
     for (const q of stands) if (q.on === undefined && q.part !== 'life') add(q.glow === undefined ? still : shine[q.glow], all[q.part], at(q.x, q.y, q.z, q.yaw, q.s, q.flip));
+    // (the pines on a belly, as one with it: which points are whose)
+    const riders = L.bellies.flatMap((q, k) => q.pines.map((p) => { const from = still.p.length / 3; add(still, all.pine, at(p.x, p.y, p.z, p.yaw, p.s)); return { q, p, from, to: still.p.length / 3 }; }));
     const wood = [0, 1].map((k) => apart(still, stands.filter((q) => q.on === k))), life = [0, 1].map((k) => apart(shine[k], stands.filter((q) => q.part === 'life' && q.glow === k))); still.i = wood[0].concat(still.i, wood[1]); shine.forEach((o, k) => { o.i = o.i.concat(life[k]); });
     const lying = L.giants.filter((q) => q.part === 'giant'), where = (q) => at(q.x, q.y, 0, q.yaw, q.s, q.flip); let both;
     if (lying.some((q) => q.flip)) { const o = list(); for (const q of lying) add(o, { geometry: giant, matrixWorld: new THREE.Matrix4() }, where(q)); const j = geometry(o); j.deleteAttribute('color'); both = new THREE.Mesh(j, skin); }      // (instances cannot be mirrored)
@@ -90,14 +93,30 @@ export async function loadKit(THREE) {
     const M_ = L.giants.find((q) => q.turns), mill = M_ && new THREE.Mesh(one(mine.round), skin);
     if (mill) { mill.geometry.deleteAttribute('color'); mill.matrixAutoUpdate = false; g.mill = (f) => { mill.matrix.copy(at(M_.x, M_.y, M_.z, M_.yaw + f, M_.s)); mill.matrixWorldNeedsUpdate = true; }; g.mill(0); limbs.push(mill); }
     const loose = [];
+    // the giants' bellies, and the road, the light and the pines on them: each point goes up as far as its side's belly is up now (`rise`: how far on a whole breath, less than 0 for side 1; the rest: how its normal changes)
+    const up = { value: new THREE.Vector2() }, rising = (m, shades) => { m.onBeforeCompile = (s) => { risen(s); if (shades) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal += rise.yzw * (rise.x < 0.0 ? up.y : up.x);'); }; return m; };
+    const risen = (s) => { s.uniforms.up = up; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 rise;\nuniform vec2 up;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y += abs(rise.x) * (rise.x < 0.0 ? up.y : up.x);'); };
+    const turned = (r) => { for (let i = 0; i < r.length; i += 4) { const y = r[i + 2]; r[i + 2] = r[i + 3]; r[i + 3] = -y; } return new THREE.Float32BufferAttribute(r, 4); }, lifted = (g_, l) => { if (!belly || !L.bellies.length) return g_; const r = new Float32Array((g_.attributes.position.count) * 4); r.set(T_.riseOf(L, l.p, l.n && l.n.length ? l.n : null)); for (const { q, p, from, to } of l === L.stone ? riders : []) { const [z] = T_.risen(q, [p.x, p.y], [0, 0, 1], p.z); for (let i = from; i < to; i++) r[4 * i] = z; } g_.setAttribute('rise', turned(r)); return g_; };
+    const bellies = belly && L.bellies.length ? T_.bellies(L, belly.shape) : null; if (bellies) { const o = geometry(own(list(), { ...bellies, c: [] })); o.deleteAttribute('color'); o.setAttribute('rise', turned(new Float32Array(bellies.rise))); limbs.push(new THREE.Mesh(o, rising(belly.skin.clone(), true))); }
+    g.belly = (k, f) => { up.value.setComponent(k, f); };
+    // the hollow trees (log.js), a mesh each: tree(side, balls): the boulders in its trunk, [x, y, z, how bright] each (at most 3), shine through its knot holes and on its wood from within, in that side's colour
+    const lights = [0, 1].map(() => ({ value: [0, 1, 2].map(() => new THREE.Vector4()) })), trees = !logs ? [] : (L.course.trees || []).flatMap((t, k) => {
+      if (!t) return []; const o = list(); for (const [n, s, d] of T_.treeParts(t)) { const p = T_.treePoint(t, s, d, 0); add(o, logs[n], new THREE.Matrix4().makeBasis(new THREE.Vector3(t.dir[0], t.grade, -t.dir[1]), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-t.left[0], 0, t.left[1])).setPosition(p[0], p[2] - L.course.table.z, -p[1])); }
+      const m = logs.short.material.clone(); m.emissive.set(GLOW[k]); m.onBeforeCompile = (s) => {
+        s.uniforms.balls = lights[k]; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWood;\nvarying vec3 vOut;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWood = position;\nvOut = normal;');
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 balls[3];\nvarying vec3 vWood;\nvarying vec3 vOut;').replace('#include <emissivemap_fragment>', 'float lit = 0.0;\nfor (int i = 0; i < 3; i++) { vec3 to = balls[i].xyz - vWood; float far = length(to); lit += balls[i].w * (texture2D(emissiveMap, vEmissiveMapUv).r * smoothstep(0.11, 0.045, far) + 0.35 * smoothstep(0.06, 0.015, far) * max(0.0, dot(normalize(vOut), to / max(far, 0.001)))); }\ntotalEmissiveRadiance *= min(lit, 1.0);');
+      };
+      const j = geometry(o); j.deleteAttribute('color'); return [new THREE.Mesh(j, m)];
+    });
+    g.tree = (k, balls) => lights[k].value.forEach((v, i) => { const b = balls[i]; if (b) v.set(b[0], b[2], -b[1], b[3]); else v.set(0, 0, 0, 0); });
     // each side's lines go dark from its giant outwards when it dies
     const out = [0, 1].map(() => ({ from: { value: new THREE.Vector3() }, reach: { value: 0 } })), runes = shine.map((x, k) => {
       const m = glow[k].clone(); m.onBeforeCompile = (s) => {
-        s.uniforms.outFrom = out[k].from; s.uniforms.outReach = out[k].reach; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOut;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOut = position;');
+        if (bellies) risen(s); s.uniforms.outFrom = out[k].from; s.uniforms.outReach = out[k].reach; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOut;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOut = position;');
         s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 outFrom;\nuniform float outReach;\nvarying vec3 vOut;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.03), smoothstep(0.0, 0.05, outReach - distance(vOut, outFrom)));');
       };
-      return new THREE.Mesh(geometry(x, true), m);
-    }), earth = new THREE.Mesh(geometry(still), stone), shown_ = [true, true];
+      return new THREE.Mesh(lifted(geometry(x, true), L.glow[k]), m);
+    }), earth = new THREE.Mesh(lifted(geometry(still), L.stone), bellies ? rising(stone.clone(), true) : stone), shown_ = [true, true];
     // the crumbling bridges: each side's pieces in one mesh, their lines of light in another; a piece's points are moved here
     const B = L.bridges.map((b, k) => ['stone', 'glow'].map((n) => {
       const o = list(), from = [], shines = n === 'glow'; b.forEach((s) => { from.push(o.p.length / 3); const at0 = o.p.length / 3; own(o, Object.assign({}, s[n], { i: s[n].i.map((x) => x + at0) })); }); from.push(o.p.length / 3);
@@ -150,9 +169,9 @@ export async function loadKit(THREE) {
     const stones = plans && hand.moves.stones && list(), lift = []; if (stones) plans.forEach((h, k) => { for (const q of hand.moves.stones(h.x_)) { const o = T_.pillars([q]), n = stones.p.length / 3; own(stones, { ...o, i: o.i.map((i) => i + n) }); while (lift.length < stones.p.length / 3) lift.push(16 * k + q.set); } });
     const moved = stones && stones.i.length && geometry(stones); if (moved) moved.setAttribute('lift', new THREE.Float32BufferAttribute(lift, 1));
     Object.assign(g, { hands: plans && { plans, mesh: hand.mesh, data: hand.data, stones: moved }, skin, stone, parts: { giant: flat('giant'), eyelids: flat('eyelids') }, asleep });
-    g.add(...loose, ...screws, earth, both, ...limbs, ...runes, ...leaves, ...lit);
+    g.add(...loose, ...screws, earth, both, ...limbs, ...trees, ...runes, ...leaves, ...lit);
     g.userData.triangles = g.children.reduce((a, m) => a + (m.geometry.index.count / 3) * (m.isInstancedMesh ? 2 : 1), 0);
-    g.dispose = () => { for (const m of Object.values(bits).flat()) m.geometry.dispose(); for (const m of g.children) { if (m.isInstancedMesh) m.dispose(); if (m.geometry !== giant) m.geometry.dispose(); } for (const m of runes) m.material.dispose(); };
+    g.dispose = () => { for (const m of Object.values(bits).flat()) m.geometry.dispose(); for (const m of g.children) { if (m.isInstancedMesh) m.dispose(); if (m.geometry !== giant) m.geometry.dispose(); } for (const m of [...runes, ...trees]) m.material.dispose(); if (bellies) for (const m of [earth, ...limbs]) if (m.material !== skin) m.material.dispose(); };
     return g;
   }
   return { giants, land, stone: (L) => new THREE.Mesh(geometry(own(list(), L)), stone), stick: (k) => { const g = new THREE.Group(); g.add(...sticks[k]); return g; } };

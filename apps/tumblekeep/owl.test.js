@@ -64,18 +64,19 @@ t('with Shooters off no owl can be bought and the pedestals take none; one alrea
   assert.ok(ref.rules.set('shooters', 1)); assert.ok(ref.owls.stand(1, 1, 'sleeper'), 'open again');
 });
 
+// (beside the fork's last pedestal the road is plain and level across; on the S they stand by a valley and banked bends: valley-roll.test.js)
 for (const [name, weight] of [['light', 7], ['heavy', 14], ['colossal', 22]]) {
   t(`the sleeper, a ${name} boulder: rolling on as it was it is hit by two to five of the five, 6 health each; one that brakes or races on while the owl breathes in, by one at most`, () => {
-    const ref = started('s'); ref.rules.set('weight', weight); const v = { 7: 0.35, 14: 0.25, 22: 0.2 }[weight], lost = {};
-    ref.rules.s.boulders[0].weight = weight; const x = perch(ref, 'sleeper', 1);
-    for (const [how, f] of [['on', () => [0, 0]], ['brake', (b, act) => [act === 'in' || act === 'out' ? -1 : 0, 0]], ['race', (b, act) => [act === 'in' || act === 'out' ? 1 : 0, 0]]]) { ref.owls.rest(1, 1); lost[how] = pass(ref, x, 0.45, v, f); if (!ref.rolling(0)) ref.rules.s.boulders[0].weight = weight; }
+    const ref = started('fork'); ref.rules.set('weight', weight); const v = { 7: 0.35, 14: 0.25, 22: 0.2 }[weight], lost = {};
+    ref.rules.s.boulders[0].weight = weight; const x = perch(ref, 'sleeper', 2);
+    for (const [how, f] of [['on', () => [0, 0]], ['brake', (b, act) => [act === 'in' || act === 'out' ? -1 : 0, 0]], ['race', (b, act) => [act === 'in' || act === 'out' ? 1 : 0, 0]]]) { ref.owls.rest(1, 2); lost[how] = pass(ref, x, 0.45, v, f); if (!ref.rolling(0)) ref.rules.s.boulders[0].weight = weight; }
     const hits = (d) => d / O.OWLS.sleeper.hurts; assert.ok(hits(lost.on) >= 2 && hits(lost.on) <= 5.01, `rolling on: ${JSON.stringify(lost)}`); assert.ok(hits(lost.brake) <= 1, `brake: ${JSON.stringify(lost)}`); assert.ok(hits(lost.race) <= 1, `race: ${JSON.stringify(lost)}`);
   });
   t(`the screecher, a ${name} boulder: one that rolls on is hit once or twice, 15 health and a shove towards the far wall; one that brakes in time is missed`, () => {
-    const ref = started('s'); ref.rules.set('weight', weight); ref.rules.s.boulders[0].weight = weight; const v = { 7: 0.35, 14: 0.25, 22: 0.2 }[weight], x = perch(ref, 'screecher', 1); let was = null, hit = 1e9, far = -1;
-    const on = pass(ref, x, 0.45, v, (b) => { const hp = ref.rules.s.boulders[0].hp; if (was !== null && hp < was) hit = ref.t; was = hp; if (ref.t >= hit && ref.t - hit < 0.4) { const P = ref.rules.s.perches[1][1], r = K.onRoad(ref.course, 0, b.p); far = Math.max(far, Math.sign((P.p[0] - b.p[0]) * r.dir[1] - (P.p[1] - b.p[1]) * r.dir[0]) * r.sd); } return [0, 0]; });
+    const ref = started('fork'); ref.rules.set('weight', weight); ref.rules.s.boulders[0].weight = weight; const v = { 7: 0.35, 14: 0.25, 22: 0.2 }[weight], x = perch(ref, 'screecher', 2); let was = null, hit = 1e9, far = -1;
+    const on = pass(ref, x, 0.45, v, (b) => { const hp = ref.rules.s.boulders[0].hp; if (was !== null && hp < was) hit = ref.t; was = hp; if (ref.t >= hit && ref.t - hit < 0.4) { const P = ref.rules.s.perches[1][2], r = K.onRoad(ref.course, 0, b.p); far = Math.max(far, Math.sign((P.p[0] - b.p[0]) * r.dir[1] - (P.p[1] - b.p[1]) * r.dir[0]) * r.sd); } return [0, 0]; });
     assert.ok(on >= 15 && on < 40, `rolling on: ${on}`); assert.ok(far > 0.7 * (K.C.LANE_W / 2 - 0.0155), `it is at the far wall: ${far}`); assert.ok(ref.rolling(0), 'it stays on the course');
-    ref.owls.rest(1, 1); const dodge = pass(ref, x, 0.45, v, (b, act) => [act === 'in' || ref.owls.pebbles.length ? -1 : 0, 0]); assert.ok(dodge < on, `dodging: ${dodge}, else ${on}`);
+    ref.owls.rest(1, 2); const dodge = pass(ref, x, 0.45, v, (b, act) => [act === 'in' || ref.owls.pebbles.length ? -1 : 0, 0]); assert.ok(dodge < on, `dodging: ${dodge}, else ${on}`);
   });
 }
 t('an owl has its pause: the sleeper 4 s after it blew, the screecher a stone every 3 s; with nobody there both are quiet, and they leave their own side\'s boulder alone', () => {
@@ -111,8 +112,8 @@ t('a thrown block silences the screecher for 5 s, and never breaks it', () => {
   for (let i = 0; i < 60 * 9 && !ref.owls.pebbles.length; i++) { if (i % 3 === 0) { rollAt(ref, 0, 0, x, 0.03, 0.02); ref.before[0] = null; ref.rules.s.boulders[0].hp = 100; } run(ref, 1 / 60); quiet += 1 / 60; } assert.ok(quiet > 3.5 && quiet < 7, `${quiet} s`);
 });
 t('a small one of a split boulder loses its third; the health goes, and the boulder breaks when none is left', () => {
-  const ref = started('s'), x = perch(ref, 'screecher', 1); rollAt(ref, 0, 0, x, 0.1, 0.05); assert.ok(ref.split(0, () => true)); const all = () => ref.rules.view().boulders[0].hp, a = all(); assert.ok(until(ref, 6, () => all() < a - 1)); assert.ok(Math.abs(a - all() - 5) < 1.5, `${a - all()}`);
-  drop(ref); const one = started('s'), y = perch(one, 'screecher', 1), b = rollAt(one, 0, 0, y, 0.1, 0.05); one.rules.s.boulders[0].hp = 4; assert.ok(until(one, 6, () => one.rolling(0) !== b)); assert.strictEqual(one.breaks[one.breaks.length - 1].why, 'worn');
+  const ref = started('fork'), x = perch(ref, 'screecher', 2); rollAt(ref, 0, 0, x, 0.1, 0.05); assert.ok(ref.split(0, () => true)); const all = () => ref.rules.view().boulders[0].hp, a = all(); assert.ok(until(ref, 6, () => all() < a - 1)); assert.ok(Math.abs(a - all() - 5) < 1.5, `${a - all()}`);
+  drop(ref); const one = started('fork'), y = perch(one, 'screecher', 2), b = rollAt(one, 0, 0, y, 0.1, 0.05); one.rules.s.boulders[0].hp = 4; assert.ok(until(one, 6, () => one.rolling(0) !== b)); assert.strictEqual(one.breaks[one.breaks.length - 1].why, 'worn');
 });
 
 // ---- the model (models/owl.glb) against what the host moves and hits

@@ -109,10 +109,10 @@ test('after the match is over, a boulder that breaks or reaches a gate goes back
 });
 test('placeBlock refuses a block right next to the other boulder, before or behind it, on either route (review #4)', () => {
   for (const m of ['s', 'fork']) {
-    const c = T.fitCourse(TABLE, m), l = c.lanes[1], mid = T.along(l.main, l.cumMain, l.length * 0.5);
-    const behind = T.along(l.main, l.cumMain, l.length * 0.5 + 0.03);
+    const c = T.fitCourse(TABLE, m), l = c.lanes[1], mid = T.along(l.main, l.cumMain, l.length * 0.4);
+    const behind = T.along(l.main, l.cumMain, l.length * 0.4 + 0.03);
     assert.ok(!R.placeBlock(c, 0, 'fixed', mid, 0, behind).ok, `${m}: a boulder 3 cm past`);
-    assert.ok(R.placeBlock(c, 0, 'fixed', mid, 0, T.along(l.main, l.cumMain, l.length * 0.5 + 0.2)).ok, `${m}: a boulder 20 cm past is fine`);
+    assert.ok(R.placeBlock(c, 0, 'fixed', mid, 0, T.along(l.main, l.cumMain, l.length * 0.4 + 0.2)).ok, `${m}: a boulder 20 cm past is fine`);
   }
 });
 
@@ -135,7 +135,7 @@ test('End goes back to Setup keeping the table, so the map can be changed', () =
 });
 test('placeBlock: a block goes on either lane, never overlapping another block; a fixed one never on ruins', () => {
   const c = T.fitCourse(TABLE, 's');
-  const own = T.along(c.lanes[0].main, c.lanes[0].cumMain, c.lanes[0].length * 0.5);
+  const own = T.along(c.lanes[0].main, c.lanes[0].cumMain, c.lanes[0].length * 0.4);
   const r1 = R.placeBlock(c, 0, 'fixed', [own[0], own[1], own[2] + 0.03], 0, []);
   assert.ok(r1.ok, `on its own lane: ${r1.why}`);
   assert.strictEqual(R.placeBlock(c, 0, 'fixed', [own[0], own[1], own[2] + 0.03], 0, [], [{ p: r1.p, kind: 'fixed' }]).why, 'overlap');
@@ -144,7 +144,7 @@ test('placeBlock: a block goes on either lane, never overlapping another block; 
   assert.strictEqual(R.placeBlock(c, 0, 'fixed', [9, 9, 1], 0, []).why, 'lane');
 });
 test('a fixed block snaps onto the course from well above it, or from beside the lane (easier to place: second headset run)', () => {
-  const c = T.fitCourse(TABLE, 's'), l = c.lanes[1], p = T.along(l.main, l.cumMain, l.length * 0.5), d = T.locate(c, 1, p).dir, n = [-d[1], d[0]];
+  const c = T.fitCourse(TABLE, 's'), l = c.lanes[1], p = T.along(l.main, l.cumMain, l.length * 0.2), d = T.locate(c, 1, p).dir, n = [-d[1], d[0]];
   for (const [dz, off] of [[0.25, 0], [0.33, 0], [0.005, 0], [0.04, T.C.LANE_W / 2 + 0.035], [0.15, -(T.C.LANE_W / 2 + 0.03)]]) {
     const r = R.placeBlock(c, 0, 'fixed', [p[0] + n[0] * off, p[1] + n[1] * off, p[2] + dz], 0, []);
     assert.ok(r.ok, `${dz} m above, ${off.toFixed(3)} m aside: ${r.why}`);
@@ -186,7 +186,7 @@ test('next boulder right after the flick: it builds while the last one rolls, an
   r.set('next', 'roll'); r.tick(140, 1); r.launch(0, 141); assert.strictEqual(r.built(0, 170), 0); r.broke(0, 'worn', 170); assert.strictEqual(r.built(0, 170), 0);
 });
 test('gate strength: 2, 3 or 5 good hits, and a head start makes one gate half as strong again', () => {
-  const hits = (gate, head, u = 1.25) => { const r = started(); r.s.set.gate = gate; r.s.set.head = head; let n = 0; while (!r.fallen(1)) { r.s.boulders[0] = { state: 'rolling', since: 0, hp: 100 }; r.gateHit(0, u, n); n++; } return n; };
+  const hits = (gate, head, u = 1.05) => { const r = started(); r.s.set.gate = gate; r.s.set.head = head; let n = 0; while (!r.fallen(1)) { r.s.boulders[0] = { state: 'rolling', since: 0, hp: 100 }; r.gateHit(0, u, n); n++; } return n; };
   assert.deepStrictEqual([hits(2, null), hits(3, null), hits(5, null)], [2, 3, 5]);
   assert.strictEqual(hits(3, 1), 4, '(three and a half again)'); assert.strictEqual(hits(3, 0), 3, 'not the other side\'s');
   assert.ok(hits(2, null, 9) >= 2, 'never one hit');
@@ -274,8 +274,8 @@ test('gold comes down beside the middle of a lane where a boulder can fetch it: 
   const ahead = all({ rolls: [{ p: mid, v: [0.1, 0, 0] }] }); assert.ok(ahead.length > 20 && ahead.every((p) => { const d = (T.locate(c, 0, p).s - 0.5) * l.length; return d < 0.001 || d > 0.25; }), 'not where one is about to pass');
 });
 test('no fixed block goes on top of gold', () => {
-  const c = T.fitCourse(TABLE, 's'), l = c.lanes[0], mid = T.along(l.main, l.cumMain, l.length * 0.5);
-  assert.strictEqual(R.placeBlock(c, 1, 'fixed', mid, 0, null, [], [], [{ p: mid }]).why, 'gold'); assert.ok(R.placeBlock(c, 1, 'fixed', mid, 0, null, [], [], [{ p: T.along(l.main, l.cumMain, l.length * 0.5 + 0.06) }]).ok);
+  const c = T.fitCourse(TABLE, 's'), l = c.lanes[0], mid = T.along(l.main, l.cumMain, l.length * 0.4);
+  assert.strictEqual(R.placeBlock(c, 1, 'fixed', mid, 0, null, [], [], [{ p: mid }]).why, 'gold'); assert.ok(R.placeBlock(c, 1, 'fixed', mid, 0, null, [], [], [{ p: T.along(l.main, l.cumMain, l.length * 0.4 + 0.06) }]).ok);
 });
 test('every boulder has its own number, for its pattern', () => {
   const r = started(), seen = new Set(r.s.boulders.map((b) => b.n)); r.broke(0, 'worn', 1); seen.add(r.s.boulders[0].n); assert.strictEqual(seen.size, 3);

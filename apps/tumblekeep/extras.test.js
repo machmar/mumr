@@ -5,7 +5,7 @@ const K = require('./course.js'), Ru = require('./rules.js'), N = require('./net
 const add = (a, b) => a.map((v, i) => v + b[i]), of = (ref, kind) => ref.pack().items.filter((x) => x.kind === N.KIND[kind]), blockOf = (ref, kind) => ref.blocks.find((b) => b.kind === kind);
 const TABLE = { cx: 0, cy: 0, hx: 0.7, hy: 0.35, ang: 0, z: 0.74 };
 // a straight place on lane j's road where `kind` may go -> { p, at }
-function place(ref, kind, j = 0, from = 0.3) { const l = ref.course.lanes[j]; for (let d = from * l.length; d < l.length; d += 0.004) { const p = K.along(l.main, l.cumMain, d), r = Ru.placeBlock(ref.course, 1 - j, kind, add(p, [0, 0, 0.02]), 0, null, [], [], [], ref.rules.s.traps, ref.scenery); if (r.ok) return { p: r.p, at: whereOn(ref, j, { p: r.p }) }; } throw new Error(`no place for a ${kind}`); }
+function place(ref, kind, j = 0, from = 0.13) { const l = ref.course.lanes[j]; for (let d = from * l.length; d < l.length; d += 0.004) { const p = K.along(l.main, l.cumMain, d), r = Ru.placeBlock(ref.course, 1 - j, kind, add(p, [0, 0, 0.02]), 0, null, [], [], [], ref.rules.s.traps, ref.scenery); if (r.ok) return { p: r.p, at: whereOn(ref, j, { p: r.p }) }; } throw new Error(`no place for a ${kind}`); }
 // brings `kind` round to side 1's stand -> where a hand takes it
 const stand = (ref, kind) => { ref.rules.choose(1, Ru.ROW.indexOf(kind)); return add(ref.course.trays[1].trap, [0, 0, TRAY.H]); };
 // slot 1 takes one off side 1's stand and sets it on lane 0
@@ -16,7 +16,7 @@ test('a moss bed and a trunk go only across a straight piece of road, square to 
   for (const m of K.MAPS) {
     const c = K.fitCourse(TABLE, m.id), l = c.lanes[0]; const n = { moss: 0, trunk: 0 };
     for (let d = 0.1; d < l.length - 0.1; d += 0.02) for (const kind of ['moss', 'trunk']) {
-      const p = K.along(l.main, l.cumMain, d), r = Ru.placeBlock(c, 1, kind, [p[0] + 0.01, p[1], p[2] + 0.02], 0.4, null); if (!r.ok) { assert.ok(['stretch', 'space', 'zone', 'dew', 'lane'].includes(r.why), r.why); continue; }
+      const p = K.along(l.main, l.cumMain, d), r = Ru.placeBlock(c, 1, kind, [p[0] + 0.01, p[1], p[2] + 0.02], 0.4, null); if (!r.ok) { assert.ok(['stretch', 'space', 'zone', 'dew', 'lane', 'climb', 'belly'].includes(r.why), r.why); continue; }
       const at = [0, 1].map((j) => K.locate(c, j, r.p)).sort((a, b) => a.d - b.d)[0]; n[kind]++;      // (where the roads cross it may lie on the other one)
       assert.ok(at.d < 1e-3 && r.turn === 0, `${m.id}: in the middle`); const x = Q.rotate(r.q, [1, 0, 0]); assert.ok(x[0] * at.dir[0] + x[1] * at.dir[1] > 0.95, `${m.id} ${kind}: square to the road, ${x[0] * at.dir[0] + x[1] * at.dir[1]} at ${d.toFixed(2)}, slope ${at.grade.toFixed(2)}`);
     }
@@ -67,7 +67,7 @@ t('a boulder that lies at the wall is not crushed by the trunk, nor thrown off t
 });
 t('a boulder split in three tears a moss bed once; a match that starts anew has neither left', () => {
   const ref = started('s'), x = place(ref, 'moss'); set(ref, 'moss', x); rollAt(ref, 0, 0, x, 0.09, 0.3); assert.ok(ref.split(0, () => true)); assert.ok(until(ref, 4, () => ref.rollers().every((b) => whereOn(ref, 0, b) > x.at + 0.05)));
-  assert.ok(Math.abs(blockOf(ref, 'moss').hp - 200 / 3) < 1, `${blockOf(ref, 'moss').hp}`); set(ref, 'trunk', place(ref, 'trunk', 0, 0.6)); assert.ok(ref.command('again')); run(ref, 0.1); assert.strictEqual(ref.blocks.length, 0); assert.ok(!ref.world.bodies.some((b) => b.kinematic));
+  assert.ok(Math.abs(blockOf(ref, 'moss').hp - 200 / 3) < 1, `${blockOf(ref, 'moss').hp}`); set(ref, 'trunk', place(ref, 'trunk', 0, 0.35)); assert.ok(ref.command('again')); run(ref, 0.1); assert.strictEqual(ref.blocks.length, 0); assert.ok(!ref.world.bodies.some((b) => b.kinematic));
 });
 // the model (models/extras.glb) against what the host moves and hits
 const model = require('./models/glb.js')(require('node:path').join(__dirname, 'models', 'extras.glb')), { TRUNK } = Tr;

@@ -11,25 +11,29 @@
 //   grow: on a table bigger than the map's smallest its giants are bigger too, up to this many times (never stretched).
 //   arches: where the columns under a lane are worn through: from one point of the picture on side 0's lane to another, or (two numbers, on a mirrored map) everything high from so far to so far from the table's middle. groves: how thick pines stand under them (0 to 1). hold: where its giant's hand carries it (the part 'arm', models/build.py).
 //   ward: where on side 0's lane the barrier before the gate begins (else its last 20 cm: course.js WARD): on the spiral the mountain hides the other side's gate, so it reaches round the last corner.
+//   trees: a hollow tree lies over each lane, one of three, drawn by the host for each side when the map is picked (log.js).
 //   screw: a turning stone screw inside the mountain carries each new boulder up to its start (screw.js), and the mountain is hollow round it.
 //   snore: its giants breathe out across the lane before their gates. dew: how far along each lane (a share of its length) a dew pool lies (both: course.js, map features).
 //   mill: the round in the middle of its first plaza is a millstone that turns (course.js).
 //   bridge: where on side 0's short road a crumbling bridge begins (course.js).
+//   drop, belly: where on side 0's lane the road breaks off, and the middle of the stretch that lies on the giant's belly (belly.js); dropArches: its `arches` where it has them (the map features are on).
 //   traps: about how far along a lane the places for the other side's traps are (shares of its length; on the fork, of its long road; course.js trapPlaces).
+//   valley: how high the road is along each lane, [share of its length, share of the course's rise] (straight between them, round at each). banks: where it leans, higher on one side: [begins, is all there, begins to end, is over (shares of its length), how steep across (more than 0: the left side is higher)] (both: map features, course.js valleyRoad).
 //   square: the lanes keep tight, square corners: their walls run round those cleanly (course.js squareWalls).
-//   clean: how fast (u, rules.js) a boulder that is steered well and meets no block arrives at the gate (between a simulated roll with the stick and one without, 2026-12-22).
+//   clean: how fast (u, rules.js) a boulder that is steered well and meets no block arrives at the gate (between a simulated roll with the stick and one without, 2026-12-22); cleanOff: the same with the map features off, where that is another road.
 //   Every map has another last bend, and a clean run counts the same at every gate.
 (function (T) {
   const MAPS = [
-    { id: 's', label: 'The S', sym: 'rot', round: 10, traps: [0.34, 0.62, 0.86], clean: 1.2, min: { l: 1.4, w: 0.7 }, giant: [-1, -1],
+    { id: 's', label: 'The S', sym: 'rot', round: 10, traps: [0.3, 0.46, 0.81], clean: 1, cleanOff: 1.2, min: { l: 1.4, w: 0.7 }, giant: [-1, -1],
+      valley: [[0, 1], [0.49, 0.17], [0.63, 0.49], [1, 0]], banks: [[0.17, 0.26, 0.32, 0.4, 0.42], [0.59, 0.69, 0.75, 0.845, -0.42]],      // (a dip in the middle of the table; the first and the last bend lean, their outside is higher)
       main: [['M', 15, 6], ['H', 55], ['C', 75, 6, 75, 40, 95, 40], ['C', 115, 40, 115, 78, 135, 78], ['H', 176]] },
     { id: 'crossing', label: 'The crossing', sym: 'rot', round: 10, traps: [0.54, 0.7], clean: 1, min: { l: 1.1, w: 0.55 }, jumps: true, snore: true, giant: [-1, 0], grow: 1.4,
       main: [['M', 15, 28], ['C', 55, 28, 55, 85, 95, 85], ['C', 135, 85, 135, 28, 175, 28]] },
-    { id: 'switchbacks', label: 'Switchbacks', sym: 'rot', round: 12, traps: [0.3, 0.5, 0.78], clean: 1.3, min: { l: 1.2, w: 0.6 }, giant: 'gate', grow: 1.8,
-      arches: [[11, 87, 11, 31], [50, 10, 84, 10], [97, 10, 131, 10], [146, 12, 146, 68]], groves: 0.6, hold: [160, 40],
+    { id: 'switchbacks', label: 'Switchbacks', sym: 'rot', round: 12, traps: [0.3, 0.5, 0.78], clean: 1.3, min: { l: 1.2, w: 0.6 }, giant: 'gate', grow: 1.8, drop: [50, 10], belly: [116, 10],
+      arches: [[11, 87, 11, 31], [50, 10, 84, 10], [97, 10, 131, 10], [146, 12, 146, 68]], dropArches: [[11, 87, 11, 31], [70, 10, 94, 10], [146, 12, 146, 68]], groves: 0.6, hold: [160, 40],
       main: [['M', 11, 100], ['V', 34], ['C', 11, 20.7, 21.7, 10, 35, 10], ['H', 136], ['C', 149.3, 10, 160, 23.4, 160, 40], ['C', 160, 56.6, 149.3, 70, 136, 70], ['H', 64]] },      // (across the table's end from the player's right, then away, one big arch and back to the player)
     { id: 'spiral', label: 'The double spiral', sym: 'rot', round: 6, traps: [0.26, 0.54, 0.78], clean: 0.8, min: { l: 1.2, w: 0.6 }, rise: [0.175, 0.6], dew: 0.4, square: true, giant: 'gate', grow: 1.5,
-      screw: true, ward: [150, 107], arches: [[80, 107, 112, 107]], groves: 0.5, hold: [41, 107],
+      screw: true, trees: true, ward: [150, 107], arches: [[80, 107, 112, 107]], groves: 0.5, hold: [41, 107],
       main: [['M', 58, 67], ['H', 152], ['V', 28], ['H', 23], ['V', 107], ['H', 182], ['V', 55]] },      // (a mountain: from the middle down to the table's ends)
     { id: 'fork', label: 'The fork', sym: 'mirror', round: 8, mill: true, bridge: [126, 83.1], traps: [0.64, 0.9], clean: 1.6, min: { l: 1.2, w: 0.6 }, giant: 'corner', grow: 1.7, arches: [[-23, 23], [29, 57]], groves: 0.45,
       main: [['M', 25, 34, 1], ['L', 70, 55.9, 0.5], ['L', 120, 80.2, 0.5], ['L', 173, 106, 0]],      // (one straight line from the start over the plaza to the gate)

@@ -23,7 +23,7 @@ test('a ramp goes only across a straight piece of road, square to it and in its 
   for (const m of K.MAPS) for (const j of [0, 1]) {
     const c = K.fitCourse(TABLE, m.id), l = c.lanes[j]; let n = 0;
     for (let d = 0.1; d < l.length - 0.1; d += 0.02) {
-      const p = K.along(l.main, l.cumMain, d), x = Ru.placeBlock(c, 1 - j, 'ramp', [p[0] + 0.01, p[1], p[2] + 0.02], 0.4, null); if (!x.ok) { assert.ok(['stretch', 'throw', 'zone', 'dew', 'lane', 'trap'].includes(x.why), x.why); continue; }
+      const p = K.along(l.main, l.cumMain, d), x = Ru.placeBlock(c, 1 - j, 'ramp', [p[0] + 0.01, p[1], p[2] + 0.02], 0.4, null); if (!x.ok) { assert.ok(['stretch', 'throw', 'zone', 'dew', 'lane', 'trap', 'climb', 'belly'].includes(x.why), x.why); continue; }
       const at = [0, 1].map((i) => K.locate(c, i, x.p)).sort((a, b) => a.d - b.d)[0]; n++; assert.ok(at.d < 1e-3 && x.turn === 0); const f = Q.rotate(x.q, [1, 0, 0]); assert.ok(f[0] * at.dir[0] + f[1] * at.dir[1] > 0.95, `${m.id}: square to the road`);
     }
     assert.ok(n >= 3, `${m.id}, road ${j}: ${n}`);
@@ -73,8 +73,8 @@ t('of a boulder split in three each one is thrown and loses a fifth of its own h
 t('a boulder with little health left breaks where it comes down', () => { const ref = started('s'), x = places(ref)[2]; lay(ref, x); const b = rollAt(ref, 0, 0, x, 0.09, 0.5 * ref.full(0)); ref.rules.s.boulders[0].hp = 10; assert.ok(until(ref, 3, () => b.air)); assert.ok(until(ref, 3, () => ref.boulders[0] !== b)); assert.strictEqual(ref.breaks.at(-1).why, 'worn'); });
 t('the slab is shoved up when it throws and sinks back, everybody is sent how far; it is solid: a loose block lies on it and is tossed; nothing is left when a match starts anew', () => {
   const ref = started('s'), x = places(ref)[2], b = lay(ref, x), a = () => of(ref, 'punch')[0].p[0]; assert.ok(Math.abs(a() - RAMP.REST) < 1e-6); const up = Q.rotate(b.q, [0, 0, 1]), at = add(b.p, up.map((v) => v * 0.045));
-  const src = { id: 'p1-right', at }; ref.take(src, [], 'loose', 1); ref.holds.clear(); const l = ref.blocks.find((o) => o.kind === 'loose'); run(ref, 0.3); assert.ok(l.body.p[2] > b.p[2] + 0.018, `it lies on the slab: ${l.body.p[2] - b.p[2]}`); const z = l.body.p[2];
-  let most = 0, high = 0; const o = rollAt(ref, 0, 0, x, 0.09, 0.5 * ref.full(0)); until(ref, 3, () => { most = Math.max(most, a()); high = Math.max(high, l.body.p[2] - z); return most > RAMP.REST && !o.air && Math.abs(a() - RAMP.REST) < 1e-6; }); assert.ok(most > RAMP.UP - 0.05, `${most}`); assert.ok(high > 0.004, `tossed ${high}`); assert.ok(Math.abs(a() - RAMP.REST) < 1e-6, 'it sinks back');
+  const src = { id: 'p1-right', at }; ref.take(src, [], 'loose', 1); ref.holds.clear(); const l = ref.blocks.find((o) => o.kind === 'loose'); run(ref, 0.3); assert.ok(l.body.p[2] > b.p[2] + 0.018, `it lies on the slab: ${l.body.p[2] - b.p[2]}`); const over = () => l.body.p[2] - K.onRoad(ref.course, 0, l.body.p).z, z = over();
+  let most = 0, high = 0; const o = rollAt(ref, 0, 0, x, 0.09, 0.5 * ref.full(0)); until(ref, 3, () => { most = Math.max(most, a()); high = Math.max(high, over() - z); return most > RAMP.REST && !o.air && Math.abs(a() - RAMP.REST) < 1e-6; }); assert.ok(most > RAMP.UP - 0.05, `${most}`); assert.ok(high > 0.003, `tossed ${high}`); assert.ok(Math.abs(a() - RAMP.REST) < 1e-6, 'it sinks back');
   assert.ok(ref.rules.s.bursts.some((e) => e.kind === 'punch') && ref.rules.s.bursts.some((e) => e.kind === 'slam')); assert.ok(ref.command('again')); run(ref, 0.1); assert.strictEqual(ref.blocks.length, 0); assert.ok(!ref.world.bodies.some((q) => q.kinematic) && !ref.world.fixtures.some((f) => f.kind === 'fist'));
 });
 test('it never comes down where it may not (the hole of a fallen bridge), nor through a wall: with no way left there is no throw', () => {

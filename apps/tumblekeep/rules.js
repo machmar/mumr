@@ -6,6 +6,7 @@
 //         hits: [side 0's gate hits, side 1's], winner: null | 0 | 1, numb: { [hand id]: { until (s), shape } }, say, rev,
 //         bridges: [so many boulders have rolled over the crumbling bridge of side 0's short road, side 1's], laid: [which stones of side 0's fallen one lie in the road again (bits), side 1's],
 //         traps: [{ side, i, kind, button, at, off, open, ... }] the traps that are set (traps/base.js), pick: [{ trap, button }] which of the TRAPS and BUTTONS each side has chosen,
+//         trees: null | [the hollow tree on side 0's lane, side 1's]: a name of log.js TREES each (the double spiral: drawn when the map is picked),
 //         perches, owls: the pedestals beside the roads, and the owls that stand on them (owl.js),
 //         nuggets: [{ n (its number), lane, p (on the lane, common), sum, at (s: when its glint began), down (it lies there) }],
 //         snore: null | { side (whose giant), what: 'in' | 'out' (it breathes), n (which breath) },
@@ -14,7 +15,7 @@
 //   numbers below hold for every map, table, course height and boulder weight.
 (function (T) {
   const need = (n) => (typeof module !== 'undefined' ? require(`./${n}.js`) : T);
-  const K = need('course'), B = need('traps/base'), Tr = need('trunk'), Ra = need('ramp');
+  const K = need('course'), Be = need('belly'), Tw = need('log'), B = need('traps/base'), Tr = need('trunk'), Ra = need('ramp');
   // STICK: the stick's full push, as a share of the boulder's own pull: more than the steepest climb (15%), reached after RAMP[1] seconds from RAMP[0] of it
   const R = { OWN_GATE: 0.3, STUCK_S: 15, STUCK_V: 0.02, STICK: 0.75, RAMP: [0.7, 0.4], // (it answers at once: 0.25 after 3 s felt dead, headset run 2026-12-22)
     GRID: 0.004, GAP: 0.008, TURN: Math.PI / 4, AHEAD: 0.12,
@@ -47,6 +48,7 @@
     { id: 'help', label: 'Help if behind', def: 1, choices: [[0, 'off'], [1, 'on']] },
     { id: 'moss', label: 'Mossy hand', def: 10, choices: [[0, 'off'], [5, '5 s'], [10, '10 s']] },
     { id: 'shooters', label: 'Shooters', def: 1, choices: [[1, 'on'], [0, 'off']] },      // (off: no owl to buy, no pedestal takes one; those standing stay)
+    { id: 'belly', label: 'Belly stays up', def: 15, choices: [[15, '15 s'], [20, '20 s'], [30, '30 s'], [5, '5 s'], [10, '10 s']] },      // (the switchbacks: after a crooked landing)
     { id: 'features', label: 'Map features', def: 1, setup: true, choices: [[1, 'on'], [0, 'off']] },
     { id: 'sounds', label: 'Sounds', def: 1, choices: [[0.4, 'quiet'], [1, 'normal'], [1.8, 'loud']] },
   ];
@@ -58,7 +60,7 @@
 
   class Rules {
     // opts: { random (() -> 0..1, for the gold; only the host runs the rules, everybody sees what came of it) }
-    constructor(opts = {}) { this.random = opts.random || Math.random; this.made = 0; this.s = { phase: 'setup', perches: [[], []], owls: [], set: normal(), page: 'main', map: K.MAPS[0].id, table: null, sides: {}, boulders: [], next: [null, null], gates: [R.GATE_HP, R.GATE_HP], gold: [0, 0], hits: [0, 0], winner: null, numb: {}, nuggets: [], bridges: [0, 0], laid: [0, 0], traps: [], pick: [{ trap: 0, button: 0 }, { trap: 0, button: 0 }], snore: null, events: [], evn: 0, bursts: [], say: '', rev: 0 }; this.s.gold = [this.s.set.gold, this.s.set.gold]; this._sky(); this._boulders(0); }
+    constructor(opts = {}) { this.random = opts.random || Math.random; this.made = 0; this.s = { phase: 'setup', perches: [[], []], owls: [], set: normal(), page: 'main', map: K.MAPS[0].id, trees: null, table: null, sides: {}, boulders: [], next: [null, null], gates: [R.GATE_HP, R.GATE_HP], gold: [0, 0], hits: [0, 0], winner: null, numb: {}, nuggets: [], bridges: [0, 0], laid: [0, 0], traps: [], pick: [{ trap: 0, button: 0 }, { trap: 0, button: 0 }], snore: null, events: [], evn: 0, bursts: [], say: '', rev: 0 }; this.s.gold = [this.s.set.gold, this.s.set.gold]; this._sky(); this._boulders(0); }
     // the gold's clock: how far it is from the last fall to the next (`need`, 1 on average), and whose lane is next: both once, in either order
     _sky() { this.fall = { far: 0, need: 0.5 + this.random(), turns: [] }; }
     _boulder(nowS) { return { n: ++this.made, state: 'building', since: nowS, hp: R.BOULDER_HP, build: this.s.set.build, weight: this.s.set.weight }; }
@@ -80,7 +82,8 @@
     _touch() { this.s.rev++; return true; }
     say(text) { this.s.say = text; return this._touch(); }
     setTable(t) { if (this.s.phase !== 'setup') return false; this.s.table = t ? Object.assign({}, t) : null; return this._touch(); }
-    setMap(id) { if (this.s.phase !== 'setup' || !K.MAPS.some((m) => m.id === id)) return false; this.s.map = id; return this._touch(); }
+    // (the double spiral's hollow trees, log.js: each side gets one of the three, drawn anew every time the map is picked)
+    setMap(id) { const map = K.MAPS.find((m) => m.id === id), all = Object.keys(Tw.TREES); if (this.s.phase !== 'setup' || !map) return false; this.s.map = id; this.s.trees = map.trees ? [0, 1].map(() => all[Math.floor(this.random() * all.length)]) : null; return this._touch(); }
     // a setting on to its next choice, or to value v; all of them back to normal (during a match only those that may change then)
     set(id, v) {
       const x = SETTINGS.find((q) => q.id === id);
@@ -173,7 +176,7 @@
     // the boulder of side k reached the other side's standing gate at speed u: the damage, by its speed and its health; -> the damage. A boulder
     // that does not break the gate is used up; the one that does rolls on, and has won when it reaches the ear (inEar)
     // side k's boulder at u hits gate g
-    _gateDamage(k, u, g, i) { const b = this.part(k, i); return (R.GATE_U[0] + Math.min(R.GATE_U[2], (R.GATE_U[1] * Math.max(0, u)) / K.MAPS.find((m) => m.id === this.s.map).clean)) * (b.hp / R.BOULDER_HP) * R.GATE_K * (3 / this.s.set.gate) / (this.s.set.head === g ? 1.5 : 1); }
+    _gateDamage(k, u, g, i) { const b = this.part(k, i); return (R.GATE_U[0] + Math.min(R.GATE_U[2], (R.GATE_U[1] * Math.max(0, u)) / ((m) => (!this.s.set.features && m.cleanOff) || m.clean)(K.MAPS.find((m) => m.id === this.s.map)))) * (b.hp / R.BOULDER_HP) * R.GATE_K * (3 / this.s.set.gate) / (this.s.set.head === g ? 1.5 : 1); }
     gateHit(k, u, nowS, i = 0) {
       if (this.s.phase !== 'match') { this._spent(k, nowS, i); this._touch(); return 0; }
       const g = 1 - k, dmg = this._gateDamage(k, u, g, i);
@@ -239,10 +242,11 @@
     const l = course.lanes[k], j = course.jumps[k], S = R.SKY, B = course.bridge[k];
     for (let i = 0; i < 25; i++) {
       const side = !!l.side && random() < l.sideLength / (l.length + l.sideLength), P = side ? l.side : l.main, cum = side ? l.cumSide : l.cumMain, L = cum[cum.length - 1];
-      const at = K.locate(course, k, K.along(P, cum, L * (K.C.BUILD + 0.02 + random() * (0.98 - K.C.BUILD)))), off = random() < 0.5 ? S.OFF : -S.OFF, p = [at.x - at.dir[1] * off, at.y + at.dir[0] * off, at.z], there = K.locate(course, k, p);
+      const at = K.locate(course, k, K.along(P, cum, L * (K.C.BUILD + 0.02 + random() * (0.98 - K.C.BUILD)))), off = random() < 0.5 ? S.OFF : -S.OFF, p = [at.x - at.dir[1] * off, at.y + at.dir[0] * off, at.z + at.lean * off], there = K.locate(course, k, p);
       if (there.s < K.C.BUILD || there.open || Math.abs(there.d - S.OFF) > 0.004 || Math.abs(there.z - p[2]) > 0.003) continue;              // (on the inside of a sharp corner it would lie on two pieces of the road)
       if (j && !there.side && there.at > j.from - 0.01 && there.at < j.land + 0.02) continue;
       if (B && !there.side && there.at > B.from - 0.02 && there.at < B.to + 0.02) continue;
+      if (Be.shut(course, k, there.at, 0.01) || Tw.treeShut(course, k, there.at, 0.01)) continue;
       if (set.some((x) => Math.hypot(x.p[0] - p[0], x.p[1] - p[1]) < x.r + 0.012)) continue;
       if ([-0.02, 0, 0.02].some((d) => K.inWard(course, [p[0] + there.dir[0] * d, p[1] + there.dir[1] * d, p[2] + 0.01]) !== null)) continue;
       if (blocks.concat(ruins).some((b) => rectDist(b, p) < 0.02) || nuggets.some((n) => Math.hypot(n.p[0] - p[0], n.p[1] - p[1]) < 0.15) || course.dew.some((d) => Math.hypot(d.p[0] - p[0], d.p[1] - p[1]) < 0.06)) continue;
@@ -278,25 +282,28 @@
     const c = K.along(P, cum, d), there = K.locate(course, k, c);
     const room = here.open ? K.C.LANE_W / 2 : Math.max(0, K.C.LANE_W / 2 - half(kind, turn)[1] - 0.003);
     const off = wide(kind) ? 0 : Math.max(-room, Math.min(room, Math.round(here.sd / R.GRID) * R.GRID)), n = [-there.dir[1], there.dir[0]];
-    const p = [there.x + n[0] * off, there.y + n[1] * off, there.z];
+    const p = [there.x + n[0] * off, there.y + n[1] * off, there.z + there.lean * off];
     // on the millstone it stands wholly on it, so that it never sweeps over the still floor: one over its edge is drawn in
     const m = course.mill, far = m ? Math.hypot(p[0] - m.p[0], p[1] - m.p[1]) : 9, in_ = m ? m.r - Math.hypot(BLOCK[kind][0], BLOCK[kind][1]) / 2 : 0;
     if (m && far > in_ && far < 2 * m.r - in_ && Math.abs(p[2] - m.p[2]) < 0.01) for (const j of [0, 1]) p[j] = m.p[j] + ((p[j] - m.p[j]) * in_) / far;
     // (no part of it inside the barrier before a gate)
     const u = there.dir; if ([-e, 0, e].some((x) => K.inWard(course, [p[0] + u[0] * x, p[1] + u[1] * x, p[2] + 0.01]) !== null)) return { ok: false, why: 'zone' };
-    if (wide(kind) && [-e, -e / 2, 0, e / 2, e].some((x) => { const h = K.locate(course, k, K.along(P, cum, Math.max(0, Math.min(cum[cum.length - 1], d + x)))); return h.open || !!h.side !== !!there.side || h.dir[0] * u[0] + h.dir[1] * u[1] < R.BEND; })) return { ok: false, why: 'stretch' };
+    if (wide(kind) && [-e, -e / 2, 0, e / 2, e].some((x) => { const h = K.locate(course, k, K.along(P, cum, Math.max(0, Math.min(cum[cum.length - 1], d + x)))); return h.open || !!h.side !== !!there.side || h.dir[0] * u[0] + h.dir[1] * u[1] < R.BEND || Math.abs(h.lean) > 0.15; })) return { ok: false, why: 'stretch' };
     if (rolls.some((rp) => Math.hypot(p[0] - rp[0], p[1] - rp[1]) < near)) return { ok: false, why: 'boulder' };      // (never on or against a boulder, before or behind it)
     // by their real shapes, as they lie: fixed blocks keep GAP (half their thickness) between them, a loose one must only not be inside; never on ruins
     const here_ = { p, kind, yaw: Math.atan2(there.dir[1], there.dir[0]) + turn };
     if (blocks.some((b) => near2(here_, b, kind === 'fixed' && (b.kind || 'fixed') === 'fixed' ? R.GAP - 0.0005 : 0))) return { ok: false, why: 'overlap' };
     if (roots(kind) && ruins.some((r) => near2(here_, { p: r.p, q: r.q, kind: r.kind || 'fixed' }, 0))) return { ok: false, why: 'ruins' };
     if (roots(kind) && gold.some((g) => rectDist(here_, g.p) < 0.007)) return { ok: false, why: 'gold' };
+    if (Tw.treeShut(course, k, d, e)) return { ok: false, why: 'tree' };
     if (roots(kind) && course.dew.some((d) => rectDist(here_, d.p) < R.DEW.FREE)) return { ok: false, why: 'dew' };
     if (roots(kind) && onTrap(here_, trapSpots(course, traps))) return { ok: false, why: 'trap' };
-    if (kind === 'trunk' && !Tr.spaceFor(course, k, { p, dir: u, grade: there.grade }, scenery)) return { ok: false, why: 'space' };
+    if (roots(kind) && K.onClimb(course, k, d, e)) return { ok: false, why: 'climb' };      // (whoever climbs out of a valley has only the stick)
+    if (roots(kind) && Be.shut(course, k, d, e)) return { ok: false, why: 'belly' };
+    if (kind === 'trunk' && !Tr.spaceFor(course, k, { p, dir: u, grade: there.grade, lean: there.lean }, scenery)) return { ok: false, why: 'space' };
     if (kind === 'ramp' && !Ra.throws(course, k, there, course.fixtures.concat(scenery || []))) return { ok: false, why: 'throw' };
     const Q = (typeof module !== 'undefined' ? require('../../engine/client/index.js') : globalThis.MUMR).physics.quat;
-    const q = Q.normalize(K.mul(K.mul(Q.fromAxisAngle([0, 0, 1], Math.atan2(there.dir[1], there.dir[0])), Q.fromAxisAngle([0, 1, 0], Math.atan2(-there.grade, 1))), Q.fromAxisAngle([0, 0, 1], turn)));
+    const q = Q.normalize(K.mul(K.lying(there.dir, there.grade, there.lean), Q.fromAxisAngle([0, 0, 1], turn)));
     return { ok: true, p, q, turn, s: there.s };
   }
 
