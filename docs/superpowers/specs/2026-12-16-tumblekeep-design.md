@@ -172,10 +172,16 @@ can be read from across the table:
 
 The boulder then waits, as long as the player likes.
 
-**Built** 2026-12-24 on the S (`giant-hand.js`, `giant-hand-s.js`, `giant-hand-draw.js`). The times are shares of the build-up time, so they fit every setting. Everything follows from how far the
+**Built** 2026-12-24 on the S (`giant-hand.js`, `giant-hand-s.js`, `giant-hand-draw.js`), 2026-12-25 on the fork and the crossing; on all five maps since 2026-12-25, not tried on a headset yet. The times are shares of the build-up time, so they fit every setting. Everything follows from how far the
 host says each boulder is, so every page shows the same pose. The boulder lands 0.3 s before it is ready, and lies exactly where the host's real one then appears. If the match ends meanwhile, the loser's
 hand goes back first and only then does the giant fall to stones (those stones still have the old thumb, on the wrong side). An earlier version, where the hand that flicks rolled a heap on the pad, is out:
 Marek did not like it.
+
+**On the fork** (built 2026-12-25) the giants' joined hands carry the big plaza. Before a hand lets go, a stone pillar rises out of the ground under its giant's half of the plaza, and it sinks again once the hand holds it again; each giant has its own, so the plaza stands when both boulders are made at once. The hand draws back beside the owl's pedestal, scoops rubble out of the moss at its wrist, works before the plaza, where no road is, and throws over the road onto its pad (`giant-hand-fork.js`).
+
+**On the crossing** (built 2026-12-25) each giant's hand lies loose in the middle of the table, its forearm half under its giant's own road. Between the two roads there is one free shaft, at another place on each table: the arm slides into it under the grass, stands up in it, works over the walls and throws from there, and its fingers never come over a road (`giant-hand-crossing.js`). *(M, 2026-12-25)* It may pass through its own giant's broken arm and the low road it sleeps under.
+
+**Allowed small touches** *(M, 2026-12-25: "make an exception")*: on the double spiral a finger brushes one of the hand's own rim stones by 0.9 mm on the smallest table; on the fork the index finger has a slight dip where it meets the plaza; on the crossing the arm brushes a column by up to 4.5 mm at the grass and the two hands touch by 2.2 mm (smallest table, greatest height), and a column by 1.4 mm (2.4 x 0.8 m, greatest height).
 
 **On the switchbacks** (built 2026-12-25; M of the pictures: "This is perfect, implement") the visible hand holds the road, so the giant's **other hand comes up out of the rock** behind the start. Shares of the same
 time: the columns behind the pad sink into the table (to 0.045) and the hand rises (0.04 to 0.09), it takes rubble from beside the pad (0.11 to 0.15) while the columns come back as high as the arm leaves room and slim pillars rise from the ground round its forearm, makes the boulder over the start, and 0.5 s before the
@@ -408,7 +414,7 @@ They lie on the roads Marek approved and change none of them. The numbers are st
 - **Mending it by hand** *(M, 2026-12-23: the first of five ideas)*: it falls as four jagged pieces of road (M: "keystone", of three breaks drawn for him, four pieces at most), real bodies that every player can take, hide, throw or set back. Each has its own place, shown by an outline while
   it is held. Let go within 5 cm of it, or held still within 1.5 cm, it clicks in, however it was turned; not onto a boulder. The keystone, lighter than the rest, goes in last. One missing stone is still a hole, and nothing helps a boulder over it: one that is fast enough jumps it (M). With all four the bridge stands again as if one boulder had
   rolled over it, so it carries two more. A stone that touches a barrier before a gate is back under its bridge, so that it cannot be destroyed; one thrown off the table stays where it lies.
-- **Traps**, bought, on every map *(M, 2026-12-23)*: each goes on the other side's road and has a button that must be avoided. Built: the mouth that swallows. The whole design, with the numbers and what is still to come: `2026-12-23-tumblekeep-traps-design.md`. They replaced a bought pressure stone that raised a wall in the other road (M: nobody likes to get stuck).
+- **Traps**, bought, on every map *(M, 2026-12-23)*: each goes on the other side's road and has a button that must be avoided. Built: the button, all three traps (the mouth that swallows, the falling road, the chisel) and the tunnels where one is chosen. The whole design, with the numbers and what is still to come: `2026-12-23-tumblekeep-traps-design.md`. They replaced a bought pressure stone that raised a wall in the other road (M: nobody likes to get stuck).
 - **Off** also makes the crossing's gaps plain bridges, with room for a boulder below.
 
 Not built: the valley, the banked bends, the big drop and the breathing belly (they change roads that are approved and modelled in Blender), the hollow log.
@@ -505,11 +511,11 @@ Each step ends with a headset run. **The settings come with the things they cont
    ear, the gate inside it, with no split.
    **Clean walls in the spiral's corners** *(M)*: the walls' boxes run into each other there; the real walls run round them cleanly, in the look and in the physics. The corners themselves stay
    square *(M, 2026-12-22: "I like them like this more. It makes more sense for this map")*. (Built 2026-12-23: `squareWalls` in `course.js`.) The switchbacks have no tight corners any more.
-4. **More to build with.** Moss bed and swinging trunk (built 2026-12-24, not tried on a headset yet; *(M, 2026-12-24)* they come round with the traps on the stand between the tunnels, not from trays); the ramp (built 2026-12-24, not tried on a headset yet); the two owls on their pedestals (built 2026-12-24, not tried on a headset yet); the hand that makes the boulder. Setting: shooters.
+4. **More to build with.** Moss bed and swinging trunk (built 2026-12-24, not tried on a headset yet; *(M, 2026-12-24)* they come round with the traps on the stand between the tunnels, not from trays); the ramp (built 2026-12-24, not tried on a headset yet); the two owls on their pedestals (built 2026-12-24, not tried on a headset yet); the hand that makes the boulder (built 2026-12-25 on all five maps, not tried on a headset yet). Setting: shooters (not built yet).
    **The hand and its post are remade in Blender earlier, together with the maps** (`plans/2026-12-22-tumblekeep-four-maps.md`; the post is part of each map) *(M, 2026-12-22: he likes where the hands stand, not the hand and its post)*: one model for the big hand and the small one, with textures like
-   the giants', a post or hinge that fits the place, and at no moment of its movement going through the track, its walls or the columns. It replaces `hand.js`'s simple shapes.
+   the giants', a post or hinge that fits the place, and at no moment of its movement going through the track, its walls or the columns. It replaces `hand.js`'s simple shapes. (Built 2026-12-23.)
 
-Then Milestone 3. (Until step 4 a plain stand-in shows the boulder being made, with the small hand on the shelf already working.)
+Then Milestone 3. What is left, in order: `plans/2026-12-25-tumblekeep-what-is-left.md`.
 
 ## How it is built (approach B)
 
@@ -643,7 +649,7 @@ Done in code (tests in apps/tumblekeep/*.test.js):
 - Fixed earlier the same day: boulders lost at the fork's split and before its plaza (rails left out over thin air), blocks worn away in
   one hit, a PC view (`/view.html`).
 
-Not yet: lifting a loose block on a flat palm (a pinch does it for now).
+Lifting a loose block on a flat palm came with the third headset run (below).
 
 ### The third headset run (2026-12-22): Marek's notes
 
@@ -671,7 +677,7 @@ He played alone on the S, on a virtual table. *(All of it is his; what was done 
   (Built; he says they feel correct now, and the palm works. About 1 in 20 can still stop a boulder that nobody steers.)
 - **The gate's health** belongs in the gate: the coloured dots it has already count down. No bar and no lamps over it. (Built.)
 - **Fixed blocks may stand closer together**: half a block's thickness apart. (Built: 8 mm.)
-- He asked whether the hand that makes the boulder still comes. Yes: step 4.
+- He asked whether the hand that makes the boulder still comes. Yes: step 4 (built 2026-12-25, the giant's own hand).
 - **The picture is smooth on his Quest Pro** ("I'd say perfect, not laggy at all") with the S in its full look: about 41,000 triangles, two 2048 colour and two 1024 normal textures.
   So the other maps may have the same detail, and STYLE.md's limits hold.
 - **A ready boulder also rolls off when the stick is pushed far enough**; the flick stays. (Built: past 60%; not by a stick still held from the last roll, nor while somebody pulls the finger.)
