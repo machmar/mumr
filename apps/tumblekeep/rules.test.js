@@ -240,14 +240,14 @@ test('meteorites: as many a minute as the setting says, at uneven moments, both 
     if (n > 9) { const gaps = at.slice(1).map((x, i) => x - at[i]); assert.ok(Math.max(...gaps) > 1.5 * Math.min(...gaps), 'uneven'); }
   }
 });
-test('a nugget glints for 2 s before it lies there, only a lying one can be taken, once, and at most two lie on a lane', () => {
+test('a nugget glints for 2 s before it lies there, only a lying one can be taken, once, and at most four lie on a lane', () => {
   const r = new R.Rules({ random: seeded(3) }); r.setTable(TABLE); r.set('meteor', 6); r.start([0, 1], (k) => k, 0);
   let t = 0; while (!r.s.nuggets.length) r.sky(t += 0.1, 0.1, spot);
   const n = r.s.nuggets[0], g = r.s.gold[1];
   assert.ok(!n.down); assert.ok(!r.take(1, n.n), 'still falling'); r.sky(t + 1.9, 0, spot); assert.ok(!n.down); r.sky(t + 2.01, 0, spot); assert.ok(n.down);
   assert.ok(r.take(1, n.n)); assert.strictEqual(r.s.gold[1], g + n.sum); assert.deepStrictEqual(r.s.events[r.s.events.length - 1], { n: r.s.evn, side: 1, amount: n.sum, what: 'gold', p: [0, 0, 1] }); assert.ok(!r.take(1, n.n), 'gone');
   for (let i = 0; i < 3000; i++) r.sky(t += 0.1, 0.1, spot);
-  assert.deepStrictEqual([0, 1].map((k) => r.s.nuggets.filter((x) => x.lane === k).length), [2, 2]);
+  assert.deepStrictEqual([0, 1].map((k) => r.s.nuggets.filter((x) => x.lane === k).length), [4, 4]);
   r.again(t); assert.deepStrictEqual(r.s.nuggets, []);
 });
 test('no free spot: the gold waits until there is one, and looks for it once a second', () => {

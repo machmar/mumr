@@ -63,7 +63,7 @@
     rest(side, i) { const o = this.s.owls.find((x) => x.side === side && x.i === i); if (o) this.go(o, 'sleep'); }
 
     // ---- setting one down
-    free(k) { return this.s.perches[k].map((_, i) => i).filter((i) => !this.s.owls.some((o) => o.side === k && o.i === i)); }
+    free(k) { if (!this.s.set.shooters) return []; return this.s.perches[k].map((_, i) => i).filter((i) => !this.s.owls.some((o) => o.side === k && o.i === i)); }
     full(k, kind) { return !!OWLS[kind] && this.free(k).length <= this.ref.blocks.filter((b) => OWLS[b.kind] && b.side === k).length; }
     near(b) { const at = (i) => { const P = this.s.perches[b.side][i].p; return Math.hypot(P[0] - b.body.p[0], P[1] - b.body.p[1], P[2] + 0.02 - b.body.p[2]); }, i = this.free(b.side).sort((x, y) => at(x) - at(y))[0]; return i !== undefined && at(i) < PERCH.NEAR ? i : null; }
     seat(b) { const i = this.near(b); if (i === null) { this.ref.rules.say('An owl goes on one of your pedestals beside the other side\'s road'); return false; } this.ref.drop(b); return this.stand(b.side, i, b.kind); }

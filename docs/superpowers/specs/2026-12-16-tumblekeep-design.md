@@ -259,7 +259,7 @@ the gate softer, as now.
 
 - **Two or three a minute** for the whole table, at uneven moments. Each lane gets the same number, taken in turns at random.
 - **Noticeable, not a nuisance:** a faint glint on the spot 2 s before, a thin gold streak for about a second, one soft chime, a puff of dust.
-- It lies there until a boulder takes it: at most two on a lane. It never lands on a block, on ruins, or where a boulder is about to pass.
+- It lies there until a boulder takes it: at most four on a lane *(M, 2026-12-25: was two)*. It never lands on a block, on ruins, or where a boulder is about to pass.
 - It lands left or right of the middle, so fetching it means steering.
 - Only boulders take gold; hands cannot. **Either side's boulder** can take any of it, where the lanes meet or after a fall into the other lane.
 - **The sum differs every time, and whoever is behind is luckier.** The size of the nugget shows how much it is:
@@ -314,7 +314,7 @@ Thrown blocks do the sling's work.
 | **Sleeper** | Wakes for a boulder, breathes in 0.8 s, blows five pebbles across the road, 6 health each, rests 4 s | Race past or brake: only one or two hit | Three hits with a thrown block break it |
 | **Screecher** | One big stone every 3 s: 15 health and a shove against the wall | Brake: it aims when it breathes in, and the stone is slow | Never breaks; a thrown block silences it for 5 s |
 
-The pebbles are real bodies the host moves, at most 24 at once, gone after about 2 s. The setting "Shooters" is not built.
+The pebbles are real bodies the host moves, at most 24 at once, gone after about 2 s. The setting "Shooters" switches them off (built 2026-12-25).
 
 The first plan, for the record:
 
@@ -351,7 +351,7 @@ stay for the next match. The defaults are in bold.
 | | Meteorites | Off / Few / **Normal** / Gold rain | 0, 1, 2 to 3 or 6 a minute | 2 |
 | | Help for whoever is behind | Off / **On** | Off: the chances of a large nugget are always those of a level match | 2 |
 | Rules | Mossy hand | Off / 5 s / **10 s** | How long the hand stays overgrown. Off: the palm may touch their boulder, and still only nudges it | 2 |
-| | Shooters | Off / **On** | Off: no owl in the tray, and the pedestals and their side routes are closed | 4 |
+| | Shooters | Off / **On** | Off: no owl can be bought (the stand's lights are out when one comes round) and no pedestal takes one. Built 2026-12-25 | 4 |
 | | Map features | Off / **On** | Off: plain lanes. Valleys and drops become an even slope, kicks become bridges, the millstone stands still | 3 |
 | | Head start | **None** / Orange / Blue | That side's gate is half as strong again | 1 |
 | Table | Course height | Low (half) / **Normal** / High (1.5 times; headset run 4) | Low: for sitting or small players, rolls take about 1.4 times as long. High: a sight; the crossing has no kicker there and a harder jump | 1 |
@@ -511,7 +511,7 @@ Each step ends with a headset run. **The settings come with the things they cont
    ear, the gate inside it, with no split.
    **Clean walls in the spiral's corners** *(M)*: the walls' boxes run into each other there; the real walls run round them cleanly, in the look and in the physics. The corners themselves stay
    square *(M, 2026-12-22: "I like them like this more. It makes more sense for this map")*. (Built 2026-12-23: `squareWalls` in `course.js`.) The switchbacks have no tight corners any more.
-4. **More to build with.** Moss bed and swinging trunk (built 2026-12-24, not tried on a headset yet; *(M, 2026-12-24)* they come round with the traps on the stand between the tunnels, not from trays); the ramp (built 2026-12-24, not tried on a headset yet); the two owls on their pedestals (built 2026-12-24, not tried on a headset yet); the hand that makes the boulder (built 2026-12-25 on all five maps, not tried on a headset yet). Setting: shooters (not built yet).
+4. **More to build with.** Moss bed and swinging trunk (built 2026-12-24, not tried on a headset yet; *(M, 2026-12-24)* they come round with the traps on the stand between the tunnels, not from trays); the ramp (built 2026-12-24, not tried on a headset yet); the two owls on their pedestals (built 2026-12-24, not tried on a headset yet); the hand that makes the boulder (built 2026-12-25 on all five maps, not tried on a headset yet). Setting: shooters (built 2026-12-25, not tried on a headset yet).
    **The hand and its post are remade in Blender earlier, together with the maps** (`plans/2026-12-22-tumblekeep-four-maps.md`; the post is part of each map) *(M, 2026-12-22: he likes where the hands stand, not the hand and its post)*: one model for the big hand and the small one, with textures like
    the giants', a post or hinge that fits the place, and at no moment of its movement going through the track, its walls or the columns. It replaces `hand.js`'s simple shapes. (Built 2026-12-23.)
 

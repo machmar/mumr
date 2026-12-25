@@ -184,7 +184,7 @@ export function createDraw({ THREE, parent }) {
     // the stand with the traps: its lights are out while its side cannot buy the one that stands there (no gold, or no place left for it)
     const items = (snap && snap.items) || [], traps = !!(c && c.traps.length), at = (k) => (state && state.pick ? state.pick[k].trap : 0), none = (k) => !!(state && state.gold && state.gold[k] < T.T.COST[T.goods(at(k))])
       || (traps && T.goods(at(k)) === 'trap' && T.freePlaces(c, k, T.TRAPS[at(k)], state && state.phase !== 'setup' ? state.traps : []).length <= items.filter((x) => x.kind === T.KIND.trap && x.side === k).length)
-      || !!(state && T.OWLS[T.goods(at(k))] && state.perches[k].length - state.owls.filter((o) => o.side === k).length <= items.filter((x) => x.kind === T.KIND.ghost && x.side === k && T.OWLS[T.FORMS[x.val]]).length);
+      || !!(state && T.OWLS[T.goods(at(k))] && (!state.set.shooters || state.perches[k].length - state.owls.filter((o) => o.side === k).length <= items.filter((x) => x.kind === T.KIND.ghost && x.side === k && T.OWLS[T.FORMS[x.val]]).length));
     selector.update(c, [0, 1].map((k) => { const x = items.find((y) => y.kind === T.KIND.spin && y.side === k); return x ? x.p[0] : 0; }), [0, 1].map(none));
     for (const k of [0, 1]) for (const kind of KINDS_) {
       const o = trays[k][kind];

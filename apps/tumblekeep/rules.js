@@ -23,7 +23,7 @@
     MOSS: { TAKES: 0.55, PASSES: 3 }, BEND: 0.95,
     // gold from the sky: FALL s of glinting before it lies there, at most MOST on a lane, OFF m beside the lane's middle (a boulder in the middle just misses it); its sums, and
     // their chances for a lane whose side is level, far behind and far ahead: a gate with FAR less left than the other's, in between they slide
-    SKY: { FALL: 2, MOST: 2, OFF: 0.026, R: { 10: 0.0045, 20: 0.006, 40: 0.0078 }, SUMS: [10, 20, 40], LEVEL: [0.5, 0.35, 0.15], BEHIND: [0.2, 0.35, 0.45], AHEAD: [0.7, 0.25, 0.05], FAR: 50 },
+    SKY: { FALL: 2, MOST: 4, OFF: 0.026, R: { 10: 0.0045, 20: 0.006, 40: 0.0078 }, SUMS: [10, 20, 40], LEVEL: [0.5, 0.35, 0.15], BEHIND: [0.2, 0.35, 0.45], AHEAD: [0.7, 0.25, 0.05], FAR: 50 },
     BOULDER_HP: 100, BOULDER_R: 0.015, IMPACT_MIN: 0.3, IMPACT_K: 20, GATE_HP: 100, GATE_K: 44, GATE_U: [0.3, 0.6, 0.9],     // a whole boulder takes GATE_K x (0.3 for its weight alone, and 0.6 more if it arrives as fast as a clean run on this map, at most 0.9) off a gate that stands three good hits
     // DEW: the health a pool gives back, how near its middle a boulder's must pass, and how far from it a fixed block stays. SNORE: the giants breathe in turn: EVERY s one of them, IN s in, then OUT s out. BRIDGE: so many boulders roll over a crumbling bridge
     DEW: { HEAL: 20, R: 0.018, FREE: 0.02 }, SNORE: { EVERY: 5, IN: 1.6, OUT: 1.8 }, BRIDGE: 3, MENDED: 1,
@@ -46,6 +46,7 @@
     { id: 'meteor', label: 'Meteorites', def: 2.5, choices: [[0, 'off'], [1, 'few'], [2.5, 'normal'], [6, 'gold rain']] },  // (a minute, for the whole table)
     { id: 'help', label: 'Help if behind', def: 1, choices: [[0, 'off'], [1, 'on']] },
     { id: 'moss', label: 'Mossy hand', def: 10, choices: [[0, 'off'], [5, '5 s'], [10, '10 s']] },
+    { id: 'shooters', label: 'Shooters', def: 1, choices: [[1, 'on'], [0, 'off']] },      // (off: no owl to buy, no pedestal takes one; those standing stay)
     { id: 'features', label: 'Map features', def: 1, setup: true, choices: [[1, 'on'], [0, 'off']] },
     { id: 'sounds', label: 'Sounds', def: 1, choices: [[0.4, 'quiet'], [1, 'normal'], [1.8, 'loud']] },
   ];

@@ -11,7 +11,7 @@ revised gameplay** (the design doc, "The order to build it in") is in too: the s
 the ear, and the Game settings page. Marek tried step 1 on a headset on 2026-12-22, all five maps, and it was changed as he played (his notes: the design doc,
 "The third headset run"). **Step 2** (2026-12-23, not tried on a headset yet): gold from the sky, fixed blocks that are real things from the grab, mossy hands, and
 boulders whose lights fail. **Step 3, begun** (2026-12-23, not tried on a headset yet): the first map features, the giants' snore on the crossing, the dew pools on the double spiral, and the millstone and the crumbling bridges on the fork; and the traps a player buys for the other side's road, on every map (the mouth that swallows, the falling road and the chisel, chosen at the tunnels). **Step 4** (2026-12-24 and 25, not tried on a headset yet): the blocks' sleeping faces, the living giants, the swinging trunk, the moss bed, the ramp, the stone owls on their pedestals, and the giant's own hand that makes the boulder on all five maps.
-Not yet: the valley, banked bends, big drop, breathing belly and hollow log, the Shooters setting, and the webcam page. What is left, in order: `docs/superpowers/plans/2026-12-25-tumblekeep-what-is-left.md`.
+Not yet: the valley, banked bends, big drop, breathing belly and hollow log, and the webcam page. What is left, in order: `docs/superpowers/plans/2026-12-25-tumblekeep-what-is-left.md`.
 
 ## Run it
 

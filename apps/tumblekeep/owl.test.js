@@ -55,6 +55,15 @@ for (const kind of KINDS) t(`a ${kind} costs 60, is carried small, shows where i
   run(ref, 20); assert.strictEqual(g.owls.length, 1); [1, 2].forEach((i) => ref.owls.stand(1, i, kind)); carry(tray); assert.match(g.say, /pedestal/); assert.strictEqual(g.gold[1], 100); assert.ok(ref.command('again')); run(ref, 0.1); assert.strictEqual(g.owls.length, 0); assert.ok(!ref.world.fixtures.some((f) => f.kind === 'owl'));
 });
 
+t('with Shooters off no owl can be bought and the pedestals take none; one already standing stays, and the setting may change during a match', () => {
+  const ref = started('s'), tray = add(ref.course.trays[1].trap, [0, 0, TRAY.H]), g = ref.rules.s; ref.rules.set('trickle', 0);
+  assert.strictEqual(g.set.shooters, 1); assert.ok(ref.owls.stand(1, 0, 'sleeper')); assert.ok(ref.rules.set('shooters', 0)); g.gold[1] = 100;
+  ref.rules.choose(1, Ru.ROW.indexOf('screecher')); run(ref, 0.9, (s) => [hand('p1-right', 1, s < 0.1 ? tray : s < 0.25 ? add(tray, [0, 0, 0.35]) : add(g.perches[1][1].p, [0, 0, 0.03]), s < 0.8)]);
+  assert.strictEqual(g.gold[1], 100); assert.match(g.say, /Shooters/); assert.strictEqual(ref.blocks.length, 0);
+  assert.ok(!ref.owls.stand(1, 1, 'sleeper'), 'the pedestals are closed'); assert.deepStrictEqual(g.owls.map((o) => o.i), [0]); assert.strictEqual(of(ref, 'owl').length, 1);
+  assert.ok(ref.rules.set('shooters', 1)); assert.ok(ref.owls.stand(1, 1, 'sleeper'), 'open again');
+});
+
 for (const [name, weight] of [['light', 7], ['heavy', 14], ['colossal', 22]]) {
   t(`the sleeper, a ${name} boulder: rolling on as it was it is hit by two to five of the five, 6 health each; one that brakes or races on while the owl breathes in, by one at most`, () => {
     const ref = started('s'); ref.rules.set('weight', weight); const v = { 7: 0.35, 14: 0.25, 22: 0.2 }[weight], lost = {};

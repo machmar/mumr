@@ -32,10 +32,10 @@ Left as they are *(M)*:
 - About 1 in 20 loose blocks can stop a boulder nobody steers: ignored.
 - Loose blocks fall at normal speed beside the slow boulder: known, and fine.
 
-## 3. The "Shooters" setting, and 4 nuggets
+## 3. The "Shooters" setting, and 4 nuggets (done 2026-12-25, not tried on a headset)
 
-- Off means no owl to buy and the pedestals closed. The last missing setting.
-- Gold: up to 4 nuggets on a lane at once, in place of 2 *(M)*.
+- [x] Shooters, in the game settings: off means no owl to buy (the stand's lights are out when one comes round, and lifting it says why) and no pedestal takes one. It may change during a match; owls already standing stay.
+- [x] Gold: up to 4 nuggets on a lane at once, in place of 2 *(M)*.
 
 ## 4. The map features never built
 
@@ -84,7 +84,7 @@ Everything since 2026-12-23 at once:
 
 ## Claude's calls from step 2 of the design: checked *(M, 2026-12-25)*
 
-All approved as built ("this is good"), with one change to make with the next job:
+All approved as built ("this is good"), with one change, made in step 3:
 - **Gold:** a lane may hold up to **4** nuggets at once (was 2) before it loses its turn. *(M: "bump it to 4 nuggets")* Update the design document too.
 - Kept: a fixed block let go slowly within 8 cm is put down at its outline; money back only until the first let-go; no fixed block on gold; gold keeps clear of the open spots and the crossing's gap; an overgrown hand drops what it holds, not paid back.
 - "Left as they are" in step 2 stands *(M: "decisions stand")*.

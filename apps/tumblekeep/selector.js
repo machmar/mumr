@@ -3,7 +3,7 @@
 //   new Selector(referee): hands(dt, gripOf, hands): once a tick; grab(grip) -> did it take hold; has(id): does this hand hold one of the two; items() for the packet
 (function (T) {
   const need = (n) => (typeof module !== 'undefined' ? require(`./${n}.js`) : T);
-  const { CAROUSEL, carouselStep } = need('carousel'), B = need('traps/base'), Ru = need('rules'), N = need('net');
+  const { CAROUSEL, carouselStep } = need('carousel'), B = need('traps/base'), Ru = need('rules'), N = need('net'), Ow = need('owl');
   const REACH = 0.045, LIFT = 0.025, SLOW = 1;                // how near a pinch has to be; how high a trap is lifted before it is off the stand, and how fast (slots a second) the row may still go then
 
   class Selector {
@@ -27,6 +27,7 @@
     }
     lift(k, g, hands) {
       const { ref } = this, { rules } = ref, s = rules.s, kind = Ru.goods(s.pick[k].trap); if (kind === 'trap' && ref.freePlaces(k, B.TRAPS[s.pick[k].trap]).length <= ref.blocks.filter((b) => b.kind === 'trap' && b.side === k).length) { rules.say('No place is left for that trap on the other road'); return; }
+      if (Ow.OWLS[kind] && !s.set.shooters) { rules.say('Shooters are switched off in the game settings'); return; }
       if (ref.owls.full(k, kind)) { rules.say('All your pedestals have an owl'); return; }
       if (!rules.pay(k, kind)) { rules.say(`${['Orange', 'Blue'][k]} has not got the gold for a ${Ru.NAMES[kind]} (${Ru.T.COST[kind]})`); return; }
       ref.take(g, hands, kind, k, kind === 'trap' ? { n: s.pick[k].trap, knob: s.pick[k].button } : undefined);
