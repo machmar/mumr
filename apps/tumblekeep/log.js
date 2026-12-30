@@ -12,11 +12,12 @@
 //   treeShut(course, k, at, e) -> does anything within e m of `at` (m along lane k) lie in the tree or right at one of its ends
 //   treeBore(course, x, y, r) -> [[lowest, highest], ...]: how high over the table a limb goes through what stands within r m of x, y (the course's own frame), its wood included: the mountain's columns are hollow there (land.js)
 //   treeParts(tree) -> [[part of models/log.glb, s, d of its origin]]: how it is drawn (model.js); the long one is two pieces, its middle is deep in the rock
+//   treeMeets(course, k, p, yaw, size) -> does a block that stands at p, turned yaw, reach into the tree of lane k, seen from above, or nearer than NEAR to one of its ends
 //   treeGlow(course, k, p) -> how much of the light of a boulder at p one sees through the knot holes: 1 in the trunk, 0 from where the ways part
 (function (T) {
   const Q = (typeof module !== 'undefined' ? require('../../engine/client/index.js') : globalThis.MUMR).physics.quat;
-  // ROAD: half the road's width, WALL: its walls' outside; TRUNK, LIMB: inside, half as wide and as high; SKIN: how thick the wood is; FROM: how far behind the trap it begins; CLEAR: free road between its end and the next trap; PAST: so far past its ends nothing may be put
-  const X = { ROAD: 0.04, WALL: 0.05, TRUNK: [0.0402, 0.049], LIMB: [0.0195, 0.037], SKIN: 0.008, FROM: 0.06, CLEAR: 0.045, PAST: 0.02 };
+  // ROAD: half the road's width, WALL: its walls' outside; TRUNK, LIMB: inside, half as wide and as high; SKIN: how thick the wood is; FROM: how far behind the trap it begins; CLEAR: free road between its end and the next trap; PAST: so far past its ends nothing may be put but a fixed block, and that no nearer than NEAR (the wood of the model reaches almost that far)
+  const X = { ROAD: 0.04, WALL: 0.05, TRUNK: [0.0402, 0.049], LIMB: [0.0195, 0.037], SKIN: 0.008, FROM: 0.06, CLEAR: 0.045, PAST: 0.02, NEAR: 0.008 };
   const cm = (P) => P.map((p) => p.map((v) => v / 100));
   const TREES = {
     short: { trunk: 0.086, limbs: () => [cm([[5, -1.7], [8, -2.05], [13.5, -2.1]]), cm([[5, 1.5], [8, 2.2], [10.8, 5.4], [13.6, 7], [16.4, 6.2], [19.6, 3.4]])] },
@@ -111,9 +112,18 @@
     return out;
   }
   function treeShut(c, k, at, e = 0) { const t = c.trees && c.trees[k]; return !!t && t.closed.some(([a, b]) => at + e > a && at - e < b); }
+  function treeMeets(c, k, p, yaw, size) {
+    const t = c.trees && c.trees[k]; if (!t) return false; const [near, far] = t.limbs, [r, end] = [near, far].map(({ P }) => P[P.length - 1]), b = far.P[far.P.length - 2], L = Math.hypot(end[0] - b[0], end[1] - b[1]), u = [(end[0] - b[0]) / L, (end[1] - b[1]) / L], co = Math.cos(yaw), si = Math.sin(yaw);
+    for (let x = -0.5; x <= 0.5; x += 0.25) for (let y = -0.5; y <= 0.5; y += 0.1) {
+      const e = [x * size[0], y * size[1]], [s, d] = treeSpot(t, [p[0] + e[0] * co - e[1] * si, p[1] + e[0] * si + e[1] * co, p[2]]), past = (s - end[0]) * u[0] + (d - end[1]) * u[1];
+      if (s > -X.NEAR && s < r[0] + X.NEAR) return true;                                                // (up to the first way's end the whole road is the tree's)
+      if (s > 0 && past < X.NEAR && (onWay(far, s, d)[0] < X.LIMB[0] + X.SKIN + 0.0015 || (past > 0 && Math.abs((d - end[1]) * u[0] - (s - end[0]) * u[1]) < X.LIMB[0] + X.SKIN + 0.0015))) return true;
+    }
+    return false;
+  }
   function treeGlow(c, k, p) { const t = inTree(c, k, p); return t && t.limb === null ? Math.max(0, Math.min(1, (c.trees[k].tip - t.s) / 0.03)) : 0; }
 
   const treeParts = (t) => [[t.name, 0, 0], ...(t.name === 'long' ? [['end', t.limbs[1].P[t.limbs[1].P.length - 1][0], 0]] : [])];
 
-  Object.assign(T, { TREE: X, TREES, treeParts, growTrees, treePoint, treeSpot, inTree, treeWay, treeBore, treeShut, treeGlow });
+  Object.assign(T, { TREE: X, TREES, treeParts, growTrees, treePoint, treeSpot, inTree, treeWay, treeBore, treeShut, treeMeets, treeGlow });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.TUMBLE = globalThis.TUMBLE || {}));

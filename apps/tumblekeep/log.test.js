@@ -37,14 +37,25 @@ test('nothing stands in either way of a tree, not even the mountain\'s rock: a b
     assert.ok(all.length < 1850, `${label}: ${all.length} still boxes`);      // (Jolt has room for 2048, and the players' blocks, traps and owls come on top)
   }
 });
-test('no trap, button, block, moss bed, trunk, ramp, gold or owl in a tree or at its ends', () => {
+test('no trap, button, moss bed, trunk, ramp, gold or owl in a tree or at its ends, and no fixed block in one', () => {
   each((c, label) => { for (const k of [0, 1]) {
     const t = c.trees[k]; for (const x of c.traps[k]) for (const at of [x.at, x.out.at]) assert.ok(!W.treeShut(c, k, at, 0.02), label);
     assert.ok(t.closed.every(([a, b]) => !K.clearRoad(c, k, (a + b) / 2, 0.01)), label);
-    const [a, b] = t.closed[0]; for (const kind of ['fixed', 'moss', 'trunk', 'ramp']) for (const f of [0.02, 0.5, 0.98]) { const p = K.along(c.lanes[k].main, c.lanes[k].cumMain, a + (b - a) * f); assert.strictEqual(R.placeBlock(c, k, kind, [p[0], p[1], p[2] + 0.06], 0, null).why, 'tree', `${label}: ${kind}`); }
+    const [a, b] = t.closed[0]; for (const kind of ['fixed', 'moss', 'trunk', 'ramp']) for (const f of kind === 'fixed' ? [0.5] : [0.02, 0.5, 0.98]) { const p = K.along(c.lanes[k].main, c.lanes[k].cumMain, a + (b - a) * f); assert.strictEqual(R.placeBlock(c, k, kind, [p[0], p[1], p[2] + 0.06], 0, null).why, 'tree', `${label}: ${kind}`); }
     let n = 0, i = 1; const random = () => { i = (i * 16807) % 2147483647; return i / 2147483647; }; for (let j = 0; j < 60; j++) { const g = R.goldSpot(c, k, random); if (g) { n++; assert.ok(!W.treeShut(c, k, K.locate(c, k, g).at, 0.005), `${label}: gold`); } } assert.ok(n > 30, label);
   } }, [1]);
   for (const [l, w] of [[1.2, 0.6], [1.4, 0.7], [2.4, 1]]) for (const n of NAMES) { const L = Ln.landscape(table(l, w, { cx: 0, cy: 0, ang: 0, z: 0 }), 'spiral', 1, true, [n, n]), c = L.course, pe = Ow.perches(c, Ln.solids(L, c)); assert.deepStrictEqual(pe.map((x) => x.length), [3, 3], `${n}, ${l} x ${w}`); for (const x of pe.flat()) for (const f of c.fixtures) if (f.kind === 'tree') assert.ok(Math.hypot(f.p[0] - x.p[0], f.p[1] - x.p[1]) > 0.03, `${n}, ${l} x ${w}: an owl in the tree`); }
+});
+test('a fixed block may stand right in front of a tree\'s ends, where a boulder comes out, but never in its wood; one let go a little too near is moved out of it (headset run 5)', () => {
+  each((c, label) => { for (const k of [0, 1]) for (const [m, { P }] of c.trees[k].limbs.entries()) {
+    const t = c.trees[k], l = c.lanes[k], [s, d] = P[P.length - 1], wood = c.fixtures.filter((f) => f.kind === 'tree' && f.side === k), yaw = Math.atan2(t.dir[1], t.dir[0]);
+    for (const near of [0, 0.01, 0.02]) for (const up of [0.015, 0.05]) for (const turn of [0, 0.785]) {
+      const at = W.treePoint(t, s + near, d, up), r = R.placeBlock(c, 1 - k, 'fixed', at, yaw + turn, null); if (r.why === 'dew' || r.why === 'trap' || (turn && r.why === 'tree')) continue;      // (turned, there is no room for it between the short tree's two ends)
+      assert.ok(r.ok, `${label}, way ${m}, ${near}: ${r.why}`);
+      const [s1, d1] = W.treeSpot(t, r.p), front = (R.BLOCK.fixed[0] * Math.abs(Math.cos(r.turn)) + R.BLOCK.fixed[1] * Math.abs(Math.sin(r.turn))) / 2; assert.ok(s1 - front > s + 0.003 && s1 - front < s + 0.032, `${label}, way ${m}: ${s1 - front - s} from its end`); assert.ok(Math.abs(d1 - d) < 0.03, 'in front of it');
+      for (let x = -0.5; x <= 0.5; x += 0.25) for (let y = -0.5; y <= 0.5; y += 0.1) for (const z of [0.004, 0.028]) { const q = Q.rotate(r.q, [x * R.BLOCK.fixed[0], y * R.BLOCK.fixed[1], z]).map((v, i) => v + r.p[i]); assert.ok(wood.every((f) => far(q, f) > 0.0005), `${label}, way ${m}: in the wood`); }
+    } void l;
+  } }, [1]);
 });
 test('a boulder in a limb is still on its road: how far along, how high, and which way; outside the tree nothing changes', () => {
   each((c, label) => { const t = c.trees[0], plain = { ...c, trees: null };

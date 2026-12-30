@@ -1,8 +1,9 @@
 // The fork: how the giants' joined hands, which carry the big plaza, make the boulders (what the words mean: giant-hand.js). Before a hand lets go, a pillar rises out of the ground under its giant's
-// half of the plaza, and it sinks again once the hand holds it again; each giant has its own, so the plaza stands when both hands are away. The hand draws back from under the plaza, scoops rubble out of
+// half of the plaza, and it sinks again once the hand holds it again; each giant has its own, so the plaza stands when both hands are away. As the hand clears the plaza's front edge, slimmer pillars rise
+// one after another right where its fingers held it, and sink again just before it comes back. The hand draws back from under the plaza, scoops rubble out of
 // the moss at its own wrist, works before the plaza, where no road is, and throws over the road onto its start pad. Units: models/build.py's (1 = 10 cm), from O, the middle of the plaza's long edge.
 (function (T) {
-  const node = typeof module !== 'undefined', turnTo = (...q) => (node ? require('./giant-hand.js') : T).handTurn(...q), rot = (node ? require('../../engine/client/index.js') : globalThis.MUMR).physics.quat.rotate;
+  const node = typeof module !== 'undefined', K = node ? require('./course.js') : T, turnTo = (...q) => (node ? require('./giant-hand.js') : T).handTurn(...q), rot = (node ? require('../../engine/client/index.js') : globalThis.MUMR).physics.quat.rotate;
   const O = [3.0, 1.2, 2.2], at = (x, y, z) => [O[0] + x, O[1] + y, O[2] + z], DEEP = 0.6, BACK = 4.3, HELD = 3.6, RISE = [0.003, 0.026];
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), unit = (a) => { const l = Math.hypot(...a); return a.map((v) => v / l); };
   // its way out from under the plaza, back past the rock at the plaza's corner, and home again: the wrist, the ways of the fingers and the palm, the fingers
@@ -21,6 +22,8 @@
     for (let a = -1.3; a < -0.39; a += 0.05) for (let b = 1.0; b <= Math.max(1.0, wide - 0.3); b += 0.05) { let r = 9; for (const p of grown) r = Math.min(r, Math.hypot(p[0] - a, p[1] - b) - p[3]); for (const p of stand) r = Math.min(r, Math.hypot(p[0] - a, p[1] - b) - PILLAR.hung * m / 10); if (r > best[0] + 1e-9) best = [r, a, b]; }
     const feet = hung.filter((p) => Math.hypot(p[0] - best[1], p[1] - best[2]) < PILLAR.r).map((p) => p[2]).sort((p, q) => p - q); return (x.pillar = { room: best[0], at: [best[1], best[2], feet.length ? feet[0] + 0.03 : -0.1] });
   }
+  // the pillars at the front: where (from O), how thick, from which share of the time until the drawing ends the hand is clear of the place, and how long after the boulder is ready (s) it comes back there
+  const FRONT = [[-0.14, 0.12, 0.085, 0.053, 2.9], [-0.4, 0.11, 0.075, 0.061, 2.65], [-0.68, 0.12, 0.09, 0.078, 2.05], [-0.96, 0.13, 0.08, 0.081, 1.95]], UP = 0.03, DOWN = 0.7;
   // how far it is up, 0 to 1: up before the hand lets go, down only when it holds the plaza again; and up as long as the hand is anywhere else (a making that is broken off)
   const ease = (v) => { const f = Math.max(0, Math.min(1, v)); return f * f * (3 - 2 * f); };
   function risen(m, x) {
@@ -29,6 +32,11 @@
   }
   T.moves_fork = {
     part: 'cradle', tail: 5.6, back: BACK, blow: -3.6, blows: 0.9, pillar, risen,
+    stones(x) { const g = x.land.giants.find((q) => q.part === 'cradle' && q.side === x.k), s = g.s / 10; return FRONT.map(([u, v, r], i) => ({ set: i, x: g.x + (g.flip ? -1 : 1) * u * s, y: g.y + v * s, r: r * s, yaw: 0.4 * i, top: x.course.plazas[0].z - K.C.FLOOR_T + 0.002, foot: 0, v: i })); },
+    lifts(m, x) {
+      const D = m.rest ? 1 : 0.994 * m.secs - T.moves_fork.tail, down = x.course.plazas[0].z, out = new Array(16).fill(0);
+      FRONT.forEach(([, , , clear, back], i) => { out[i] = -down * (m.rest ? 1 : 1 - Math.min(ease((m.t / D - clear - 0.002) / UP), 1 - ease((m.t - m.secs - back + DOWN + 0.05) / DOWN))); }); return out;
+    },
     extra(m, x) { const p = pillar(x), low = x.ground - O[2] - 0.03; return { pillar: { q: [0, 0, 0, 1], p: [p.at[0] - PILLAR.at[0], p.at[1] - PILLAR.at[1], low + (p.at[2] - low) * risen(m, x) - PILLAR.at[2]] } }; },
     keys(x) {
       const g = x.ground - O[2], f = x.flight, high = Math.max(0.62, g + 1.45);

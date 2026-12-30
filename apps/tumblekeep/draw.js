@@ -12,8 +12,9 @@ import { createWake } from './wake.js';
 import { createGiants } from './giants-draw.js';
 import { createGiantHands } from './giant-hand-draw.js';
 import { createSelector } from './selector-draw.js';
-import { createBlocks } from './blocks-draw.js';
+import { createBlocks, createPair } from './blocks-draw.js';
 import { createOwls } from './owl-draw.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const T = window.TUMBLE, A = window.APP;
 
@@ -48,28 +49,28 @@ export function createDraw({ THREE, parent }) {
     for (const l of tableG.children) l.material.opacity = l.userData.id === pointed ? 1 : 0.35;
   }
 
-  // ---- the virtual table: a top and four legs
-  const virt = new THREE.Group(); root.add(virt);
+  // ---- the virtual table: a top and four legs, one mesh
+  const virt = new THREE.Mesh(new THREE.BufferGeometry(), M.wood); root.add(virt);
   let virtKey = null;
   function drawVirtual(t) {
     virt.visible = !!(t && t.virtual);
     if (!virt.visible) return;
     const key = JSON.stringify(t);
     if (key === virtKey) return;
-    virtKey = key; virt.clear();
-    const g = new THREE.Group(), top = box([2 * t.hx, 2 * t.hy, 0.04], M.wood); top.position.set(0, t.z - 0.02, 0); g.add(top);
-    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const leg = box([0.05, 0.05, t.z - 0.04], M.wood); leg.position.set(i * (t.hx - 0.06), (t.z - 0.04) / 2, -j * (t.hy - 0.06)); g.add(leg); }
-    g.position.set(t.cx, 0, -t.cy); g.rotation.y = t.ang; virt.add(g);
+    virtKey = key; virt.geometry.dispose();
+    const parts = [new THREE.BoxGeometry(2 * t.hx, 0.04, 2 * t.hy).translate(0, t.z - 0.02, 0)];
+    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) parts.push(new THREE.BoxGeometry(0.05, t.z - 0.04, 0.05).translate(i * (t.hx - 0.06), (t.z - 0.04) / 2, -j * (t.hy - 0.06)));
+    virt.geometry = mergeGeometries(parts); virt.position.set(t.cx, 0, -t.cy); virt.rotation.y = t.ang;
   }
 
   // ---- the course: its land, or one instanced mesh a kind of fixture (a few hundred boxes) and the shelves; the trays' blocks
   const courseG = new THREE.Group(); root.add(courseG);
   const sticks = [0, 1].map((k) => { const g = new THREE.Group(), rod = new THREE.Mesh(ROD, M.stick), knob = new THREE.Mesh(BALL, M.side[k]), base = new THREE.Mesh(BALL, M.stick); knob.scale.setScalar(0.012); base.scale.set(0.02, 0.006, 0.02); g.add(rod, knob, base); root.add(g); return { g, rod, knob, base }; });
-  const trays = [{}, {}], KINDS_ = ['fixed', 'loose'];
-  const hands3d = createHands(THREE), stands = createStands(THREE), owls = createOwls(THREE, root), blocks = owls.with(createBlocks(THREE, root)), selector = createSelector(THREE, blocks); root.add(hands3d.group, stands.group, selector.group);
+  const KINDS_ = ['fixed', 'loose'];
+  const hands3d = createHands(THREE), stands = createStands(THREE), owls = createOwls(THREE, root), blocks = owls.with(createBlocks(THREE, root)), selector = createSelector(THREE, blocks), trays = KINDS_.map((n) => ({ kind: n, at: [null, null], pair: createPair(THREE, (k) => blocks.make(n, k)) })); let stones = null; root.add(hands3d.group, stands.group, selector.group);
   const gateBox = [null, null], fell = [null, null];                        // a plain map's gates; when each gate fell (this page's clock), null: it stands
   let courseKey = null, kit = null, land = null, landKey = null;
-  loadKit(THREE).then((k) => { kit = k; stands.kit(k); courseKey = null; for (const s of [0, 1]) { const st = sticks[s]; st.g.remove(st.rod, st.knob, st.base); st.stone = k.stick(s); st.g.add(st.stone); } }, (e) => console.error('tumblekeep: the kit did not load, plain boxes instead', e));
+  loadKit(THREE).then((k) => { kit = k; stands.kit(k); courseKey = null; for (const st of sticks) root.remove(st.g); stones = k.sticks(); root.add(stones); }, (e) => console.error('tumblekeep: the kit did not load, plain boxes instead', e));
   // the land fits a table's size, once its map's giants are here: it is built anew for another size or map, and only put in its place when the table is moved or turned
   function drawLand(c) {
     const key = c && kit && T.giantHome(c, 0) && kit.giants(c.map, () => { courseKey = null; }) ? JSON.stringify([c.table.hx, c.table.hy, c.map, c.height, c.features, c.drawn]) : null;
@@ -83,7 +84,7 @@ export function createDraw({ THREE, parent }) {
   }
   function drawCourse(c) {
     const key = c ? JSON.stringify([c.table, c.map, c.height, c.features, c.drawn]) : null;
-    courseG.visible = !!c; for (const st of sticks) st.g.visible = !!c;
+    courseG.visible = !!c; for (const st of sticks) st.g.visible = !!c; if (stones) stones.visible = !!c;
     if (key === courseKey) return;
     courseKey = key; courseG.clear(); gateBox[0] = gateBox[1] = null;
     const landed = drawLand(c);
@@ -108,8 +109,8 @@ export function createDraw({ THREE, parent }) {
         const post = box([0.04, 0.04, c.table.z - 0.02], M.wood); post.position.y = -(c.table.z) / 2; g.add(post);
         g.position.copy(v3(sh.p)); g.rotation.y = sh.yaw; courseG.add(g);
       }
-      for (const n of KINDS_) { const p = c.trays[k][n], o = trays[k][n] = blocks.make(n, k); place(o, [p[0], p[1], p[2] + T.BLOCK[n][2] / 2]).rotation.y = sh.yaw; courseG.add(o); }
     }
+    for (const t of trays) { t.at = c.shelves.map((sh, k) => { const p = c.trays[k][t.kind]; return new THREE.Matrix4().makeRotationY(sh.yaw).setPosition(v3([p[0], p[1], p[2] + T.BLOCK[t.kind][2] / 2])); }); courseG.add(t.pair.mesh); }
   }
   // how much of each gate is left: the seven dots it has in its lintel (the kit's `marks`; the same on its back, for the player behind it) go out one by
   // one like broken lights; the last one still lit is dimmer the less there is left
@@ -194,12 +195,9 @@ export function createDraw({ THREE, parent }) {
     // the stand with the traps: its lights are out while its side cannot buy the one that stands there (no gold, or no place left for it)
     const items = (snap && snap.items) || [], traps = !!(c && c.traps.length), at = (k) => (state && state.pick ? state.pick[k].trap : 0), none = (k) => !!(state && state.gold && state.gold[k] < T.T.COST[T.goods(at(k))])
       || (traps && T.goods(at(k)) === 'trap' && T.freePlaces(c, k, T.TRAPS[at(k)], state && state.phase !== 'setup' ? state.traps : []).length <= items.filter((x) => x.kind === T.KIND.trap && x.side === k).length)
-      || !!(state && T.OWLS[T.goods(at(k))] && (!state.set.shooters || state.perches[k].length - state.owls.filter((o) => o.side === k).length <= items.filter((x) => x.kind === T.KIND.ghost && x.side === k && T.OWLS[T.FORMS[x.val]]).length));
-    selector.update(c, [0, 1].map((k) => { const x = items.find((y) => y.kind === T.KIND.spin && y.side === k); return x ? x.p[0] : 0; }), [0, 1].map(none));
-    for (const k of [0, 1]) for (const kind of KINDS_) {
-      const o = trays[k][kind];
-      if (o) blocks.look(o, state && state.gold && state.gold[k] < T.T.COST[kind] ? 'dim' : 'side');
-    }
+      || !!(state && T.OWLS[T.goods(at(k))] && state.perches[k].length - state.owls.filter((o) => o.side === k).length <= items.filter((x) => x.kind === T.KIND.ghost && x.side === k && T.OWLS[T.FORMS[x.val]]).length);
+    selector.update(c, [0, 1].map((k) => { const x = items.find((y) => y.kind === T.KIND.spin && y.side === k); return x ? x.p[0] : 0; }), [0, 1].map(none), T.rowOf(state && state.set));
+    for (const t of trays) { t.pair.look(); t.pair.set(t.at, [0, 1].map((k) => !!(state && state.gold && state.gold[k] < T.T.COST[t.kind]))); }
   }
   function drawSticks(c, tilts) {
     if (!c) return;
@@ -207,7 +205,7 @@ export function createDraw({ THREE, parent }) {
       const a = c.table.ang + (k ? Math.PI : 0), f = [Math.cos(a), Math.sin(a)], r = [Math.sin(a), -Math.cos(a)], t = (tilts && tilts[k]) || [0, 0], b = c.sticks[k];
       const lean = 0.03, kp = [b[0] + (f[0] * t[0] + r[0] * t[1]) * lean, b[1] + (f[1] * t[0] + r[1] * t[1]) * lean, b[2] + T.STICK.H];
       const st = sticks[k], p0 = v3(b), p1 = v3(kp), mid = p0.clone().add(p1).multiplyScalar(0.5), d = p1.clone().sub(p0);
-      if (st.stone) { st.stone.position.copy(p0); st.stone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); continue; }
+      if (stones) { stones.set(k, new THREE.Matrix4().compose(p0, new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), new THREE.Vector3(1, 1, 1))); continue; }
       st.base.position.copy(p0); st.knob.position.copy(p1);
       st.rod.position.copy(mid); st.rod.scale.set(1, d.length(), 1); st.rod.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
     }
@@ -236,7 +234,7 @@ export function createDraw({ THREE, parent }) {
       else if (it.kind === 1) o = blocks.make('loose', it.side);
       else if (it.kind === 5) o = blocks.make(it.val === 3 ? 'ruin' : 'foot', it.side);                       // (the ruins of a fixed block: its foot, and rubble round it)
       else if (it.kind === 9 || it.kind === 10) o = it.kind === 9 ? looseOf('trap', it.val & 15, it.side) : looseOf('button', T.BUTTONS.indexOf((state.traps[it.val] || {}).button || 'round'), it.side);
-      else if (it.kind === 6 && [6, 7, 12].includes(it.val)) { const r = it.val === 12 ? 0.0215 : it.val === 6 ? T.C.TRAP.r + 0.002 : T.C.TRAP.button; o = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([...Array(32).keys()].map((i) => new THREE.Vector3(r * Math.cos(i * Math.PI / 16), 0.004, r * Math.sin(i * Math.PI / 16)))), M.mark); }
+      else if (it.kind === 6 && [6, 7, 12].includes(it.val)) { const r = it.val === 12 ? 0.0215 : it.val === 6 ? T.C.TRAP.r + 0.002 : T.C.TRAP.button, wide = it.val === 7 ? T.C.TRAP.wide : r; o = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([...Array(32).keys()].map((i) => new THREE.Vector3(r * Math.cos(i * Math.PI / 16), 0.004, wide * Math.sin(i * Math.PI / 16)))), M.mark); }
       else if (it.kind === 6) { const h = it.val > 1 && it.val < 6 && c && T.bridgeStone(c, it.side, it.val - 2), b = T.BLOCK[{ 8: 'moss', 9: 'trunk', 10: 'ramp' }[it.val] || 'fixed'];      // (the snap outline: a block's box, or the shape of a bridge's stone)
         if (h) o = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(h.edge.flatMap((E) => E.flatMap((p, i) => [p, E[(i + 1) % E.length]])).concat(h.edge[0].flatMap((p, i) => [p, h.edge[1][i]])).map(([x, y, z]) => new THREE.Vector3(x, z, -y))), M.mark);
         else { o = new THREE.LineSegments(new THREE.EdgesGeometry(BOX), M.mark); o.scale.set(b[0], b[2], b[1]); }
@@ -261,6 +259,7 @@ export function createDraw({ THREE, parent }) {
       // a fixed block that has just left its ruins there: it falls into pieces, away from the boulder that broke it
       const at = (o.userData.kind === 4 || o.userData.kind === 15) && snap && snap.items.find((x) => x.kind === 5 && v3(x.p).distanceTo(o.position) < 0.003);
       if (at) { const by = snap.items.filter(isBall).map((x) => v3(x.p)).sort((a, b) => a.distanceTo(o.position) - b.distanceTo(o.position))[0]; if (o.userData.kind === 4) blocks.fall(o, by && by.distanceTo(o.position) < 0.12 ? by : null, now); for (const n of o.userData.kind === 4 ? [1, 2] : [1, 2, 3, 4]) nature.fly(['dust', 'chip', 'splinter', 'splinter'][n - 1], at.p, i * 3 + n, 0, now); }
+      if (o.userData.kind === T.KIND.ramp && o.userData.block.stage === 'slab_4' && state && state.phase === 'match') blocks.fall(o, null, now);      // (the fifth thrown block broke this ramp)
       root.remove(o); if (o.userData.dispose) o.userData.dispose(); bodies.delete(i); }
     for (const k of [0, 1]) {
       const playing = !!(c && state && state.phase === 'match' && snap), b = building[k] = madeOf(building[k], k, numberOf(state, k, true)), ring = rings[k], ar = arrows[k];
@@ -322,7 +321,8 @@ export function createDraw({ THREE, parent }) {
 
   // ---- the wards no block may cross: a long box round the last stretch before each gate, over the gate, and round the way to the ear: a thin, pale shimmer between small standing
   // stones (land.js), with fine bright edges. It is exactly as big as the space where a block bursts (course.js inWard)
-  const wardM = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+  // (one colour all over, so which side of it is drawn first does not show: one draw call, not a back and a front)
+  const wardM = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false });
   const drift = { value: 0 };                                                                    // (slow bands of light that rise through it)
   wardM.onBeforeCompile = (s) => {
     s.uniforms.drift = drift; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;');
@@ -383,7 +383,7 @@ export function createDraw({ THREE, parent }) {
     drawTrays(state, snap, course);
     drawSticks(course, snap && snap.sticks);
     drawBodies(course, snap, state, now || 0); blocks.update(now || 0); owls.update(state, snap, course, kit, now || 0, nature.fly);
-    nature.update(state, hands, now || 0, course);
+    nature.update(state, hands, now || 0, course, clock);
     stands.update({ state, course, note, touches, build: snap && snap.build, now: now || 0 });
   }
   return { root, update, land: () => land };

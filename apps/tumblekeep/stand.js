@@ -1,10 +1,11 @@
 // The displays, as things of the giants' world (STYLE.md; THREE is handed in): the general one is a slab of slate that a giant's arm holds up out of the floor, each side's leans on basalt
 // columns at its end of the table. Light stones on a slab are its buttons: one goes in under a fingertip, one that cannot be pressed now lies flat and is overgrown. What they say, where the
 // stones lie and where it all stands: logic.js (board, sideBoard, mainPose, sidePose), from the shared state, so every page draws the same (Rule 1); the engine only presses the stones (app.js).
+// Beside the stand between the tunnels a small slate says what the thing on it does (logic.js words, wordsPose).
 //   const st = createStands(THREE);  st.group;  st.kit(kit)  (model.js, once it is loaded: the columns)
 //   st.update({ state, course, note, touches: { main: app.boardTouches('main') }, build: [0..1, 0..1], now })
 //   RAISE: how high a stone stands out of its slab: app.js lets a fingertip press there
-// Draw calls: the arm, all columns, and one for each slab with its stones.
+// Draw calls: the arm, all columns, and one for all five slabs with their stones (a words' slate: 246 triangles).
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const A = window.APP, T = window.TUMBLE;
@@ -76,8 +77,8 @@ function paintSide(g, f, lay, made) {
   for (const [x, y] of [[132, 232], [120, 216], [138, 200]]) for (const [dy, rx, ry, q] of [[7, 52, 30, '#5a4410'], [0, 52, 30, '#d9ac22'], [-2, 40, 21, GOLD]]) { g.fillStyle = q; g.beginPath(); g.ellipse(x, y + dy, rx, ry, 0, 0, 7); g.fill(); }
   cut(g, String(s.gold), 232, 214, 128, { fill: GOLD, align: 'left', w: 350 });
   say(g, 'Your gate', 70, 332, 34, { align: 'left' }); cut(g, String(s.gate), W - 70, 332, 44, { align: 'right' }); lights(g, s.side, s.gate, (i) => [92 + i * 76, 392], 23);
-  const x = 160, y = 556, on = s.making ? Math.floor(10 * made) : s.lit; g.fillStyle = '#6f6d67'; g.beginPath(); g.arc(x, y, 72, 0, 7); g.fill(); g.fillStyle = '#9b9992'; g.beginPath(); g.arc(x - 5, y - 6, 62, 0, 7); g.fill();
-  g.lineCap = 'butt'; for (let i = 0; i < 10; i++) { g.strokeStyle = i < on ? c : DEAD; g.lineWidth = 17; g.beginPath(); g.arc(x, y, 88, -1.5708 + i * 0.62832 + 0.06, -1.5708 + (i + 1) * 0.62832 - 0.06); g.stroke(); }
+  const x = 160, y = 556, N = s.lit.length, step = 6.28319 / N; g.fillStyle = '#6f6d67'; g.beginPath(); g.arc(x, y, 72, 0, 7); g.fill(); g.fillStyle = '#9b9992'; g.beginPath(); g.arc(x - 5, y - 6, 62, 0, 7); g.fill();
+  g.lineCap = 'butt'; g.lineWidth = 17; g.strokeStyle = DEAD; g.beginPath(); g.arc(x, y, 88, 0, 7); g.stroke(); g.strokeStyle = c; for (let i = 0; i < N; i++) if (s.making ? i < Math.floor(10 * made) * (N / 10) : s.lit[i]) { g.beginPath(); g.arc(x, y, 88, -1.5708 + i * step, -1.5708 + (i + 1) * step + 0.01); g.stroke(); }
   say(g, 'Your boulder', 290, 514, 34, { align: 'left' }); cut(g, s.boulder, 290, 574, 48, { align: 'left', w: 300 });
   g.strokeStyle = 'rgba(255,255,255,0.14)'; g.lineWidth = 3; g.beginPath(); g.moveTo(60, 682); g.lineTo(W - 60, 682); g.stroke();
   // the prices: what each thing looks like, what it costs, what it is
@@ -103,6 +104,11 @@ function piece(o, x, y, w, h, thick, rough, seed, spot, crest = 0, back = null) 
   return [first, o.p.length / 3];
 }
 
+function paintWords(g, f, { face: s }) {
+  cut(g, s.title.toUpperCase(), f.px / 2, 72, 56, { w: f.px - 110 }); g.strokeStyle = GLOW[s.side]; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(120, 118); g.lineTo(f.px - 120, 118); g.stroke();
+  const px = 58, lines = ['']; g.font = `600 ${px}px ${BODY}`; for (const w of s.says.split(' ')) { const l = lines[lines.length - 1]; if (l && g.measureText(`${l} ${w}`).width > f.px - 100) lines.push(w); else lines[lines.length - 1] = l ? `${l} ${w}` : w; }
+  lines.forEach((l, i) => say(g, l, f.px / 2, 290 + (i - (lines.length - 1) / 2) * 74, px, { fill: PALE, w: f.px - 90 }));
+}
 export function createStands(THREE) {
   const group = new THREE.Group(); let fonts = 0, arm = null, armKey = null, kit = null, stone = null, stoneKey = null;
   document.fonts.load && new FontFace('Cinzel', `url(${CINZEL})`, { weight: '800' }).load().then((f) => { document.fonts.add(f); fonts++; }, () => {});
@@ -110,30 +116,48 @@ export function createStands(THREE) {
 
   function display(f, stones, rough, crest, paint) {
     const S = sheet(f, stones), tex = new THREE.CanvasTexture(S.c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.35 })), k = f.w / f.px, h = f.py * k; mesh.rotation.order = 'YXZ'; group.add(mesh);
+    const bone = new THREE.Bone(), own = { bone, tex, p: null, n: null, t: null, fresh: false, moved: false }, k = f.w / f.px, h = f.py * k; bone.rotation.order = 'YXZ'; group.add(bone);
     const spot = (down) => (x, y) => [x / f.w + 0.5, 1 - ((0.5 - y / h) * f.py + down) / S.H], bare = (x, y) => [x / f.w + 0.5, (0.1 + 0.8 * Math.min(1, Math.max(0, y / h + 0.5))) * (PLAIN / S.H)];
     let shape = null, look = null, ranges = [], last = 0; const height = new Map();
-    return { mesh, show(pose, lay, extra, touches, now) {
-      mesh.visible = !!pose; if (!pose) return;
-      mesh.position.set(pose.x, pose.h, -pose.y); mesh.rotation.set(-pose.pitch, Math.atan2(Math.cos(pose.yaw), -Math.sin(pose.yaw)), 0);
+    return { own, show(pose, lay, extra, touches, now) {
+      bone.scale.setScalar(pose ? 1 : 0); if (!pose) return;
+      bone.position.set(pose.x, pose.h, -pose.y); bone.rotation.set(-pose.pitch, Math.atan2(Math.cos(pose.yaw), -Math.sin(pose.yaw)), 0);
       const s = JSON.stringify(lay.buttons.map((b) => [b.id, b.x, b.y, b.w, b.h]));
       if (s !== shape) {
-        shape = s; const o = { p: [], t: [], three: THREE }; piece(o, 0, 0, f.w, h, DEEP, rough, 11 + f.px, spot(0), crest, bare);
+        shape = s; const o = { p: [], t: [], three: THREE }; piece(o, 0, 0, f.w, h, Math.min(DEEP, f.w * 0.12), rough, 11 + f.px, spot(0), crest, bare);
         ranges = lay.buttons.map((b) => [b.id, ...piece(o, (b.x + b.w / 2) * k - f.w / 2, h / 2 - (b.y + b.h / 2) * k, b.w * k, b.h * k, 0.016, 0.0035, b.x + b.y, spot(f.py))]);
-        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(o.t, 2)); g.computeVertexNormals(); g.computeBoundingSphere(); mesh.geometry.dispose(); mesh.geometry = g;
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.computeVertexNormals(); Object.assign(own, { p: g.attributes.position.array, n: g.attributes.normal.array, t: o.t, fresh: true });
         for (const id of [...height.keys()]) if (!ranges.some((r) => r[0] === id)) height.delete(id);
         for (const r of ranges) r.push(0);                              // (what its points have been moved by)
       }
       const l = JSON.stringify([lay, extra, fonts]); if (l !== look) { look = l; paint(S.start(), f, lay, extra); tex.needsUpdate = true; }
-      const ease = 1 - Math.exp(-Math.min(0.1, (now - last) / 1000) * 16), p = mesh.geometry.attributes.position; last = now; let moved = false;
+      const ease = 1 - Math.exp(-Math.min(0.1, (now - last) / 1000) * 16); last = now;
       for (const r of ranges) {                                         // a stone comes out of the slab, goes in under a fingertip (at once), and sinks when it cannot be pressed
         const b = lay.buttons.find((q) => q.id === r[0]), t = (touches || []).find((q) => q.button === b.id && q.held), was = height.has(b.id) ? height.get(b.id) : 0, goal = b.off ? FLAT : t ? IN : RAISE, z = t && goal < was ? goal : Math.abs(goal - was) < 1e-5 ? goal : was + (goal - was) * ease;
-        height.set(b.id, z); if (z === r[3]) continue; for (let i = r[1]; i < r[2]; i++) p.setZ(i, p.getZ(i) + z - r[3]); r[3] = z; moved = true;
+        height.set(b.id, z); if (z === r[3]) continue; for (let i = r[1]; i < r[2]; i++) own.p[3 * i + 2] += z - r[3]; r[3] = z; own.moved = true;
       }
-      if (moved) p.needsUpdate = true;
     } };
   }
-  const main = display(A.FACE.main, true, 0.012, 0, paintMain), sides = [0, 1].map(() => display(A.FACE.side, false, 0.012, 0.03, paintSide));
+  // all the slabs in one mesh, each on its own bone, and each with its own picture (its bone's number says which): one that is painted anew does not touch the others'
+  let slabs = null;
+  function join(all) {
+    if (all.some((d) => d.fresh)) {
+      const g = new THREE.BufferGeometry(), size = all.map((d) => (d.p ? d.p.length / 3 : 0)), n = size.reduce((a, b) => a + b, 0), P = new Float32Array(3 * n), N = new Float32Array(3 * n), U = new Float32Array(2 * n), I = new Uint16Array(4 * n), Q = new Float32Array(4 * n); let at = 0;
+      all.forEach((d, j) => { d.first = at; if (!size[j]) return; P.set(d.p, 3 * at); N.set(d.n, 3 * at); U.set(d.t, 2 * at); for (let i = at; i < at + size[j]; i++) { I[4 * i] = j; Q[4 * i] = 1; } at += size[j]; });
+      for (const [name, a, w] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2], ['skinIndex', I, 4], ['skinWeight', Q, 4]]) g.setAttribute(name, new THREE.BufferAttribute(a, w));
+      if (slabs) { slabs.geometry.dispose(); slabs.geometry = g; } else {
+        const look = new THREE.MeshStandardMaterial({ roughness: 0.9, emissive: 0xffffff, emissiveIntensity: 0.35 }), faces = { value: all.map((d) => d.tex) }; look.defines.USE_UV = '';
+        look.onBeforeCompile = (s) => {
+          s.uniforms.faces = faces; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vFace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFace = skinIndex.x;');
+          s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D faces[${all.length}];\nvarying float vFace;`)
+            .replace('#include <map_fragment>', `vec4 face = ${all.map((_, j) => (j < all.length - 1 ? `vFace < ${j}.5 ? texture2D(faces[${j}], vUv) : ` : `texture2D(faces[${j}], vUv)`)).join('')};\ndiffuseColor *= face;`).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= face.rgb;');
+        };
+        slabs = new THREE.SkinnedMesh(g, look); slabs.frustumCulled = false; slabs.bind(new THREE.Skeleton(all.map((d) => d.bone), all.map(() => new THREE.Matrix4())), new THREE.Matrix4()); group.add(slabs);
+      }
+    } else for (const d of all) if (d.moved) { const a = slabs.geometry.attributes.position; a.array.set(d.p, 3 * d.first); a.needsUpdate = true; }
+    for (const d of all) d.fresh = d.moved = false;
+  }
+  const main = display(A.FACE.main, true, 0.012, 0, paintMain), sides = [0, 1].map(() => display(A.FACE.side, false, 0.012, 0.03, paintSide)), slates = [0, 1].map(() => display(A.FACE.words, false, 0.003, 0, paintWords));
 
   // the arm reaches down to the floor: what of it would be under the floor is pressed flat there (it is as long as the highest table needs)
   function setArm(pose) {
@@ -155,7 +179,7 @@ export function createStands(THREE) {
   }
   return { group, kit: (k) => { kit = k; stoneKey = null; }, update({ state, course, note, touches, build, now }) {
     const pose = A.mainPose(course), at = [A.sidePose(course, 0), A.sidePose(course, 1)];
-    main.show(pose, A.board(state, { note: note || '' }), 0, touches && touches.main, now); sides.forEach((s, k) => { const l = A.sideBoard(state, k), made = l.face.making ? Math.floor(10 * ((build && build[k]) || 0)) / 10 : 0; s.show(at[k], l, made, null, now); });
+    main.show(pose, A.board(state, { note: note || '' }), 0, touches && touches.main, now); sides.forEach((s, k) => { const l = A.sideBoard(state, k), made = l.face.making ? Math.floor(10 * ((build && build[k]) || 0)) / 10 : 0; s.show(at[k], l, made, null, now); }); slates.forEach((s, k) => s.show(A.wordsPose(course, k), A.words(state, k), 0, null, now)); join([main, ...sides, ...slates].map((d) => d.own));
     if (arm) setArm(pose); if (kit) setStone([pose, ...at]);
   } };
 }

@@ -8,16 +8,16 @@ It replaces the pressure stone that raises a wall (built on 2026-12-23, never co
 
 - You **buy** it (M: dear, about 150 gold) and it stays for the whole match (M). A new match starts without it.
 - It goes on **the other player's road**, in one of the marked places: three a road, two where a third makes no sense (M).
-- It comes with a **button** (M). A boulder that rolls over the button sets the trap off on itself. **The button is there to be avoided** (M).
+- It comes with a **button** (M). A boulder that rolls over the button sets the trap off on itself; so does any fingertip that presses it, and any loose block pushed onto it (M, headset run 5). **The button is there to be avoided** (M).
 - The buyer sets the button by hand, **anywhere within 30 cm of the trap, along the road and side to side** (M). Proposal: always before the trap, since a button behind it could never catch the boulder that pressed it.
 - **Nobody is ever held still** (M). You get past, save it, or lose the boulder and roll the next one.
 - Any boulder sets it off, also the buyer's own if it comes that way. Everybody sees the same trap in the same state (Rule 1): the host runs it.
 
 ### Can you get past the button?
 
-The road is 8 cm wide, the boulder 3 cm. It touches the road in one point under its middle, and its middle can be at most 2.5 cm from the middle of the road. The round button (4 cm across) lies in the middle: a boulder that hugs a wall misses it by 5 mm. Pushed towards one wall, it leaves only the other wall free. So a round button is about *choosing the right side*, and a bend that throws you to the outside makes that hard.
+The road is 8 cm wide, the boulder 3 cm. It touches the road in one point under its middle, and its middle can be at most 2.5 cm from the middle of the road. The button covers three quarters of the road (M, headset run 5; built 2026-12-27): an oval stone 6 cm across the road and 4 cm along it, always against one wall, so along the other a boulder misses it by 5 mm. It is about *choosing the right side*. In a bend, and just behind one, it always lies against the inner wall: measured on Jolt at every place, nobody can hold a boulder along the inner wall there. So the buyer chooses the side only where the road is straighter.
 
-There is **one kind of button, the round one** (M, 2026-12-23: "the person that is placing the button can choose where the button will be placed", how far from the trap and left, middle or right). A bar with an opening and a sliding button were Claude's idea, and Marek does not want them.
+There is **one kind of button** (M, 2026-12-23: "the person that is placing the button can choose where the button will be placed", how far from the trap and left, middle or right). A bar with an opening and a sliding button were Claude's idea, and Marek does not want them.
 
 Checks to build in: there is always a way past at least 5 mm wide for the middle of the boulder; two buttons on one road are at least 10 cm apart; none on a start pad, a jump, a crossing or behind the barrier.
 
@@ -59,18 +59,18 @@ Everything is in `apps/tumblekeep/traps/`. `base.js` describes, at its head, the
 
 ### Swallowed (3)
 
-1. The button is pressed. The giant's mouth opens in the middle of the road, at the trap's place: lips 1 cm high, a hole 3.6 cm wide. It stays open for 3 s.
-2. Past it: along a wall (7 mm to spare), or over it, fast enough to jump.
+1. The button is pressed. The giant's mouth opens in the middle of the road, at the trap's place: lips 1 cm high, a hole nearly as wide as the road: 3 mm are left at each wall (M, headset run 5; built 2026-12-27). It stays open for 3 s.
+2. Past it: round its button, over it fast enough to jump, or wait until it shuts. A slow boulder no longer gets by along a wall.
 3. Swallowed: a gulp, and the boulder's light is seen going up inside the rock for 1.5 s. Then it is spat out **30 to 40 cm further up the road**, rolling, in its player's control at once.
 4. A mouth swallows the same boulder only once, so nobody goes round in circles.
 
-**As built:** the road's floor stays whole for the physics; the host takes a boulder whose middle passes within 1.8 cm of the mouth's, slower than 0.8 of a clean run's speed, out of the physics, moves it back up the road just under the floor, and puts it in again. No new state: it is still that side's rolling boulder, only `belly` keeps it out of everything a rolling one does.
+**As built:** the road's floor stays whole for the physics; the host takes a boulder whose middle passes within 1.8 cm of the mouth's along the road, anywhere across it, slower than 0.8 of a clean run's speed, out of the physics, moves it back up the road just under the floor, and puts it in again. No new state: it is still that side's rolling boulder, only `belly` keeps it out of everything a rolling one does.
 It opens 0.25 s after the button. After a swallow it shuts at once, and that boulder no longer presses that button. The way out is 15 to 40 cm further up, 30 where there is room (the S and the crossing on small tables have less). A loose block over the open mouth is eaten. The button lies on the trap until somebody takes it off; Rule 1 lets that be anybody's hand.
 
 ### The chisel (5)
 
-1. A stone frame stands over the road, a chisel hanging in it. The button lets it go: it lands exactly 0.6 s later, and is pulled up again at once, so it never blocks the road.
-2. Past it: be further on, or not there yet. A good buyer sets the button where a boulder at normal speed is just under the blade; brake or push and it misses.
+1. A stone frame stands over the road, a chisel hanging in it. The button wakes it: it draws itself up and waits for a boulder (6 s, then it sleeps again), works out when that will be under it, and falls so that they meet (M, headset run 5; built 2026-12-27). It is pulled up again at once, so it never blocks the road.
+2. Past it: a sudden change of speed as it falls, luck (15% of its falls come too early or too late), or waiting before it until it sleeps. It falls 0.35 s; when the boulder is near already, or only just round a bend, 0.12 s. Measured at every place with several speeds and ways to steer: it hits 81 to 84%, on the double spiral 72%.
 3. Hit: the boulder splits into **three small ones** (2 cm across). One stick steers all three. Each has a third of the health and does a third of the damage at the gate.
 4. The next boulder is made when the last of the three is gone.
 
@@ -88,7 +88,7 @@ There will be more traps. Every way below is made of stone, stands on your own l
 
 Traps ride out of one tunnel, up onto the stand, and into the other (M). Flick it: it spins on with the speed of your hand and snaps to a trap (M). Lift the trap off the stand to buy it.
 
-**As built** (2026-12-23): `models/tunnels.glb`, `carousel.js`, `selector.js`, `selector-draw.js`. The model had a ring at the foot of the stand to choose the kind of button; there is only one kind, so Marek had it taken off (2026-12-23). He likes the rest as it is: do not change it.
+**As built** (2026-12-23): `models/tunnels.glb`, `carousel.js`, `selector.js`, `selector-draw.js`. The model had a ring at the foot of the stand to choose the kind of button; there is only one kind, so Marek had it taken off (2026-12-23). He likes the rest as it is: do not change it. Beside it, at the free end of the ledge, a small slate says in two short sentences what the thing on the stand does (M, headset run 5; built 2026-12-27: `logic.js` words, `stand.js`).
 
 ### 2. The turning column
 

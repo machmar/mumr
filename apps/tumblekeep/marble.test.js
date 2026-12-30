@@ -1,25 +1,24 @@
-// The boulder's pattern (marble.js): ten uneven glowing sections that fail one after another, in no order, and the cracks that grow.
+// The boulder's pattern (marble.js): two solid glowing lines that crack apart and go dark, and the cracks in the stone that grow.
 const test = require('node:test');
 const assert = require('node:assert');
 const T = require('./marble.js');
+// the pieces of a line that still shine
+const pieces = (l, hp) => l.filter((x, i) => x.dies[1] < hp && !(l[(i + l.length - 1) % l.length].dies[1] < hp)).length, share = (l, hp) => l.filter((x) => x.dies[1] < hp).length / l.length;
 
-test('ten uneven sections on two bands, that do not touch each other; every boulder is cut differently, and the same on every page', () => {
+test('two solid lines all the way round; every boulder\'s crack differently, and the same on every page', () => {
   const seen = new Set();
   for (let n = 1; n < 40; n++) {
-    const m = T.marble(n); assert.deepStrictEqual(m, T.marble(n)); seen.add(JSON.stringify(m.sections)); assert.strictEqual(m.sections.length, 10);
-    const long = m.sections.map((s) => s.to - s.from); assert.ok(Math.max(...long) > 1.6 * Math.min(...long) && Math.min(...long) > 0.25, long.join());
-    for (const b of [0, 1]) { const s = m.sections.filter((x) => x.band === b); assert.strictEqual(s.length, 5); s.forEach((x, i) => assert.ok((i < 4 ? s[i + 1].from : s[0].from + 2 * Math.PI) - x.to > 0.05)); }
+    const m = T.marble(n); for (let i = 100; i < 120; i++) T.marble(i); assert.notStrictEqual(m, T.marble(n)); assert.deepStrictEqual(m, T.marble(n)); seen.add(JSON.stringify(m.lines)); assert.strictEqual(m.lines.length, 2);
+    for (const l of m.lines) { l.forEach((x, i) => assert.ok(Math.abs(x.u - (i * 2 * Math.PI) / l.length) < 1e-9)); assert.ok(l.length >= 48 && l.every((x) => x.dies.length === 4 && x.dies.every((d) => d < 100 && d > 0)), 'whole when the boulder is'); }
   }
   assert.strictEqual(seen.size, 39);
 });
-test('a whole boulder shines all over, a finished one not at all; in between the sections go out one by one at uneven health, not in a row', () => {
-  let inRow = 0;
-  for (let n = 1; n < 40; n++) {
-    const m = T.marble(n), lit = (hp) => m.sections.filter((s) => hp > s.dies).length; assert.strictEqual(lit(100), 10); assert.strictEqual(lit(1), 0);
-    const d = m.sections.map((s) => s.dies).sort((a, b) => b - a), gaps = d.slice(1).map((x, i) => d[i] - x); assert.ok(Math.min(...gaps) > 1.5 && Math.max(...gaps) > 1.3 * Math.min(...gaps)); assert.ok(Math.abs(lit(50) - 5) <= 1);
-    if (m.sections.every((s, i) => !i || s.dies < m.sections[i - 1].dies)) inRow++;
+test('as it wears each line cracks into several pieces, which shrink and go out; what still shines is about what is left of its health', () => {
+  let alike = 0; for (let n = 1; n < 40; n++) for (const l of T.marble(n).lines) {
+    for (const hp of [90, 70, 50, 30, 10]) assert.ok(Math.abs(share(l, hp) - hp / 100) < 0.1, `${n}: ${share(l, hp)} at ${hp}`); assert.strictEqual(share(l, 1), 0); assert.ok(pieces(l, 88) >= 1);
+    assert.ok(pieces(l, 50) >= 3, `${n}: ${pieces(l, 50)} pieces`); const long = []; let run = 0; const first = l.findIndex((x) => x.dies[1] >= 50); for (let i = 1; i <= l.length; i++) { if (l[(first + i) % l.length].dies[1] < 50) run++; else if (run) { long.push(run); run = 0; } } if (Math.max(...long) < 1.3 * Math.min(...long)) alike++;
   }
-  assert.strictEqual(inRow, 0);
+  assert.ok(alike < 8, `the pieces of ${alike} of 78 lines are all alike`);
 });
 test('cracks: none on a whole one, more, longer and wider ones at 70, 40 and 15%', () => {
   assert.deepStrictEqual([100, 71, 70, 41, 40, 16, 15, 1].map(T.crackLevel), [0, 0, 1, 1, 2, 2, 3, 3]);

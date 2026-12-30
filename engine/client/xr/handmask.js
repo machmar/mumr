@@ -4,9 +4,15 @@
 // WebXR hand (XRHandModelFactory, loaded from its CDN when a hand is first tracked). It follows the tracking and ends at the wrist.
 // An ES module; the page's import map must have three/addons/ (createApp's pages do).
 //
-//   const mask = createHandMask({ THREE, renderer, scene }); mask.update() every frame; mask.enabled = false hides them;
+//   const mask = createHandMask({ THREE, renderer, scene }); mask.update(covers) every frame; mask.enabled = false hides them;
+//   covers: Map of 'left' / 'right' -> 25 numbers, how far something the app draws covers each joint (createApp's coverHand): where it is more than
+//   half, that hand has no cutout, so what covers it is seen; a hand that is not in it has its whole cutout
 //   mask.masked(side) whether that hand is masked now; mask.setTipReach(m), mask.grow.value (m) to fit them while the page runs
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
+
+// the model's bones by name, in the order of the 25 WebXR joints
+const BONES = ['wrist', 'thumb-metacarpal', 'thumb-phalanx-proximal', 'thumb-phalanx-distal', 'thumb-tip']
+  .concat(...['index', 'middle', 'ring', 'pinky'].map((f) => ['metacarpal', 'phalanx-proximal', 'phalanx-intermediate', 'phalanx-distal', 'tip'].map((b) => `${f}-finger-${b}`)));
 
 // How far the mask reaches past the tracked fingertip joint. The joint is not the end of the finger: it sits about its own radius inside,
 // and the hand in passthrough looks a little larger than it is tracked. Marek's Quest Pro, 2026-10-11: 4 mm ended 15 mm short, 19 mm
@@ -19,12 +25,18 @@ export const GROW = 0.003;
 export function createHandMask({ THREE, renderer, scene, tipReach = TIP_REACH, grow = GROW }) {
   const growU = { value: grow }, reach = { value: tipReach };
   const TIP_PAD = tipReach - grow;                         // (the growth lengthens the fingertips too; the reach is the total)
-  const mat = new THREE.MeshBasicMaterial({ colorWrite: false });
-  const patch = (sh) => {
-    sh.uniforms.uGrow = growU;
-    sh.vertexShader = 'uniform float uGrow;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed += normalize(normal) * uGrow;');
+  const bare = [0, 1].map(() => ({ value: Array(BONES.length).fill(0) }));       // (each hand: how far each bone of its model is covered)
+  const patch = (i) => (sh) => {
+    sh.uniforms.uGrow = growU; sh.uniforms.uCover = bare[i];
+    sh.vertexShader = `uniform float uGrow;\nuniform float uCover[${BONES.length}];\nvarying float vCover;\n` + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  transformed += normalize(normal) * uGrow;
+  vCover = 0.0;
+#ifdef USE_SKINNING
+  vCover = skinWeight.x * uCover[int(skinIndex.x)] + skinWeight.y * uCover[int(skinIndex.y)] + skinWeight.z * uCover[int(skinIndex.z)] + skinWeight.w * uCover[int(skinIndex.w)];
+#endif`);
+    sh.fragmentShader = 'varying float vCover;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if (vCover > 0.5) discard;');
   };
-  mat.onBeforeCompile = patch;
+  const mats = [0, 1].map((i) => { const m = new THREE.MeshBasicMaterial({ colorWrite: false }); m.onBeforeCompile = patch(i); return m; });
   let coverMat = null;                     // (dim3d.js cover: while the room's dim covers the hands, they dim and light themselves)
   const factory = new XRHandModelFactory();
   const hands = [0, 1].map((i) => {
@@ -95,15 +107,20 @@ export function createHandMask({ THREE, renderer, scene, tipReach = TIP_REACH, g
     }
   }
   const api = {
-    enabled: true, grow: growU, setTipReach, patch,
+    enabled: true, grow: growU, setTipReach,
+    patch,                                 // (patch(i): hand i's own, for a material of dim3d.js cover)
     get tipReach() { return reach.value; },
-    // a material from dim3d.js cover(patch) while the dim covers the hands (drawn at COVER_ORDER), or null: depth only (they stay bright)
+    // two materials from dim3d.js cover(patch(i)), one a hand, while the dim covers the hands (drawn at COVER_ORDER), or null: depth only (they stay bright)
     cover(m, order = -102) { coverMat = m ? { m, order } : null; },
     // once a hand model has arrived, make it the mask: depth only, drawn first
-    update() {
-      for (const m of hands) {
+    update(covers) {
+      for (const [i, m] of hands.entries()) {
         if (!m.ready) m.model.traverse((o) => { if (o.isSkinnedMesh) { m.reattached = fixFingertips(o); m.mesh = o; o.frustumCulled = false; m.ready = true; } });
-        if (m.ready) { m.mesh.material = coverMat ? coverMat.m : mat; m.mesh.renderOrder = coverMat ? coverMat.order : -100; }
+        if (m.ready) {
+          m.mesh.material = coverMat ? coverMat.m[i] : mats[i]; m.mesh.renderOrder = coverMat ? coverMat.order : -100;
+          const c = (covers && covers.get(m.side)) || null;
+          m.mesh.skeleton.bones.forEach((b, k) => { if (k < BONES.length) bare[i].value[k] = (c && c[BONES.indexOf(b.name)]) || 0; });
+        }
         m.model.visible = api.enabled;
       }
       if (reach.value !== tipReach && hands.some((m) => m.ready && !m.reached)) { for (const m of hands) m.reached = m.ready; setTipReach(reach.value); }

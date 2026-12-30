@@ -13,7 +13,7 @@ export function createGiantHands(THREE, nature) {
   const matrix = (A, o) => { const p = Q.rotate(A.q, o).map((x, i) => (x + A.p[i] - o[i]) / 10); return new THREE.Matrix4().compose(v.set(p[0], p[2], -p[1]), q4.set(A.q[0], A.q[2], -A.q[1], A.q[3]), new THREE.Vector3(1, 1, 1)); };
 
   function setLand(l) {
-    if (on) { on.mesh.skeleton.dispose(); on.mesh.material.dispose(); land.remove(on.mesh); on.mesh.geometry.dispose(); if (on.rock) { land.remove(on.rock); on.rock.geometry.dispose(); on.rock.material.dispose(); } on = null; } land = l; if (!l || !l.hands) return;
+    if (on) { on.mesh.skeleton.dispose(); on.mesh.material.dispose(); land.remove(on.mesh); on.mesh.geometry.dispose(); if (on.rock) { land.remove(on.rock); on.rock.geometry.dispose(); on.rock.material.dispose(); } on = null; nature.breaths[0] = nature.breaths[1] = []; } land = l; if (!l || !l.hands) return;
     const { plans, mesh: from, data: d } = l.hands, A = from.geometry.attributes, I = from.geometry.index.array, names = from.skeleton.bones.map((b) => b.name), n = A.position.count, o = d.origin, at = plans.map((h) => new THREE.Matrix4().compose(v.set(h.x, h.z, -h.y).clone(), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), h.yaw), new THREE.Vector3(h.flip ? -h.s : h.s, h.s, h.s)));
     const back = names.map((b) => { const m = d.bind[b]; return inverse(m ? { q: m.slice(0, 4), p: m.slice(4) } : STILL); }), N = { position: [], normal: [], uv: [], skinIndex: [], skinWeight: [], swell: [], tip: [] }, index = [];
     // the glowing end of the index finger; and how far each point goes along with the giant's breath, as the nearest point of the giant does (giants-draw.js)
@@ -64,9 +64,10 @@ export function createGiantHands(THREE, nature) {
     if (s.fade) { const f = (now - s.fade.t0) / FADE; if (f >= 1) s.fade = null; else { m.P = T.mixHand(s.fade.from, m.P, ease(f)); if (on.lifts) s.lifts = s.lifts.map((v, i) => s.fade.lifts[i] + (v - s.fade.lifts[i]) * ease(f)); } }
     if (on.lifts) on.lifts.set(s.lifts, 16 * k);
     s.away = !m.rest || !!s.fade; s.P = m.P; s.t = t; const o = T.poseHand(h, m); put(k, o.bones); on.u.rest.value[k] = 1 - (s.fade ? 1 : m.away); on.u.shine.value[k].set(GLOW[k]).multiplyScalar(1.1 * m.tip);
-    // what flies off: rubble where it digs, chips where it kneads, dust where it blows and where the boulder comes down
+    // what flies off: rubble where it digs, chips where it kneads, dust where it blows (where there is a mouth its breath carries that off) and where the boulder comes down
+    nature.breaths[k] = T.breath(h, m, o);
     const e = { dig: m.near > 0.1, more: m.near > 0.5, blow: m.blow > 0, land: m.land && t !== null, stroke: m.stroke }, b = s.seen; s.seen = e;
-    if (b && o.ball) { const p = o.ball.p, n = 100 * k; if ((e.dig && !b.dig) || (e.more && !b.more)) nature.fly('rubble', p, n + (e.more ? 41 : 40), k, now); if (e.more && !b.more) nature.fly('chip', p, n + 42, k, now); if (e.stroke !== b.stroke && m.rough > 0.05 && m.near >= 1) nature.fly('chip', p, n + e.stroke, k, now); if (e.blow && !b.blow) nature.fly('dust', p, n + 43, k, now); if (e.land && !b.land) nature.fly('dust', p, n + 44, k, now); }
+    if (b && o.ball) { const p = o.ball.p, n = 100 * k; if ((e.dig && !b.dig) || (e.more && !b.more)) nature.fly('rubble', p, n + (e.more ? 41 : 40), k, now); if (e.more && !b.more) nature.fly('chip', p, n + 42, k, now); if (e.stroke !== b.stroke && m.rough > 0.05 && m.near >= 1) nature.fly('chip', p, n + e.stroke, k, now); if (e.blow && !b.blow && !h.moves.mouth) nature.fly('dust', p, n + 43, k, now); if (e.land && !b.land) nature.fly('dust', p, n + 44, k, now); }
     return { m, ball: o.ball };
   }
   return { land: setLand, side };

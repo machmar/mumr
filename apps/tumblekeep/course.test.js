@@ -395,7 +395,7 @@ test('every map has three places for a trap on each road, two where the road has
   const off = T.fitCourse(TABLE, 'fork', 1, false); assert.deepStrictEqual(off.traps, []); assert.strictEqual(off.trays[0].trap, undefined);
 });
 test('a trap\'s button goes where a hand lets it go: up to 30 cm before the trap, along the road and across it, with a way past; near a spot that is not free it goes to the nearest one that is', () => {
-  const R = T.C.TRAP.button;
+  const R = T.C.TRAP.wide;
   for (const m of T.MAPS) for (const [l, w] of SIZES(m.id)) {
     const c = T.fitCourse(Object.assign({}, TABLE, { hx: l / 2, hy: w / 2 }), m.id, 1);
     for (const k of [0, 1]) c.traps[k].forEach((x, i) => {
@@ -408,7 +408,7 @@ test('a trap\'s button goes where a hand lets it go: up to 30 cm before the trap
     });
   }
   const c = T.fitCourse(TABLE, 's'), x = c.traps[1][1], at = (d, off, up = 0.02) => { const s = T.spotOn(c, 1, x.at - d, off); return [s.p[0], s.p[1], s.p[2] + up]; };
-  const b = B.buttonAt(c, 1, { i: 1 }, at(0.15, 0.01)); assert.ok(Math.abs(b.off - 0.01) < 0.002 && Math.abs(x.at - b.at - 0.15) < 0.01); assert.strictEqual(B.buttonAt(c, 1, { i: 1 }, at(0.15, 0.09)), null, 'beside the road'); assert.strictEqual(B.buttonAt(c, 1, { i: 1 }, at(0.15, 0, 0.2)), null, 'high over it');
+  const b = B.buttonAt(c, 1, { i: 1 }, at(0.15, 0.01)); assert.ok(Math.abs(Math.abs(b.off) - 0.01) < 0.002 && Math.abs(x.at - b.at - 0.15) < 0.01); assert.strictEqual(B.buttonAt(c, 1, { i: 1 }, at(0.15, 0.09)), null, 'beside the road'); assert.strictEqual(B.buttonAt(c, 1, { i: 1 }, at(0.15, 0, 0.2)), null, 'high over it');
   const next = B.buttonAt(c, 1, { i: 1 }, at(0.15, 0.01), [{ i: 0, ...b }]); assert.ok(!next || Math.abs(next.at - b.at) >= 0.1, 'apart from the other buttons on that road');
 });
 test('the traps have their own stand between two tunnels, on a ledge beside the shelf, far enough from the trays; the displays stand clear of it', () => {

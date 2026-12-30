@@ -33,8 +33,8 @@ export function createPlayers({ THREE, world, scene, GhostHand }) {
 
   // list: [{ slot, head: [x, y, heading, height, pitch] | null, sources: [...] }] in our own frame. A source with
   // 25 joints is drawn as ghost fingers, anything else (a mouse, a controller, a shoe) as dots at its points.
-  // The joints come 45 times a second and are eased, so the fingers do not step.
-  function update(list, dt) {
+  // The joints come 45 times a second and are eased, so the fingers do not step. covers: the hands the app has covered (app.js coverHand), by 'p1-left'.
+  function update(list, dt, covers) {
     const k = 1 - Math.exp(-Math.max(0, dt) * 30), y0 = world.position.y, here = new Set();
     for (const p of list || []) {
       here.add(p.slot);
@@ -54,7 +54,7 @@ export function createPlayers({ THREE, world, scene, GhostHand }) {
             for (let c = 0; c < 3; c++) h.jp[i * 3 + c] += (t[c] - h.jp[i * 3 + c]) * e;
           }
           h.fresh = false;
-          h.ghost.update(h.jp, JR, o.col);
+          h.ghost.update(h.jp, JR, o.col, covers && covers.get(`p${p.slot}-${s.id}`));
         } else if (!s.foot && !s.ctrl) for (const q of s.points || []) if (nd < o.dots.length) { const d = o.dots[nd++]; d.visible = true; d.position.copy(toV(q.x, q.y, q.z)); }      // (a controller is drawn as its model: controllers3d.js)
       }
       for (; nd < o.dots.length; nd++) o.dots[nd].visible = false;

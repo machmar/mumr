@@ -13,7 +13,7 @@
 //     trees, drawn: the hollow trees that lie on the lanes (`trees`: the shared state's): log.js
 //     traps: [side 0's lane, side 1's]: [{ p, at, off, dir, grade, q (spotOn), out: the same }] the two or three places where the other side may set a trap, and where a boulder that one swallowed comes out again, further up
 //   spotOn(course, k, at, off) -> { p, at, off, dir, grade, lean, q (lying on the slope) }: what is `at` m along the road of lane k that carries the traps; onRoad(course, k, p) -> { at, d, z, sd }: the nearest place on it; clearRoad(course, k, at, e): is it free e m to both sides (the traps themselves: traps/)
-//   bridgeStone(course, k, n) -> { p, q, size, volume, parts: [{ size, p }], hulls: [[corner, ...]], edge: [closed line, closed line] } where stone n (0 to 3, KEY: the keystone, which goes in last) of the bridge of side k's lane lies in the road: p its centre of mass; in its own
+//   bridgeStone(course, k, n) -> { p, q, size, volume, parts: [{ size, p }], hulls: [[corner, ...]], edge: [closed line, closed line] } where stone n (0 to 3, KEY: the keystone, which cannot go in first) of the bridge of side k's lane lies in the road: p its centre of mass; in its own
 //     axes parts, the boxes it is made of as road, hulls, its solid pieces when it is loose, and edge, its outline on top and underneath. BREAK: their shapes, breakBands(shape, finest): a shape's floor cut across into four-sided pieces [[v0, from, to], [v1, from, to]]
 //   courseOf(s): the course of the shared state (doc.tumble): its table, its map, and the course height and map features of its settings
 //   inWard(course, p) -> the side whose gate's barrier the point is inside, or null: from wards[k] (m before the gate; the lane's last 20 cm, or a fifth of a
@@ -30,7 +30,7 @@
   const Q = M.physics.quat, GIANTS = (node ? require('./models/giants.js') : T).GIANTS;
   const C = { RISE: [0.15, 0.5], LANE_W: 0.08, RAIL_T: 0.01, RAIL_H: 0.025, FLOOR_T: 0.01, GATE_T: 0.015, GATE_H: 0.05, MARGIN: 0.05, SHELF: 0.14, EXT: 0.012,
     BUILD: 0.12, WARD: { len: 0.2, h: 0.055 }, JUMP: { run: 0.04, kick: 0.03, up: 0.06, half: 0.04, need: 0.66, high: 1.15 }, TRACK: { half: 0.028, wall: 0.037, top: 0.016 },
-    DEW: 0.026, SNORE: { len: 0.16, mouth: [0.121, 0, 0.096] }, MILL: { r: 0.075 / 0.157, rim: 0.06 }, BANK: 0.12, BRIDGE: { len: 0.15, free: 0.01 }, LEDGE: 0.004, TUNNELS: { wide: 0.2, stand: -0.0136, hill: [0.05, 0.05, 0.05], at: [0.044, 0.06] }, TRAP: { r: 0.024, over: 0.055, free: 0.07, back: 0.3, button: 0.02, near: 0.06, far: 0.3, apart: 0.1 },
+    DEW: 0.026, SNORE: { len: 0.16, mouth: [0.121, 0, 0.096] }, MILL: { r: 0.075 / 0.157, rim: 0.06 }, BANK: 0.12, BRIDGE: { len: 0.15, free: 0.01 }, LEDGE: 0.004, TUNNELS: { wide: 0.2, stand: -0.0136, hill: [0.05, 0.05, 0.05], at: [0.044, 0.06] }, TRAP: { r: 0.024, over: 0.055, free: 0.07, back: 0.3, button: 0.02, wide: 0.03, near: 0.06, far: 0.3, apart: 0.1 },
     JOIN: 0.2, ROUND: { ramp: 0.04, edge: 0.03, step: 0.012 } };      // DEW: how far off a lane's middle its pool lies. SNORE: how long a stretch a giant breathes across, and where its mouth is (its own frame and size: models/crossing.glb). MILL: its radius, as a share of the plaza's short side (land.js ROUND), and how fast its rim goes (m/s). BANK: how steep the corners beside it are. BRIDGE: how long one is at most, and how far it stays from the barrier before the gate. ROUND: a map with a start ramp has round edges: so far to both sides of the ramp's foot and of a plaza's edge (m), in pieces this long. RISE: a course rises by 15% of its lanes' length, at most 50 cm (a map may have its own)
   const MIN_TABLE = { l: 1.0, w: 0.5 };
   const mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
@@ -554,7 +554,7 @@
   }
   // the corners of the plaza with the millstone, which no road crosses: stone that rises gently from the roads' edges and the millstone's to the wall, so that a boulder nobody steers rolls back (flat, they held it).
   // Its height is BANK times how far the nearest of the three is. Each face of that is a fixture of its own, a flat piece with as many corners as it has: `bank`: them, [u, v, z]; `hulls`: the same as a solid
-  // (no box fits in such a corner without a step or a pit, and either holds a boulder); size, q: a box round it, as it lies
+  // (no box fits in such a corner without a step or a pit, and either holds a boulder; edge: a loose block carried onto them was thrown up to 4 cm by the corners between them); size, q: a box round it, as it lies
   function addBanks(c, pz) {
     const h = pz.size.map((v) => v / 2), r = C.MILL.r * 2 * Math.min(h[0], h[1]), N = 32, rect = [[-h[0], -h[1]], [h[0], -h[1]], [h[0], h[1]], [-h[0], h[1]]];
     // (a line as [a, b, c]: a u + b v + c is how far a place is beyond it; clip: what is left of a piece where that is not less than 0)
@@ -569,7 +569,7 @@
         const P = F.filter((_, m) => m !== j).reduce((q, g) => clip(q, less(g, f)), part).filter((p, m, q) => Math.hypot(...sub2(p, q[(m + 1) % q.length])) > 1e-5); if (P.length < 3 || area(P) < 1e-6) return;
         const x = Math.atan2(f[1], f[0]), q = Q.normalize(mul(Q.fromAxisAngle([0, 0, 1], c.table.ang + x), Q.fromAxisAngle([0, 1, 0], -Math.atan(C.BANK)))), back = Q.conj(q), top = P.map((p) => [pz.u + p[0], pz.v + p[1], pz.z + C.BANK * far(f, p)]);
         const down = Q.rotate(back, [0, 0, 1]), own = top.map((p) => Q.rotate(back, toCommon(c, p))), [lo, hi] = [Math.min, Math.max].map((m) => [0, 1].map((d) => m(...own.map((p) => p[d])))), T_ = C.FLOOR_T / 2, mid = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, own[0][2] - T_ / 2];
-        c.fixtures.push({ kind: 'plaza', bank: top, size: [hi[0] - lo[0], hi[1] - lo[1], T_], p: Q.rotate(q, mid), q, hulls: [own.flatMap((p) => [p, p.map((v, d) => v - T_ * down[d])]).map((p) => p.map((v, d) => v - mid[d]))] });      // (its sides upright: square to its top they came out past the plaza's edge)
+        c.fixtures.push({ kind: 'plaza', bank: top, size: [hi[0] - lo[0], hi[1] - lo[1], T_], p: Q.rotate(q, mid), q, edge: 0.002, hulls: [own.flatMap((p) => [p, p.map((v, d) => v - T_ * down[d])]).map((p) => p.map((v, d) => v - mid[d]))] });      // (its sides upright: square to its top they came out past the plaza's edge)
       });
     }
   }

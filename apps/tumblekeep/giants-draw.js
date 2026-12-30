@@ -7,7 +7,7 @@ const T = window.TUMBLE;
 
 export function createGiants(THREE) {
   let live = null, own = [], snore = { key: null, t0: 0 }, was = 0;
-  const v = new THREE.Vector3(), breath = { value: [0, 0] }, open = { value: [0.42, 0.42] }, gates = [0, 1].map(() => ({ left: null, hit: -1e9, light: { value: 1 }, look: { value: new THREE.Vector2() } }));
+  const v = new THREE.Vector3(), breath = { value: [0, 0] }, open = { value: [0.42, 0.42] }, gates = [0, 1].map(() => ({ left: null, hit: -1e9, light: { value: 1 }, look: { value: new THREE.Vector2() }, at: [0, 0] }));
   const bend = (m, key, u, vertex, fragment = []) => {      // (what the material's shaders did before stays)
     const before = m.onBeforeCompile; m.customProgramCacheKey = () => key; own.push(m);
     m.onBeforeCompile = (s, r) => { before.call(m, s, r); Object.assign(s.uniforms, u); for (const [a, b] of vertex) s.vertexShader = s.vertexShader.replace(a, `${a}\n${b}`); for (const [a, b] of fragment) s.fragmentShader = s.fragmentShader.replace(a, `${a}\n${b}`); };
@@ -57,9 +57,8 @@ export function createGiants(THREE) {
       const left = state && state.phase === 'match' ? state.gates[k] : null; if (left !== null && g.left !== null && left < g.left) g.hit = now; g.left = left;
       g.light.value = T.heart(state, k, clock).light; open.value[k] = to(open.value[k], left !== null && left <= 0 ? 0 : T.eyeOpen(course ? T.danger(course, snap, k) : 0, (now - g.hit) / 1000), 7);
       // where it looks: at the nearest boulder that rolls, or down the road
-      const q = live.eyes[k], ball = course && T.nearestBall(snap, T.toCommon(course, [q.x, q.y, q.z])); let y = -0.4, z = 0;
-      if (ball) { const p = T.fromCommon(course, ball), d = [p[0] - q.x, p[1] - q.y, p[2] - q.z], l = Math.hypot(...d) || 1; y = d[2] / l; z = -(d[1] * Math.cos(q.yaw) - d[0] * Math.sin(q.yaw)) / l; }
-      g.look.value.set(to(g.look.value.x, 0.0019 * y, 0.012), to(g.look.value.y, 0.0019 * z, 0.012));
+      const q = live.eyes[k], ball = course && T.nearestBall(snap, T.toCommon(course, [q.x, q.y, q.z])), [y, z] = T.eyeLook(q, ball ? T.fromCommon(course, ball) : null);
+      g.at = [to(g.at[0], y, 0.024), to(g.at[1], z, 0.024)]; const f = Math.min(1, open.value[k] / 0.4); g.look.value.set(f * g.at[0], f * g.at[1]);      // (squeezed shut it is behind its lids: looking aside it would shine past them)
     });
   }
   return { land: setLand, update };

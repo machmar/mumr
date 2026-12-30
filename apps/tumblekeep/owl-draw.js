@@ -37,8 +37,9 @@ export function createOwls(THREE, root) {
     if (o.act === 'quiet') { const back = Math.max(0, Math.min(1, (t - X.quiet + 0.6) / 0.6)); return { light: calm * back, size: 1, lean: -0.07 * (1 - back) + 0.05 * Math.sin(t * 40) * Math.exp(-t * 6) }; }
     return { light: calm, size: 1, lean: 0 };
   }
+  // (the column of one that stands on a belly is made anew at every step of the belly's way: it grows at its foot)
   function pedestals(state, course, kit) {
-    const all = course && state ? state.perches.flat() : [], k = JSON.stringify([!!kit, all]); if (k === key) return; key = k;
+    const all = course && state ? state.perches.flatMap((list, side) => list.map((P) => T.perchNow(course, side, P))) : [], k = JSON.stringify([!!kit, all]); if (k === key) return; key = k;
     if (columns) { root.remove(columns); columns.geometry.dispose(); columns = null; }
     if (kit && all.length) { columns = kit.stone(T.pillars(all.map((P, i) => ({ x: P.p[0], y: P.p[1], r: T.PERCH.R, yaw: P.yaw, top: P.p[2] - T.PERCH.CAP + 0.0006, foot: P.foot, broken: P.hangs, v: i % 4 })))); root.add(columns); }
   }
@@ -46,9 +47,9 @@ export function createOwls(THREE, root) {
     pedestals(state, course, kit); const items = (snap && snap.items) || [], n = Object.fromEntries(['cap', ...KINDS].map((x) => [x, 0]));
     if (many) {
       const put = (name, light) => { const o = many[name], i = n[name]++; o.setMatrixAt(i, m4); o.setColorAt(i, light); }, owls = state && course && state.phase !== 'setup' ? state.owls : [];
-      if (state && course) state.perches.forEach((list, side) => list.forEach((P, i) => { const o = owls.find((x) => x.side === side && x.i === i); m4.compose(v3(P.p), q.setFromAxisAngle(Y, P.yaw), ONE); put('cap', tint.copy(lights[side]).multiplyScalar(o ? 1 : 0.3)); }));
+      if (state && course) state.perches.forEach((list, side) => list.forEach((P, i) => { const o = owls.find((x) => x.side === side && x.i === i); m4.compose(v3(T.perchNow(course, side, P).p), q.setFromAxisAngle(Y, P.yaw), ONE); put('cap', tint.copy(lights[side]).multiplyScalar(o ? 1 : 0.3)); }));
       for (const o of owls) {
-        const P = state.perches[o.side] && state.perches[o.side][o.i], it = items.find((x) => x.kind === T.KIND.owl && x.side === o.side && x.val === o.i), a = manner(o, now); if (!P) continue;
+        const at = state.perches[o.side] && state.perches[o.side][o.i], P = at && T.perchNow(course, o.side, at), it = items.find((x) => x.kind === T.KIND.owl && x.side === o.side && x.val === o.i), a = manner(o, now); if (!P) continue;
         q.setFromAxisAngle(Y, it ? 2 * Math.atan2(it.q[2], it.q[3]) : P.yaw).multiply(new THREE.Quaternion().setFromAxisAngle(Z, a.lean)); m4.compose(v3(P.p), q, s3.set(a.size, 1 + (a.size - 1) / 2, a.size));
         put(o.kind === 'sleeper' && o.hp < T.OWLS.sleeper.breaks ? `sleeper_${Math.max(1, o.hp)}` : o.kind, tint.copy(lights[o.side]).multiplyScalar(a.light));
       }

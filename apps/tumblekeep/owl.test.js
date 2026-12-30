@@ -1,7 +1,7 @@
 // The two stone owls (owl.js, rules.js, referee.js) on Jolt: where their pedestals stand, buying one and setting it down, what their pebbles do to a boulder, how one gets past them, and that no pebble stays or leaves the table.
 const { test } = require('node:test'), assert = require('node:assert'), fs = require('node:fs'), path = require('node:path'), M = require('../../engine/client/index.js'), Q = M.physics.quat;
 const { t, drop, run, until, hand, started, rollAt, whereOn } = require('./traps/testkit.js');
-const K = require('./course.js'), Ln = require('./land.js'), PO = require('./post.js'), Ru = require('./rules.js'), N = require('./net.js'), O = require('./owl.js'), { TRAY } = require('./referee.js');
+const K = require('./course.js'), Be = require('./belly.js'), Ln = require('./land.js'), PO = require('./post.js'), Ru = require('./rules.js'), N = require('./net.js'), O = require('./owl.js'), { TRAY } = require('./referee.js');
 const add = (a, b) => a.map((v, i) => v + b[i]), of = (ref, kind) => ref.pack().items.filter((x) => x.kind === N.KIND[kind]), KINDS = Object.keys(O.OWLS), owl = (ref, side = 1) => ref.rules.s.owls.find((o) => o.side === side), COST = Ru.T.COST;
 const world = (l, w, map, height = 1) => { const c = K.fitCourse({ cx: 0.3, cy: -0.2, hx: l / 2, hy: w / 2, ang: 0.4, z: 0.74 }, map, height); return { c, scenery: Ln.solids(Ln.landscape(c.table, map, height), c).concat(PO.postSolids(c)) }; };
 // side 1's owl stands in place i, beside side 0's road -> where on that road it looks
@@ -55,13 +55,14 @@ for (const kind of KINDS) t(`a ${kind} costs 60, is carried small, shows where i
   run(ref, 20); assert.strictEqual(g.owls.length, 1); [1, 2].forEach((i) => ref.owls.stand(1, i, kind)); carry(tray); assert.match(g.say, /pedestal/); assert.strictEqual(g.gold[1], 100); assert.ok(ref.command('again')); run(ref, 0.1); assert.strictEqual(g.owls.length, 0); assert.ok(!ref.world.fixtures.some((f) => f.kind === 'owl'));
 });
 
-t('with Shooters off no owl can be bought and the pedestals take none; one already standing stays, and the setting may change during a match', () => {
-  const ref = started('s'), tray = add(ref.course.trays[1].trap, [0, 0, TRAY.H]), g = ref.rules.s; ref.rules.set('trickle', 0);
-  assert.strictEqual(g.set.shooters, 1); assert.ok(ref.owls.stand(1, 0, 'sleeper')); assert.ok(ref.rules.set('shooters', 0)); g.gold[1] = 100;
-  ref.rules.choose(1, Ru.ROW.indexOf('screecher')); run(ref, 0.9, (s) => [hand('p1-right', 1, s < 0.1 ? tray : s < 0.25 ? add(tray, [0, 0, 0.35]) : add(g.perches[1][1].p, [0, 0, 0.03]), s < 0.8)]);
-  assert.strictEqual(g.gold[1], 100); assert.match(g.say, /Shooters/); assert.strictEqual(ref.blocks.length, 0);
+t('with Shooters off the owls are not in the row at all and the pedestals take none; one already standing stays, and the setting may change during a match', () => {
+  const ref = started('s'), g = ref.rules.s, n = Ru.ROW.length, turn = () => ref.pack().items.find((x) => x.kind === N.KIND.spin && x.side === 1).p[0]; assert.deepStrictEqual(Ru.rowOf(g.set).map((i) => Ru.ROW[i]), Ru.ROW);
+  assert.strictEqual(g.set.shooters, 1); assert.ok(ref.owls.stand(1, 0, 'sleeper')); ref.rules.choose(0, Ru.ROW.indexOf('trunk')); ref.rules.choose(1, Ru.ROW.indexOf('screecher')); run(ref, 0.1); assert.strictEqual(turn(), Ru.ROW.indexOf('screecher'));
+  assert.ok(ref.rules.set('shooters', 0)); run(ref, 0.1); const row = Ru.rowOf(g.set).map((i) => Ru.ROW[i]); assert.deepStrictEqual(row, Ru.ROW.filter((x) => !O.OWLS[x])); assert.strictEqual(row.length, n - 2);
+  assert.deepStrictEqual(g.pick.map((x) => Ru.ROW[x.trap]), ['trunk', 'ramp'], 'an owl on the stand makes way for the next in the row, anything else stays'); assert.strictEqual(row[turn()], 'ramp');
+  const seen = new Set(), stand = ref.trayAt(1, 'trap'), a = ref.course.shelves[1].yaw; for (let i = 0; i < n; i++) { run(ref, 1.6, (s) => [hand('p1-right', 1, add(stand, [Math.sin(a), -Math.cos(a), 0].map((v) => v * 0.0493 * Math.min(1, s / 0.3))), s < 0.6)]); seen.add(Ru.ROW[g.pick[1].trap]); } assert.deepStrictEqual([...seen].sort(), [...row].sort(), 'once round');
   assert.ok(!ref.owls.stand(1, 1, 'sleeper'), 'the pedestals are closed'); assert.deepStrictEqual(g.owls.map((o) => o.i), [0]); assert.strictEqual(of(ref, 'owl').length, 1);
-  assert.ok(ref.rules.set('shooters', 1)); assert.ok(ref.owls.stand(1, 1, 'sleeper'), 'open again');
+  const was = g.pick[1].trap; assert.ok(ref.rules.set('shooters', 1)); run(ref, 0.1); assert.strictEqual(g.pick[1].trap, was); assert.strictEqual(turn(), was); assert.ok(ref.owls.stand(1, 1, 'sleeper'), 'open again');
 });
 
 // (beside the fork's last pedestal the road is plain and level across; on the S they stand by a valley and banked bends: valley-roll.test.js)
@@ -72,10 +73,10 @@ for (const [name, weight] of [['light', 7], ['heavy', 14], ['colossal', 22]]) {
     for (const [how, f] of [['on', () => [0, 0]], ['brake', (b, act) => [act === 'in' || act === 'out' ? -1 : 0, 0]], ['race', (b, act) => [act === 'in' || act === 'out' ? 1 : 0, 0]]]) { ref.owls.rest(1, 2); lost[how] = pass(ref, x, 0.45, v, f); if (!ref.rolling(0)) ref.rules.s.boulders[0].weight = weight; }
     const hits = (d) => d / O.OWLS.sleeper.hurts; assert.ok(hits(lost.on) >= 2 && hits(lost.on) <= 5.01, `rolling on: ${JSON.stringify(lost)}`); assert.ok(hits(lost.brake) <= 1, `brake: ${JSON.stringify(lost)}`); assert.ok(hits(lost.race) <= 1, `race: ${JSON.stringify(lost)}`);
   });
-  t(`the screecher, a ${name} boulder: one that rolls on is hit once or twice, 15 health and a shove towards the far wall; one that brakes in time is missed`, () => {
+  t(`the screecher, a ${name} boulder: one that rolls on is hit once or twice, 25 health and a shove towards the far wall; one that brakes in time is missed`, () => {
     const ref = started('fork'); ref.rules.set('weight', weight); ref.rules.s.boulders[0].weight = weight; const v = { 7: 0.35, 14: 0.25, 22: 0.2 }[weight], x = perch(ref, 'screecher', 2); let was = null, hit = 1e9, far = -1;
     const on = pass(ref, x, 0.45, v, (b) => { const hp = ref.rules.s.boulders[0].hp; if (was !== null && hp < was) hit = ref.t; was = hp; if (ref.t >= hit && ref.t - hit < 0.4) { const P = ref.rules.s.perches[1][2], r = K.onRoad(ref.course, 0, b.p); far = Math.max(far, Math.sign((P.p[0] - b.p[0]) * r.dir[1] - (P.p[1] - b.p[1]) * r.dir[0]) * r.sd); } return [0, 0]; });
-    assert.ok(on >= 15 && on < 40, `rolling on: ${on}`); assert.ok(far > 0.7 * (K.C.LANE_W / 2 - 0.0155), `it is at the far wall: ${far}`); assert.ok(ref.rolling(0), 'it stays on the course');
+    assert.ok(on >= 25 && on < 60, `rolling on: ${on}`); assert.ok(far > 0.7 * (K.C.LANE_W / 2 - 0.0155), `it is at the far wall: ${far}`); assert.ok(ref.rolling(0), 'it stays on the course');
     ref.owls.rest(1, 2); const dodge = pass(ref, x, 0.45, v, (b, act) => [act === 'in' || ref.owls.pebbles.length ? -1 : 0, 0]); assert.ok(dodge < on, `dodging: ${dodge}, else ${on}`);
   });
 }
@@ -98,9 +99,29 @@ t('no pebble leaves the table or stays: six owls and boulders for a minute, on e
     assert.ok(seen > 60, `${m.id}: they shoot (${seen})`); assert.ok(most <= O.PEBBLE.MOST, `${m.id}: ${most} pebbles at once`); for (const k of [0, 1]) ref.clearSide(k); g.owls.splice(0); run(ref, O.PEBBLE.LIFE + 0.2); assert.strictEqual(ref.owls.pebbles.length, 0); assert.strictEqual(of(ref, 'pebble').length, 0); drop(ref);
   }
 });
-// a loose block thrown by hand at side 1's owl in place 1
-function throwAt(ref, v = 1.2) {
-  const P = ref.rules.s.perches[1][1], to = add(P.p, [0, 0, 0.025]), d = [Math.cos(P.yaw), Math.sin(P.yaw)], from = [to[0] + d[0] * 0.16, to[1] + d[1] * 0.16, to[2] + 0.03], b = { id: ref.newId(), kind: 'loose', side: 0, hp: 100, size: Ru.BLOCK.loose.slice(), free: 0, body: ref.world.add(M.physics.makeBox({ size: Ru.BLOCK.loose.slice(), density: 4000, p: from })) };
+test('on the switchbacks each side has one pedestal on a belly and it rides with it, on every table and height; no other pedestal anywhere does', () => {
+  for (const m of K.MAPS) for (const [l, w] of m.id === 'switchbacks' ? [[1.2, 0.6], [1.4, 0.7], [1.4, 1], [2.4, 0.8], [2.4, 1.2]] : [[1.4, 0.7]]) for (const h of m.id === 'switchbacks' ? [0.5, 1, 1.5] : [1]) {
+    const { c, scenery } = world(l, w, m.id, h), all = O.perches(c, scenery), what = `${m.id} ${l} x ${w}, height ${h}`; for (const side of [0, 1]) assert.deepStrictEqual(all[side].filter((P) => P.rides).length, m.id === 'switchbacks' ? 1 : 0, what);
+    for (const side of [0, 1]) for (const P of all[side]) { const k = 1 - side; assert.deepStrictEqual(O.perchNow(c, side, P).p, P.p, what); if (!P.rides) continue; const at = K.onRoad(c, k, P.road).at, z = () => K.along(c.lanes[k].main, c.lanes[k].cumMain, at)[2], z0 = z();
+      for (const up of [0.5, 1]) { Be.setBelly(c, k, up); const now = O.perchNow(c, side, P), d = z() - z0; assert.ok(d > 0.005 && [now.p[2] - P.p[2], now.road[2] - P.road[2]].every((v) => Math.abs(v - d) < 0.003), `${what}: the road goes up ${d}, the pedestal ${now.p[2] - P.p[2]}`); assert.strictEqual(now.foot, P.foot); }
+      const top = O.perchNow(c, side, P), box = O.owlBox(top, 'screecher'); for (const f of c.fixtures.concat(scenery)) { const e = Q.rotate(Q.conj(f.q), box.p.map((v, j) => v - f.p[j])).map((v, j) => Math.max(0, Math.abs(v) - f.size[j] / 2)); assert.ok(Math.hypot(e[0], e[1]) > 0.012 || e[2] > box.size[2] / 2, `${what}: raised, the owl stands in a ${f.kind}`); } Be.setBelly(c, k, 0); }
+  }
+});
+t('when the belly rises, the pedestal on it and its owl go up with it for everybody, with what lies on it, and come down again', () => {
+  const ref = started('switchbacks'), g = ref.rules.s, i = g.perches[1].findIndex((P) => P.rides), P = g.perches[1][i], other = g.perches[1].findIndex((x) => !x.rides); perch(ref, 'sleeper', i); ref.owls.stand(1, other, 'sleeper');
+  const seen = (n) => of(ref, 'owl').find((x) => x.side === 1 && x.val === n).p, was = [seen(i), seen(other)], size = Ru.BLOCK.loose.slice(), free = g.perches[0].find((x) => x.rides), b = { id: ref.newId(), kind: 'loose', side: 0, hp: 100, size, free: 0, body: ref.world.add(M.physics.makeBox({ size, density: 4000, p: add(free.p, [0, 0, size[2] / 2 + 0.001]) })) }; ref.blocks.push(b); run(ref, 0.5); const z = b.body.p[2];
+  assert.ok(!ref.world.fixtures.some((f) => f.kind === 'owl' && Math.hypot(f.p[0] - P.p[0], f.p[1] - P.p[1]) < 0.01), 'no still box stays behind');
+  let last = seen(i)[2], jump = 0; for (const k of [0, 1]) ref.bellies.wake(k); for (let n = 0; n < 60; n++) { run(ref, 1 / 60); jump = Math.max(jump, Math.abs(seen(i)[2] - last)); last = seen(i)[2]; }
+  assert.ok(Math.abs(seen(i)[2] - was[0][2] - P.rides) < 1e-6 && P.rides > 0.08, `${seen(i)[2] - was[0][2]} of ${P.rides}`); assert.deepStrictEqual(seen(other), was[1]); assert.ok(jump < 0.006, `${jump}`); assert.ok(Math.abs(b.body.p[2] - z - free.rides) < 0.003 && Math.hypot(b.body.p[0] - free.p[0], b.body.p[1] - free.p[1]) < 0.004, 'what lies on the free one rides too');
+  for (let n = 0; n < 3; n++) throwAt(ref, 1.2, i); assert.strictEqual(g.owls.filter((o) => o.i === i).length, 0, 'blocks thrown at it up there hit it'); ref.bellies.left = [0, 0]; run(ref, 3.5); assert.ok(Math.abs(b.body.p[2] - z) < 0.003, 'down again');
+  assert.ok(ref.owls.stand(1, i, 'screecher')); run(ref, 0.05); assert.deepStrictEqual(seen(i), P.p); ref.clearPlay(); assert.strictEqual(ref.owls.riders.size, 0);
+});
+t('an owl on the risen belly still sees a boulder that comes up it, and hits it', () => {
+  for (const kind of KINDS) { const ref = started('switchbacks'), i = ref.rules.s.perches[1].findIndex((P) => P.rides), x = perch(ref, kind, i); ref.bellies.wake(0); run(ref, 1); const b = rollAt(ref, 0, 0, x, 0.25, 0.25), hp = ref.rules.s.boulders[0].hp; assert.ok(until(ref, 6, () => ref.rules.s.boulders[0].hp < hp - 1 || ref.rolling(0) !== b), `${kind}: no hit`); drop(ref); }
+});
+// a loose block thrown by hand at side 1's owl in place n
+function throwAt(ref, v = 1.2, n = 1) {
+  const P = O.perchNow(ref.course, 1, ref.rules.s.perches[1][n]), to = add(P.p, [0, 0, 0.025]), d = [Math.cos(P.yaw), Math.sin(P.yaw)], from = [to[0] + d[0] * 0.16, to[1] + d[1] * 0.16, to[2] + 0.03], b = { id: ref.newId(), kind: 'loose', side: 0, hp: 100, size: Ru.BLOCK.loose.slice(), free: 0, body: ref.world.add(M.physics.makeBox({ size: Ru.BLOCK.loose.slice(), density: 4000, p: from })) };
   b.body.v = [-d[0] * v, -d[1] * v, 0.3 * (v > 1)]; ref.blocks.push(b); run(ref, 0.6); ref.drop(b); run(ref, 0.3);
 }
 t('three thrown blocks break the sleeper, and its pedestal is free again; one laid against it does nothing', () => {
@@ -112,7 +133,7 @@ t('a thrown block silences the screecher for 5 s, and never breaks it', () => {
   for (let i = 0; i < 60 * 9 && !ref.owls.pebbles.length; i++) { if (i % 3 === 0) { rollAt(ref, 0, 0, x, 0.03, 0.02); ref.before[0] = null; ref.rules.s.boulders[0].hp = 100; } run(ref, 1 / 60); quiet += 1 / 60; } assert.ok(quiet > 3.5 && quiet < 7, `${quiet} s`);
 });
 t('a small one of a split boulder loses its third; the health goes, and the boulder breaks when none is left', () => {
-  const ref = started('fork'), x = perch(ref, 'screecher', 2); rollAt(ref, 0, 0, x, 0.1, 0.05); assert.ok(ref.split(0, () => true)); const all = () => ref.rules.view().boulders[0].hp, a = all(); assert.ok(until(ref, 6, () => all() < a - 1)); assert.ok(Math.abs(a - all() - 5) < 1.5, `${a - all()}`);
+  const ref = started('fork'), x = perch(ref, 'screecher', 2); rollAt(ref, 0, 0, x, 0.1, 0.05); assert.ok(ref.split(0, () => true)); const all = () => ref.rules.view().boulders[0].hp, a = all(); assert.ok(until(ref, 6, () => all() < a - 1)); assert.ok(Math.abs(a - all() - 25 / 3) < 1.5, `${a - all()}`);
   drop(ref); const one = started('fork'), y = perch(one, 'screecher', 2), b = rollAt(one, 0, 0, y, 0.1, 0.05); one.rules.s.boulders[0].hp = 4; assert.ok(until(one, 6, () => one.rolling(0) !== b)); assert.strictEqual(one.breaks[one.breaks.length - 1].why, 'worn');
 });
 

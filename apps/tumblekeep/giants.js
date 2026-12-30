@@ -5,6 +5,7 @@
 //   thump(state, clock) -> null, or the number of the beat that is to be heard: only a weak gate's heart is
 //   danger(course, snap, g) -> 0..1: how near a boulder has come to gate g;  eyeOpen(danger, hit) -> 0 (shut) to 1; hit: s since the gate was hit
 //   nearestBall(snap, p) -> the boulder that rolls nearest to p (its place), or null
+//   eyeLook(eye, p) -> [up, across]: how far (m, in the gate's own frame) the eye, { x, y, z, yaw } in the course frame, is moved to look at p (course frame); p null: down the road
 //   swell(landscape, giant, eyelids, limbs) -> how far each point of the giant and then of its lids moves with a whole breath, in the model's own frame and size (metres, z up). giant, eyelids: { p }; limbs: the points of land.js limbs()
 (function (T) {
   const node = typeof module !== 'undefined', K = node ? require('./course.js') : T, R = node ? require('./rules.js').T : T.T;
@@ -40,6 +41,12 @@
   const away = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   const nearestBall = (snap, p) => balls(snap).map((b) => b.p).sort((a, b) => away(a, p) - away(b, p))[0] || null;
 
+  const LOOK = 0.0038;      // (so far its ring of light goes a millimetre over the rim of its window: Marek, headset run 5)
+  function eyeLook(q, p) {
+    if (!p) return [-0.4 * LOOK, 0];
+    const d = [p[0] - q.x, p[1] - q.y, p[2] - q.z], l = Math.hypot(...d) || 1; return [(LOOK * d[2]) / l, (-LOOK * (d[1] * Math.cos(q.yaw) - d[0] * Math.sin(q.yaw))) / l];
+  }
+
   function swell(L, giant, eyelids, limbs) {
     const P = [...giant.p, ...eyelids.p], out = new Float32Array(P.length), lying = L.giants.filter((q) => q.part === 'giant'), s = lying[0].s;
     // its head is where its eyes are, and as big as they are apart; its chest: what comes next to it over the ground
@@ -63,5 +70,5 @@
     }
     return out;
   }
-  Object.assign(T, { breathAt, heart, thump, danger, eyeOpen, nearestBall, swell });
+  Object.assign(T, { breathAt, heart, thump, danger, eyeOpen, nearestBall, eyeLook, swell });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.TUMBLE = globalThis.TUMBLE || {}));

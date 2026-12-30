@@ -1,12 +1,12 @@
 // Draws a map's land (land.js) with THREE: loads the kit once (models/kit.glb, made in Blender by models/build.py) and the giants of the map in use
 // (models/<map>.glb), and joins the strips, the columns, the ground and every piece that stands still into one mesh, the two giants into one
 // instanced mesh (into a plain one on a map whose halves are mirrored), their arms where a map has them into one more, what shines into one mesh a side, and the gates' doors and eyes apart. So a whole
-// map is eight or nine draw calls, and the two sticks, which move, four more.
+// map is eight or nine draw calls, and the two sticks, which move, two more for both.
 // When a giant falls (wake.js draws that), it, its pines and its life are left out here: they lie at the ends of their lists, so that takes no draw call.
 //   const kit = await loadKit(THREE);  kit.giants(map, ready) -> are this map's giants here? If not they are fetched now, and ready() is called when they are
 //   kit.stone(points): a mesh of the kit's stone from a list as land.js makes them (the hands' posts on a map without giants)
 //   kit.land(landscape(...)) -> Group (its map's giants must be here; dispose() it; open(side, f): that gate's doors, 0 shut to 1 swung open; turn(side, f): its stone screw, mill(f): its millstone, belly(side, f): its giant's belly and the road on it, 0 asleep to 1 up, tree(side, balls): the light of the boulders in its hollow tree, bridge(side, n, lies): its crumbling bridge after n boulders, lies: where each of its stones is ({ p, q }, null: in the road), traps(traps, wide): the shared state's traps, with their buttons where those lie, and how far a piece (land.js `traps`) is open (0 to 1), loose(what, side): a 'trap' or a 'button' for a hand or a tray, on a map that has them;
-//     for a giant's ending: whole(side, yes): is that giant there; dark(side, from, reach): its side's lines are out up to `reach` m from there; ruin(pines, still): the pines that fall and the bare ground, with their bones; parts: the giant and its eyelids as in the .glb, asleep: the same as they are seen, its own arm with it; skin, stone, reach);  kit.stick(side) -> Group, its foot at its origin
+//     for a giant's ending: whole(side, yes): is that giant there; dark(side, from, reach): its side's lines are out up to `reach` m from there; ruin(pines, still): the pines that fall and the bare ground, with their bones; parts: the giant and its eyelids as in the .glb, asleep: the same as they are seen, its own arm with it; skin, stone, reach);  kit.sticks() -> Group with both sides' sticks, set(side, m4): where that one's foot is and how it leans
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const GLOW = window.APP.SIDES.map((s) => s.glow);
@@ -59,7 +59,12 @@ export async function loadKit(THREE) {
     }
     return !!maps.get(map).skin;
   }
-  const sticks = [0, 1].map((k) => { const tip = list(), foot = list(), m = new THREE.Matrix4(); add(foot, part.stick, m); add(tip, part.stick_tip, m); return [new THREE.Mesh(geometry(foot), stone), new THREE.Mesh(geometry(tip, true), glow[k])]; });
+  // the sticks: both sides' stone in one mesh, their shining tips in another
+  function sticks() {
+    const g = new THREE.Group(), of = (name, shines, look) => { const o = list(); add(o, part[name], new THREE.Matrix4()); const m = new THREE.InstancedMesh(geometry(o, shines), look, 2); g.add(m); return m; }, white = glow[0].clone(); white.color.set(0xffffff);
+    const all = [of('stick', false, stone), of('stick_tip', true, white)]; GLOW.forEach((c, k) => all[1].setColorAt(k, new THREE.Color(c)));
+    g.set = (k, m4) => { for (const m of all) { m.setMatrixAt(k, m4); m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); } }; return g;
+  }
 
   function land(L) {
     const { part: mine, skin, giant, hand, flat, asleep, belly, logs } = maps.get(L.map), all = Object.assign({}, part, mine), T_ = window.TUMBLE;
@@ -155,7 +160,7 @@ export async function loadKit(THREE) {
             for (let j = 0; j < shut.length; j += 3) { P.set(...[0, 1, 2].map((m) => (open ? shut[j + m] + (open[j + m] - shut[j + m]) * f : shut[j + m]))); if (s.q) P.sub(c).applyQuaternion(q).add(c); G_.attributes.position.setXYZ((from + j) / 3, P.x + d[0], P.y + d[2], P.z - d[1]); }
           }
         }
-        X.forEach((m, k) => { m.geometry.setDrawRange(0, n[k]); m.geometry.index.needsUpdate = m.geometry.attributes.position.needsUpdate = true; });
+        X.forEach((m, k) => { m.visible = n[k] > 0; m.geometry.setDrawRange(0, n[k]); m.geometry.index.needsUpdate = m.geometry.attributes.position.needsUpdate = true; });
       }; g.traps([], 0);
     }
     g.dark = (k, from, reach) => { if (from) out[k].from.value.copy(from); out[k].reach.value = reach; }; g.reach = 2 * Math.hypot(L.course.table.hx, L.course.table.hy) + 0.1;
@@ -174,5 +179,5 @@ export async function loadKit(THREE) {
     g.dispose = () => { for (const m of Object.values(bits).flat()) m.geometry.dispose(); for (const m of g.children) { if (m.isInstancedMesh) m.dispose(); if (m.geometry !== giant) m.geometry.dispose(); } for (const m of [...runes, ...trees]) m.material.dispose(); if (bellies) for (const m of [earth, ...limbs]) if (m.material !== skin) m.material.dispose(); };
     return g;
   }
-  return { giants, land, stone: (L) => new THREE.Mesh(geometry(own(list(), L)), stone), stick: (k) => { const g = new THREE.Group(); g.add(...sticks[k]); return g; } };
+  return { giants, land, stone: (L) => new THREE.Mesh(geometry(own(list(), L)), stone), sticks };
 }

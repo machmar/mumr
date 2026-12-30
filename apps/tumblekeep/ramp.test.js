@@ -77,6 +77,18 @@ t('the slab is shoved up when it throws and sinks back, everybody is sent how fa
   let most = 0, high = 0; const o = rollAt(ref, 0, 0, x, 0.09, 0.5 * ref.full(0)); until(ref, 3, () => { most = Math.max(most, a()); high = Math.max(high, over() - z); return most > RAMP.REST && !o.air && Math.abs(a() - RAMP.REST) < 1e-6; }); assert.ok(most > RAMP.UP - 0.05, `${most}`); assert.ok(high > 0.003, `tossed ${high}`); assert.ok(Math.abs(a() - RAMP.REST) < 1e-6, 'it sinks back');
   assert.ok(ref.rules.s.bursts.some((e) => e.kind === 'punch') && ref.rules.s.bursts.some((e) => e.kind === 'slam')); assert.ok(ref.command('again')); run(ref, 0.1); assert.strictEqual(ref.blocks.length, 0); assert.ok(!ref.world.bodies.some((q) => q.kinematic) && !ref.world.fixtures.some((f) => f.kind === 'fist'));
 });
+// a loose block comes at the ramp b from above and before it at v m/s; from: 1 as if side 1 threw it
+const throwAt = (ref, b, v, side = 1) => { const to = add(b.p, Q.rotate(b.q, [0, 0, 0.022])), from = add(to, Q.rotate(b.q, [-0.07, 0, 0.05])), d = to.map((x, i) => x - from[i]), l = Math.hypot(...d); ref.take({ id: 'q', at: from, kind: 'pinch' }, [], 'loose', side); ref.holds.clear(); const o = ref.blocks.findLast((x) => x.kind === 'loose'); o.body.p = from.slice(); o.body.v = d.map((x) => (x / l) * v); ref.world.wake(o.body); run(ref, 0.5); if (ref.blocks.includes(o)) ref.drop(o); return o; };
+t('five thrown loose blocks break it, whoever throws them: each one shows at once and more, a fifth of it a time; then it is gone, its fist too, and the place is free', () => {
+  const ref = started('s'), x = places(ref)[2], b = lay(ref, x), sent = () => of(ref, 'ramp')[0].val, seen = [sent()]; ref.rules.s.gold = [500, 500];
+  for (let i = 1; i < RAMP.HITS; i++) { throwAt(ref, b, 1.5, i % 2); assert.strictEqual(Math.round(b.hp), 100 - i * 20, `hit ${i}`); seen.push(sent()); } assert.strictEqual(RAMP.HITS, 5); assert.ok(seen.every((v, i) => !i || v < seen[i - 1] - 15), `${seen}`);
+  const f = thrown(ref, x, 0.5 * ref.full(0)); assert.ok(f.flew, 'worn as it is it still throws'); ref.clearSide(0); assert.strictEqual(Math.round(b.hp), 20);
+  throwAt(ref, b, 1.5); assert.ok(!ramp(ref)); run(ref, 0.05); assert.strictEqual(of(ref, 'ramp').length + of(ref, 'punch').length, 0); assert.ok(!ref.world.bodies.some((q) => q.kinematic) && !ref.world.fixtures.some((o) => o.kind === 'fist')); assert.ok(ref.rules.s.bursts.some((e) => e.kind === 'collapse')); assert.ok(lay(ref, x), 'another may lie there');
+});
+t('a block laid on it, one in a hand, and one that only lies there do nothing to it; one throw counts once', () => {
+  const ref = started('s'), x = places(ref)[2], b = lay(ref, x); ref.rules.s.gold = [500, 500]; ref.take({ id: 'q', at: add(b.p, Q.rotate(b.q, [0, 0, 0.045])), kind: 'pinch' }, [], 'loose', 1); ref.holds.clear(); run(ref, 1); assert.strictEqual(b.hp, 100, 'laid');
+  const at = add(b.p, [0, 0, 0.3]); ref.take({ id: 'p1-right', at, kind: 'pinch' }, [], 'loose', 1); run(ref, 1, (s) => [hand('p1-right', 1, add(b.p, [0, 0, 0.03 + 0.12 * Math.abs(Math.cos(9 * s))]), true)]); assert.strictEqual(b.hp, 100, 'in a hand');
+});
 test('it never comes down where it may not (the hole of a fallen bridge), nor through a wall: with no way left there is no throw', () => {
   const c = K.fitCourse(TABLE, 's'), l = c.lanes[0], h = K.locate(c, 0, K.along(l.main, l.cumMain, 0.22)), from = [h.x, h.y, h.z + 0.03], go = (bad, solids = c.fixtures) => Ra.flight(c, 0, false, h.at, from, r, 0, solids, bad), a = go(); assert.ok(a);
   const other = go((p) => Math.hypot(p[0] - a.to[0], p[1] - a.to[1]) < 0.02); assert.ok(other && Math.hypot(...other.to.map((v, i) => v - a.to[i])) > 0.02); assert.strictEqual(go(() => true), null);
@@ -93,4 +105,5 @@ test('the model: the slab is as big as the host\'s and lies on the road from wal
   const s = span('slab'), f = span('fist'), lip = RAMP.FOOT + RAMP.LEN * Math.cos(RAMP.REST); assert.ok(Math.abs(s[0][0]) < 0.003 && Math.abs(s[0][1] - RAMP.LEN) < 0.003 && Math.abs(s[1][1] - s[1][0] - RAMP.WIDE) < 0.004 && s[2][1] < 0.002 && s[2][0] > -RAMP.THICK - 0.002, `${s}`);
   assert.ok(f[0][1] < -RAMP.FOOT + 0.0005 && f[0][0] < lip && f[0][1] > lip && f[1][0] > -0.039 && f[1][1] < 0.039 && f[2][1] < RAMP.LEN * Math.sin(RAMP.REST), `${f}`); assert.ok(Math.abs(f[2][1] - RAMP.FIST[2]) < 0.003 && Math.abs(f[0][1] - RAMP.FIST[1]) < 0.004, `the still box fits them: ${f}`);
   assert.ok((model.part('slab').i.length + model.part('fist').i.length) / 3 < 700);
+  for (const n of [1, 2, 3, 4]) { const w = span(`slab_${n}`); assert.ok([0, 1, 2].every((a) => w[a][0] > s[a][0] - 0.002 && w[a][1] < s[a][1] + 0.002), `slab_${n}: no bigger than whole, ${w}`); assert.ok((model.part(`slab_${n}`).i.length + model.part('fist').i.length) / 3 < 900); }
 });

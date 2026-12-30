@@ -53,6 +53,7 @@ A file that both the page and Node load is an IIFE that ends with
 | a tap in a controller | `app.buzz('right', 0.5, 30)` (nothing happens for a hand) | createApp |
 | the room's walls, floor, tables | `S.doc.room.data` (the server's, common frame: use this for anything shared), `app.room.local()` (this page's plan), `M.room.support / pushOut / cast / walls / boxes` | room.js |
 | the real room darker, the game's lights on its walls | `app.dim({ dark, mute, over, fade })` (from ONE page: the host or the holder), `app.relight([{ at, colour, range, power }])` every frame | dim.js, xr/dim3d.js |
+| a hand hidden under something the app draws on it (moss, a glove) | `app.coverHand(id, amounts)` in every `draw` while it lasts: 25 numbers 0..1, one a joint. Over 0.5 your own hand's cutout is off there, and that hand's ghost fingers fade, anybody's. Work the numbers out from shared state, so every page says the same (Rule 1). No longer said: the hand is back | xr/app.js, xr/handmask.js |
 | a log line that survives a crash | `app.life('...')`; read `apps/<app>/mumr-server.log` | life.js |
 | a word on this player's screen | `app.say('...')` | createApp |
 | a PC view of the world | `node tools/new-app.js X --viewer`, or apps/cube `view.js` (a WorldFeed); shared drawing code lives in ONE module that both pages import | worldfeed.js |

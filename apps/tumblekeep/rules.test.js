@@ -53,8 +53,8 @@ test('a boulder loses health from hard knocks only, and breaks when it has none'
 });
 test('a mossy hand is overgrown for 10 s, or as the setting says; with the setting off it never is', () => {
   const r = started();
-  r.numb('p1-left', 5, [[0, 0, 0]]);
-  assert.ok(r.isNumb('p1-left', 14)); assert.ok(!r.isNumb('p1-left', 15.1)); assert.ok(!r.isNumb('p0-left', 6)); assert.deepStrictEqual(r.view().numb['p1-left'].shape, [[0, 0, 0]]);
+  r.numb('p1-left', 5, 4000);
+  assert.ok(r.isNumb('p1-left', 14)); assert.ok(!r.isNumb('p1-left', 15.1)); assert.ok(!r.isNumb('p0-left', 6)); assert.deepStrictEqual(r.view().numb['p1-left'], { until: 15, from: 4000, secs: 10 });
   r.tick(15.1, 0.1); assert.deepStrictEqual(r.s.numb, {});
   r.set('moss', 5); r.numb('p1-left', 20); assert.ok(r.isNumb('p1-left', 24)); assert.ok(!r.isNumb('p1-left', 25.1)); r.tick(26, 0.1);
   r.set('moss', 0); assert.ok(!r.numb('p1-left', 30)); assert.ok(!r.isNumb('p1-left', 30.1));
@@ -191,6 +191,13 @@ test('gate strength: 2, 3 or 5 good hits, and a head start makes one gate half a
   assert.strictEqual(hits(3, 1), 4, '(three and a half again)'); assert.strictEqual(hits(3, 0), 3, 'not the other side\'s');
   assert.ok(hits(2, null, 9) >= 2, 'never one hit');
 });
+test('a boulder that comes in as fast as a hard flick sends it (50 to 60 cm) takes about 70 of a gate, on every map; a clean run still a good third, and what is in between less (headset run 5)', () => {
+  for (const { id, clean } of T.MAPS) for (const features of [1, 0]) {
+    const r = started(); r.s.map = id; r.set('features', features); r.s.set.features = features; const m = T.MAPS.find((x) => x.id === id), own = (!features && m.cleanOff) || clean, hit = (u) => r._gateDamage(0, u, 1);
+    assert.ok(Math.abs(hit(3) - 70) < 1.5 && hit(3.5) >= hit(3) && hit(9) < 71.5, `${id}: ${hit(3)}, ${hit(9)}`); assert.ok(hit(own) > 100 / 3 + 3 && hit(own) < 45, `${id}, a clean run: ${hit(own)}`);
+    for (let u = 0; u < 3; u += 0.05) assert.ok(hit(u + 0.05) > hit(u) && hit(u + 0.05) < hit(u) + 2.5, `${id} at ${u}`);
+  }
+});
 test('fixed blocks may stand as close as half their thickness, one behind the other or side by side; not closer (headset run 2026-12-22)', () => {
   const c = T.fitCourse(TABLE, 's'), l = c.lanes[0], at = l.length * 0.1 + 0.06, put = (d, blocks) => { const p = T.along(l.main, l.cumMain, d); return R.placeBlock(c, 0, 'fixed', [p[0], p[1], p[2] + 0.03], Math.atan2(T.locate(c, 0, p).dir[1], T.locate(c, 0, p).dir[0]), [], blocks); };
   const a = put(at, []); assert.ok(a.ok, a.why);
@@ -320,9 +327,16 @@ test('the crumbling bridge: the third boulder over it is the last; a new match h
 test('a fallen bridge is mended stone by stone; whole again it is cracked, and carries two more boulders', () => {
   const N = [0, 1, 2, 3], r = started(), p = [0, 0, 0]; for (let i = 0; i < 3; i++) r.crack(0, p); assert.ok(N.every((n) => r.gone(0, n))); assert.ok(!r.gone(1, 0));
   assert.ok(r.lay(0, 1, p)); assert.ok(!r.lay(0, 1, p), 'it lies there already'); assert.ok(!r.lay(1, 0, p), 'that bridge stands'); assert.ok(!r.gone(0, 1) && r.gone(0, 0) && r.gone(0)); assert.strictEqual(r.s.bursts[r.s.bursts.length - 1].kind, 'laid');
-  r.lay(0, 0, p); assert.ok(!r.fits(0, 3) && !r.lay(0, 3, p), 'the keystone goes in last'); assert.ok(r.gone(0, 3)); r.lay(0, 2, p); assert.ok(r.gone(0) && r.fits(0, 3)); r.lay(0, 3, p); assert.ok(!r.gone(0) && !r.gone(0, 2)); assert.strictEqual(r.s.bridges[0], 1);
+  r.lay(0, 0, p); r.lay(0, 2, p); assert.ok(r.gone(0) && r.fits(0, 3)); r.lay(0, 3, p); assert.ok(!r.gone(0) && !r.gone(0, 2)); assert.strictEqual(r.s.bridges[0], 1);
   r.crack(0, p); assert.ok(!r.gone(0)); r.crack(0, p); assert.ok(N.every((n) => r.gone(0, n)), 'all four stones fall again');
   r.lay(0, 1, p); r.endMatch(); r.start([0, 1], (k) => k, 0); assert.deepStrictEqual([r.s.bridges, r.s.laid], [[0, 0], [0, 0]]);
+});
+test('a fallen bridge\'s stones go back in any order, only not the keystone as the very first', () => {
+  const p = [0, 0, 0], orders = (a) => (a.length < 2 ? [a] : a.flatMap((x) => orders(a.filter((y) => y !== x)).map((o) => [x, ...o])));
+  for (const o of orders([0, 1, 2, 3])) {
+    const r = started(); for (let i = 0; i < 3; i++) r.crack(0, p); if (o[0] === 3) { assert.ok(!r.fits(0, 3) && !r.lay(0, 3, p) && r.gone(0, 3)); continue; }
+    o.forEach((n, i) => { assert.ok(r.gone(0), `${o}: whole after ${i}`); assert.ok(r.fits(0, n) && r.lay(0, n, p), `${o}: stone ${n}`); }); assert.ok(!r.gone(0)); assert.strictEqual(r.s.bridges[0], 1);
+  }
 });
 test('a trap is bought for the whole match, one in each place, and does nothing until it has its button; a boulder on that sets it off', () => {
   const r = started(), P = [0, 0, 0]; assert.deepStrictEqual(r.s.traps, []); assert.ok(R.T.COST.trap >= 5 * R.T.COST.fixed); assert.ok(!r.pay(0, 'trap'), 'more than one starts with'); r.s.gold[0] = R.T.COST.trap; assert.ok(r.pay(0, 'trap')); assert.strictEqual(r.s.gold[0], 0);
@@ -340,7 +354,7 @@ test('no block and no gold on a trap, on its button, nor where its boulder comes
   const random = seeded(4); let n = 0; for (let i = 0; i < 400; i++) { const q = R.goldSpot(c, 1, random, { traps }); if (q) { n++; for (const y of [x, x.out, b]) assert.ok(Math.hypot(q[0] - y.p[0], q[1] - y.p[1]) > 0.03, `${q}`); } } assert.ok(n > 300);
 });
 test('the chisel splits a rolling boulder into three small ones: a third of its health each, and a third of the damage at the gate; the next one is made when the last is gone', () => {
-  const r = started(), P = [0, 0, 0]; assert.ok(!r.split(0), 'it does not roll yet'); r.tick(100, 0); r.launch(0, 100); const n = r.s.boulders[0].n; r.knock(0, 1.3); const hp = r.s.boulders[0].hp; assert.ok(Math.abs(hp - 80) < 1e-9);
+  const r = started(), P = [0, 0, 0]; assert.ok(!r.split(0), 'it does not roll yet'); r.tick(100, 0); r.launch(0, 100); const n = r.s.boulders[0].n; r.knock(0, 1.3); const hp = r.s.boulders[0].hp; assert.ok(Math.abs(hp - 40) < 1e-9);
   const whole = started(); whole.tick(100, 0); whole.launch(0, 100); whole.s.boulders[0].hp = hp; const dmg = whole.gateHit(0, 0.6, 101);
   assert.ok(r.split(0)); assert.ok(!r.split(0), 'a small one is not split again'); const b = r.s.boulders[0]; assert.deepStrictEqual([b, ...b.more].map((x) => +x.hp.toFixed(6)), [1, 1, 1].map(() => +(hp / 3).toFixed(6))); assert.ok(Math.abs(r.view().boulders[0].hp - hp) < 1e-9, 'the display shows what is left of all three');
   assert.ok(!r.knock(0, 0.8, 2)); assert.ok(Math.abs(b.more[1].hp - (hp / 3 - 10)) < 1e-9); assert.ok(Math.abs(b.hp - hp / 3) < 1e-9, 'only that one');

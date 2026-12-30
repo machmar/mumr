@@ -1,4 +1,4 @@
-// What grows, falls and breaks (THREE): the boulders with their failing lights and cracks (marble.js), the gold that falls from the sky, the moss on overgrown hands, and the
+// What grows, falls and breaks (THREE): the boulders with their cracking lines of light (marble.js), the gold that falls from the sky, the moss on overgrown hands, and the
 // pieces that fly off things. Everything comes from the shared state and the numbers in it, so every page draws the same (Rule 1). A point (x, y, z) up is z becomes THREE (x, z, -y).
 const T = window.TUMBLE, SIDES = window.APP.SIDES;
 
@@ -16,18 +16,21 @@ export function createNature(THREE, root) {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); geo.computeVertexNormals(); return geo;
   }
 
-  // ---- a boulder: the stone, and over it one mesh of what does not take the light: the ten sections, then the cracks, the worse ones last
+  // ---- a boulder: the stone, and over it one mesh of what does not take the light: the two lines, then the cracks, the worse ones last. A line's shader compares each place's `dies` (marble.js) with what is left, so its cracks have sharp edges
   const stoneG = lump(new THREE.SphereGeometry(1, 28, 18), 0.006, [col(0x807e79), col(0xa9a498)]), stoneM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), litM = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const GLOW = SIDES.map((s) => col(s.glow)), OUT = col(0x1c1a18), CRACK = col(0x26221e);
+  const cracking = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float dies;\nvarying float vDies;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDies = dies;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float left, was, beat, glow;\nuniform vec3 dead;\nvarying float vDies;').replace('#include <color_fragment>', '#include <color_fragment>\nif (vDies > 0.0) diffuseColor.rgb = mix(dead, diffuseColor.rgb, vDies < left ? glow : vDies < was ? beat : 0.0);');
+  };
   function boulder(side, n) {
-    const M = T.marble(n), p = [], c = [], idx = [], ends = [], runs = [];
-    const point = (v, r, k) => { p.push(v[0] * r, v[2] * r, -v[1] * r); c.push(k.r, k.g, k.b); };
-    for (const s of M.sections) {
-      const lat = (s.band ? -1 : 1) * T.BAND_LAT, steps = Math.max(2, Math.ceil((s.to - s.from) / 0.14)), first = p.length / 3;
-      for (let i = 0; i <= steps; i++) { const u = s.from + ((s.to - s.from) * i) / steps, w = i === 0 || i === steps ? 0.055 : 0.08; for (const e of [-w, w]) point([Math.cos(lat + e) * Math.cos(u), Math.cos(lat + e) * Math.sin(u), Math.sin(lat + e)], 1.016, GLOW[side]); }
-      for (let i = 0; i < steps; i++) { const k = first + 2 * i; idx.push(k, k + 1, k + 3, k, k + 3, k + 2); }
-      runs.push([first, p.length / 3]);
-    }
+    const M = T.marble(n), p = [], c = [], dies = [], idx = [], ends = [], N0 = M.lines[0].length, W0 = M.lines[0][0].dies.length, wears = { left: { value: 100 }, was: { value: 100 }, beat: { value: 0 }, glow: { value: 1 }, dead: { value: OUT } };
+    const point = (v, r, k, d = -1) => { p.push(v[0] * r, v[2] * r, -v[1] * r); c.push(k.r, k.g, k.b); dies.push(d); };
+    M.lines.forEach((line, band) => {
+      const lat = (band ? -1 : 1) * T.BAND_LAT, first = p.length / 3;
+      line.forEach(({ u, dies: d }) => d.forEach((h, j) => { const e = 0.16 * (j / (W0 - 1) - 0.5); point([Math.cos(lat + e) * Math.cos(u), Math.cos(lat + e) * Math.sin(u), Math.sin(lat + e)], 1.016, GLOW[side], h); }));
+      for (let i = 0; i < N0; i++) for (let e = 0; e < W0 - 1; e++) { const k = first + W0 * i + e, q = first + W0 * ((i + 1) % N0) + e; idx.push(k, k + 1, q + 1, k, q + 1, q); }
+    });
     ends.push(idx.length);
     M.cracks.forEach((l, level) => {
       for (const way of l.paths) {
@@ -37,28 +40,26 @@ export function createNature(THREE, root) {
       }
       ends.push(idx.length);
     });
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(idx);
-    const o = new THREE.Group(), lit = new THREE.Mesh(g, litM); o.add(new THREE.Mesh(stoneG, stoneM), lit);
-    const now_ = M.sections.map(() => ({ on: true, t0: -1e9, was: -1 })); let level = -1;
-    // hp: its health; glow: 0..1, while it is made. A section that goes out flickers, comes back for a moment, flickers again and is dead
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('dies', new THREE.Float32BufferAttribute(dies, 1)); g.setIndex(idx);
+    const mat = litM.clone(); mat.onBeforeCompile = (s) => { Object.assign(s.uniforms, wears); cracking(s); }; const o = new THREE.Group(), lit = new THREE.Mesh(g, mat); o.add(new THREE.Mesh(stoneG, stoneM), lit);
+    let level = -1, t0 = -1e9;
+    // hp: its health; glow: 0..1, while it is made. What goes dark flickers, comes back for a moment, flickers again and is dead
     o.userData.show = (hp, now, glow = 1) => {
-      const a = g.attributes.color; let did = false;
-      M.sections.forEach((s, i) => {
-        const x = now_[i], on = hp > s.dies; if (on !== x.on) { x.on = on; x.t0 = level < 0 ? -1e9 : now; }
-        const t = now - x.t0, f = on ? glow : t > 1500 ? 0 : t < 350 ? (Math.sin(t / 19) > 0 ? 0.9 : 0.1) : t < 700 ? 0.85 : t < 1300 ? (Math.sin(t / 27) * Math.sin(t / 11) > 0.1 ? 0.6 * (1 - (t - 700) / 600) + 0.15 : 0) : 0;
-        if (Math.abs(f - x.was) < 0.01) return; x.was = f; did = true; tint.copy(OUT).lerp(GLOW[side], f); for (let k = runs[i][0]; k < runs[i][1]; k++) a.setXYZ(k, tint.r, tint.g, tint.b);
-      });
-      if (did) a.needsUpdate = true;
+      const w = wears; if (level < 0 || hp > w.left.value) { w.was.value = hp; t0 = -1e9; } else if (hp < w.left.value) { if (now - t0 > 1300) w.was.value = w.left.value; t0 = now; }
+      if (drawing) { drawing = false; paint(null); } w.left.value = hp; w.glow.value = glow; const t = now - t0;
+      w.beat.value = t < 350 ? (Math.sin(t / 19) > 0 ? 0.9 : 0.1) : t < 700 ? 0.85 : t < 1300 ? (Math.sin(t / 27) * Math.sin(t / 11) > 0.1 ? 0.6 * (1 - (t - 700) / 600) + 0.15 : 0) : 0;
       const l = T.crackLevel(hp), broke = level >= 0 && l > level; if (l !== level) { level = l; g.setDrawRange(0, ends[l]); }
       return broke ? l : 0;
     };
-    // while the hand draws its bands: lit(band, angle) says what is drawn already (giant-hand.js)
-    o.userData.draw = (lit) => {
-      const a = g.attributes.color; let did = false; now_.forEach((x) => { x.was = -1; }); if (level !== 0) { level = 0; g.setDrawRange(0, ends[0]); }
-      M.sections.forEach((s, i) => { const n = (runs[i][1] - runs[i][0]) / 2; for (let j = 0; j < n; j++) { const k = runs[i][0] + 2 * j, t = lit(s.band, s.from + ((s.to - s.from) * j) / (n - 1)) ? GLOW[side] : OUT; if (Math.abs(a.getX(k) - t.r) + Math.abs(a.getZ(k) - t.b) > 0.01) { did = true; for (const e of [0, 1]) a.setXYZ(k + e, t.r, t.g, t.b); } } });
+    // while the hand draws its lines: lit(band, angle) says what is drawn already (giant-hand.js); paint(null): all of it
+    const paint = (lit) => {
+      const a = g.attributes.color; let did = false;
+      M.lines.forEach((line, band) => line.forEach(({ u }, i) => { const k = W0 * (band * N0 + i), q = !lit || lit(band, u) ? GLOW[side] : OUT; if (Math.abs(a.getX(k) - q.r) + Math.abs(a.getZ(k) - q.b) > 0.01) { did = true; for (let e = 0; e < W0; e++) a.setXYZ(k + e, q.r, q.g, q.b); } }));
       if (did) a.needsUpdate = true;
     };
-    o.userData.n = n; o.userData.dispose = () => g.dispose();
+    let drawing = false;
+    o.userData.draw = (lit) => { if (level !== 0) { level = 0; g.setDrawRange(0, ends[0]); } wears.left.value = wears.was.value = 100; wears.glow.value = 1; drawing = true; paint(lit); };
+    o.userData.n = n; o.userData.dispose = () => { g.dispose(); mat.dispose(); };
     return o;
   }
 
@@ -88,58 +89,59 @@ export function createNature(THREE, root) {
       m4.compose(v3([p[0] + Math.cos(a) * (v * t + w), p[1] + Math.sin(a) * (v * t + w), p[2] + up * t - 1.6 * t * t]), rot.setFromEuler(euler.set(t * 14 * rnd(n, j, 5), t * 14 * rnd(n, j, 6), 0)), size.set(s, s, s * 1.4));
       tint.copy(from); if (kind === 'burst') tint.lerp(pale, Math.max(0, 1 - t * 2.5)); else if (k.to) tint.lerp(to.set(k.to), rnd(n, j, 8)); shards.setMatrixAt(i, m4); shards.setColorAt(i++, tint);
     }
-    shards.count = i; if (i) { shards.instanceMatrix.needsUpdate = true; shards.instanceColor.needsUpdate = true; }
+    shards.count = i; shards.visible = i > 0; if (i) { shards.instanceMatrix.needsUpdate = true; shards.instanceColor.needsUpdate = true; }
   }
 
-  // ---- gold from the sky (state.nuggets): a glint on the spot, then a nugget comes down with a thin streak behind it, a puff of dust, and it lies there and glows
+  // a soft round spot, for what is mist or smoke
+  const spot = document.createElement('canvas'); spot.width = spot.height = 64; { const g = spot.getContext('2d'), f = g.createRadialGradient(32, 32, 0, 32, 32, 32); f.addColorStop(0, 'rgba(255,255,255,1)'); f.addColorStop(0.5, 'rgba(255,255,255,0.45)'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = f; g.fillRect(0, 0, 64, 64); }
+  const soft = new THREE.CanvasTexture(spot);
+
+  // ---- gold from the sky (state.nuggets): a glint on the spot, then a nugget comes down with a trail of golden smoke behind it (gold.js), a puff of dust, and it lies there and glows
   const goldG = lump(new THREE.IcosahedronGeometry(1, 1), 0.3, [col(0xffc21a), col(0xffe27a)]), goldM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.2, emissive: 0xffa000, emissiveIntensity: 0.45 });
   const shine = () => new THREE.MeshBasicMaterial({ color: 0xffd84a, transparent: true, opacity: 0.8, depthWrite: false });
-  const inst = (g, m) => { const o = new THREE.InstancedMesh(g, m, 4); o.frustumCulled = false; o.count = 0; root.add(o); return o; };
-  const tail = new THREE.CylinderGeometry(1, 0.1, 1, 6, 1, true); tail.translate(0, 0.5, 0); tail.scale(0.35, 1, 0.35);
-  const nuggets = inst(goldG, goldM), streaks = inst(tail, shine()), glints = inst(new THREE.OctahedronGeometry(1, 0), shine()), lying = new Map();
+  const GOLDS = 2 * T.T.SKY.MOST, inst = (g, m) => { const o = new THREE.InstancedMesh(g, m, GOLDS); o.frustumCulled = false; o.count = 0; root.add(o); return o; };
+  // (soft round points like the giants' breath, each with a size of its own, in metres. The breath that blows a new boulder clean is in them too: giant-hand-draw.js hands it over in `breaths`)
+  const breaths = [[], []];
+  const smokeG = new THREE.BufferGeometry(), smokeM = new THREE.PointsMaterial({ size: 1, map: soft, vertexColors: true, transparent: true, depthWrite: false }), smoke = new THREE.Points(smokeG, smokeM), PUFFS = GOLDS * T.GOLD.PUFFS + 2 * T.BREATH.PUFFS, FRESH = col(0xffd23c), OLD = col(0xe6c98a), AIR = col(0xeef5f2), DUST = col(0xb5aa93); smoke.frustumCulled = false; smoke.renderOrder = 3; smoke.visible = false; root.add(smoke);
+  for (const [n, k] of [['position', 3], ['color', 4], ['puff', 1]]) smokeG.setAttribute(n, new THREE.BufferAttribute(new Float32Array(k * PUFFS), k));
+  smokeM.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float puff;').replace('gl_PointSize = size;', 'gl_PointSize = size * puff * projectionMatrix[1][1];'); };
+  const nuggets = inst(goldG, goldM), glints = inst(new THREE.OctahedronGeometry(1, 0), shine()), lying = new Map();
   function drawGold(state, now) {
-    const list = (state && state.nuggets) || [], FALL = T.T.SKY.FALL * 1000; let a = 0, b = 0, g = 0;
-    for (const n of list.slice(0, 4)) {
-      let x = lying.get(n.n); if (!x) lying.set(n.n, x = { t0: now, down: n.down });
+    const list = (state && state.nuggets) || [], WAIT = T.T.SKY.FALL * 1000 - T.GOLD.FALL; let a = 0, b = 0, g = 0;
+    for (const n of list.slice(0, GOLDS)) {
+      let x = lying.get(n.n); if (!x) lying.set(n.n, x = { t0: n.down ? -1e9 : now, down: n.down, p: n.p, r: T.T.SKY.R[n.sum] });
       if (n.down && !x.down) { x.down = true; fly('dust', n.p, n.n, 0, now); }
-      const r = T.T.SKY.R[n.sum], t = now - x.t0, turn = rnd(n.n, 1) * 6.283, at = v3([n.p[0], n.p[1], n.p[2] + 0.75 * r]);
-      if (!n.down && t < FALL) { const s = 0.004 + 0.003 * Math.sin(t / 90), k = Math.min(1, t / 300); glints.setMatrixAt(g++, m4.compose(at, rot.setFromAxisAngle(UP, now / 700), size.set(s * k * 0.7, s * k * 2.6, s * k * 0.7))); }
-      if (!n.down && t < FALL - 900) continue;
-      // (it comes from high up and a little from the side, the same side on every page)
-      const f = n.down ? 0 : Math.max(0, (FALL - t) / 900), way = new THREE.Vector3(0.35 * Math.cos(turn), 1.5, 0.35 * Math.sin(turn));
-      at.addScaledVector(way, f); nuggets.setMatrixAt(a++, m4.compose(at, rot.setFromEuler(euler.set(turn + 9 * f, turn, 5 * f)), size.set(r * 1.1, r * 0.85, r)));
-      if (f > 0) streaks.setMatrixAt(b++, m4.compose(at, rot.setFromUnitVectors(UP, way.clone().normalize()), size.set(r, 0.35 * Math.min(1, (1 - f) * 3), r)));
+      const r = x.r, t = now - x.t0, turn = rnd(n.n, 1) * 6.283, at = v3([n.p[0], n.p[1], n.p[2] + 0.75 * r]);
+      if (!n.down && t < WAIT + T.GOLD.FALL) { const s = 0.004 + 0.003 * Math.sin(t / 90), k = Math.min(1, t / 300); glints.setMatrixAt(g++, m4.compose(at, rot.setFromAxisAngle(UP, now / 700), size.set(s * k * 0.7, s * k * 2.6, s * k * 0.7))); }
+      if (!n.down && t < WAIT) continue;
+      const f = n.down ? 0 : Math.max(0, 1 - (t - WAIT) / T.GOLD.FALL); at.copy(v3(T.goldAt(n.n, [n.p[0], n.p[1], n.p[2] + 0.75 * r], (1 - f) * T.GOLD.FALL))); nuggets.setMatrixAt(a++, m4.compose(at, rot.setFromEuler(euler.set(turn + 9 * f, turn, 5 * f)), size.set(r * 1.1, r * 0.85, r)));
     }
-    for (const k of lying.keys()) if (!list.some((n) => n.n === k)) lying.delete(k);
-    [[nuggets, a], [streaks, b], [glints, g]].forEach(([o, k]) => { o.count = k; o.visible = k > 0; if (k) o.instanceMatrix.needsUpdate = true; });
+    // (the smoke hangs on for a while, also where the nugget is taken at once)
+    const P = smokeG.attributes, end = WAIT + T.GOLD.FALL + T.GOLD.LIFE, puff = ([x, y, z, r, thick], c) => { if (b >= PUFFS) return; P.position.setXYZ(b, x, z, -y); P.color.setXYZW(b, c.r, c.g, c.b, thick); P.puff.setX(b++, 2 * r); };
+    for (const q of breaths.flat()) puff(q, q[5] ? DUST : AIR);
+    for (const [k, x] of lying) {
+      const t = now - x.t0; if (t >= end && !list.some((n) => n.n === k)) { lying.delete(k); continue; } if (t < WAIT || t >= end) continue;
+      for (const q of T.goldSmoke(k, x.p, x.r, t - WAIT)) puff(q, tint.copy(OLD).lerp(FRESH, Math.min(1, 2 * q[4])));
+    }
+    smokeG.setDrawRange(0, b); smoke.visible = b > 0; if (b) for (const n of ['position', 'color', 'puff']) P[n].needsUpdate = true;
+    [[nuggets, a], [glints, g]].forEach(([o, k]) => { o.count = k; o.visible = k > 0; if (k) o.instanceMatrix.needsUpdate = true; });
   }
 
-  // ---- moss on overgrown hands (state.numb: { [hand id]: { shape } }): clumps along the bones as they were when it caught the hand, carried along by the wrist. It runs over the
-  // hand from the palm; when it is over, it cracks and falls off. hands: [{ id, p, q }] the wrists now (referee.js wristOf)
-  const HANDS = 4, EACH = 74, moss = new THREE.InstancedMesh(lump(new THREE.IcosahedronGeometry(1, 1), 0.28, [col(0x243a14), col(0x4a6f2c)]), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), HANDS * EACH); moss.frustumCulled = false; moss.count = 0; root.add(moss);
-  const grown = new Map();
-  // where the clumps sit on a hand of 25 joints (the wrist, four of the thumb, five of each finger): [the place, its radius]
-  function clumps(shape) {
-    if (shape.length < 25) return Array.from({ length: 16 }, (_, i) => [shape[0].map((v, k) => v + 0.05 * (rnd(3, i, k) - 0.5)), 0.022]);      // (a controller)
-    const out = [], along = (a, b, n, r0, r1) => { for (let i = 0; i < n; i++) { const f = (i + 0.5) / n; out.push([a.map((v, k) => v + (b[k] - v) * f + 0.004 * (rnd(out.length, i, k) - 0.5)), r0 + (r1 - r0) * f]); } };
-    for (const [first, len] of [[1, 4], [5, 5], [10, 5], [15, 5], [20, 5]]) { along(shape[0], shape[first], 2, 0.02, 0.017); for (let j = first; j < first + len - 1; j++) along(shape[j], shape[j + 1], len === 5 && j === first ? 4 : 3, j === first ? 0.015 : 0.0105, j === first ? 0.011 : 0.009); }
-    return out.slice(0, EACH);
-  }
-  function drawMoss(state, hands, now) {
+  // ---- moss on overgrown hands (state.numb: { [hand id]: { from, secs } }): a glove of lumps on the hand as it is now (moss.js), spreading from the palm and wearing off from the
+  // fingertips, by the shared clock (ms). hands: [{ id, and the joints, or a controller's points and turn }], common frame
+  const HANDS = 4, EACH = T.MOSS.MOST, moss = new THREE.InstancedMesh(lump(new THREE.IcosahedronGeometry(1, 1), 0.1, [col(0x243a14), col(0x4a6f2c)]), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), HANDS * EACH); moss.frustumCulled = false; moss.count = 0; root.add(moss);
+  const grown = new Map(), DROPS = [13, 3, 11], drop = (x, j, now) => { x.on.delete(j); if (x.at[j]) fly('moss', x.at[j], x.n + j, 0, now); };      // (where pieces of it fall off the hand: a finger, the thumb, the palm)
+  function drawMoss(state, hands, now, clock) {
     const numb = (state && state.numb) || {}; let i = 0;
-    for (const [id, x] of grown) if (!numb[id]) { grown.delete(id); if (x.at) for (const k of [0, 1, 2]) fly('moss', x.at[k], x.n + k, 0, now); }
+    for (const [id, x] of grown) if (!numb[id]) { grown.delete(id); for (const j of [...x.on]) drop(x, j, now); }
     for (const [id, m] of Object.entries(numb).slice(0, HANDS)) {
-      let x = grown.get(id); if (!x) grown.set(id, x = { t0: now, list: clumps(m.shape), n: Math.round(m.until * 10) });
-      const h = (hands || []).find((y) => y.id === id); if (!h) { x.at = null; continue; }
-      const q = q3(h.q), at = v3(h.p), t = (now - x.t0) / 1000, mid = x.list[Math.floor(x.list.length / 5)][0], pts = [];
-      x.list.forEach(([p, r], k) => {
-        const f = Math.max(0, Math.min(1, (t - 5 * Math.hypot(p[0] - mid[0], p[1] - mid[1], p[2] - mid[2])) / 0.25)), w = v3(p).applyQuaternion(q).add(at), s = r * f * (0.85 + 0.35 * rnd(k, 5)); if (!f) return;
-        if (k % Math.ceil(x.list.length / 3) === 1) pts.push([w.x, -w.z, w.y]);
-        moss.setMatrixAt(i++, m4.compose(w, rot.setFromEuler(euler.set(6 * rnd(k, 1), 6 * rnd(k, 2), 6 * rnd(k, 3))), size.set(s, s * 0.85, s)));
-      });
-      if (pts.length === 3) x.at = pts;
+      const h = (hands || []).find((y) => y.id === id); let x = grown.get(id); if (!x) grown.set(id, x = { on: new Set(), at: {}, n: Math.round(m.from) % 9973 });
+      if (!h) { x.on.clear(); continue; }
+      const palm = h.joints && h.joints.length >= 25 ? null : (h.points.find((p) => p.name === 'palm') || h.points[0]);
+      for (const j of DROPS) { const f = T.mossSize(m, clock, T.MOSS.WAY[j]); x.at[j] = palm ? [palm.x, palm.y, palm.z] : h.joints[j]; if (f > 0.9) x.on.add(j); else if (f < 0.5 && x.on.has(j)) drop(x, j, now); }
+      for (const l of T.mossOn(h)) { const f = T.mossSize(m, clock, l.way); moss.setColorAt(i, tint.setScalar(l.tone)); moss.setMatrixAt(i++, m4.compose(v3(l.p), q3(l.q), size.set(l.s[0] * f, l.s[2] * f, l.s[1] * f))); }
     }
-    moss.count = i; moss.visible = i > 0; if (i) moss.instanceMatrix.needsUpdate = true;
+    moss.count = i; moss.visible = i > 0; if (i) moss.instanceMatrix.needsUpdate = moss.instanceColor.needsUpdate = true;
   }
   // ---- map features (course.js): dew pools and the giants' breath
   // a pool: clear, still water in a mossy hollow, dark at its rim and pale and bright in the middle; slow rings of light go out over it
@@ -153,8 +155,8 @@ export function createNature(THREE, root) {
   };
   const disc = new THREE.CircleGeometry(1, 32); disc.rotateX(-Math.PI / 2); const pools = [0, 1].map(() => { const o = new THREE.Mesh(disc, water); o.visible = false; o.renderOrder = 1; root.add(o); return o; });
   // a breath: soft mist. In: thin, from the lane into the mouth, so everybody sees where it will blow; out: thick, from the mouth over the lane and a little beyond
-  const WISPS = 130, spot = document.createElement('canvas'); spot.width = spot.height = 64; { const g = spot.getContext('2d'), f = g.createRadialGradient(32, 32, 0, 32, 32, 32); f.addColorStop(0, 'rgba(255,255,255,1)'); f.addColorStop(0.5, 'rgba(255,255,255,0.45)'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = f; g.fillRect(0, 0, 64, 64); }
-  const mistG = new THREE.BufferGeometry(), mist = new THREE.Points(mistG, new THREE.PointsMaterial({ size: 0.1, map: new THREE.CanvasTexture(spot), vertexColors: true, transparent: true, depthWrite: false })); mist.frustumCulled = false; mist.visible = false; mist.renderOrder = 3; root.add(mist);
+  const WISPS = 130;
+  const mistG = new THREE.BufferGeometry(), mist = new THREE.Points(mistG, new THREE.PointsMaterial({ size: 0.1, map: soft, vertexColors: true, transparent: true, depthWrite: false })); mist.frustumCulled = false; mist.visible = false; mist.renderOrder = 3; root.add(mist);
   mistG.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * WISPS), 3)); mistG.setAttribute('color', new THREE.BufferAttribute(new Float32Array(4 * WISPS), 4));
   let blown = null;
   function drawFeatures(state, c, now) {
@@ -170,5 +172,5 @@ export function createNature(THREE, root) {
     }
     P.needsUpdate = C.needsUpdate = true;
   }
-  return { boulder, lumps, fly, update(state, hands, now, course) { drawFeatures(state, course, now); drawGold(state, now); drawMoss(state, hands, now); drawFlying(now); } };
+  return { boulder, lumps, breaths, fly, update(state, hands, now, course, clock = now) { drawFeatures(state, course, now); drawGold(state, now); drawMoss(state, hands, now, clock); drawFlying(now); } };
 }

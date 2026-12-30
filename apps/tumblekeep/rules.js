@@ -3,7 +3,7 @@
 // (referee.js) runs them on the host.
 //   s = { phase: 'setup' | 'match' | 'over', map, table: null | { id, cx, cy, hx, hy, ang, z, virtual }, sides: { [slot]: 0 | 1 },
 //         boulders: [{ state: 'building' | 'ready' | 'rolling', since, hp }, x2] (one the chisel has split: `more`: [{ hp }] the others of its three, while they roll; it is the first), gates: [side 0's gate health, side 1's], gold: [g0, g1],
-//         hits: [side 0's gate hits, side 1's], winner: null | 0 | 1, numb: { [hand id]: { until (s), shape } }, say, rev,
+//         hits: [side 0's gate hits, side 1's], winner: null | 0 | 1, numb: { [hand id]: { until (s, the host's clock), from (ms, the shared clock), secs } }, say, rev,
 //         bridges: [so many boulders have rolled over the crumbling bridge of side 0's short road, side 1's], laid: [which stones of side 0's fallen one lie in the road again (bits), side 1's],
 //         traps: [{ side, i, kind, button, at, off, open, ... }] the traps that are set (traps/base.js), pick: [{ trap, button }] which of the TRAPS and BUTTONS each side has chosen,
 //         trees: null | [the hollow tree on side 0's lane, side 1's]: a name of log.js TREES each (the double spiral: drawn when the map is picked),
@@ -17,20 +17,20 @@
   const need = (n) => (typeof module !== 'undefined' ? require(`./${n}.js`) : T);
   const K = need('course'), Be = need('belly'), Tw = need('log'), B = need('traps/base'), Tr = need('trunk'), Ra = need('ramp');
   // STICK: the stick's full push, as a share of the boulder's own pull: more than the steepest climb (15%), reached after RAMP[1] seconds from RAMP[0] of it
-  const R = { OWN_GATE: 0.3, STUCK_S: 15, STUCK_V: 0.02, STICK: 0.75, RAMP: [0.7, 0.4], // (it answers at once: 0.25 after 3 s felt dead, headset run 2026-12-22)
-    GRID: 0.004, GAP: 0.008, TURN: Math.PI / 4, AHEAD: 0.12,
+  const R = { OWN_GATE: 0.3, STUCK_S: 180, STUCK_V: 0.02, STICK: 0.75, RAMP: [0.7, 0.4], // (it answers at once: 0.25 after 3 s felt dead, headset run 2026-12-22)
+    GRID: 0.004, GAP: 0.008, OUT: 0.036, TURN: Math.PI / 4, AHEAD: 0.12,
     COST: { fixed: 25, loose: 10, moss: 15, trunk: 40, trap: 150, sleeper: 60, screecher: 60, ramp: 30 },
     // MOSS: a bed with nothing torn off takes that share of a boulder's speed; so many passes tear it away, and what is left brakes that much less. BEND: how straight the road has to be for it, and for the trunk (cosine)
     MOSS: { TAKES: 0.55, PASSES: 3 }, BEND: 0.95,
     // gold from the sky: FALL s of glinting before it lies there, at most MOST on a lane, OFF m beside the lane's middle (a boulder in the middle just misses it); its sums, and
     // their chances for a lane whose side is level, far behind and far ahead: a gate with FAR less left than the other's, in between they slide
     SKY: { FALL: 2, MOST: 4, OFF: 0.026, R: { 10: 0.0045, 20: 0.006, 40: 0.0078 }, SUMS: [10, 20, 40], LEVEL: [0.5, 0.35, 0.15], BEHIND: [0.2, 0.35, 0.45], AHEAD: [0.7, 0.25, 0.05], FAR: 50 },
-    BOULDER_HP: 100, BOULDER_R: 0.015, IMPACT_MIN: 0.3, IMPACT_K: 20, GATE_HP: 100, GATE_K: 44, GATE_U: [0.3, 0.6, 0.9],     // a whole boulder takes GATE_K x (0.3 for its weight alone, and 0.6 more if it arrives as fast as a clean run on this map, at most 0.9) off a gate that stands three good hits
+    BOULDER_HP: 100, BOULDER_R: 0.015, IMPACT_MIN: 0.3, IMPACT_K: 60, GATE_HP: 100, GATE_D: [13.2, 39.6, 70], GATE_FAST: 3,     // what a whole boulder takes off a gate that stands three good hits: for its weight alone; arriving as fast as a clean run on this map; and GATE_FAST u or faster, as a flick of 50 to 60 cm that meets nothing. In between by its speed
     // DEW: the health a pool gives back, how near its middle a boulder's must pass, and how far from it a fixed block stays. SNORE: the giants breathe in turn: EVERY s one of them, IN s in, then OUT s out. BRIDGE: so many boulders roll over a crumbling bridge
     DEW: { HEAL: 20, R: 0.018, FREE: 0.02 }, SNORE: { EVERY: 5, IN: 1.6, OUT: 1.8 }, BRIDGE: 3, MENDED: 1,
     BLOCK_HP: 100 };
   // the blocks' sizes (m): a fixed block lies across the lane at turn 0; a loose one is a cube
-  const BLOCK = { fixed: [0.016, 0.05, 0.03], loose: [0.025, 0.025, 0.025], stone: [0.06, 0.09, 0.035], trap: [0.04, 0.04, 0.01], button: [0.036, 0.036, 0.008], moss: [0.08, K.C.LANE_W, 0.006], trunk: [Tr.TRUNK.LEN + 0.01, 2 * Tr.TRUNK.WIDE, Tr.TRUNK.HIGH], sleeper: [0.041, 0.043, 0.049], screecher: [0.045, 0.058, 0.067], ramp: [2 * Math.abs(Ra.RAMP.FOOT), Ra.RAMP.WIDE, 0.024] };      // (stone: about one of a fallen bridge's)
+  const BLOCK = { fixed: [0.016, 0.05, 0.03], loose: [0.025, 0.025, 0.025], stone: [0.06, 0.09, 0.035], trap: [0.04, 0.04, 0.01], button: [0.036, 0.054, 0.008], moss: [0.08, K.C.LANE_W, 0.006], trunk: [Tr.TRUNK.LEN + 0.01, 2 * Tr.TRUNK.WIDE, Tr.TRUNK.HIGH], sleeper: [0.041, 0.043, 0.049], screecher: [0.045, 0.058, 0.067], ramp: [2 * Math.abs(Ra.RAMP.FOOT), Ra.RAMP.WIDE, 0.024] };      // (stone: about one of a fallen bridge's)
   // what a side sets on the road for good: each takes root where it is let go. In a hand the moss bed is rolled up and the trunk small: HELD; those three (wide) lie across the whole road
   const ROOTS = ['fixed', 'moss', 'trunk', 'ramp'], HELD = { moss: [0.0144, 0.033, 0.0144], trunk: [0.021, 0.033, 0.021], sleeper: [0.021, 0.022, 0.025], screecher: [0.018, 0.023, 0.027], ramp: [0.031, 0.0236, 0.0075] }, roots = (kind) => ROOTS.includes(kind), wide = (kind) => kind === 'moss' || kind === 'trunk' || kind === 'ramp';
   // The game settings: one for the whole table, anyone changes them, they stay for the next match. choices: [value, what the button says], the
@@ -130,7 +130,7 @@
     // lay: a stone is back in the road. With all of them the bridge stands again, as if MENDED boulders had rolled over it
     crack(k, p) { const n = ++this.s.bridges[k]; this.s.laid[k] = 0; this.burst(p, n < R.BRIDGE ? 'crack' : 'collapse', k); return n; }
     gone(k, n) { return this.s.bridges[k] >= R.BRIDGE && !(n !== undefined && (this.s.laid[k] >> n) & 1); }
-    fits(k, n) { return this.gone(k, n) && (n !== K.KEY || this.s.laid[k] === (1 << K.KEY) - 1); }      // (the keystone goes in last)
+    fits(k, n) { return this.gone(k, n) && (n !== K.KEY || this.s.laid[k] > 0); }      // (the keystone cannot be the first)
     lay(k, n, p) { if (!this.fits(k, n)) return false; this.s.laid[k] |= 1 << n; if (this.s.laid[k] === (1 << K.BREAK.length) - 1) { this.s.bridges[k] = R.MENDED; this.s.laid[k] = 0; } return this.burst(p, 'laid', k); }
     // side k sets a trap in place i of the other side's road, for the rest of the match (p: where); trap n gets its button; a boulder sets it off. put: its kind changes it (fields; p, burst: what is seen and heard of that)
     trap(k, i, p, kind, button) { if (this.s.phase !== 'match' || this.s.traps.some((x) => x.side === k && x.i === i)) return false; this.s.traps.push(B.newTrap(k, i, kind, button)); return this.burst(p, 'laid', k); }
@@ -176,7 +176,11 @@
     // the boulder of side k reached the other side's standing gate at speed u: the damage, by its speed and its health; -> the damage. A boulder
     // that does not break the gate is used up; the one that does rolls on, and has won when it reaches the ear (inEar)
     // side k's boulder at u hits gate g
-    _gateDamage(k, u, g, i) { const b = this.part(k, i); return (R.GATE_U[0] + Math.min(R.GATE_U[2], (R.GATE_U[1] * Math.max(0, u)) / ((m) => (!this.s.set.features && m.cleanOff) || m.clean)(K.MAPS.find((m) => m.id === this.s.map)))) * (b.hp / R.BOULDER_HP) * R.GATE_K * (3 / this.s.set.gate) / (this.s.set.head === g ? 1.5 : 1); }
+    _gateDamage(k, u, g, i) {
+      const b = this.part(k, i), m = K.MAPS.find((x) => x.id === this.s.map), clean = (!this.s.set.features && m.cleanOff) || m.clean, [least, run, most] = R.GATE_D;
+      const d = u < clean ? least + ((run - least) * Math.max(0, u)) / clean : run + (most - run) * Math.min(1, (u - clean) / (R.GATE_FAST - clean));
+      return Math.min(0.99 * R.GATE_HP, (d * (b.hp / R.BOULDER_HP) * (3 / this.s.set.gate)) / (this.s.set.head === g ? 1.5 : 1));      // (never a whole gate at one hit, also in a short match)
+    }
     gateHit(k, u, nowS, i = 0) {
       if (this.s.phase !== 'match') { this._spent(k, nowS, i); this._touch(); return 0; }
       const g = 1 - k, dmg = this._gateDamage(k, u, g, i);
@@ -192,19 +196,19 @@
       this.s.gates[k] -= dmg; this._spent(k, nowS, i); this._touch(); return dmg;
     }
     inEar(k) { if (this.s.phase !== 'match') return false; Object.assign(this.s, { phase: 'over', winner: k, say: `${SIDE[k]} wins` }); return this._touch(); }
-    // a knock of u to side k's boulder: health lost above IMPACT_MIN; -> true when it has none left
+    // a knock of u to side k's boulder: health lost above IMPACT_MIN (a small one: a third); -> true when it has none left
     knock(k, u, i = 0) {
       const b = this.part(k, i);
       if (u <= R.IMPACT_MIN || this.s.boulders[k].state !== 'rolling') return false;
-      b.hp = Math.max(0, b.hp - (u - R.IMPACT_MIN) * R.IMPACT_K); this._touch();
+      b.hp = Math.max(0, b.hp - ((u - R.IMPACT_MIN) * R.IMPACT_K * this.most(k)) / R.BOULDER_HP); this._touch();
       return b.hp <= 0;
     }
     // so much of a whole boulder's health is gone (a pebble: owl.js), of a small one's a third -> true when it has none left
     hurt(k, amount, i = 0) { const b = this.part(k, i); if (this.s.boulders[k].state !== 'rolling') return false; b.hp = Math.max(0, b.hp - (amount * this.most(k)) / R.BOULDER_HP); this._touch(); return b.hp <= 0; }
     reward(k, amount, what = 'bonus', p) { this.s.gold[k] += amount; this.event(k, amount, what, p); return this._touch(); }
     pay(k, kind) { const c = R.COST[kind]; if (!(c >= 0) || this.s.gold[k] < c) return false; this.s.gold[k] -= c; this.event(k, -c, kind); return this._touch(); }
-    // moss grows over a hand, and its fingers stay as they are: shape, for the pages (referee.js)
-    numb(handId, nowS, shape = []) { if (!this.s.set.moss) return false; this.s.numb[handId] = { until: nowS + this.s.set.moss, shape }; return this._touch(); }
+    // moss grows over a hand (moss.js). until: by the host's own clock (s); from (ms) and secs: by the clock all pages share, so all see it spread and wear off at once
+    numb(handId, nowS, from = nowS * 1000) { if (!this.s.set.moss) return false; this.s.numb[handId] = { until: nowS + this.s.set.moss, from, secs: this.s.set.moss }; return this._touch(); }
     isNumb(handId, nowS) { const n = this.s.numb[handId]; return !!n && n.until > nowS; }
     view() { const v = JSON.parse(JSON.stringify(this.s)); v.gold = v.gold.map(Math.floor); v.gates = v.gates.map((g) => Math.round(g)); for (const b of v.boulders) for (const x of b.more || []) b.hp += x.hp; return v; }      // (a split one's health there: what is left of all three)
   }
@@ -268,7 +272,8 @@
     // either lane (second headset run: a block may go anywhere on the course, not only on the lane coming at you): the nearer one
     // (where one passes over the other: the higher one the hand is not under; and over a gap there is only the lower one)
     const J = course.jumps, mid = K.C.LANE_W / 2, up = (c) => at[2] - c.at.z, beside = (a, b) => a.at.d < mid && b.at.d < mid && Math.abs(a.at.z - b.at.z) > 0.03;
-    const cand = [0, 1].map((j) => ({ j, at: K.locate(course, j, at) })).filter(({ j, at: h }) => !J[j] || h.at <= J[j].lip || h.at >= J[j].land).sort((a, b) => (beside(a, b) ? (up(a) < -0.03) - (up(b) < -0.03) || up(a) - up(b) : a.at.d - b.at.d))[0], k = cand.j, here = cand.at;
+    const road = { ...course, trees: null };      // (a block stands on the road, also where a limb of a hollow tree comes out onto it)
+    const cand = [0, 1].map((j) => ({ j, at: K.locate(road, j, at) })).filter(({ j, at: h }) => !J[j] || h.at <= J[j].lip || h.at >= J[j].land).sort((a, b) => (beside(a, b) ? (up(a) < -0.03) - (up(b) < -0.03) || up(a) - up(b) : a.at.d - b.at.d))[0], k = cand.j, here = cand.at;
     // generous: let go up to 40 cm above the course (it drops onto it), a little below it, or up to 4.5 cm beside the lane (it snaps
     // onto it). Second headset run: a block let go a bit too high or too low was simply not placed
     if (here.d > mid + 0.045 || up(cand) > 0.4 || up(cand) < -0.08) return { ok: false, why: 'lane' };
@@ -279,10 +284,13 @@
     const laneYaw = Math.atan2(here.dir[1], here.dir[0]), turn = wide(kind) ? 0 : Math.round((yaw - laneYaw) / R.TURN) * R.TURN;
     const l = course.lanes[k], P = here.side ? l.side : l.main, cum = here.side ? l.cumSide : l.cumMain;
     const e = half(kind, turn)[0], j = J[k]; let d = Math.round(here.at / R.GRID) * R.GRID; if (j && d > j.lip - e && d < j.land + e) d = d < (j.lip + j.land) / 2 ? j.lip - e : j.land + e;      // (no part of it over a gap)
-    const c = K.along(P, cum, d), there = K.locate(course, k, c);
     const room = here.open ? K.C.LANE_W / 2 : Math.max(0, K.C.LANE_W / 2 - half(kind, turn)[1] - 0.003);
-    const off = wide(kind) ? 0 : Math.max(-room, Math.min(room, Math.round(here.sd / R.GRID) * R.GRID)), n = [-there.dir[1], there.dir[0]];
-    const p = [there.x + n[0] * off, there.y + n[1] * off, there.z + there.lean * off];
+    const off = wide(kind) ? 0 : Math.max(-room, Math.min(room, Math.round(here.sd / R.GRID) * R.GRID));
+    const lay = (d) => { const there = K.locate(road, k, K.along(P, cum, d)), n = [-there.dir[1], there.dir[0]]; return { d, there, p: [there.x + n[0] * off, there.y + n[1] * off, there.z + there.lean * off] }; };
+    // a fixed block may stand right in front of a hollow tree's ends: one let go a little too near, at most OUT, is moved out of the wood
+    const wood = (o) => (kind === 'fixed' ? Tw.treeMeets(course, k, o.p, Math.atan2(o.there.dir[1], o.there.dir[0]) + turn, BLOCK.fixed) : Tw.treeShut(course, k, o.d, e));
+    let o = lay(d); if (kind === 'fixed') for (let x = R.GRID; wood(o) && x <= R.OUT; x += R.GRID) o = [d + x, d - x].map(lay).find((q) => !wood(q)) || o;
+    const { there, p } = o; d = o.d;
     // on the millstone it stands wholly on it, so that it never sweeps over the still floor: one over its edge is drawn in
     const m = course.mill, far = m ? Math.hypot(p[0] - m.p[0], p[1] - m.p[1]) : 9, in_ = m ? m.r - Math.hypot(BLOCK[kind][0], BLOCK[kind][1]) / 2 : 0;
     if (m && far > in_ && far < 2 * m.r - in_ && Math.abs(p[2] - m.p[2]) < 0.01) for (const j of [0, 1]) p[j] = m.p[j] + ((p[j] - m.p[j]) * in_) / far;
@@ -295,7 +303,7 @@
     if (blocks.some((b) => near2(here_, b, kind === 'fixed' && (b.kind || 'fixed') === 'fixed' ? R.GAP - 0.0005 : 0))) return { ok: false, why: 'overlap' };
     if (roots(kind) && ruins.some((r) => near2(here_, { p: r.p, q: r.q, kind: r.kind || 'fixed' }, 0))) return { ok: false, why: 'ruins' };
     if (roots(kind) && gold.some((g) => rectDist(here_, g.p) < 0.007)) return { ok: false, why: 'gold' };
-    if (Tw.treeShut(course, k, d, e)) return { ok: false, why: 'tree' };
+    if (wood(o)) return { ok: false, why: 'tree' };
     if (roots(kind) && course.dew.some((d) => rectDist(here_, d.p) < R.DEW.FREE)) return { ok: false, why: 'dew' };
     if (roots(kind) && onTrap(here_, trapSpots(course, traps))) return { ok: false, why: 'trap' };
     if (roots(kind) && K.onClimb(course, k, d, e)) return { ok: false, why: 'climb' };      // (whoever climbs out of a valley has only the stick)
@@ -315,7 +323,7 @@
     return [tilt[0] * k, tilt[1] * k];
   }
 
-  // what comes round on the stand between the tunnels (selector.js; rules.s.pick[k].trap: the number of one): the traps, then what goes across the road, then the owls. goods(i): what number i is bought as (COST, NAMES)
-  const ROW = [...B.TRAPS, 'trunk', 'moss', 'sleeper', 'screecher', 'ramp'], goods = (i) => (B.TRAPS[i] ? 'trap' : ROW[i]), NAMES = { fixed: 'fixed block', loose: 'loose block', moss: 'moss bed', trunk: 'swinging trunk', trap: 'trap', sleeper: 'sleeping owl', screecher: 'screeching owl', ramp: 'ramp' };
-  Object.assign(T, { T: R, SETTINGS, changed, BLOCK, ROW, goods, NAMES, HELD, ROOTS, roots, Rules, sideOf, goldSpot, placeBlock, trapSpots, freePlaces, onTrap, half, stickForce });
+  // what comes round on the stand between the tunnels (selector.js; rules.s.pick[k].trap: the number of one): the traps, then what goes across the road, then the owls. goods(i): what number i is bought as (COST, NAMES). rowOf(settings): the numbers that come round now: with Shooters off there are no owls in it
+  const ROW = [...B.TRAPS, 'trunk', 'moss', 'sleeper', 'screecher', 'ramp'], goods = (i) => (B.TRAPS[i] ? 'trap' : ROW[i]), rowOf = (set) => ROW.map((_, i) => i).filter((i) => !(set && set.shooters === 0 && ['sleeper', 'screecher'].includes(ROW[i]))), NAMES = { fixed: 'fixed block', loose: 'loose block', moss: 'moss bed', trunk: 'swinging trunk', trap: 'trap', sleeper: 'sleeping owl', screecher: 'screeching owl', ramp: 'ramp' };
+  Object.assign(T, { T: R, SETTINGS, changed, BLOCK, ROW, rowOf, goods, NAMES, HELD, ROOTS, roots, Rules, sideOf, goldSpot, placeBlock, trapSpots, freePlaces, onTrap, half, stickForce });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.TUMBLE = globalThis.TUMBLE || {}));

@@ -31,9 +31,9 @@ test('the general board: the map as its roads, the table button (Move it here on
 });
 test('each side\'s display: its gold, its gate, its boulder, the prices and its players', () => {
   const s = Object.assign({}, STATE, { phase: 'match', sides: { 0: 0, 2: 0, 1: 1 }, gold: [73.6, 12], gates: [100, 64], boulders: [{ n: 1, state: 'ready', hp: 100 }, { n: 2, state: 'rolling', hp: 40 }] }), f = (k) => A.sideBoard(s, k).face;
-  assert.deepStrictEqual([f(0).gold, f(0).gate, f(0).players], [73, 100, 'P1 P3']); assert.match(f(0).boulder, /ready/i); assert.strictEqual(f(0).lit, 10);
+  assert.deepStrictEqual([f(0).gold, f(0).gate, f(0).players], [73, 100, 'P1 P3']); assert.match(f(0).boulder, /ready/i); assert.ok(f(0).lit.every(Boolean));
   assert.deepStrictEqual([f(1).gold, f(1).gate, f(1).boulder], [12, 64, 'rolling']);
-  assert.strictEqual(f(1).lit, require('./marble.js').marble(2).sections.filter((x) => 40 > x.dies).length, 'as many lights as the boulder itself still has');
+  assert.deepStrictEqual(f(1).lit, require('./marble.js').marble(2).lines[0].map((x) => 40 > x.dies[1]), 'the boulder\'s own upper line, cracked where that is');
   assert.deepStrictEqual(f(0).prices, require('./rules.js').T.COST); assert.strictEqual(A.sideBoard(s, 0).buttons.length, 0);
   assert.strictEqual(f(0).trap, 'trap'); assert.strictEqual(A.sideBoard(Object.assign({}, s, { traps: require('./maps.js').MAPS.find((m) => m.id === s.map).traps.map((_, i) => ({ side: 0, i })) }), 0).face.trap, 'all set'); assert.strictEqual(A.sideBoard(Object.assign({}, s, { set: Object.assign({}, s.set, { features: 0 }) }), 0).face.trap, null);
   assert.match(A.sideBoard(Object.assign({}, s, { phase: 'over', winner: 1 }), 0).face.title, /you lose/i);
@@ -58,6 +58,16 @@ test('the displays stand where they did: the general one beside the table turned
   assert.ok(s0.x < 0.3 && s1.x > 1.7 && Math.cos(s0.yaw) < 0 && Math.cos(s1.yaw) > 0); assert.ok(A.mainPose(null).h > 1 && A.sidePose(null, 0) === null);
   for (const { id } of require('./maps.js').MAPS) { const p = A.plan(id); assert.ok(p.roads.length >= 2 && p.roads.every((r) => r.P.length > 1 && (r.side === 0 || r.side === 1)), id); }
   const o = A.plan('s').roads.find((r) => r.side === 0).P[0]; assert.ok(o[0] > 0, 'orange starts at its own end: on the right for somebody who looks at this display');
+});
+test('beside the stand where a side chooses, a slate says in about two short sentences what the thing on it does, and changes with it; it stands at the free end of the ledge, turned to the player, in nobody\'s way', () => {
+  const R = require('./rules.js'), T = require('./course.js'), s = (i, k = 0) => { const pick = [{ trap: 0, button: 0 }, { trap: 0, button: 0 }]; pick[k].trap = i; return Object.assign({}, STATE, { pick }); }, seen = new Set();
+  R.ROW.forEach((id, i) => { const { title, says } = A.words(s(i, 1), 1).face; assert.ok(title && says, id); assert.ok(says.length > 40 && says.length <= 125, `${id}: ${says.length} letters`); assert.ok(says.split(/[.!?](?: |$)/).filter(Boolean).length <= 2, `${id}: ${says}`); seen.add(says); }); assert.strictEqual(seen.size, R.ROW.length); assert.notStrictEqual(A.words(s(3, 1), 0).face.says, A.words(s(3, 1), 1).face.says); assert.ok(A.words(null, 0));
+  for (const { id } of require('./maps.js').MAPS) for (const k of [0, 1]) {
+    const c = T.courseOf(Object.assign({}, STATE, { map: id })), p = A.wordsPose(c, k), L = c.tunnels[k], [x, y] = [p.x - L.p[0], p.y - L.p[1]], a = L.yaw, on = [x * Math.cos(a) + y * Math.sin(a), y * Math.cos(a) - x * Math.sin(a)], w = A.FACE.words.w / 2;
+    assert.ok(-on[1] - w >= 0.1 - 1e-9 && -on[1] - w < 0.11, `${id}: next to the ledge, ${on}`); assert.ok(Math.cos(p.yaw - a) < -0.9, 'turned to the player'); assert.ok(p.h > L.p[2] && p.h < L.p[2] + 0.06);
+    const h = ((A.FACE.words.py / A.FACE.words.px) * A.FACE.words.w * Math.sin(p.pitch)) / 2; assert.ok(on[0] + h < T.C.SHELF / 2 && on[0] - h > -T.C.SHELF / 2 - 0.02, `${id}: before the table's edge, ${on[0]} ${h}`);
+  }
+  assert.strictEqual(A.wordsPose(T.courseOf(Object.assign({}, STATE, { set: Object.assign(new R.Rules().s.set, { features: 0 }) })), 0), null, 'no stand, no slate'); assert.strictEqual(A.wordsPose(null, 0), null);
 });
 test('Game settings: a page of the general board for everybody; the board says how many are changed, also in a match', () => {
   const R = require('./rules.js'), r = new R.Rules(), s = Object.assign({}, STATE, { set: r.s.set, page: 'main' }), on = (st, id) => by(A.board(st, {}), id);

@@ -17,7 +17,7 @@
 
   // ---- the displays: what each says and where its stones (the buttons) lie, in pixels of a slab px x py big and w m wide. stand.js draws them; the engine only presses them
   // (`boards` with panel: false), by { w, h, buttons }. A stone that is `off` lies flat and mossy and cannot be pressed. bare: how much of the slab the giant's fingers need at the top
-  const FACE = { main: { w: 0.56, px: 1200, py: 910, bare: 110 }, side: { w: 0.3, px: 640, py: 900 } };
+  const FACE = { main: { w: 0.56, px: 1200, py: 910, bare: 110 }, side: { w: 0.3, px: 640, py: 900 }, words: { w: 0.17, px: 800, py: 480 } };
   const lay = (f, face, buttons = []) => ({ w: f.px, h: f.py, buttons, face });
   const cell = (id, label, value, x, y, w, h, o) => Object.assign({ id, label, value, x, y, w, h, active: false, off: false }, o);
 
@@ -47,13 +47,26 @@
     return lay(FACE.main, { kind: 'match', title: s.phase === 'over' ? `${SIDES[s.winner].label} wins` : 'Tumblekeep', note: info.note || s.say || '', gates: [1, 0].map((k) => ({ side: k, label: SIDES[k].label, left: Math.round(s.gates[k]), hits: s.hits[k] })) },
       [cell('again', 'Again', s.phase === 'over' ? 'a new match' : 'start over', 90, 724, 320, 130), cell('settings', 'Settings', changed, 440, 724, 320, 130, { active: n > 0 }), cell('end', 'End', 'change map or table', 790, 724, 320, 130)]);
   }
-  // one side's display, at its end of the table: its gold, its gate, its boulder, the prices, its players. lit: how many of the boulder's ten lights still burn; making: it is being made
+  // one side's display, at its end of the table: its gold, its gate, its boulder, the prices, its players. lit: which places of the boulder's upper line (marble.js) still shine; making: it is being made
   function sideBoard(s, k) {
     s = Object.assign({}, EMPTY, s || {});
     const b = s.boulders[k] || {}, hp = b.state === 'rolling' ? b.hp || 0 : 100;
     return lay(FACE.side, { kind: 'side', side: k, title: s.phase === 'over' ? (s.winner === k ? 'You win' : 'You lose') : SIDES[k].label, gold: Math.floor(s.gold[k]), gate: Math.round(s.gates[k]),
-      making: b.state === 'building', lit: R.marble(b.n || 1 + k).sections.filter((x) => hp > x.dies).length, boulder: b.state === 'building' ? 'being made' : b.state === 'ready' ? 'ready!' : b.state || '-', prices: R.T.COST, trap: s.set && s.set.features === 0 ? null : (s.traps || []).filter((x) => x.side === k).length >= MP.MAPS.find((m) => m.id === s.map).traps.length ? 'all set' : 'trap', players: players(s, k) });
+      making: b.state === 'building', lit: R.marble(b.n || 1 + k).lines[0].map((x) => hp > x.dies[1]), boulder: b.state === 'building' ? 'being made' : b.state === 'ready' ? 'ready!' : b.state || '-', prices: R.T.COST, trap: s.set && s.set.features === 0 ? null : (s.traps || []).filter((x) => x.side === k).length >= MP.MAPS.find((m) => m.id === s.map).traps.length ? 'all set' : 'trap', players: players(s, k) });
   }
+
+  // beside the stand where side k chooses (selector.js): what the thing on it does
+  const WORDS = {
+    mouth: ['The mouth', 'Opens across the road and swallows a slow boulder. It spits it out further back.'],
+    road: ['The falling road', 'The road drops away behind the boulder. If the hole catches up with it, it is lost.'],
+    chisel: ['The chisel', 'Waits for the boulder, then drops on it. A hit splits it into three small ones.'],
+    trunk: ['The trunk', 'Swings across the road and knocks boulders into the wall. Boulders can break it.'],
+    moss: ['The moss bed', 'Takes half of a boulder\u2019s speed. After three boulders it is torn away.'],
+    sleeper: ['The sleeper', 'An owl that blows five pebbles at each boulder. Three thrown blocks break it.'],
+    screecher: ['The screecher', 'An owl that spits a big stone at boulders. A thrown block keeps it quiet for a while.'],
+    ramp: ['The ramp', 'Throws a boulder over the walls, and it lands hard. Five thrown blocks break it.'],
+  };
+  function words(s, k) { const [title, says] = WORDS[R.ROW[s && s.pick ? s.pick[k].trap : 0]]; return lay(FACE.words, { kind: 'words', side: k, title, says }); }
 
   // where they stand (common frame; c: the course, null: no table yet): the general one beside the table, each side's at its end, turned to the player there. h: a slab's middle over the floor
   const facing = (p, at) => Math.atan2(at[1] - p[1], at[0] - p[0]);
@@ -67,6 +80,11 @@
     const s = k ? -1 : 1, p = CO.toCommon(c, [-s * (c.table.hx + 0.12), s * (c.table.hy + 0.12), 0]);
     return { x: p[0], y: p[1], h: c.table.z + 0.45, yaw: facing(p, CO.toCommon(c, [-s * (c.table.hx + 0.6), 0, 0])), pitch: 0.2 };
   }
+  // the words' slate lies back at the free end of the ledge with the tunnels (course.js), like the page of a book; no ledge, no slate
+  function wordsPose(c, k) {
+    const L = c && c.tunnels[k]; if (!L) return null; const f = FACE.words, y = -(CO.C.TUNNELS.wide / 2 + 0.002 + f.w / 2), x = -0.005, pitch = 0.9;
+    return { x: L.p[0] + x * Math.cos(L.yaw) - y * Math.sin(L.yaw), y: L.p[1] + x * Math.sin(L.yaw) + y * Math.cos(L.yaw), h: L.p[2] + ((f.w * f.py) / f.px / 2) * Math.cos(pitch) - 0.004, yaw: L.yaw + Math.PI, pitch };
+  }
   // a map as a plan, as one sees the table when one looks at the general display: { roads: [{ side, P: [[right, up]] }] } in metres round its middle
   const plans = new Map();
   function plan(id) {
@@ -78,5 +96,5 @@
   }
 
   const session = { game: {}, player: {}, actions: [], press: () => null, kinds: KINDS };
-  Object.assign(A, { SIDES, KINDS, FACE, board, sideBoard, mainPose, sidePose, plan, session });
+  Object.assign(A, { SIDES, KINDS, FACE, board, sideBoard, words, mainPose, sidePose, wordsPose, plan, session });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.APP = {}));

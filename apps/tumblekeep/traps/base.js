@@ -23,8 +23,8 @@
 //   live(ref, x, n, k)     -> { p, q } (common frame) or null: something of it that moves all the time; the host sends that with every tick
 //   fx                     { burst: { grains (nature.js KINDS), sound({ tone, hiss }) } }: the bursts it puts that are not known elsewhere
 // buttonKind({ ... }): one kind of button
-//   id, name, state, half (m: what it needs of the road to each side of `at`), across(off) -> off: where it lies across the road when a hand lets it go there
-//   spots(c, k, x); over(ref, side, before, x, n, k) -> did side's boulder set it off in this step
+//   id, name, state, half (m: what it needs of the road to each side of `at`), across(off, c, k, at) -> off: where it lies across the road when a hand lets it go there
+//   spots(c, k, x); over(ref, side, before, x, n, k) -> did side's boulder set it off in this step; touched(ref, x, n, k, tips) -> does one of these fingertips, or a loose block, lie on it now (referee.js presses it when that begins)
 (function (T) {
   const node = typeof module !== 'undefined', K = node ? require('../course.js') : T;
   const X = K.C.TRAP, traps = {}, buttons = {}, TRAPS = [], BUTTONS = [];      // (TRAPS, BUTTONS: the ids in the order they come round on the stand)
@@ -43,16 +43,25 @@
       const own = [at - B.half, at + B.half], mine = trapOf(x).takes(c, k, { ...x, at });
       return places.flat().concat(taken.flat()).every((y) => apart(own, y)) && mine.every((m) => places.every((y, i) => i === x.i || y.every((z) => apart(m, z, 0))) && others.every((o) => apart(m, [o.at - buttonOf(o).half, o.at + buttonOf(o).half], 0)));
     };
-    for (let j = 0; j < 13; j++) for (const s of [1, -1]) if (free(n.at + s * j * 0.004)) return { at: +(n.at + s * j * 0.004).toFixed(4), off: +B.across(n.sd).toFixed(4) };
+    for (let j = 0; j < 13; j++) for (const s of [1, -1]) { const at = +(n.at + s * j * 0.004).toFixed(4); if (free(at)) return { at, off: +B.across(n.sd, c, k, at).toFixed(4) }; }
     return null;
   }
   const trapSpots = (c, list) => (list || []).flatMap((x) => { const k = 1 - x.side; return [...trapOf(x).spots(c, k, x), ...(x.at === null ? [] : buttonOf(x).spots(c, k, x))]; });
+
+  // ---- ovals on a road, `long` m to each side along it and `wide` across, round the place s (spotOn). onOval: the point p from its middle in those half lengths (within 1: on it) and how high it is over the road; passes: did side's boulder roll over it in this step (a fast one is past it when that is over)
+  const onOval = (s, p, long, wide) => { const d = p.map((v, i) => v - s.p[i]), a = d[0] * s.dir[0] + d[1] * s.dir[1], b = d[1] * s.dir[0] - d[0] * s.dir[1]; return [a / long, b / wide, d[2] - s.grade * a - (s.lean || 0) * b]; };
+  function passes(ref, side, before, s, long, wide) {
+    const b = ref.rolling(side), was = before[side] && before[side].at; if (!b || !was) return false; const [p, q] = [was, b.p].map((v) => onOval(s, v, long, wide)), e = q.map((v, i) => v - p[i]), f = Math.max(0, Math.min(1, -(p[0] * e[0] + p[1] * e[1]) / (e[0] * e[0] + e[1] * e[1] || 1)));
+    return Math.hypot(p[0] + e[0] * f, p[1] + e[1] * f) < 1 && Math.abs(p[2] + e[2] * f - b.ball) < 0.02;
+  }
+  // rounds of that oval, for where no block stands (spots)
+  const rounds = (c, k, s, long, wide) => [-1, 0, 1].map((e) => ({ p: K.spotOn(c, k, s.at, s.off + e * (wide - long)).p, r: long }));
 
   // ---- for the pages: all pieces of trap x. held: its button is in a hand -> { parts: [{ ...part, by (the trap or the button), j }], hide: [...] }
   function trapShape(t, L, x, held) {
     const k = 1 - x.side, parts = [], hide = []; for (const by of [trapOf(x), ...(held ? [] : [buttonOf(x)])]) { const s = by.pieces(t, L, k, x); s.parts.forEach((part, j) => parts.push({ ...part, by, j })); if (s.hide) hide.push(s.hide); } return { parts, hide };
   }
 
-  Object.assign(T, { TRAPS, BUTTONS, trapKind, buttonKind, trapOf, buttonOf, newTrap, buttonAt, trapSpots, trapShape, trapFx: () => Object.assign({}, ...[...Object.values(traps), ...Object.values(buttons)].map((o) => o.fx)) });
+  Object.assign(T, { TRAPS, BUTTONS, trapKind, buttonKind, trapOf, buttonOf, newTrap, buttonAt, trapSpots, trapShape, onOval, passes, rounds, trapFx: () => Object.assign({}, ...[...Object.values(traps), ...Object.values(buttons)].map((o) => o.fx)) });
   if (node) { require('./mouth.js'); require('./road.js'); require('./chisel.js'); require('./buttons.js'); }      // (index.html loads them in the same order)
 })(typeof module !== 'undefined' ? module.exports : (globalThis.TUMBLE = globalThis.TUMBLE || {}));

@@ -6,6 +6,8 @@
 //       keys(x) -> [{ at (0..1: a share of the time until the drawing ends) | end (s before the boulder lands, 0 or less) | after (s after it is ready), ball (the ball's middle, as the hand holds it)
 //                     or wrist, f: the way the fingers point, p: the way the palm looks, pole: the elbow is towards there, up: how far the shoulder has come up (or [x, y, z]: how far it has moved), g: 'hold' or an entry of `fingers`,
 //                     e: how it gets there: 'stop' (soft at both ends), 'go' (faster and faster), 'pass' (evenly) }]; what is left out is as in the key before; at rest at both ends by itself
+//       elbow: true: the arm is turned about its own length so that its elbow bends the way a real one does (the S; without it, or in a key with elbow: false: so that its skin is twisted least)
+//       mouth: where its breath comes from (arm units; the S: only there the hand holds the boulder over the giant's mouth), at blow for blows s
 //       high(x): how high the throw goes over the straight line, fingers: { name: { index: [spread, bend, bend ..], .., thumb: [turn x, y, z, bend ..] } },
 //       extra(m, x) -> { bone: { q, p } }: for more bones of its own (the fork's pillars): where each is at the moment m }
 //       and, all optional, for a hand that comes out of the rock and sets the boulder down (the switchbacks, the double spiral):
@@ -20,6 +22,8 @@
 //     { P: what is mixed from one moment to the next, away: 0 (at rest) to 1, tip: how bright its fingertip is, size, rough, near: the boulder's, a share of 1 (0: none yet), free: it has left the hand,
 //       spin: how it is turned in the hand, lit(band, u): is the band drawn at that angle of the boulder, stroke: the number of the stroke, blow: 0..1 while it blows, land: it is on the pad }
 //   poseHand(plan, h) -> { bones: { name: { q, p } }: where each takes the points that lie on it at rest (arm units), ball: { p, q } in the common frame or null, at: the same in arm units }
+//   breath(plan, h, pose) -> [[x, y, z, radius (common frame, m), how thick (0 to 1), true: dust off the boulder], ..]: the puffs that are in the air then: out of the giant's mouth, round the boulder and on (none
+//     without a `mouth` in its moves). pose: poseHand's: no puff goes through the boulder
 //   aimHand(plan, course): the table is somewhere else now
 //   toHand(plan, p), fromHand(plan, p): course frame <-> arm units
 //   asleep(data, P, by, high) -> { p, q, dark }: each of the arm's points P (arm units, as the .glb has them; by: the bones each hangs on, [[name, share], ..]) as it lies asleep: where, how it is turned, and how
@@ -53,13 +57,14 @@
   }
   // the hand's turn that points its fingers along f and its palm along p
   function handTurn(a, f, p) { const x = unit(f), y = unit(sub(p, x.map((v) => v * dot(p, x)))); return mul(fromAxes(x, y, cross(x, y)), inv(a.side)); }
-  function bend(a, P) {
+  function bend(a, P, elbow) {
     const S = add(a.S, P.up), l1 = len(sub(a.E, a.S)), l2 = len(sub(a.W, a.E)), v = sub(P.W, S), far = len(v), d = Math.max(Math.min(far, 0.995 * (l1 + l2)), Math.abs(l1 - l2) + 0.05), u = unit(v);
     const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), o = sub(P.pole, S), q = unit(add(o, u, -dot(o, u))), E = add(add(S, u, x), q, Math.sqrt(Math.max(0, l1 * l1 - x * x))), W = add(S, u, d), w = unit(sub(W, E));
     const e = unit(sub(E, S)), U0 = align(sub(a.E, a.S), e), fore = sub(a.W, a.E);
     // (the wrist's turn is shared: the shoulder rolls, the rest is spread along the forearm, as in a real arm)
     const at = (r) => { const U = mul(about(e, r), U0), F = mul(align(turn(U, fore), w), U), D0 = mul(P.R, inv(F)), D = mul(align(turn(D0, w), w), D0); return { U, F, k: twist(D, w), r }; };
-    let b; if (P.roll === undefined) { let best = 1e9; for (let i = -15; i <= 15; i++) { const c = at((i * Math.PI) / 18), cost = c.k * c.k + 0.3 * c.r * c.r; if (cost < best) { best = cost; b = c; } } } else b = at(P.roll);
+    // (elbow: the upper arm is rolled so that the skin of its elbow lies the way the elbow bends)
+    let b; if (P.roll === undefined) { const way_ = elbow ? twist(align(turn(U0, unit(cross(sub(a.E, a.S), fore))), unit(cross(e, w))), e) : 0; let best = 1e9; for (let i = -15; i <= 15; i++) { const c = at((i * Math.PI) / 18), cost = elbow ? 0.3 * c.k * c.k + (c.r - way_) ** 2 : c.k * c.k + 0.3 * c.r * c.r; if (cost < best) { best = cost; b = c; } } } else b = at(P.roll);
     let k = b.k; if (P.k !== undefined) while (Math.abs(k - P.k) > Math.PI) k += k < P.k ? TURN : -TURN;      // (the way round that is nearest to the one the keys agreed on)
     const out = { upper: rigid(b.U, a.S, S), fore: rigid(b.F, a.E, E), twist: rigid(mul(about(w, 0.85 * k), b.F), a.E, E), hand: rigid(P.R, a.W, W) };
     const g = P.g, ax = cross(a.f, a.p), way = dot(ax, a.t) > 0 ? -1 : 1;
@@ -108,7 +113,7 @@
       const P = { ...last }; if (q.rest) Object.assign(P, rest); if (q.f || q.p) P.R = handTurn(arm, q.f || turn(last.R, arm.f), q.p || turn(last.R, arm.p));
       if (q.g !== undefined) { P.hold = q.g === 'hold' ? 1 : 0; if (!P.hold) P.g = F[q.g]; } if (q.pole) P.pole = q.pole; if (q.up !== undefined) P.up = Array.isArray(q.up) ? q.up : [0, 0, q.up]; if (q.wrist) P.W = q.wrist;
       if (q.ball) P.W = add(q.ball, turn(P.R, sub(arm.W, heldAt(arm, h.R, q.at === undefined ? 1 : sizeAt(q.at)).c)));
-      delete P.roll; delete P.k; const b = bend(arm, P), end = q.rest ? { roll: 0, k: 0 } : { roll: b.roll, k: b.k }; if (!q.rest) while (Math.abs(end.k - was.k) > Math.PI) end.k += end.k < was.k ? TURN : -TURN; Object.assign(P, end); was = end; last = P;
+      delete P.roll; delete P.k; const b = bend(arm, P, q.elbow === undefined ? moves.elbow : q.elbow), end = q.rest ? { roll: 0, k: 0 } : { roll: b.roll, k: b.k }; if (!q.rest) while (Math.abs(end.k - was.k) > Math.PI) end.k += end.k < was.k ? TURN : -TURN; Object.assign(P, end); was = end; last = P;
       return { ...q, e: q.e || 'stop', P, short: b.short };
     }));
     h.high = moves.high(h.x_); return h;
@@ -170,6 +175,22 @@
     const p0 = outAt(h, o.at), w = unit([p0[1] - h.padAt[1], h.padAt[0] - p0[0], 0]), spin = (h.moves.turns !== undefined ? h.moves.turns : 1.5) * TURN; return Object.assign(b, { at, ball: { p: f >= 1 ? h.padAt : outAt(h, at), q: mul(about(w, -(1 - f) * spin), Q.slerp(mul(about(w, spin), o.q), [0, 0, 0, 1], ease(f))) } });
   }
 
+  const BREATH = { PUFFS: 130, AIR: 90, LIFE: 0.75, DUST: 0.9, LATE: 0.18 }, rnd = (i, j) => { const x = Math.sin(i * 78.233 + j * 37.719 + 4.1) * 43758.5453; return x - Math.floor(x); };      // (LATE: s until it is at the boulder)
+  function breath(h, m, pose) {
+    const { mouth, blow, blows } = h.moves, s = mouth && !m.rest ? m.t - landAt(m.secs) - blow : 0; if (s <= 0 || s >= blows + BREATH.DUST) return [];
+    if (!h.blown || h.blown.secs !== m.secs) h.blown = { secs: m.secs, at: poseHand(h, handAt(h, landAt(m.secs) + blow + blows / 2, m.secs)).at };
+    const to = h.blown.at, way = sub(to, mouth), l = len(way), d = unit(way), x = unit(cross(d, [0, 1, 0])), y = cross(d, x), out = [];
+    for (let i = 0; i < BREATH.PUFFS; i++) {
+      const dust = i >= BREATH.AIR, n = dust ? (i - BREATH.AIR) / (BREATH.PUFFS - BREATH.AIR) : i / BREATH.AIR, u = (s - (dust ? BREATH.LATE + (blows - BREATH.LATE) * n : blows * n)) / (dust ? BREATH.DUST : BREATH.LIFE); if (u <= 0 || u >= 1) continue;
+      const a = TURN * rnd(i, 1), w = Math.sqrt(rnd(i, 2)), side = add(x.map((v) => v * Math.cos(a)), y, Math.sin(a)), gone = 1 - (1 - u) ** 1.8; let q, r;
+      if (dust) { r = 0.045 + 0.09 * Math.sqrt(u); q = add(add(add(to, side, h.R * w + 0.4 * w * gone), d, h.R * (1 - w) + 1.5 * l * gone * (0.6 + 0.4 * rnd(i, 3))), [0, 0, 1], -0.25 * u * u); }
+      else { r = 0.05 + 0.13 * Math.sqrt(u); const f = 2.3 * l * gone; q = add(add(mouth, d, f), side, w * (0.05 + 0.25 * f / l)); }
+      if (pose.ball) { const v = sub(q, pose.at), e = len(v) || 1, o = h.R + 0.4 * r; if (e < o) q = add(pose.at, v, o / e); }
+      out.push([...K.toCommon(h.course, fromHand(h, q)), (r * h.s) / 10, dust ? 0.8 * (1 - u) : 0.8 * Math.min(1, 0.7 + 8 * u) * (1 - u) ** 1.2, dust]);
+    }
+    return out;
+  }
+
   const handMoves = (map) => { const name = `moves_${map}`; if (!node) return T[name] || null; const f = require('node:path').join(__dirname, `giant-hand-${map}.js`); return require('node:fs').existsSync(f) ? require(f)[name] : null; };
-  Object.assign(T, { MAKING, landAt, smoothMade, makeArm, planHand, aimHand, handAt, poseHand, handMoves, mixHand: mixP, toHand, fromHand, handTurn, bendHand: bend, asleep, wholeGiant });
+  Object.assign(T, { MAKING, landAt, smoothMade, makeArm, planHand, aimHand, handAt, poseHand, BREATH, breath, handMoves, mixHand: mixP, toHand, fromHand, handTurn, bendHand: bend, asleep, wholeGiant });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.TUMBLE = globalThis.TUMBLE || {}));

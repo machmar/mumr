@@ -1,6 +1,7 @@
 // What the traps' tests share: a match on Jolt with pretend hands and a pretend clock. (The same helpers as at the head of ../referee.test.js, which also tests the mouth and what every trap shares.)
 const { test, before } = require('node:test'), assert = require('node:assert'), jolt = require('../../../engine/client/physics-jolt.js'), M = require('../../../engine/client/index.js');
 const K = require('../course.js'), B = require('./base.js'), { Referee } = require('../referee.js');
+require('../rules.js').T.STUCK_S = 15;      // (three minutes in the game: here nobody waits so long for one that lies still)
 let ok = true, made = []; before(async () => { try { await jolt.load(); } catch (e) { ok = false; } });
 // a test that needs the physics; its matches are cleared away after it (at most about five at once fit in Jolt's memory: `drop` one in a loop)
 const t = (name, fn) => test(name, (c) => { if (!ok) return c.skip('jolt-physics is not installed'); try { return fn(); } finally { made.forEach((x) => x.destroy()); made = []; } });

@@ -134,7 +134,7 @@ Marek picked B (2026-12-16). Why: a boulder game lives or dies on how the boulde
 
 - Each side has a gate at the bottom of the lane coming at it.
 - A boulder hitting the gate does damage according to its speed and its remaining health. Starting values: about three good hits break a
-  gate, fewer if a fast, whole boulder gets through.
+  gate, fewer if a fast, whole boulder gets through: one flicked from 50 to 60 cm that meets nothing takes about 70 of its 100 *(M, 2026-12-25)*, one that only rolls 24 to 39.
 - The first side to break the other's gate wins (as built today). Planned: behind the gate is the sleeping giant's ear, and inside its head the stone that
   is its life. The side that rolls a boulder into the ear wins (`apps/tumblekeep/STYLE.md`, "What the gates protect").
 
@@ -168,7 +168,7 @@ can be read from across the table:
 | 0 to 8 s | The hand scoops up rubble and moss: a rough lump |
 | 8 to 28 s | It rolls and presses; chips fall, and the lump gets rounder and bigger |
 | 28 to 38 s | A fingertip draws the bands, and they light up patch by patch |
-| 38 to 40 s | The hand blows the dust off and throws the boulder in an arc onto the pad. The hand that flicks cocks its finger behind it: ready, with the ring as now. The giant's hand goes back to sleep |
+| 38 to 40 s | The hand lifts the boulder to the giant's mouth, a breath you can see blows the dust off *(the S; M, 2026-12-25)*, and the hand throws the boulder in an arc onto the pad. The hand that flicks cocks its finger behind it: ready, with the ring as now. The giant's hand goes back to sleep |
 
 The boulder then waits, as long as the player likes.
 
@@ -177,7 +177,7 @@ host says each boulder is, so every page shows the same pose. The boulder lands 
 hand goes back first and only then does the giant fall to stones, made from the giant as it lies there: on the S its own arm and hand fall with it, on the other maps the hands are not part of the giant and stay standing. An earlier version, where the hand that flicks rolled a heap on the pad, is out:
 Marek did not like it.
 
-**On the fork** (built 2026-12-25) the giants' joined hands carry the big plaza. Before a hand lets go, a stone pillar rises out of the ground under its giant's half of the plaza, and it sinks again once the hand holds it again; each giant has its own, so the plaza stands when both boulders are made at once. The hand draws back past the plaza's outer edge (the owls' pedestals stand at the inner one, between the two plazas, clear of both hands), scoops rubble out of the moss at its wrist, works before the plaza, where no road is, and throws over the road onto its pad (`giant-hand-fork.js`).
+**On the fork** (built 2026-12-25) the giants' joined hands carry the big plaza. Before a hand lets go, a stone pillar rises out of the ground under its giant's half of the plaza, and it sinks again once the hand holds it again; each giant has its own, so the plaza stands when both boulders are made at once. *(M, headset run 5)* At the plaza's front edge, right where its fingers held it, four slimmer pillars rise one after another as the hand clears each place, and sink again just before it comes back (built 2026-12-27; one draw call and 128 triangles for both sides). The hand draws back past the plaza's outer edge (the owls' pedestals stand at the inner one, between the two plazas, clear of both hands), scoops rubble out of the moss at its wrist, works before the plaza, where no road is, and throws over the road onto its pad (`giant-hand-fork.js`).
 
 **On the crossing** (built 2026-12-25) each giant's hand lies loose in the middle of the table, its forearm half under its giant's own road. Between the two roads there is one free shaft, at another place on each table: the arm slides into it under the grass, stands up in it, works over the walls and throws from there, and its fingers never come over a road (`giant-hand-crossing.js`). *(M, 2026-12-25)* It may pass through its own giant's broken arm and the low road it sleeps under.
 
@@ -236,13 +236,14 @@ Worked out on paper for a 1.4 x 0.7 m table, with the new heights below (four fu
 | Fork, short route | 6 s | 28 s | 36 cm/s |
 
 - Gate damage is set again for these speeds: still about three good hits.
-- The "stuck" rule (6 s without moving breaks the boulder) must wait longer, about 15 s, and never while it grinds or the player rocks it.
+- The "stuck" rule (a boulder that does not move is taken away) waits **3 minutes** *(M, 2026-12-25; was 15 s: it took one out of the S's valley)*, and never counts while the player rocks it.
 
 ### The boulder's health is its light
 
-*(M.)* The glowing bands are cut into **ten uneven sections**, and they **fail like broken lights, not like a countdown** *(M)*: long and short ones, in no order, anywhere on the
-boulder. One flickers, comes back for a moment, flickers again and dies; a hard crash can take two at once. Every boulder is cut differently. You can tell roughly
-how much is left, not count it. (The pattern comes from the boulder's number, so everybody sees the same.) At 70%, 40% and 15% the cracks get longer and wider and small chips break off. A worn boulder hits
+*(M.)* **Two solid lines of light** run round the boulder, and as it wears they **crack apart and go dark** *(M, 2026-12-25; until then they were cut into ten sections)*. Each line cracks at five uneven places,
+one after another, and from each crack the dark runs both ways, so the pieces shrink and go out. What goes dark flickers, comes back for a moment, flickers again and dies. Every boulder cracks differently.
+The share that still shines is the share of health left, so you can tell roughly, not count it. The ring on the side displays is the boulder's own upper line.
+A knock above 0.3 of a clear roll's speed takes health, a full one 42 of 100 *(M, 2026-12-25: three times as fast as before, to be tuned on the headset)*, a small boulder (the chisel) a third of that. (The pattern comes from the boulder's number, so everybody sees the same.) At 70%, 40% and 15% the cracks get longer and wider and small chips break off. A worn boulder hits
 the gate softer, as now.
 
 ### Hands
@@ -250,15 +251,15 @@ the gate softer, as now.
 - **Your own boulder:** a hand nudges it a little, as now.
 - **Theirs:** nothing happens if it just rolls past or brushes fingers or the back of the hand *(M)*. Only the **palm** counts, held on it for
   about 0.2 s: that is on purpose. For a controller, its front counts as the palm.
-- **Then the hand is overgrown** *(M)*: moss runs over it from the palm, and the fingers stay stuck in the shape they had. It still follows the
-  wrist, but can take or push nothing. After **10 s** *(M; was 3 s)* the moss cracks and falls off. Everybody sees the same. (It replaces the frost.)
+- **Then the hand is overgrown** *(M)*: moss runs over it from the palm and bends with the fingers like a glove *(M, 2026-12-25; before, the fingers stayed
+  stuck in the shape they had)*. Where it has grown it hides the real hand. The hand can take or push nothing. After **10 s** *(M; was 3 s)* the moss cracks and falls off. Everybody sees the same. (It replaces the frost.)
 
 ### Gold falls from the sky
 
 *(M: no more gold for gate hits or for wearing blocks away.)* Gold lands on the tracks like small **meteorites**, and a boulder picks it up by rolling over it.
 
 - **Two or three a minute** for the whole table, at uneven moments. Each lane gets the same number, taken in turns at random.
-- **Noticeable, not a nuisance:** a faint glint on the spot 2 s before, a thin gold streak for about a second, one soft chime, a puff of dust.
+- **Noticeable, not a nuisance:** a faint glint on the spot 2 s before, a trail of golden smoke that hangs there for a second or two *(M, 2026-12-25: was a thin streak)*, one soft chime, a puff of dust.
 - It lies there until a boulder takes it: at most four on a lane *(M, 2026-12-25: was two)*. It never lands on a block, on ruins, or where a boulder is about to pass.
 - It lands left or right of the middle, so fetching it means steering.
 - Only boulders take gold; hands cannot. **Either side's boulder** can take any of it, where the lanes meet or after a fall into the other lane.
@@ -279,7 +280,7 @@ the gate softer, as now.
 
 - **Every block is a real thing from the moment you grab it** *(M)*, the fixed kind too: it has weight, bumps into things, and can be thrown. The gold is spent at the grab.
 - **Throwing one onto the track works**, if you dare *(M)*. A fixed block takes root where it lands on a lane, straightens up and stands.
-- **A fixed block that misses the track is gone, and so is the gold** *(M)*. It crumbles on the table or the floor. So does one that lands where none may stand.
+- **A fixed block that misses the track crumbles, and its gold comes back** *(M, 2026-12-25; until then the gold was gone)*. So does one that lands where none may stand. One that comes to rest on the road's wall or leaning on it has landed on the road, and stands there.
 - Proposal: putting a block back into its tray pays it back, so a wrong grab costs nothing.
 - **A loose block that misses just lies there** *(M)*, and anyone can pick it up and put it anywhere, at any time, also during a roll. (One that falls off the table is gone, as now.)
 - **Both kinds may go on either lane** *(M; built)*, also the one your own boulder rolls on. You only hurt yourself, and that is fine.
@@ -312,7 +313,7 @@ Thrown blocks do the sling's work.
 | Owl, 60 gold | Shoots | The way past | Against it |
 |---|---|---|---|
 | **Sleeper** | Wakes for a boulder, breathes in 0.8 s, blows five pebbles across the road, 6 health each, rests 4 s | Race past or brake: only one or two hit | Three hits with a thrown block break it |
-| **Screecher** | One big stone every 3 s: 15 health and a shove against the wall | Brake: it aims when it breathes in, and the stone is slow | Never breaks; a thrown block silences it for 5 s |
+| **Screecher** | One big stone every 3 s: 25 health *(M, headset run 5: 15 was too little; to be tuned)* and a shove against the wall | Brake: it aims when it breathes in, and the stone is slow | Never breaks; a thrown block silences it for 5 s |
 
 The pebbles are real bodies the host moves, at most 24 at once, gone after about 2 s. The setting "Shooters" switches them off (built 2026-12-25).
 
@@ -331,7 +332,7 @@ The first plan, for the record:
 |---|---|---|
 | **Swinging trunk** *(M)* | 40 *(M)* | A tree trunk on two ropes between posts on both sides of the lane, swinging across it like a pendulum. Pass at the right moment, or it knocks you into the wall. Put it across any free stretch of lane; it stays put, wears with each crash, and leaves ruins |
 | **Moss bed** *(M)* | 15 *(M)* | A soft mat as wide as the lane, about 8 cm long, that brakes a boulder. Against something this slow to speed up, that hurts. Each pass tears some of it away; after three it is gone |
-| **Ramp** *(M)* | 30 | A slab across the road with a giant's fist under it *(M, 2026-12-24: picked from three looks)*. It throws every boulder, whatever its weight and speed, over the walls and over what stands behind it, and it comes down 21 to 30 cm further on the same road, no faster than it came. That costs a fifth of its health (to be tuned on a headset). A plain wedge did nothing: the heavy boulder only hopped over it, unharmed |
+| **Ramp** *(M)* | 30 | A slab across the road with a giant's fist under it *(M, 2026-12-24: picked from three looks)*. It throws every boulder, whatever its weight and speed, over the walls and over what stands behind it, and it comes down 21 to 30 cm further on the same road, no faster than it came. That costs a fifth of its health (to be tuned on a headset). Five thrown loose blocks break it, and each one shows *(M, headset run 5; built 2026-12-27)*. A plain wedge did nothing: the heavy boulder only hopped over it, unharmed |
 | **Shooter** *(M)* | 60 | The two owls above, only on pedestals |
 
 ### Game settings
@@ -351,7 +352,7 @@ stay for the next match. The defaults are in bold.
 | | Meteorites | Off / Few / **Normal** / Gold rain | 0, 1, 2 to 3 or 6 a minute | 2 |
 | | Help for whoever is behind | Off / **On** | Off: the chances of a large nugget are always those of a level match | 2 |
 | Rules | Mossy hand | Off / 5 s / **10 s** | How long the hand stays overgrown. Off: the palm may touch their boulder, and still only nudges it | 2 |
-| | Shooters | Off / **On** | Off: no owl can be bought (the stand's lights are out when one comes round) and no pedestal takes one. Built 2026-12-25 | 4 |
+| | Shooters | Off / **On** | Off: the owls are left out of the row on the stand *(M, headset run 5)* and no pedestal takes one. Built 2026-12-25, the row 2026-12-27 | 4 |
 | | Map features | Off / **On** | Off: plain lanes. Valleys and drops become an even slope, kicks become bridges, the millstone stands still | 3 |
 | | Head start | **None** / Orange / Blue | That side's gate is half as strong again | 1 |
 | Table | Course height | Low (half) / **Normal** / High (1.5 times; headset run 4) | Low: for sitting or small players, rolls take about 1.4 times as long. High: a sight; the crossing has no kicker there and a harder jump | 1 |
@@ -389,7 +390,7 @@ same places.
 | 5 | **Snore** | Every few seconds the giant breathes out across the lane and pushes boulders and loose blocks sideways. You hear it coming |
 | 6 | **Banked bend** | Fast boulders ride high on the outside; slow ones stay inside, where the defender builds |
 | 7 | **Moss bed** (bought) | Soft ground that brakes; see above |
-| 8 | **Dew pool** | A glowing puddle off the best line. Rolling through gives one or two sections of light back, once per boulder |
+| 8 | **Dew pool** | A glowing puddle off the best line. Rolling through gives about a fifth of its light back, once per boulder |
 | 9 | **Bare ridge** | A stretch without walls: the shortest way, and you can fall off |
 | 10 | **Millstone** | A round slab turning slowly where lanes meet. It carries boulders round, so nobody stops there, and you choose when to leave. **You can build on it** *(M)*: the blocks ride round with it, so a wall is sometimes in the way and sometimes not |
 | 11 | **Swinging trunk** (bought) | A matter of timing; see above |
@@ -403,7 +404,7 @@ They lie on the roads Marek approved and change none of them. The numbers are st
 - **Snore**, on the crossing: each giant breathes across the last 16 cm of open lane before its own gate's ward, so it helps to guard that gate. The two take turns, one breath every
   5 s: 1.6 s in (a rattle, and mist drawn off the lane into the mouth, which shows where it will blow), 1.8 s out. It pushes sideways with 0.55 of the boulder's own pull; the stick has 0.75, so it can be held.
   Loose blocks slide to the far wall.
-- **Dew pool**, on the double spiral: one on each lane, 40% of the way down, against the inner wall; a boulder in the middle just misses it. 20 health (about two sections), once per boulder; a whole one leaves it.
+- **Dew pool**, on the double spiral: one on each lane, 40% of the way down, against the inner wall; a boulder in the middle just misses it. 20 health (a fifth of its light), once per boulder; a whole one leaves it.
   No fixed block within 2 cm of it, and no gold falls there.
 - **Millstone**, on the fork: the round of runes in the big plaza, as large as it was; the plaza and the roads are unchanged. Its rim goes 6 cm a second (one turn in about 9 s on a 1.4 m table), always the
   same way round. It drags along only a boulder slower than twice that: both roads cross on the same side of its middle, so a stone that also dragged at rolling ones braked Orange and not Blue. Blocks (standing,
@@ -412,14 +413,14 @@ They lie on the roads Marek approved and change none of them. The numbers are st
   it is; the third brings it down. A boulder that rocks to and fro on it counts once, one that breaks on it not at all. Blocks may stand on it and go down with it. Then the short road is shut: whatever
   the flick, a boulder falls through and is lost, and the player has to turn onto the long road (simulated: possible after a pull of up to 16 cm; a very hard flick shoots past the turn). No gold falls there.
 - **Mending it by hand** *(M, 2026-12-23: the first of five ideas)*: it falls as four jagged pieces of road (M: "keystone", of three breaks drawn for him, four pieces at most), real bodies that every player can take, hide, throw or set back. Each has its own place, shown by an outline while
-  it is held. Let go within 5 cm of it, or held still within 1.5 cm, it clicks in, however it was turned; not onto a boulder. The keystone, lighter than the rest, goes in last. One missing stone is still a hole, and nothing helps a boulder over it: one that is fast enough jumps it (M). With all four the bridge stands again as if one boulder had
+  it is held. Let go within 5 cm of it, or held still within 1.5 cm, it clicks in, however it was turned; not onto a boulder. They go in in any order, only the keystone, lighter than the rest, cannot be the first *(M, headset run 5)*. One missing stone is still a hole, and nothing helps a boulder over it: one that is fast enough jumps it (M). With all four the bridge stands again as if one boulder had
   rolled over it, so it carries two more. A stone that touches a barrier before a gate is back under its bridge, so that it cannot be destroyed; one thrown off the table stays where it lies.
 - **Traps**, bought, on every map *(M, 2026-12-23)*: each goes on the other side's road and has a button that must be avoided. Built: the button, all three traps (the mouth that swallows, the falling road, the chisel) and the tunnels where one is chosen. The whole design, with the numbers and what is still to come: `2026-12-23-tumblekeep-traps-design.md`. They replaced a bought pressure stone that raised a wall in the other road (M: nobody likes to get stuck).
 - **Big drop and breathing belly**, on the switchbacks *(M, 2026-12-25: the cliff and "the road lies on the belly", of the pictures drawn for him; no navel; the trigger is the first of five ideas)*. Right after the first bend the road breaks off over a wall of basalt and falls
   a third of the course's height; eight kerb stones a side, the tallest first, line the landing. A light pull downwards over the edge lands every boulder on the road, whatever its speed. Land straight and the giant sleeps on. Touch the stones and it wakes with a gasp: in 0.6 s
-  its belly lifts the road ahead into a hill as high as 20% of the belly's length (about 5 cm on a 1.4 m table, half on a low course). It stays up 15 s (Game settings, "Belly stays up": 5 to 30 s; another crooked landing starts the time anew) and sinks in 3 s with a sigh.
-  The hill is the whole price: no knock between the edge and the last tall stone costs health. A boulder nobody steers gets over it, up to 2 s later. Each side's lane lies on its own giant's belly, and whoever lands there crooked wakes it. The host moves road and belly as bodies, so
-  blocks and boulders on it ride up. No trap, gold or fixed block goes at the drop or on the belly; on the smallest table the middle trap spits a boulder out above the cliff, up to 50 cm back. Between trap places the falling road can be as short as 7 cm there.
+  its belly lifts the road ahead into a hill as high as 40% of the belly's length *(M, headset run 5: twice as high as before)*: about 10 cm on a 1.4 m table, half on a low course. It stays up 15 s (Game settings, "Belly stays up": 5 to 30 s; another crooked landing starts the time anew) and sinks in 3 s with a sigh.
+  The hill is the whole price: no knock between the edge and the last tall stone costs health. So steep a hill would stop most boulders, so the host helps: up it none gets slower than 0.4 belly lengths a second (10 cm/s on a 1.4 m table), unless its player pulls the stick back. A boulder nobody steers is over it in 1 to 2 s. Each side's lane lies on its own giant's belly, and whoever lands there crooked wakes it. The host moves road and belly as bodies, so
+  blocks and boulders on it ride up. One of each side's pedestals stands on the other side's belly: it rides up and down with the road, with its owl *(M, headset run 5)*. No trap, gold or fixed block goes at the drop or on the belly; on the smallest table the middle trap spits a boulder out above the cliff, up to 50 cm back. Between trap places the falling road can be as short as 7 cm there.
   On a low course the road is gentler down to the belly and 2.5 times as steep behind it, so that it stays above the giant's back. All in `belly.js`.
 - **Valley and banked bends**, on the S *(M, 2026-12-25: the deep valley and two banked bends, of the pictures drawn for him)*. Seen from above the road keeps its line. It comes down steeper than before to the middle of the table, lies lowest there, and climbs
   4 cm (on a 1.4 m table) over the middle bends before it goes down to the gate. The two outer bends, the first and the last, lean inwards by up to 42 cm a metre, round the road's middle line: a fast boulder goes round high on the outside, a slow one low on the inside.
@@ -430,7 +431,7 @@ They lie on the roads Marek approved and change none of them. The numbers are st
   parts round a wedge, and the player steers left or right. The other side sees the boulder's glow behind the trunk's knot holes; from the wedge on it sees nothing, not even the steering arrow, and must guess which end it comes out of. There are three trees: **short** (one way stays on the road, the other
   makes a small bow through the rock, the ends 6 cm apart), **long** (the way through the rock comes out past the dew pool, so whoever takes it misses the pool) and **left or right** (one limb out over the edge, one through the rock).
   Whenever the map is picked the host draws one for each side by itself, in the shared state (`trees`), so all see the same two; they stay until the map is picked again. A boulder nobody steers gets through on every one; one that meets the wedge dead in the middle can balance there for up to 5 s, and one
-  blasted into it at full speed can break. No block, trap, gold or owl goes in a tree or right at its ends ("Not in the hollow tree, nor right at its ends"), and an owl does not see into one. The falling road in the first place ends before the tree, so its hole is only about 3 cm longer than its place.
+  blasted into it at full speed can break. No trap, gold, owl or block goes in a tree or right at its ends, but for a fixed block: that may stand right in front of an end *(M, 2026-12-25)*, and one let go a little too near is moved out of the wood. A boulder plugged in that way rams it from inside until it breaks. It does not go on the piece of road between the two limbs of the third tree, where no boulder comes; and an owl does not see into one. The falling road in the first place ends before the tree, so its hole is only about 3 cm longer than its place.
   In `log.js`.
 - **Off** also makes the S and the switchbacks one even slope again, as they were, and the crossing's gaps plain bridges, with room for a boulder below.
 
@@ -521,7 +522,7 @@ Each step ends with a headset run. **The settings come with the things they cont
    - "Paid back in its tray" counts for both kinds, but only until the block has been let go for the first time, so nobody sells used ones. One whose hand is only lost from the
      headset's sight is put down where its outline is, or paid back.
    - No fixed block may stand on gold. A lane that already has two nuggets loses its turn. Gold keeps clear of the open spots and the crossing's gap.
-   - A hand that is overgrown drops what it holds, and that is not paid back.
+   - A hand that is overgrown drops what it holds. A fixed block that then comes down badly gives its gold back, as any other (since 2026-12-25); a loose one is not paid back.
 3. **The maps.** Valley and kicks, the spiral turned inside out, then the rest of the features map by map, and wards. Setting: map features.
    Only after this does Blender do the look of the other four maps.
    **The barrier box before a gate goes on over the gate** *(M, 2026-12-22; built 2026-12-23)*: before, it stopped at the gate and started again right behind it. Now it is one box from the lane to the
@@ -684,7 +685,8 @@ He played alone on the S, on a virtual table. *(All of it is his; what was done 
   ball into the air was wrong.)
 - **The hands that flick come from the side**, not from below, and hinge on something right beside the track, without an arm. (Built: on a stone post. He likes where they stand; the hand and the post themselves have to be remade: see step 4.)
 - **Blocks break from impact**, not from how long the boulder touches them: a stuck boulder has to be pulled back with the stick and hit again. **Above some speed a block breaks at
-  the first hit.** (Built: from the speed of a clear roll down the whole course on; the boulder keeps half its speed.)
+  the first hit.** (Built, and changed after headset run 5 *(M, 2026-12-25)*, counted in `u`, the speed of a clear roll down the whole course: from 3 u on, a flick of about 52 cm, the boulder breaks it and ploughs on with half its
+  speed; from 2.2 u, about 42 cm, it breaks it and bounces back with a third; slower it takes at most 45 of the block's 100 health a hit. `referee.js` WEAR.)
 - **The stick was not responsive at all**, and the boulder just felt slow. (Built: full push within 0.4 s, 0.75 of the boulder's own pull.)
 - **Boulder weights:** what is pulled 8 times more weakly feels light to him; heavy should be heavier, colossal a bit more than the first heavy (16). A colossal one should move blocks
   a lot, a heavy one not that much. (Built: 7, 14 and 22 times weaker, and the mass grows faster than that.)
@@ -700,7 +702,7 @@ He played alone on the S, on a virtual table. *(All of it is his; what was done 
 - **A ready boulder also rolls off when the stick is pushed far enough**; the flick stays. (Built: past 60%; not by a stick still held from the last roll, nor while somebody pulls the finger.)
 - **The fork, another design** *(M, shown with his hands over the table; "that's perfect")*: each gate stands in the corner of the table at the end of the player it belongs to. The
   short road runs to it from the plaza in one straight diagonal and hits it head-on. The long road comes down on the inside and meets the short one right in front of the gate, so it
-  only skims it. (Built. Only the speed into a gate counts, so a skim does about 20 to 30 damage and a clean straight hit about 50. Before, the long road came in sideways and sent
+  only skims it. (Built. Only the speed into a gate counts, so a skim does about 20 to 30 damage and a clean straight hit about 50, 70 from a hard flick. Before, the long road came in sideways and sent
   his boulder up the other lane.)
   **Approved by Marek the same evening** after a whole match on it ("the map is fully approved"). This is the shape to model in Blender; `maps.js` has the numbers:
   - The start points straight at the gate: start, plaza and gate are one straight line, so a boulder crosses the plaza at full speed without steering.

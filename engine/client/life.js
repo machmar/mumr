@@ -53,5 +53,16 @@
     return life;
   }
 
-  M.life = { make };
+  // What the pictures drawn since the log's last line on them cost (xr/app.js adds them up), and that line. ms, all pictures together: page (all of
+  // ours before the draw call), game (the app's step and draw in it), draw (the draw call: it only hands the work over), most (the slowest one's page +
+  // draw); calls and tris: both eyes'. (The headset's browser does not tell the graphics
+  // chip's own time: what page + draw leave of the time between two pictures is the chip's and the browser's)
+  const pics = (at) => ({ n: 0, late: 0, page: 0, game: 0, draw: 0, most: 0, calls: 0, tris: 0, at });
+  function picsLine(p, ms, hz) {
+    const each = (v) => (v / p.n).toFixed(1), line = `xr: ${((1000 * p.n) / ms).toFixed(0)} pictures/s of ${hz}, ${p.late} late`;
+    if (!p.n) return line;
+    return `${line}; each: page ${each(p.page)} ms (game ${each(p.game)}) + draw call ${each(p.draw)} ms, at most ${p.most.toFixed(1)}; ${(p.calls / p.n).toFixed(0)} draws, ${(p.tris / p.n / 1000).toFixed(0)}k triangles`;
+  }
+
+  M.life = { make, pics, picsLine };
 })(typeof module !== 'undefined' ? (module.exports = require('./ns.js')) : (globalThis.MUMR = globalThis.MUMR || {}));

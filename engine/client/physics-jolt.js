@@ -223,7 +223,7 @@ async function load() {
       cs.mFriction = b.friction.k; cs.mRestitution = b.restitution; cs.mAngularDamping = b.angularDamping; cs.mLinearDamping = 0;
       cs.mMotionQuality = J.EMotionQuality_LinearCast; cs.mMaxLinearVelocity = V_MAX; cs.mMaxAngularVelocity = W_MAX;
       cs.mOverrideMassProperties = J.EOverrideMassProperties_CalculateInertia; cs.mMassPropertiesOverride.mMass = b.mass;
-      if (b.hulls) cs.mUseManifoldReduction = false;      // (the contacts of parts on top of each other were joined into those of the upper one: it sank in)
+      if (!b.ball) cs.mUseManifoldReduction = false;      // (Jolt joins the contacts with pieces of one body that lie over each other, also with one up to 2 cm below that is not even touched: a part or a thin floor over other stone lost its own, and the box sank in)
       const id = this._mk(cs, b.asleep ? J.EActivation_DontActivate : J.EActivation_Activate);
       J.destroy(cs); J.destroy(rot);
       this.v1.Set(b.v[0], b.v[1], b.v[2]); this.v2.Set(b.w[0], b.w[1], b.w[2]);

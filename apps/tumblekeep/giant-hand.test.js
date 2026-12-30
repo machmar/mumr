@@ -28,6 +28,19 @@ test('a page that draws slowly has the boulder on the pad before the host\'s is 
     assert.ok(made * secs >= G.landAt(secs), `still in the air at ${(made * secs).toFixed(2)} of ${secs} s, ${frame.toFixed(3)} s a frame`);
   }
 });
+// (Marek, headset run 5: while it made the boulder, blew and threw, the arm lay half round about its own length, and bent backwards. Every number here is 0 as it sleeps, and in degrees: how far the skin of the upper arm
+// is turned away from the way the elbow bends; the forearm turned palm up (+) or palm away (-); the wrist bent to the palm (+) or back (-), and to the thumb (+) or away from it (-). The last move, back to sleep, looked right to Marek: its upper arm keeps the turn it had)
+test('s: the arm bends like a real right arm at every moment: the elbow the way its skin says, forearm and wrist no further than they can', { skip: !!process.env.MAP && process.env.MAP !== 's' }, (t) => {
+  const d = glb(file('s')).extras('arm'), a = G.makeArm(d), sub = (p, q) => p.map((v, i) => v - q[i]), dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2], unit = (p) => p.map((v) => v / Math.hypot(...p)), cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], off = (v, x) => unit(sub(v, x.map((q) => q * dot(v, x)))), about = (p, q, x) => Math.atan2(dot(cross(off(p, x), off(q, x)), x), dot(off(p, x), off(q, x))), deg = 180 / Math.PI;
+  const u0 = unit(sub(d.E, d.S)), w0 = unit(sub(d.W, d.E)), hinge = unit(cross(u0, w0)), most = {}, see = (n, v, when) => { const m = most[n] = most[n] || { lo: 999, hi: -999 }; if (v < m.lo) Object.assign(m, { lo: v, at_lo: when }); if (v > m.hi) Object.assign(m, { hi: v, at_hi: when }); };
+  for (const { c, label } of COURSES('s')) { const L = Ln.landscape(c.table, 's', c.height), h = G.planHand(a, G.handMoves('s'), L, c, 0); for (let i = 1; i < 426; i += 2) {
+    const s = i / 10, m = G.handAt(h, s, 40), { bones: B, E, W } = G.poseHand(h, m), S = d.S.map((v, j) => v + m.P.up[j]), u = unit(sub(E, S)), w = unit(sub(W, E)), x = cross(u, w), when = `${s} s, ${label}`; if (Math.hypot(...x) < 0.35) continue;      // (an arm that is nearly straight bends no way)
+    const f = Q.rotate(B.hand.q, d.f), p = Q.rotate(B.hand.q, d.p), T_ = Q.rotate(B.hand.q, d.t), k = about(off(x, w), off(p, w), w) - about(hinge, d.p, w0);
+    if (s <= 40.3) see('elbow', about(Q.rotate(B.upper.q, hinge), x, u) * deg, when); see('forearm', (((k * deg + 540) % 360) + 360) % 360 - 180, when); see('wrist', -Math.asin(dot(w, p)) * deg, when); see('sideways', -Math.asin(dot(w, unit(T_))) * deg, when); assert.ok(dot(w, f) > 0.2, `the hand is folded back at ${when}`);
+  } }
+  t.diagnostic(Object.entries(most).map(([n, m]) => `${n} ${m.lo.toFixed(0)} (${m.at_lo}) to ${m.hi.toFixed(0)} (${m.at_hi})`).join('; '));
+  for (const [n, lo, hi] of [['elbow', -35, 35], ['forearm', -100, 95], ['wrist', -65, 75], ['sideways', -40, 25]]) assert.ok(most[n].lo >= lo && most[n].hi <= hi, `${n}: ${JSON.stringify(most[n])}`);
+});
 // (the crossing's hand once looked for the roads in the wrong frame: it was only right on a table that stands straight in the room's middle)
 for (const id of MAPS) test(`${id}: the hand moves the same over its table wherever that stands in the room`, () => {
   const d = glb(file(id)).extras('arm'), a = G.makeArm(d), moves = G.handMoves(id), bone = d.shapes[d.shapes.length - 1][0];
@@ -35,6 +48,20 @@ for (const id of MAPS) test(`${id}: the hand moves the same over its table where
   const here = path_({ cx: 0, cy: 0, ang: 0, z: 0 }); path_({ cx: 0.3, cy: -0.2, ang: 0.4, z: 0.74 }).forEach((p, i) => assert.ok(dist(p, here[i]) < 1e-6, `${mm(dist(p, here[i]))} mm off, moment ${i}`));
 });
 // a hand that comes out of the rock (the switchbacks, the double spiral): its own place, its own end for the boulder, set down or rolled there instead of thrown. Tried with the S's arm
+// (Marek, headset run 5: when the hand lifts the boulder to the giant's face, a breath you can see blows the dust off)
+test('s: a breath you can see goes from the giant\'s mouth to the boulder, round it and on, and takes the dust with it', { skip: !!process.env.MAP && process.env.MAP !== 's' }, () => {
+  const d = glb(file('s')).extras('arm'), a = G.makeArm(d);
+  for (const { c, label } of COURSES('s')) for (const k of [0, 1]) for (const secs of LENGTHS) {
+    const h = G.planHand(a, G.handMoves('s'), Ln.landscape(c.table, 's', c.height), c, k), mouth = K.toCommon(c, G.fromHand(h, h.moves.mouth)), t0 = G.landAt(secs) + h.moves.blow, see = (t) => { const m = G.handAt(h, t, secs); const o = G.poseHand(h, m); return { ball: o.ball, puffs: G.breath(h, m, o) }; };
+    for (const t of [null, 0.1 * secs, t0 - 0.05, G.landAt(secs) - h.flight, secs + 1]) assert.strictEqual(see(t).puffs.length, 0, `${label}: a breath at ${t}`);
+    const { ball, puffs } = see(t0 + 0.6), way = ball.p.map((v, i) => v - mouth[i]), l = Math.hypot(...way), on = (p) => p.slice(0, 3).reduce((s, v, i) => s + ((v - mouth[i]) * way[i]) / l, 0), air = puffs.filter((p) => !p[5]), dust = puffs.filter((p) => p[5]);
+    assert.ok(l > 0.04 && l < 0.12, `${label}: the boulder is ${mm(l)} mm from its mouth`); assert.ok(way[2] / l > 0.5, 'the mouth of a giant on its back blows up');
+    for (let i = 0; i < 6; i++) assert.ok(air.some((p) => Math.abs(on(p) - (l * i) / 3) < p[3] && p[4] > 0.1), `${label}: no breath ${i}/3 of the way to the boulder`);
+    assert.ok(dust.length > 8 && dust.every((p) => on(p) > l - 0.02), `${label}: dust between the mouth and the boulder`); assert.ok(dust.some((p) => on(p) > l + 0.05), `${label}: the dust does not get away`);
+    for (let t = t0; t < t0 + 2; t += 0.1) { const q = see(t); for (const p of q.puffs) { assert.ok(p.slice(0, 5).every(Number.isFinite) && p[3] > 0.003 && p[3] < 0.05 && p[4] >= 0 && p[4] <= 1); if (q.ball) assert.ok(dist(p, q.ball.p) > BALL * 0.9, `${label}: a puff inside the boulder`); } assert.ok(q.puffs.length <= G.BREATH.PUFFS); }
+    assert.deepStrictEqual(see(t0 + 0.6).puffs, puffs, 'the same moment looks the same on every page');
+  }
+});
 test('a hand may stand anywhere, and set the boulder down or let it roll to a place of its own', { skip: !!process.env.MAP && process.env.MAP !== 's' }, () => {
   const d = glb(file('s')).extras('arm'), c = K.fitCourse({ cx: 0.2, cy: 0.1, ang: 0.4, z: 0.7, hx: 0.7, hy: 0.35 }, 's', 1), L = Ln.landscape(c.table, 's', 1), end = (c_, k) => K.toCommon(c_, [k ? 0.2 : -0.2, 0.05, 0.08]);
   for (const fly of [undefined, (f, from, h) => from.map((v, i) => v + (h.pad[i] - v) * f * f)]) for (const k of [0, 1]) {
@@ -65,7 +92,7 @@ for (const map of MAPS) {
   }));
   test(`${map}: the boulder lands exactly where the host has it, turned the same way, both bands drawn`, () => all((h, label) => { for (const secs of LENGTHS) {
     const m = G.handAt(h, 0.997 * secs, secs), b = G.poseHand(h, m).ball, pad = moves.target ? moves.target(h.course, h.k, BALL) : K.padAt(h.course, h.k, BALL); assert.ok(dist(b.p, pad) < 1e-6 && Math.abs(b.q[3]) > 1 - 1e-6, `${label}: ${mm(dist(b.p, pad))} mm off`); assert.ok(m.land && m.size === 1 && m.rough === 0);
-    for (const s of require('./marble.js').marble(3).sections) assert.ok(m.lit(s.band, s.from) && m.lit(s.band, s.to), 'a band that is not whole');
+    require('./marble.js').marble(3).lines.forEach((l, band) => { for (const { u } of l) assert.ok(m.lit(band, u), 'a band that is not whole'); });
   } }));
   test(`${map}: it reaches every place of its way, and the fingers are on what they make`, (t) => {
     const w = { off: 0, into: 0 };

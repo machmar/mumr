@@ -32,6 +32,12 @@ test('a heart is heard only when its gate is weak, one thump a beat, the weaker 
   const n = heard({ gates: [100, 30] }).length; assert.ok(n >= 5 && n <= 7, `${n}`); assert.ok(heard({ gates: [30, 5] }).length > n);
 });
 const TABLE = { cx: 1, cy: 2, ang: 0.4, z: 0.74, hx: 0.7, hy: 0.35 };
+test('an eye goes 3.8 mm after the boulder it looks at, twice as far as at first (headset run 5): up, down and to both sides, also in a gate that is turned; with none it looks down the road', () => {
+  for (const yaw of [0, 0.7, 3.1]) {
+    const q = { x: 0.2, y: -0.1, z: 0.1, yaw }, at = (along, left, up) => [q.x + along * Math.cos(yaw) - left * Math.sin(yaw), q.y + along * Math.sin(yaw) + left * Math.cos(yaw), q.z + up], near = (a, b) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-9, `${a}, ${b}`));
+    near(T.eyeLook(q, at(0, 0, 0.3)), [0.0038, 0]); near(T.eyeLook(q, at(0, 0.2, 0)), [0, -0.0038]); near(T.eyeLook(q, at(0, -0.2, 0)), [0, 0.0038]); near(T.eyeLook(q, at(-0.5, 0, 0)), [0, 0]); near(T.eyeLook(q, null), [-0.4 * 0.0038, 0]);
+  }
+});
 test('an eye: half shut while nothing comes, wide open for a boulder close to its gate, on every map; it looks at the boulder; squeezed shut by a hit', () => {
   const none = { boulders: [1, 1], items: [] }; assert.ok(T.eyeOpen(0, 99) > 0.3 && T.eyeOpen(0, 99) < 0.55); assert.ok(T.eyeOpen(1, 99) > 0.95); for (const d of [0, 1]) assert.ok(T.eyeOpen(d, 0.15) < 0.1); assert.ok(T.eyeOpen(0, 1) > 0.8, 'then it stares'); assert.strictEqual(T.eyeOpen(0, 9), T.eyeOpen(0, 1e9));
   for (const { id } of T.MAPS) {

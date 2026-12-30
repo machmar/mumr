@@ -193,7 +193,7 @@ t('two boulders meeting head-on on the fork\'s plaza: neither is called lost whi
   const pz = c.plazas[0];
   for (const b of ref.breaks) if (b.why === 'lost') assert.ok(Math.hypot(b.p[0] - pz.p[0], b.p[1] - pz.p[1]) > Math.min(...pz.size) / 2, `lost on the plaza: ${JSON.stringify(b)}`);
 });
-t('a hand that is overgrown while it carries a block drops it, and what it dropped is not paid back', () => {
+t('a hand that is overgrown while it carries a block drops it; a fixed one that then comes down badly gives its gold back, as any other', () => {
   const ref = started('s'), c = ref.course;
   launch(ref, 0);
   const tray = add(c.trays[1].fixed, [0, 0, TRAY.H]), gold = ref.rules.s.gold[1];
@@ -201,7 +201,7 @@ t('a hand that is overgrown while it carries a block drops it, and what it dropp
   const b = ref.boulderBody(0);
   assert.strictEqual(ref.holds.size, 1); ref.rules.numb('p1-right', ref.t); void b;
   run(ref, 0.5, () => [hand('p1-right', 1, onLane(c, 0, 0.5), true)]);
-  assert.strictEqual(ref.holds.size, 0); assert.ok(ref.rules.s.gold[1] < gold - Ru.T.COST.fixed + 2);
+  assert.strictEqual(ref.holds.size, 0); assert.strictEqual(ref.blocks.length, 0); assert.ok(ref.rules.s.gold[1] >= gold && ref.rules.s.gold[1] < gold + 2, `${ref.rules.s.gold[1]} of ${gold}`);
 });
 t('many changes to the blocks in one tick rebuild the static world once (review #5)', () => {
   const ref = started('crossing');
@@ -375,7 +375,22 @@ t('a fixed block breaks from being hit, not from being leaned on: a hard hit tak
     return 100 - after;
   };
   const soft = hit(0.35), hard = hit(0.85); assert.ok(hard > 40 && hard < 80 && hard > 1.8 * soft, `${soft} and ${hard}`);
-  assert.strictEqual(hit(1.3), 100, 'at full speed the first hit shatters it');
+});
+t('three speeds against a fixed block: a really fast boulder breaks it and ploughs on, a little slower it breaks it and bounces back, anything slower takes several hits (headset run 5)', () => {
+  const hit = (u, hp = 100) => {
+    const ref = started('fork'), c = ref.course, l = c.lanes[0], p = onLane(c, 0, 0.2), d = K.locate(c, 0, p).dir; assert.ok(ref.plant(1, p, Math.atan2(d[1], d[0])));
+    launch(ref, 0); const blk = ref.blocks[0], b = ref.boulderBody(0), q = K.along(l.main, l.cumMain, K.locate(c, 0, blk.p).at - 0.05), v = u * ref.full(0); blk.hp = hp; b.p = [q[0], q[1], q[2] + 0.016]; b.v = d.concat([0]).map((x) => x * v); b.w = [-b.v[1] / 0.015, b.v[0] / 0.015, 0]; ref.world.wake(b);
+    for (let i = 0; i < 30 && blk.hp === hp; i++) run(ref, 1 / 60); run(ref, 1 / 60); return { left: blk.hp, on: (b.v[0] * d[0] + b.v[1] * d[1]) / ref.full(0) };
+  };
+  for (const u of [1, 1.4, 1.9]) { const x = hit(u); assert.ok(x.left > 50 && x.left < 80, `${u} u, a flick of up to 38 cm: ${x.left} left`); }
+  for (const u of [2.4, 2.8]) { const x = hit(u); assert.strictEqual(x.left, 0, `${u} u`); assert.ok(x.on < -0.2, `${u} u: it bounces back, ${x.on}`); }
+  for (const u of [3.5, 5]) { const x = hit(u); assert.strictEqual(x.left, 0, `${u} u`); assert.ok(x.on > 0.3 * u && x.on < 0.7 * u, `${u} u: it ploughs on, slowed down, ${x.on}`); }
+  const worn = hit(2.4, 20); assert.ok(worn.left === 0 && worn.on > 0.5, `one that would have given way to a slow boulder does not throw a fast one back: ${worn.on}`);
+});
+t('hard knocks wear a boulder down: three full ones finish it; one that lies still is left alone for three minutes', () => {
+  const r = new Ru.Rules(); Object.assign(r.s.boulders[0], { state: 'rolling' }); assert.ok(!r.knock(0, 1) && !r.knock(0, 1)); assert.ok(r.s.boulders[0].hp < 30); assert.ok(r.knock(0, 1));
+  const ref = started('s'), c = ref.course; ref.rules.set('meteor', 0); launch(ref, 0); const b = ref.boulderBody(0), v = c.climb[0], p = K.along(c.lanes[0].main, c.lanes[0].cumMain, v.from - 0.02); b.p = [p[0], p[1], p[2] + 0.016]; b.v = [0, 0, 0]; b.w = [0, 0, 0];
+  run(ref, 170); assert.strictEqual(ref.breaks.length, 0, JSON.stringify(ref.breaks)); assert.ok(until(ref, 40, () => ref.breaks.length)); assert.strictEqual(ref.breaks[0].why, 'stuck');
 });
 t('the stick answers at once and is stronger than the slope: a boulder at rest is pushed uphill within half a second', () => {
   const ref = started('s'), c = ref.course, p = onLane(c, 0, 0.5, 0.016), dir = K.locate(c, 0, p).dir;
@@ -499,6 +514,10 @@ for (const [l, w] of [[1.2, 0.6], [1.4, 0.7], [2.4, 1.0], [1.5, 1.5]]) t(`the fo
   }, () => false);
   assert.deepStrictEqual(ref.breaks.map((b) => b.why), ['gate']); assert.ok(on > ref.course.lanes[0].sideLength * 0.9, 'it took the long road all the way');
 });
+t('a flick of 52 cm down the fork\'s straight road that meets nothing takes about 70 of the gate at once, a light one, steered as well, much less (headset run 5)', () => {
+  const [hard, light] = [52, 6].map((cm) => { const ref = started('fork'); build(ref, 0); ref.flick(0, cm / 70); steer(ref, 0, 30, () => ref.breaks.length > 0); assert.strictEqual(ref.breaks[0].why, 'gate'); return Ru.T.GATE_HP - ref.rules.s.gates[1]; });
+  assert.ok(hard > 65 && hard < 72, `${hard}`); assert.ok(light < 55, `${light}`);
+});
 t('a hard flick (30 cm) on every map: nothing breaks, whatever the boulder does', () => {
   for (const m of K.MAPS.map((x) => x.id)) { const ref = started(m); launch(ref, 0, 0.3 / FLICK.EASY); until(ref, 30, () => ref.breaks.length > 0); for (const b of ref.boulders) if (b) assert.ok(b.p.every(Number.isFinite), m); }
 });
@@ -512,8 +531,8 @@ t('a loose block let go turned over a lane comes to rest flat on it, not on an e
     const at0 = K.locate(c, 0, b.p).at; launch(ref, 0, 1); assert.ok(until(ref, 20, () => K.locate(c, 0, b.p).at > at0 + 0.02 || !ref.blocks.length), `at ${s}: it stays where it is`);
   }
 });
-t('however hard the flick, the block it hits shatters at the first hit, and the boulder ploughs on', () => {
-  for (const cm of [35, 45, 55, 70]) for (const s of [0.125, 0.15, 0.3]) {
+t('however hard a very long flick, the block it hits shatters at the first hit, and the boulder ploughs on', () => {
+  for (const cm of [52, 56, 70]) for (const s of [0.125, 0.15, 0.3]) {
     const ref = started('s'), c = ref.course, p = onLane(c, 0, s), d = K.locate(c, 0, p).dir; build(ref, 0);
     assert.ok(ref.plant(1, p, Math.atan2(d[1], d[0])), ref.rules.s.say); run(ref, 2 / 60);
     const blk = ref.blocks[0]; ref.flick(0, cm / 70); let secs = 0, over = null; while (ref.blocks.includes(blk) && secs < 0.8) { run(ref, 1 / 60); secs += 1 / 60; const b = ref.boulderBody(0), at = b && K.locate(c, 0, b.p); if (at && over === null && at.at > K.locate(c, 0, blk.p).at) over = b.p[2] - at.z; }
@@ -644,12 +663,19 @@ t('a fixed block thrown onto a lane takes root where it lands, upright; one drop
     if (end === 'stands') { assert.ok(!blk.body && at.d < 0.04); assert.ok(Q2.rotate(blk.q, [0, 0, 1])[2] > 0.9, 'upright'); } else assert.match(end, /crumble/);
   }
 });
-t('a fixed block that misses the track crumbles where it comes to rest, on the table or the floor, and its gold is gone', () => {
+t('a fixed block that misses the track crumbles where it comes to rest, on the table or the floor, and so does one that lands where none may stand: its gold comes back', () => {
   const ref = started('s'), c = ref.course; ref.scenery = []; ref.refreshFixtures();
   for (const to of [K.toCommon(c, [0, -c.table.hy + 0.02, 0.25]), K.toCommon(c, [0, -c.table.hy - 0.3, 0.05])]) {
     ref.rules.s.gold[1] = 60; const n = ref.rules.s.bursts.length; grab(ref, 'fixed', to); run(ref, 2.5, () => [hand('p1-right', 1, to, false)]);
-    assert.strictEqual(ref.blocks.length, 0); assert.strictEqual(ref.rules.s.bursts.length, n + 1); assert.strictEqual(ref.rules.s.bursts[n].kind, 'crumble'); assert.ok(ref.rules.s.gold[1] < 60 - Ru.T.COST.fixed + 3);
+    assert.strictEqual(ref.blocks.length, 0); assert.strictEqual(ref.rules.s.bursts.length, n + 1); assert.strictEqual(ref.rules.s.bursts[n].kind, 'crumble'); assert.ok(ref.rules.s.gold[1] >= 60 && ref.rules.s.gold[1] < 63, `${ref.rules.s.gold[1]}`); assert.strictEqual(ref.rules.s.events.at(-1).what, 'refund');
   }
+  const said = []; ref.life = (x) => said.push(x); ref.rules.s.gold[1] = 60; const pad = onLane(c, 0, 0.05, 0.12), blk = grab(ref, 'fixed', pad); run(ref, 1 / 60, () => [hand('p1-right', 1, pad, false)]); if (ref.blocks.length) run(ref, 1.5);
+  assert.ok(!ref.blocks.includes(blk)); assert.ok(ref.rules.s.gold[1] >= 60 && ref.rules.s.gold[1] < 63); assert.ok(said.some((x) => /may not stand/.test(x)) && !said.some((x) => /missed/.test(x)), said.join());
+});
+t('a fixed block that comes to rest leaning on the road\'s wall has landed on the road: it takes root there', () => {
+  const ref = started('fork'), c = ref.course, l = c.lanes[0], h = K.locate(c, 0, K.along(l.main, l.cumMain, 0.2 * l.length)), blk = grab(ref, 'fixed', onLane(c, 0, 0.2, 0.2)); ref.holds.clear(); blk.fresh = false;
+  const p = [h.x - h.dir[1] * 0.046, h.y + h.dir[0] * 0.046, h.z + 0.035]; blk.body.p = p; blk.body.v = [0, 0, 0]; ref.land(0.1); assert.ok(blk.body, 'not in passing'); ref.land(0.1); ref.land(0.1);
+  assert.ok(ref.blocks.includes(blk) && !blk.body, ref.rules.s.say); assert.ok(K.locate(c, 0, blk.p).d < 0.02);
 });
 t('a block put back into its tray is paid back, once it has been let go it is not; one whose hand is lost from sight is not lost', () => {
   for (const kind of ['fixed', 'loose']) {
@@ -675,20 +701,19 @@ t('gold comes down during a match, on both lanes, and everybody hears of it', ()
   const ref = started('fork'); ref.rules.set('meteor', 6); run(ref, 45); const N_ = ref.session.doc.tumble.nuggets;
   assert.ok(N_.length >= 2 && [0, 1].every((k) => N_.filter((n) => n.lane === k).length <= Ru.T.SKY.MOST), `${N_.length}`); assert.ok(new Set(N_.map((n) => n.lane)).size === 2); for (const n of N_) assert.ok(K.locate(ref.course, n.lane, n.p).d < 0.035);
 });
-t('moss grows over a hand held on their boulder and keeps the shape its fingers had, also turned with the wrist; switched off, nothing happens', () => {
-  const { wristOf } = require('./referee.js'), joints = Array.from({ length: 25 }, (_, i) => [0.02 * (i % 5), 0.01 * Math.floor(i / 5), 0.003 * i]), turn = Q2.fromAxisAngle([0, 0, 1], 0.7);
+t('moss grows over a hand held on their boulder, says when by the clock everybody shares, and keeps no shape: the pages lay it on the hand as it is now (moss.js), so it bends with the fingers; switched off, nothing happens', () => {
+  const Mo = require('./moss.js'), joints = Array.from({ length: 25 }, (_, i) => [0.02 * (i % 5), 0.01 * Math.floor(i / 5), 0.003 * i]);
   const ref = started('s'); launch(ref, 0); const b = ref.boulderBody(0), h = () => { const p = b.p; return Object.assign(hand('p1-right', 1, add(p, [0, 0, -0.03]), false), { joints: joints.map((j) => add(j, p)) }); };
+  ref.session.serverNow = () => 7e6;
   ref.rules.set('moss', 0); run(ref, 0.4, () => [h()]); assert.ok(!ref.rules.isNumb('p1-right', ref.t)); ref.rules.set('moss', 10);
-  run(ref, 0.4, () => [h()]); const n = ref.session.doc.tumble.numb['p1-right']; assert.ok(n && n.shape.length === 25);
-  const moved = { joints: joints.map((j) => add(Q2.rotate(turn, j), [5, 6, 7])), points: [] }, w = wristOf(moved);
-  n.shape.forEach((x, i) => assert.ok(Math.hypot(...add(Q2.rotate(w.q, x), w.p).map((v, j) => v - moved.joints[i][j])) < 0.002, `joint ${i}`));
-  assert.strictEqual(wristOf({ points: [{ name: 'index', x: 1, y: 2, z: 3 }], q: [0, 0, 0, 1] }).p[0], 1);
+  run(ref, 0.4, () => [h()]); const n = ref.session.doc.tumble.numb['p1-right']; assert.ok(n); assert.deepStrictEqual([n.from, n.secs], [7e6, 10]); assert.ok(!('shape' in n), 'the fingers are not kept');
+  assert.ok(Mo.mossCover(n, 7e6 + 5000).every((v) => v === 1)); assert.ok(Mo.mossCover(n, 7e6 + 10000).every((v) => v === 0), 'off when the hand is free again');
 });
 // ---- map features (step 3, 2026-12-23)
 t('a worn boulder that rolls through the dew pool shines again, once; one that passes in the middle of the lane does not', () => {
   const ref = started('spiral'), c = ref.course, l = c.lanes[0], d = c.dew[0], at0 = K.locate(c, 0, d.p).at; build(ref, 0); ref.flick(0, 0.05);
   const roll = (off, u) => { const b = ref.boulderBody(0), at = K.locate(c, 0, K.along(l.main, l.cumMain, at0 - 0.05)); b.p = [at.x - at.dir[1] * off, at.y + at.dir[0] * off, at.z + 0.016]; b.v = [at.dir[0] * u, at.dir[1] * u, at.grade * u]; ref.rules.s.boulders[0].hp = 50; run(ref, 0.1 / u); return ref.rules.s.boulders[0].hp; };
-  assert.strictEqual(roll(0, 0.4), 50, 'in the middle'); assert.strictEqual(roll(0.02, 1.2), 50 + Ru.T.DEW.HEAL, 'a fast one too'); assert.strictEqual(roll(0.02, 0.4), 50, 'once');
+  assert.strictEqual(roll(0, 0.4), 50, 'in the middle'); const fast = roll(0.02, 1.2); assert.ok(fast > 60 && fast <= 50 + Ru.T.DEW.HEAL, `a fast one too, also if it grazes the wall there: ${fast}`); assert.strictEqual(roll(0.02, 0.4), 50, 'once');
 });
 t('the giant\'s breath pushes a boulder and a loose block on the lane before its gate to the far wall, the stick can hold against it, and between two breaths nothing pushes', () => {
   const ref = started('crossing'), c = ref.course, S = c.snore[0], l = c.lanes[1], mid = K.locate(c, 1, K.along(l.main, l.cumMain, (S.from + S.to) / 2)), far = (p) => (p[0] - mid.x) * S.push[0] + (p[1] - mid.y) * S.push[1]; build(ref, 1); ref.flick(1, 0.05);
@@ -741,6 +766,19 @@ t('a loose block rides on the millstone and a boulder left on it does not stay t
   build(ref, 0); for (const r of [0.004, 0.04]) { ref.flick(0, 0.05); const B = ref.boulderBody(0); B.p = [m.p[0] + r, m.p[1], m.p[2] + 0.0155]; B.v = [0, 0, 0]; B.w = [0, 0, 0]; let far = 0; run(ref, 14, () => { const b = ref.boulderBody(0); if (b) far = Math.max(far, around(c, b.p).r); return []; }); assert.ok(far > m.r, `from ${r} it never left it`);      // (nobody steers it: later it may well roll over it again)
     assert.ok(!ref.breaks.some((x) => x.why === 'stuck')); if (ref.boulders[0]) ref.breakBoulder(0, 'worn'); build(ref, 0); }
 });
+t('loose blocks ride round on the millstone smoothly, also a stack, a pair and one that comes to the wall', () => {
+  const ref = started('fork'), m = ref.course.mill;
+  const smooth = (label, spots, rides) => {
+    const B = spots.map(([x, y, z]) => { const body = Object.assign(M.physics.makeBox({ size: Ru.BLOCK.loose.slice(), density: 4000, friction: { s: 0.35, k: 0.3 }, restitution: 0.1, p: [m.p[0] + x, m.p[1] + y, m.p[2] + z], q: [0, 0, 0, 1] }), { round: 0.0015 }), b = { id: ref.newId(), kind: 'loose', side: 0, hp: 100, size: Ru.BLOCK.loose.slice(), free: 0, body: ref.world.add(body) }; ref.blocks.push(b); return b; });
+    run(ref, 1); const from = B.map((b) => around(ref.course, b.body.p)), last = B.map(() => []); let most = 0;
+    run(ref, 5, () => { B.forEach((b, i) => { const q = last[i]; q.push(b.body.p.slice()); if (q.length > 3) q.shift(); if (q.length === 3) most = Math.max(most, Math.hypot(...[0, 1, 2].map((j) => q[2][j] - 2 * q[1][j] + q[0][j]))); }); return []; });
+    assert.ok(most < 0.001, `${label}: a jump of ${(most * 1000).toFixed(2)} mm from one picture to the next`);
+    B.forEach((b, i) => { const at = around(ref.course, b.body.p); assert.ok(at.r < m.r && (!rides || (Math.abs(at.r - from[i].r) < 0.002 && Math.abs(apart(at.a, from[i].a + 5 * m.spin)) < 0.03)), `${label}, ${i}: from ${JSON.stringify(from[i])} to ${JSON.stringify(at)}`); });
+    for (const b of B) ref.drop(b);
+  };
+  for (const r of [0.01, 0.03, 0.06, 0.074]) smooth(`${r}`, [[r, 0, 0.0135]], true); smooth('a stack', [0, 1, 2].map((i) => [0.03, 0, 0.0135 + 0.026 * i]), true); smooth('a pair', [[0.03, 0, 0.0135], [0.03, 0.0252, 0.0135]], true);
+  for (const a of [0, 1.2, 2.4, 3.6, 4.8]) for (const r of [0.08, 0.086]) smooth(`to the wall, ${r} at ${a}`, [[r * Math.cos(a), r * Math.sin(a), 0.0135]], false);
+});
 t('the millstone is fair: unsteered, both sides\' boulders come through the fork to the gate, in about the same time', () => {
   const time = [0, 1].map((k) => { let sum = 0; for (const cm of [10, 16, 24]) { const ref = started('fork'); build(ref, k); ref.flick(k, cm / 70); const t0 = ref.t; until(ref, 25, () => ref.breaks.length > 0); assert.strictEqual(ref.breaks[0] && ref.breaks[0].why, 'gate', `side ${k}, ${cm} cm`); sum += ref.breaks[0].t - t0; made.pop().destroy(); } return sum / 3; });
   assert.ok(Math.abs(time[0] - time[1]) < 0.25 * Math.max(...time), `${time}`);
@@ -760,6 +798,16 @@ t('a block on the bridge goes down with it, and none can be placed where it was'
 t('a boulder that rocks to and fro on the bridge cracks it once, and one that breaks on it not at all', () => {
   const ref = started('fork'), c = ref.course, l = c.lanes[0], B = c.bridge[0], put = (d) => { const p = K.along(l.main, l.cumMain, d), b = ref.boulderBody(0); b.p = [p[0], p[1], p[2] + 0.0155]; b.v = [0, 0, 0]; b.w = [0, 0, 0]; ref.world.wake(b); run(ref, 1 / 60); };
   build(ref, 0); ref.flick(0, 0.05); run(ref, 1 / 60); put(B.from - 0.02); put((B.from + B.to) / 2); assert.strictEqual(ref.rules.s.bridges[0], 0); for (let i = 0; i < 3; i++) { put(B.to + 0.02); put((B.from + B.to) / 2); } assert.strictEqual(ref.rules.s.bridges[0], 1);
+});
+t('a boulder that takes the long road leaves the bridge whole; one that rolls over it cracks it', () => {
+  for (const height of [1, 0.5]) for (const k of [0, 1]) {
+    const ref = started('fork', undefined, height), c = ref.course, l = c.lanes[k], B = c.bridge[k]; build(ref, k); ref.flick(k, 0.05); run(ref, 1 / 60);
+    // (from its pad down the main road, over the plaza and along the long road, to where that has joined the short one again)
+    const b = ref.boulderBody(k), put = (p) => { b.p = [p[0], p[1], p[2] + 0.0155]; b.v = [0, 0, 0]; b.w = [0, 0, 0]; ref.world.wake(b); run(ref, 1 / 60); }; let side = 0;
+    for (let d = 0.1; d < l.sideLength - 0.05; d += 0.03) { put(K.along(l.side, l.cumSide, d)); side += K.locate(c, k, b.p).side ? 1 : 0; } assert.ok(side > 5, 'it was on the long road');
+    for (let d = B.to + 0.02; d < l.length - 0.05; d += 0.01) put(K.along(l.main, l.cumMain, d)); assert.strictEqual(ref.rules.s.bridges[k], 0, `side ${k}, height ${height}`);
+    for (let d = B.from - 0.05; d < B.to + 0.05; d += 0.03) put(K.along(l.main, l.cumMain, d)); assert.strictEqual(ref.rules.s.bridges[k], 1); made.pop().destroy();
+  }
 });
 // ---- a fallen bridge's stones: picked up and set back by hand (2026-12-23)
 const fallen = (height, k = 0) => { const ref = started('fork', undefined, height); for (let i = 0; i < 3; i++) ref.crackBridge(k); run(ref, 2.5); return ref; };
@@ -807,9 +855,12 @@ t('an unfinished bridge can be rolled over by a boulder that is fast enough to j
 t('the barrier leaves a stone alone that is held over its own place, also the one next to it', () => {
   for (const height of [0.5, 1, 1.5]) { const ref = fallen(height), c = ref.course; for (const b of stonesOf(ref)) { const h = K.bridgeStone(c, 0, b.n); for (const up of [0.03, 0.09, 0.15]) { b.body.p = add(h.p, [0.01, 0, up]); ref.wards(); assert.ok(ref.blocks.includes(b), `height ${height}, stone ${b.n}, ${up}`); } } }
 });
-t('the keystone goes in last: before that it shows no place and does not stay in the road', () => {
+t('the keystone cannot be the first stone: before another lies there it shows no place and does not stay in the road; as the second one it does, and the others go in after it', () => {
   const ref = fallen(1), c = ref.course, b = stonesOf(ref)[3], w = wallOf(b); run(ref, 0.3, () => [hand('p0-right', 0, w, true)]); assert.strictEqual(ref.holds.size, 1); assert.ok(!ref.pack().items.some((it) => it.kind === N.KIND.mark));
   b.body.p = K.bridgeStone(c, 0, 3).p.slice(); assert.ok(!ref.lay(b)); assert.ok(/keystone/.test(ref.rules.s.say)); assert.ok(ref.blocks.includes(b));
+  run(ref, 0.3); const put = (n) => { const x = stonesOf(ref).find((q) => q.n === n); x.body.p = K.bridgeStone(c, 0, n).p.slice(); return ref.lay(x); }; assert.ok(put(1)); run(ref, 0.3);
+  const s = stonesOf(ref).find((x) => x.n === 3); run(ref, 0.3, () => [hand('p0-right', 0, wallOf(s), true)]); assert.ok(ref.pack().items.some((it) => it.kind === N.KIND.mark && it.val === 5), 'its place shows'); run(ref, 0.1);
+  assert.ok(put(3)); run(ref, 0.3); assert.ok(put(0)); assert.ok(ref.rules.gone(0)); const last = stonesOf(ref)[0]; carryStone(ref, last, add(K.bridgeStone(c, 0, 2).p, [0.01, 0, 0.015])); assert.ok(!ref.rules.gone(0), 'whole again, stone 2 last');
 });
 t('the match starts anew with whole bridges and no stones lying about', () => { const ref = fallen(1); ref.command('end'); run(ref, 0.1); assert.strictEqual(ref.blocks.length, 0); ref.command('start'); run(ref, 0.1); assert.strictEqual(ref.blocks.length, 0); assert.ok(!ref.rules.gone(0)); });
 // ---- the traps (2026-12-23): the mouth with its round button (traps/mouth.js), and all that every kind shares
@@ -841,7 +892,7 @@ t('its button lies on it until a hand takes it off and lets it go on the road be
   const ref = started('s'), c = ref.course, x = c.traps[1][1], to = K.spotOn(c, 1, x.at - 0.14, 0.012); rich(ref, 0); buy(ref, 0, upTo(x));
   const move = (from, at) => { let mark = null, held = false; run(ref, 0.8, (s) => { for (const it of ref.pack().items) { if (it.kind === N.KIND.mark) mark = it; if (it.kind === N.KIND.button) held = true; } return [hand('p0-right', 0, s < 0.1 ? from : s < 0.3 ? add(from, [0, 0, 0.1]) : at, s < 0.7)]; }); return { mark, held }; };
   const off = move(upTo(x, 0.01), add(upTo(to), [0, 0, 0.3])); assert.ok(off.held); assert.strictEqual(ref.rules.s.traps[0].at, null, 'let go high in the air'); assert.strictEqual(ref.blocks.length, 0);
-  const { mark } = move(upTo(x, 0.01), upTo(to)); assert.strictEqual(mark.val, 7); const q = ref.rules.s.traps[0]; assert.ok(Math.abs(q.at - to.at) < 0.012 && Math.abs(q.off - 0.012) < 0.008, `${q.at} ${q.off}`); assert.ok(Math.hypot(...mark.p.map((v, i) => v - K.spotOn(c, 1, q.at, q.off).p[i])) < 0.004);
+  const { mark } = move(upTo(x, 0.01), upTo(to)); assert.strictEqual(mark.val, 7); const q = ref.rules.s.traps[0]; assert.ok(Math.abs(q.at - to.at) < 0.012 && Math.abs(Math.abs(q.off) - 0.01) < 0.001, `${q.at} ${q.off}`); assert.ok(Math.hypot(...mark.p.map((v, i) => v - K.spotOn(c, 1, q.at, q.off).p[i])) < 0.004);
   assert.ok(!move(upTo(to, 0.01), upTo(x)).held, 'set is set'); assert.strictEqual(ref.rules.s.traps[0].at, q.at);
 });
 t('a trap does not go where a fixed block stands on its place or on its way out, nor its button onto one', () => {
@@ -861,10 +912,16 @@ t('on every map, at every place: over the button the mouth opens, swallows the b
     ref.destroy(); made = made.filter((r) => r !== ref);
   }
 });
-t('past the button nothing happens; and past the open mouth one gets along a wall, or fast over it', () => {
-  const ref = started('fork'), x = ref.course.traps[1][1], q = setTrap(ref, 0, 1, 0.12, 0.019), roll = (from, back, v, off) => { const b = rollAt(ref, 1, 1, from, back, v, off); let ate = false; run(ref, 0.7, () => { ate = ate || !!b.belly; return []; }); return ate; };
-  assert.ok(!roll(q, 0.05, 0.4, -0.024)); assert.strictEqual(ref.rules.s.traps[0].open, null, 'on the free side');
-  ref.rules.press(0, q.p, ref.t); run(ref, 0.5); assert.ok(!roll(x, 0.06, 0.3, 0.0245), 'along the wall'); ref.rules.s.traps[0].open = ref.t - 0.5; assert.ok(!roll(x, 0.06, 1.1 * ref.full(1), 0), 'fast'); ref.rules.s.traps[0].open = ref.t - 0.5; assert.ok(roll(x, 0.06, 0.3, 0), 'slowly over its middle');
+t('past the button nothing happens; the open mouth is nearly as wide as the road: slowly nobody gets past it, also along a wall, but fast one gets over it', () => {
+  const ref = started('fork'), x = ref.course.traps[1][1], q = setTrap(ref, 0, 1, 0.12, -0.019), roll = (from, back, v, off) => { const b = rollAt(ref, 1, 1, from, back, v, off); let ate = false; run(ref, 0.7, () => { ate = ate || !!b.belly; return []; }); if (ate) ref.breakBoulder(1, 'worn'); return ate; }, open = () => { ref.rules.s.traps[0].open = ref.t - 0.5; };
+  assert.ok(!roll(q, 0.05, 0.4, 0.024)); assert.strictEqual(ref.rules.s.traps[0].open, null, 'on the free side');
+  for (const off of [0.0245, -0.0245, 0]) { open(); assert.ok(roll(x, 0.03, 0.3, off), `slowly, ${off} beside its middle`); open(); assert.ok(!roll(x, 0.06, 1.1 * ref.full(1), off), `fast, ${off} beside it`); }
+});
+test('the mouth: open it leaves only a thin strip along each wall, on every map; the hole a boulder comes out of is as big as a boulder', () => {
+  const Ln = require('./land.js'); for (const m of K.MAPS) { const L = Ln.landscape({ hx: 0.7, hy: 0.35 }, m.id, 1), c = L.course; c.traps[1].forEach((y, i) => {
+    const wide = Tr.trapShape(Ln.tools, L, Tr.newTrap(0, i, 'mouth'), true).parts.map((p, j) => { const s = j ? y.out : y, o = p.to.stone.p; let w = [0, 0]; for (let q = 0; q < o.length; q += 3) { const d = K.toCommon(c, o.slice(q, q + 3)), b = (d[1] - s.p[1]) * s.dir[0] - (d[0] - s.p[0]) * s.dir[1]; w = [Math.min(w[0], b), Math.max(w[1], b)]; } return w; });
+    for (const b of wide[0]) assert.ok(Math.abs(b) > 0.036 && Math.abs(b) < K.C.LANE_W / 2 - 0.002, `${m.id} ${i}: ${wide[0]}`); for (const b of wide[1]) assert.ok(Math.abs(b) > 0.015 && Math.abs(b) < 0.024, `${m.id} ${i}: ${wide[1]}`);
+  }); }
 });
 t('any boulder sets it off, also its owner\'s; a loose block over an open mouth is eaten', () => {
   const ref = started('s'), x = ref.course.traps[1][1], q = setTrap(ref, 0, 1); rollAt(ref, 0, 1, q, 0.04, 0.3); run(ref, 0.3); assert.ok(ref.rules.s.traps[0].open !== null);

@@ -2,18 +2,18 @@
 //   sleeper: sleeps until a boulder comes, breathes in, and blows five pebbles along the road, each to where the boulder would be if it rolled on as it did when the owl began to breathe in; then it rests. Thrown blocks break it
 //   screecher: spits one big slow stone at where the boulder is going, which shoves it to the far wall; a thrown block silences it for a while
 // The host does all of it: the pebbles are bodies in its physics that everybody is sent (net.js KIND.pebble), like which way each owl looks (KIND.owl). Where the pedestals are and what each owl does now is in the shared state:
-//   s.perches: [side 0's pedestals, side 1's], each [{ p (the middle of its top), yaw (it looks at the road), road (the road's middle there), foot (how far down its column goes), hangs (from its road, not up from the table) }]
+//   s.perches: [side 0's pedestals, side 1's], each [{ p (the middle of its top), yaw (it looks at the road), road (the road's middle there), foot (how far down its column goes), hangs (from its road, not up from the table), rides (only where it stands on a giant's belly: how far it goes up with that on a whole breath, m) }]
 //   s.owls: [{ side, i (which of its pedestals), kind, hp (the sleeper: so many thrown blocks it still stands), act: 'sleep' | 'in' (it breathes in) | 'out' | 'rest' | 'quiet' }]
 // How it looks: owl-draw.js. No THREE, no DOM.
-//   perches(course, scenery) -> s.perches;  perchSolids(course, s.perches), owlBox(perch, kind): boxes for the physics;  owlSmall(kind): how big the one on the stand and in a hand is;  new Owls(referee): below
+//   perches(course, scenery) -> s.perches;  perchNow(course, side, one of them) -> it as high as it is now, with the belly under it (up: so much higher than asleep);  perchSolids(course, s.perches), owlBox(perch, kind): boxes for the physics;  owlSmall(kind): how big the one on the stand and in a hand is;  new Owls(referee): below
 (function (T) {
-  const node = typeof module !== 'undefined', need = (n) => (node ? require(`./${n}.js`) : T), K = need('course'), Tw = need('log'), Ru = need('rules'), N = need('net'), M = node ? require('../../engine/client/index.js') : globalThis.MUMR, Q = M.physics.quat;
+  const node = typeof module !== 'undefined', need = (n) => (node ? require(`./${n}.js`) : T), K = need('course'), Be = need('belly'), Tw = need('log'), Ru = need('rules'), N = need('net'), M = node ? require('../../engine/client/index.js') : globalThis.MUMR, Q = M.physics.quat;
   // OFF: a pedestal's middle from the road's; R: its column's radius, OWL: that of the room round it; HIGH: its top over the road; CAP: its stone's thickness; UP: how high the room over it is; HANG: how far down one goes that hangs
   const PERCH = { OFF: 0.069, R: 0.017, OWL: 0.029, HIGH: 0.0335, CAP: 0.0086, UP: 0.07, HANG: 0.045, NEAR: 0.07, APART: 0.07 };
   // in, rest: s; hurts: health of a whole boulder's 100; r: a pebble's radius; speed: m/s; pull: how fast it falls on its way, as a share of other things (a giant's world is slow); mouth: how high it is; high, wide: its box; breaks: so many thrown blocks; shove: how fast (u) a hit throws the boulder aside; gap: between two pebbles; sees: m
   const OWLS = {
     sleeper: { in: 0.8, shots: 5, gap: 0.07, rest: 4, hurts: 6, r: 0.0027, speed: 0.55, pull: 0.3, mouth: 0.0272, high: 0.049, breaks: 3, sees: 1 },
-    screecher: { in: 0.5, shots: 1, gap: 0.2, rest: 2.3, hurts: 15, r: 0.0062, speed: 0.36, pull: 0.08, mouth: 0.0375, high: 0.067, shove: 0.45, quiet: 5, sees: 0.33 },
+    screecher: { in: 0.5, shots: 1, gap: 0.2, rest: 2.3, hurts: 25, r: 0.0062, speed: 0.36, pull: 0.08, mouth: 0.0375, high: 0.067, shove: 0.45, quiet: 5, sees: 0.33 },
   };
   // a pebble is gone LIFE s after it was spat, and there are never more than MOST; TURN: rad/s; a block faster than THROWN m/s hits an owl, once in AGAIN s
   const PEBBLE = { LIFE: 2.2, MOST: 24 }, TURN = 5, WALLS = 0.25, THROWN = 0.5, AGAIN = 0.4, WIDE = 0.034, G = 9.81;
@@ -40,25 +40,35 @@
       const beside = (f, side) => { for (const e of [side, -side]) for (let i = 0; i * 0.004 < 0.3 * L; i++) for (const s of i ? [1, -1] : [1]) {
         const d = f * L + s * i * 0.004; if (d < 0.12 * L || d > L || K.onClimb(c, k, d)) continue;      // (nor beside the way up out of a valley: a slow boulder there would be hit over and over)
         const p = K.along(P, cum, d), h = K.locate(c, k, p); if (h.open || K.inWard(c, [p[0], p[1], p[2] + 0.01]) !== null) continue;
-        if (put(p[0] - h.dir[1] * X.OFF * e, p[1] + h.dir[0] * X.OFF * e, p, Math.max(0, h.lean * e) * (K.C.LANE_W / 2 + K.C.RAIL_T))) return; } };
+        if (put(p[0] - h.dir[1] * X.OFF * e, p[1] + h.dir[0] * X.OFF * e, p, Math.max(0, h.lean * e) * (K.C.LANE_W / 2 + K.C.RAIL_T))) { const B = c.bellies[k]; if (B && d > B.from && d < B.to) list[list.length - 1].rides = +Be.bellyLift(B, (d - B.from) / B.len).toFixed(5); return; } } };
       const plaza = (f) => { const z = c.plazas[0], out_ = -Math.sign(z.v), far = z.size[1] / 2 + X.OFF - K.C.LANE_W / 2; for (let i = 0; i < 40; i++) for (const s of i ? [1, -1] : [1]) {
         const u = z.u + (f - 0.5 + s * i * 0.01) * z.size[0] * (k ? -1 : 1), at = K.toCommon(c, [u, z.v + out_ * far, 0]), road = K.toCommon(c, [u, z.v + out_ * (z.size[1] / 2 - K.C.LANE_W / 2), 0]); if (put(at[0], at[1], [road[0], road[1], z.p[2]])) return; } };
       for (const [f, side] of want) if (f === 'plaza') plaza(side); else beside(f, side * mirror);
     }
     return out;
   }
-  // (a six-sided column as a box a little narrower than its corners)
-  const perchSolids = (c, all) => all.flat().map((P) => ({ kind: 'scenery', size: [1.8 * PERCH.R, 1.8 * PERCH.R, P.p[2] - P.foot], p: [P.p[0], P.p[1], (P.p[2] + P.foot) / 2], q: about(P.yaw) }));
+  function perchNow(c, side, P) { const B = P.rides && c.bellies[1 - side], up = B ? B.up * P.rides : 0, lift = (p) => [p[0], p[1], p[2] + up]; return up ? { ...P, p: lift(P.p), road: lift(P.road), up } : P; }
+  // (a six-sided column as a box a little narrower than its corners; one that rides on a belly is so much longer at its foot, under the table while the giant sleeps)
+  const perchSolids = (c, all) => all.flat().map((P) => { const foot = P.foot + (P.up || 0) - (P.rides || 0); return { kind: 'scenery', size: [1.8 * PERCH.R, 1.8 * PERCH.R, P.p[2] - foot], p: [P.p[0], P.p[1], (P.p[2] + foot) / 2], q: about(P.yaw), rides: !!P.rides }; });
   const owlBox = (P, kind) => { const h = OWLS[kind].high; return { kind: 'owl', size: [WIDE, WIDE, h], p: [P.p[0], P.p[1], P.p[2] + h / 2], q: about(P.yaw) }; };
   // how to throw something from a to b at `speed` when it falls so much more slowly -> { v, time }
   function throwTo(a, b, { speed, pull }) { const d = sub(b, a), time = Math.max(0.1, Math.hypot(...d) / speed); return { v: [d[0] / time, d[1] / time, d[2] / time + (pull * G * time) / 2], time }; }
 
   // The host's half. Once a tick: steps(dt) before the physics, after(dt) after it. near(b), seat(b): the one in a hand; free(side): pedestals with none; items() for the packet; solids() of those that stand
   class Owls {
-    constructor(ref) { this.ref = ref; this.pebbles = []; this.live = new Map(); this.made = 0; }      // (live: what only the host needs of each: its clock, which way it looks)
+    constructor(ref) { this.ref = ref; this.pebbles = []; this.live = new Map(); this.riders = new Map(); this.made = 0; }      // (live: what only the host needs of each: its clock, which way it looks; riders: the boxes that go up and down with a belly)
     get s() { return this.ref.rules.s; }
-    clear() { for (const p of this.pebbles) this.ref.world.remove(p.b); this.pebbles = []; this.live.clear(); }
-    perch(o) { return this.s.perches[o.side][o.i]; }
+    clear() { for (const p of this.pebbles) this.ref.world.remove(p.b); this.pebbles = []; this.live.clear(); for (const r of this.riders.values()) for (const b of r.bodies) this.ref.world.remove(b); this.riders.clear(); }
+    perch(o) { const P = this.s.perches[o.side][o.i]; return P && perchNow(this.ref.course, o.side, P); }
+    // the pedestals on the bellies and the owls on them are moved by their speed in the step, like the bellies (belly.js), so that what lies on one is carried
+    ride(dt) {
+      for (const side of [0, 1]) {
+        const i = this.s.perches[side].findIndex((P) => P.rides), was = this.riders.get(side); if (i < 0) continue;
+        const P = this.perch({ side, i }), o = this.s.phase !== 'setup' && this.s.owls.find((x) => x.side === side && x.i === i), key = `${i} ${o ? o.kind : ''}`, up = P.up || 0, X = perchSolids(this.ref.course, [[P]]).concat(o ? [owlBox(P, o.kind)] : []); let r = was;
+        if (!r || r.key !== key) { if (r) for (const b of r.bodies) this.ref.world.remove(b); this.riders.set(side, r = { key, up, v: 0, bodies: X.map((x) => { const b = M.physics.makeBox({ size: x.size, p: x.p, q: x.q }); b.kinematic = true; this.ref.world.add(b); return b; }) }); }
+        const v = (up - r.up) / dt; if (!v && !r.v) continue; r.bodies.forEach((b, j) => { Object.assign(b, { p: [X[j].p[0], X[j].p[1], X[j].p[2] - (up - r.up)], v: [0, 0, v], w: [0, 0, 0] }); this.ref.world.wake(b); }); Object.assign(r, { up, v });
+      }
+    }
     of(o) { const k = `${o.side} ${o.i}`; let L = this.live.get(k); if (!L) this.live.set(k, L = { t: 0, yaw: this.perch(o).yaw, hit: 9, plan: null, shot: 0 }); return L; }
     go(o, act) { if (o.act !== act) { o.act = act; this.ref.rules._touch(); } Object.assign(this.of(o), { t: 0, shot: 0 }); }
     rest(side, i) { const o = this.s.owls.find((x) => x.side === side && x.i === i); if (o) this.go(o, 'sleep'); }
@@ -66,16 +76,16 @@
     // ---- setting one down
     free(k) { if (!this.s.set.shooters) return []; return this.s.perches[k].map((_, i) => i).filter((i) => !this.s.owls.some((o) => o.side === k && o.i === i)); }
     full(k, kind) { return !!OWLS[kind] && this.free(k).length <= this.ref.blocks.filter((b) => OWLS[b.kind] && b.side === k).length; }
-    near(b) { const at = (i) => { const P = this.s.perches[b.side][i].p; return Math.hypot(P[0] - b.body.p[0], P[1] - b.body.p[1], P[2] + 0.02 - b.body.p[2]); }, i = this.free(b.side).sort((x, y) => at(x) - at(y))[0]; return i !== undefined && at(i) < PERCH.NEAR ? i : null; }
+    near(b) { const at = (i) => { const P = this.perch({ side: b.side, i }).p; return Math.hypot(P[0] - b.body.p[0], P[1] - b.body.p[1], P[2] + 0.02 - b.body.p[2]); }, i = this.free(b.side).sort((x, y) => at(x) - at(y))[0]; return i !== undefined && at(i) < PERCH.NEAR ? i : null; }
     seat(b) { const i = this.near(b); if (i === null) { this.ref.rules.say('An owl goes on one of your pedestals beside the other side\'s road'); return false; } this.ref.drop(b); return this.stand(b.side, i, b.kind); }
     stand(side, i, kind) {
-      const { rules } = this.ref, P = this.s.perches[side][i]; if (this.s.phase !== 'match' || !P || !this.free(side).includes(i)) return false;
+      const { rules } = this.ref, P = this.perch({ side, i }); if (this.s.phase !== 'match' || !P || !this.free(side).includes(i)) return false;
       this.s.owls.push({ side, i, kind, hp: OWLS[kind].breaks || 1, act: 'sleep' }); this.live.delete(`${side} ${i}`); rules.say(''); rules.burst(P.p, 'laid', side); this.ref.refreshFixtures(); this.ref.life(`tumblekeep: ${side ? 'blue' : 'orange'} set a ${Ru.NAMES[kind]} on pedestal ${i + 1}`); return true;
     }
-    solids() { return this.s.phase === 'setup' ? [] : this.s.owls.filter((o) => this.perch(o)).map((o) => owlBox(this.perch(o), o.kind)); }
+    solids() { return this.s.phase === 'setup' ? [] : this.s.owls.filter((o) => this.perch(o) && !this.perch(o).rides).map((o) => owlBox(this.perch(o), o.kind)); }
 
-    // ---- where boulder b (side k's) will be t s from now (up to 1.8) if its player goes on along the road as now (free 1: it holds the stick so; 0: it keeps the speed): (t, off) -> [x, y, z]; off: so far to the left of the road's middle, else .side(t), where it will be. Straight on over a plaza
-    foresee(k, b, free = 1) {
+    // ---- where boulder b (side k's) will be t s from now (up to 1.8) if its player goes on along the road as now (free 1: it holds the stick so; 0: it keeps the speed; walls: how much a bend slows it, 0 for a short while): (t, off) -> [x, y, z]; off: so far to the left of the road's middle, else .side(t), where it will be. Straight on over a plaza
+    foresee(k, b, free = 1, walls = WALLS) {
       const { ref } = this, c = ref.course, at = ref.spot(k, b.p); if (at.open) { const p = b.p.slice(), u = b.v.slice(); return Object.assign((t) => [p[0] + u[0] * t, p[1] + u[1] * t, p[2]], { side: () => 0 }); }
       const l = c.lanes[at.own ? k : 1 - k], P = at.side ? l.side : l.main, cum = at.side ? l.cumSide : l.cumMain, L = cum[cum.length - 1], room = K.C.LANE_W / 2 - b.ball, st = ref.sticks[k], ax = ref.stickAxes(k), f = Ru.stickForce(st.tilt, st.heldS), on = [0, 1].reduce((s, j) => s + (ax.f[j] * f[0] + ax.r[j] * f[1]) * at.dir[j], 0);
       const road = (d) => { const p = K.along(P, cum, Math.max(0, Math.min(L, d) - 0.004)), q = K.along(P, cum, Math.min(L, Math.max(0, d) + 0.004)), e = sub(q, p), n = flat(e) || 1, m = K.along(P, cum, Math.max(0, Math.min(L, d))); return { p: m, dir: [e[0] / n, e[1] / n], grade: e[2] / n, lean: c.climb.length ? K.locate(c, at.own ? k : 1 - k, m).lean : 0 }; };
@@ -83,7 +93,7 @@
       const STEP = 0.05, way = [[at.at, at.sd]], pull = (5 / 7) * ref.pull(k); let v = b.v[0] * at.dir[0] + b.v[1] * at.dir[1], w = b.v[1] * at.dir[0] - b.v[0] * at.dir[1], d = at.at, y = at.sd;
       for (let i = 0; i < 36; i++) {
         const { dir: e, grade, lean } = road(d), q = road(d + 0.02).dir, bend = Math.atan2(e[0] * q[1] - e[1] * q[0], e[0] * q[0] + e[1] * q[1]) / 0.02;
-        v += free * pull * (on - grade) * STEP - Math.sign(v) * Math.min(Math.abs(v), WALLS * Math.abs(bend) * v * v * STEP); w -= (bend * v * v + pull * lean) * STEP;      // (on a banked bend it also rolls down to the inside)
+        v += free * pull * (on - grade) * STEP - Math.sign(v) * Math.min(Math.abs(v), walls * Math.abs(bend) * v * v * STEP); w -= (bend * v * v + pull * lean) * STEP;      // (on a banked bend it also rolls down to the inside)
         d = Math.max(0, Math.min(L, d + v * STEP)); y += w * STEP; if (Math.abs(y) > room) { y = Math.sign(y) * room; w = 0; } way.push([d, y]);
       }
       const mid = (t, j) => { const i = Math.min(way.length - 2, Math.floor(t / STEP)); return way[i][j] + (way[i + 1][j] - way[i][j]) * (t / STEP - i); }, side = (t) => mid(t, 1);
@@ -92,10 +102,10 @@
     // is p at the bottom of a valley or on the way out? The screecher throws no stone there: knocked back each time, a boulder would never get out
     climbing(k, p) { const c = this.ref.course; if (!c.climb.length) return false; const { at } = K.locate(c, k, p); return K.onClimb(c, k, at) || K.onClimb(c, k, at + 0.04); }
     // the other side's boulder that owl o sees, the nearest one: { k, b }
-    seen(o, far) { const P = this.perch(o), k = 1 - o.side; return [k, k + 2, k + 4].map((n) => this.ref.rolling(n)).filter((b) => b && !Tw.inTree(this.ref.course, k, b.p) && Math.abs(b.p[2] - P.road[2]) < 0.08 + 0.15 * flat(sub(b.p, P.p)) && flat(sub(b.p, P.p)) < far).sort((a, b) => flat(sub(a.p, P.p)) - flat(sub(b.p, P.p)))[0] || null; }
+    seen(o, far) { const P = this.perch(o), k = 1 - o.side; return [k, k + 2, k + 4].map((n) => this.ref.rolling(n)).filter((b) => b && !Tw.inTree(this.ref.course, k, b.p) && Math.max(b.p[2] - P.road[2], P.road[2] - b.p[2] - (P.up || 0)) < 0.08 + 0.15 * flat(sub(b.p, P.p)) && flat(sub(b.p, P.p)) < far).sort((a, b) => flat(sub(a.p, P.p)) - flat(sub(b.p, P.p)))[0] || null; }
 
     steps(dt) {
-      const { ref } = this, held = new Set([...ref.holds.values()].map((h) => h.blk));
+      const { ref } = this, held = new Set([...ref.holds.values()].map((h) => h.blk)); this.ride(dt);
       if (this.s.phase !== 'match') return;
       for (const o of [...this.s.owls]) {
         const P = this.perch(o), X = OWLS[o.kind]; if (!P) continue; const L = this.of(o); L.t += dt; L.hit += dt;
@@ -153,5 +163,5 @@
   }
   // (for a page: is the pebble x beside a boulder of the packet, so that it breaks on it when it goes)
   const onBall = (x, b) => ((b.kind === N.KIND.boulder && b.i < 2) || b.kind === N.KIND.small) && b.side !== x.side && Math.hypot(...b.p.map((v, i) => v - x.p[i])) < 0.03;
-  Object.assign(T, { onBall, OWLS, PERCH, PEBBLE, Owls, perches, perchSolids, owlBox, owlSmall });
+  Object.assign(T, { onBall, OWLS, PERCH, PEBBLE, Owls, perches, perchNow, perchSolids, owlBox, owlSmall });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.TUMBLE = globalThis.TUMBLE || {}));

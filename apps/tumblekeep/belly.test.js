@@ -56,7 +56,15 @@ t('the belly stays up as long as the game settings say, everybody is sent how hi
 t('the road rises with it: what lies there is lifted, the course knows it, and at the end of the match it is flat', () => {
   const ref = match(), c = ref.course, B = c.bellies[0], mid = (B.from + B.to) / 2, z = () => K.locate(c, 0, K.along(c.lanes[0].main, c.lanes[0].cumMain, mid)).z, flat = z(), b = put(ref, 0, mid, 0, 0); ref.bellies.wake(0); let high = 0;
   for (let i = 0; i < 40; i++) { tick(ref); const at = ref.spot(0, b.p); if (at.at > B.from && at.at < B.to) assert.ok(b.p[2] - at.z > 0.012 && b.p[2] - at.z < 0.022, `on the road: ${b.p[2] - at.z}`); high = Math.max(high, b.p[2] - 0.015 - flat); }
-  assert.ok(Math.abs(z() - flat - B.amp) < 1e-6 && B.amp > 0.045 && B.amp < 0.055); assert.ok(high > 0.8 * B.amp, `lifted by ${high}`); ref.command('end'); tick(ref); assert.ok(Math.abs(z() - flat) < 1e-9);
+  assert.ok(Math.abs(z() - flat - B.amp) < 1e-6 && B.amp > 0.095 && B.amp < 0.105, `10 cm on a 1.4 m table: ${B.amp}`); assert.ok(high > 0.8 * B.amp, `lifted by ${high}`); ref.command('end'); tick(ref); assert.ok(Math.abs(z() - flat) < 1e-9);
+});
+t('up the risen belly a slow boulder creeps: it takes its time, but never rolls back; one that is held back with the stick does', () => {
+  for (const back of [false, true]) {
+    const ref = match(), B = ref.course.bellies[0]; ref.bellies.wake(0); for (let i = 0; i < 60; i++) tick(ref); const b = put(ref, 0, B.from - 0.03, 0, 0.1); let far = 0, fell = 0, secs = 0;
+    for (let i = 0; i < 60 * 8; i++) { if (back && far > B.from + 0.06) ref.sticks[0].tilt = [-1, -1].map((_, j) => { const at = ref.spot(0, b.p), ax = ref.stickAxes(0), a = j ? ax.r : ax.f; return -(a[0] * at.dir[0] + a[1] * at.dir[1]); }); tick(ref); if (!ref.boulders[0]) break; const at = ref.spot(0, b.p).at; if (at > B.from && at < B.to) secs += 1 / 60; far = Math.max(far, at); fell = Math.max(fell, far - at); }
+    if (back) assert.ok(fell > 0.03, `it did not roll back: ${fell}`); else { assert.ok(far > B.to && fell < 0.002, `${far} of ${B.to}, back ${fell}`); assert.ok(secs > 1.2 && secs < 4, `over it in ${secs} s`); }
+    made.pop().destroy();
+  }
 });
 for (const [l, w] of [[1.2, 0.6], [1.4, 0.7], [2.4, 1.2]]) t(`${l} x ${w}: a boulder nobody steers gets to the gate over the belly, asleep and awake, low and high`, () => {
   for (const h of [1, 0.5, 1.5]) for (const up of [0, 1]) {

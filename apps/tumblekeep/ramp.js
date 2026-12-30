@@ -1,5 +1,5 @@
 // The ramp (STYLE.md): a slab of the road with a sleeping giant's fist under it. A boulder that rolls up it is shoved off: up over the walls and over what stands behind it, and it comes down hard further along the same road, whatever its weight
-// and its speed. A side buys it and sets it across a straight piece of either road (rules.js placeBlock), where it stays for the match. The host does all of it; everybody sees the slab where the host has it (net.js KIND.punch: its angle in p[0]).
+// and its speed. A side buys it and sets it across a straight piece of either road (rules.js placeBlock), where it stays until five thrown loose blocks have broken it (each one shows: models/ramp.glb slab_1 to slab_4). The host does all of it; everybody sees the slab where the host has it (net.js KIND.punch: its angle in p[0]).
 // Frame of all shapes here: the road's own at the ramp's place: x along it, y to the left, z up from the floor; metres. No THREE, no DOM.
 //   slabAt(at, a) -> { p, q, size }: the slab at angle a, as a box;  fistAt(at): the knuckles before its edge, as a still box;  at: { p (on the road), q }
 //   flight(c, k, side, at, from, r, off, solids, bad(p)) -> { v (at the start), to, T (s), dir } | null: a way through the air for a ball of radius r from the point `from` (at: how far along lane k's main or side route that is) to a spot further along
@@ -9,7 +9,8 @@
   const node = typeof module !== 'undefined', K = node ? require('./course.js') : T, Q = (node ? require('../../engine/client/index.js') : globalThis.MUMR).physics.quat;
   // the slab: LEN long, hinged at FOOT, THICK; REST, UP: how steep it lies and how far it is shoved up (rad), at RISE rad/s, it stays there HOLD s and sinks back at FALL rad/s.  FIST: the knuckles, from, to, how high
   // a flight: pulled down with G m/s^2 (slow, it is a giant's throw), OVER m over the higher end, coming down one of FAR m further on (the first that is free).  HURT: what coming down costs a whole boulder
-  const RAMP = { LEN: 0.064, FOOT: -0.05, WIDE: 0.076, THICK: 0.005, REST: 0.335, UP: 0.68, RISE: 4, HOLD: 0.2, FALL: 0.9, FIST: [0.016, 0.049, 0.0165], G: 1.2, OVER: 0.06, FAR: [0.3, 0.27, 0.24, 0.21], HURT: 20 };
+  // HITS: so many thrown loose blocks break it; one counts when it is faster than THROWN m/s, once in AGAIN s
+  const RAMP = { LEN: 0.064, FOOT: -0.05, WIDE: 0.076, THICK: 0.005, REST: 0.335, UP: 0.68, RISE: 4, HOLD: 0.2, FALL: 0.9, FIST: [0.016, 0.049, 0.0165], G: 1.2, OVER: 0.06, FAR: [0.3, 0.27, 0.24, 0.21], HURT: 20, HITS: 5, THROWN: 0.8, AGAIN: 0.4 };
   const put = (at, l) => Q.rotate(at.q, l).map((v, i) => v + at.p[i]), WALLS = 0.35;
   function slabAt(at, a) { const c = Math.cos(a), s = Math.sin(a), x = RAMP.LEN / 2, z = -RAMP.THICK / 2; return { p: put(at, [RAMP.FOOT + x * c - z * s, 0, x * s + z * c]), q: Q.normalize(K.mul(at.q, Q.fromAxisAngle([0, 1, 0], -a))), size: [RAMP.LEN, RAMP.WIDE, RAMP.THICK] }; }
   function fistAt(at) { const [a, b, h] = RAMP.FIST; return { kind: 'fist', size: [b - a, RAMP.WIDE - 0.004, h], p: put(at, [(a + b) / 2, 0, h / 2]), q: at.q }; }
@@ -44,10 +45,20 @@
     steps(dt) {
       const { ref } = this, on = ref.rules.s.phase === 'match';
       for (const n of [0, 1, 2, 3, 4, 5]) { const b = ref.boulders[n]; if (b && b.air) this.fly(n, b, dt); }
+      if (on) this.hits(dt);
       for (const m of ref.blocks) if (m.slab) {
         if (on) for (const n of [0, 1, 2, 3, 4, 5]) { const b = ref.rolling(n); if (b) this.shove(m, n, b); }
         const f = m.fist, a = f.a, from = slabAt(m, a); f.t += dt; f.a = f.t < RAMP.HOLD ? Math.min(RAMP.UP, a + RAMP.RISE * dt) : Math.max(RAMP.REST, a - RAMP.FALL * dt);
         const to = slabAt(m, f.a); Object.assign(m.slab, { p: from.p, q: from.q, v: to.p.map((v, i) => (v - from.p[i]) / dt), w: Q.rotate(m.q, [0, (a - f.a) / dt, 0]) }); if (f.a !== a || f.moved) ref.world.wake(m.slab); f.moved = f.a !== a;
+      }
+    }
+    // loose blocks thrown at a ramp, by anybody: each breaks it a step more; the last one takes it away, and its place is free
+    hits(dt) {
+      const { ref } = this, held = new Set([...ref.holds.values()].map((h) => h.blk)), M = ref.blocks.filter((m) => m.slab);
+      for (const o of M.length ? ref.blocks.slice() : []) {
+        if (o.kind !== 'loose' || !o.body || held.has(o) || ref.t - (o.struck ?? -9) < RAMP.AGAIN || Math.hypot(...o.body.v) < RAMP.THROWN) continue;
+        const m = M.find((x) => x.slab && [x.slab, fistAt(x)].some((s) => [0, 0.5, 1].some((f) => { const l = Q.rotate(Q.conj(s.q), o.body.p.map((v, i) => v + o.body.v[i] * dt * f - s.p[i])); return Math.hypot(...l.map((v, i) => Math.max(0, Math.abs(v) - s.size[i] / 2))) < 0.016; }))); if (!m) continue;
+        o.struck = ref.t; m.hp -= 100 / RAMP.HITS; const gone = m.hp < 1; ref.rules.burst(m.p, gone ? 'collapse' : 'crack', m.side); ref.life(`tumblekeep: a thrown block ${gone ? 'broke' : 'cracked'} a ramp`); if (gone) { ref.drop(m); ref.refreshFixtures(); }
       }
     }
     // boulder n is on ramp m: past the middle of the slab, or not getting any further up it, it is thrown (once a pass, if there is a way for it: something may have been built there since)

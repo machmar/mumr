@@ -1,10 +1,11 @@
-// The chisel: a stone frame over the road with a wide chisel hanging in it. Its button lets it go; it lands FALL s later, whatever is there, and is pulled up again at once. A whole boulder under it is split into three small ones
-// (referee.js split), a loose block is broken. One gets past by being further on, or not there yet. What each function is: base.js.
+// The chisel: a stone frame over the road with a wide chisel hanging in it. Its button wakes it: it draws itself up and waits until a boulder comes, works out when that will be under it, falls so that they meet, and is pulled up again at once.
+// A whole boulder under it is split into three small ones (referee.js split), a loose block is broken. It hits about four in five; one gets past with a sudden change of speed as it falls, with luck, or by waiting before it until it sleeps again. What each function is: base.js.
 (function (T) {
   const node = typeof module !== 'undefined', K = node ? require('../course.js') : T, B = node ? require('./base.js') : T, X = K.C.TRAP;
   const Q = (node ? require('../../../engine/client/index.js') : globalThis.MUMR).physics.quat;
+  // It falls FALL s, or DASH s when the boulder is nearer than that as it wakes, or comes round a bend sharper than BEND (its cosine); awake it waits AWAKE s for one. LUCK: the share of its falls that come OFF s too early or too late; WALLS: how much a bend slows a boulder in that short time (measured)
   // UP: s until it hangs there again, ready; REACH: what has its middle this near the blade is hit (a boulder's radius: what the blade touches); HIGH: how high the frame stands over the road, WIDE: how far to each side
-  const CHISEL = { FALL: 0.6, UP: 0.6, REACH: 0.015, HIGH: 0.05, WIDE: 0.053 }, WAITS = 0.0335, LANDS = 0.0004;      // (WAITS: how high its edge hangs: a boulder is 3 cm)
+  const CHISEL = { FALL: 0.35, DASH: 0.12, AWAKE: 6, LUCK: 0.15, OFF: 0.12, WALLS: 0.1, BEND: 0.9, UP: 0.6, REACH: 0.015, HIGH: 0.05, WIDE: 0.053 }, WAITS = 0.0335, LANDS = 0.0004;      // (WAITS: how high its edge hangs: a boulder is 3 cm)
 
   // is there room for the frame in place i of lane k: nothing of the course (another road, the pier beside it) where its beam and the tops of its posts go
   const known = new WeakMap();
@@ -47,33 +48,43 @@
   }
 
   B.trapKind({
-    id: 'chisel', name: 'The chisel', state: { stage: 0 },      // (stage: 0 it hangs there, 1 it falls, 2 it has landed and goes up)
+    id: 'chisel', name: 'The chisel', state: { stage: 0, fell: null, fast: false, late: 0 },      // (stage: 0 it sleeps, 1 it is awake and waits, 2 it falls (since fell; fast: in DASH s), 3 it has landed and goes up; late: how wrong it is this time, s)
     fits: chiselFits,
     takes: (c, k, x) => { const { at } = c.traps[k][x.i]; return [[at - X.r, at + X.r]]; },
     spots: (c, k, x) => [{ p: c.traps[k][x.i].p, r: X.r }],
-    step(ref, x, n, k) {
-      if (x.open === null) return; const place = ref.course.traps[k][x.i], s = ref.t - x.open, put = (...a) => ref.rules.put(n, ...a);
-      if (!x.stage) put({ stage: 1 }, [place.p[0], place.p[1], place.p[2] + 0.04], 'rush');
-      if (x.stage === 1 && s >= CHISEL.FALL) {
-        const under = (p) => { const at = K.onRoad(ref.course, k, p), up = p[2] - at.z; return Math.abs(at.at - place.at) < CHISEL.REACH && at.d < K.C.LANE_W / 2 && up > 0 && up < WAITS; }; put({ stage: 2 }, place.p, 'chisel');
+    step(ref, x, n, k, { dt }) {
+      if (x.open === null) return; const place = ref.course.traps[k][x.i], put = (...a) => ref.rules.put(n, ...a), up = (h) => [place.p[0], place.p[1], place.p[2] + h], lead = () => (x.fast ? CHISEL.DASH : CHISEL.FALL);
+      // the way (dir) of a whole boulder that comes down this road and will be at the blade t s from now, if its stick stays as it is (owl.js foresee), or undefined
+      const there = (t) => [0, 1].map((j) => {
+        const b = ref.rolling(j); if (!b || ref.rules.s.boulders[j].more) return null; const on = K.onRoad(ref.course, k, b.p); if (on.at >= place.at || on.d > K.C.LANE_W / 2 || Math.abs(b.p[2] - on.z) > 0.04) return null;
+        return K.onRoad(ref.course, k, ref.owls.foresee(j, b, 1, CHISEL.WALLS)(t)).at >= place.at ? on.dir : null;
+      }).find(Boolean);
+      if (!x.stage) { const r = ref.rules.random(), late = r < CHISEL.LUCK / 2 ? -CHISEL.OFF : r > 1 - CHISEL.LUCK / 2 ? CHISEL.OFF : 0; put({ stage: 1, late, fast: !!there(CHISEL.FALL + late) }, up(0.04), 'wake'); }
+      if (x.stage === 1) {
+        const dir = there(lead() + x.late), bends = dir && dir[0] * place.dir[0] + dir[1] * place.dir[1] < CHISEL.BEND; if (bends) { if (!x.fast) put({ fast: true }); }      // (not before it is round the corner: nobody can tell how that goes)
+        else if (dir) put({ stage: 2, fell: ref.t }, up(0.04), 'rush'); else if (ref.t - x.open >= CHISEL.AWAKE) put({ open: null, stage: 0 }); return;
+      }
+      if (x.stage === 2 && ref.t - x.fell > lead() - dt / 2) {
+        const under = (p) => { const at = K.onRoad(ref.course, k, p), h = p[2] - at.z; return Math.abs(at.at - place.at) < CHISEL.REACH && at.d < K.C.LANE_W / 2 && h > 0 && h < WAITS; }; put({ stage: 3 }, place.p, 'chisel');
         for (const b of ref.looseOn(under)) { ref.rules.burst(b.body.p, 'crumble', b.side); ref.drop(b); }
         for (const j of [0, 1]) { const p = ref.split(j, under); if (p) ref.rules.burst(p, 'split', j); }
       }
-      if (s >= CHISEL.FALL + CHISEL.UP) put({ open: null, stage: 0 });
+      if (x.stage === 3 && ref.t - x.fell >= lead() + CHISEL.UP) put({ open: null, stage: 0 });
     },
-    want: (x) => ({ drop: x.stage === 1 ? 1 : 0 }), glide: { drop: 1000 * CHISEL.FALL },
+    want: (x) => ({ wake: x.stage === 1 ? 1 : 0, drop: x.stage === 2 && !x.fast ? 1 : 0, dash: x.stage === 2 && x.fast ? 1 : 0 }), glide: { wake: 120, drop: 1000 * CHISEL.FALL, dash: 1000 * CHISEL.DASH },
     pieces: (t, L, k, x) => {
       const { at } = t.on(L.course, L.course.traps[k][x.i]), stand = frame(t, at, t.TOP - 0.0005); t.join(stand.stone, scar(t, at)); for (const a of [-0.0028, 0.0028]) lineOf(t, stand.glow, at, a, t.HALF - 0.003, 0.0008, 0.0005);
       return { parts: [stand, { ...blade(t, at, WAITS), to: blade(t, at, LANDS) }] };
     },
-    pose: (v, j) => (j ? { f: v.drop * v.drop } : {}),                          // (faster and faster down, and up from the road at once)
+    pose: (v, j) => { const f = Math.max(v.drop, v.dash); return j ? { f: f * f, p: [0, 0, 0.003 * v.wake] } : {}; },      // (drawn up while it waits, faster and faster down, and up from the road at once)
     // (a smaller one on a piece of road, the chisel on its way down)
     loose(t) {
       const S = 0.8, at = (a, b, h) => [S * a, S * b, S * (h - 0.0275)], o = frame(t, at, 0.0055), b = blade(t, at, 0.016); hewn(t, o.stone, at, [-0.017, 0.017, -0.0545, 0.0545, 0], [-0.015, 0.015, -0.0535, 0.0535, 0.0055]); lineOf(t, o.glow, at, 0, 0.034, 0.006);
       t.join(o.stone, b.stone); t.join(o.glow, b.glow); return o;
     },
     fx: {
-      rush: { grains: { count: 8, life: 600, v: 0.04, up: 0.02, s: 0.0025, from: 0xbcb5a6, to: 0x73736e, wide: 0.07 }, sound: ({ tone, hiss }) => { tone(92, 0.1, 0.4, 'triangle', 0.6); hiss(0.6, 0.34, 260, 2600); } },
+      wake: { grains: { count: 6, life: 700, v: 0.03, up: 0.02, s: 0.0025, from: 0xbcb5a6, to: 0x73736e, wide: 0.07 }, sound: ({ tone, hiss }) => { tone(70, 0.3, 0.4, 'triangle', 1.5); hiss(0.25, 0.25, 500, 1100); } },
+      rush: { grains: { count: 8, life: 600, v: 0.04, up: 0.02, s: 0.0025, from: 0xbcb5a6, to: 0x73736e, wide: 0.07 }, sound: ({ tone, hiss }) => { tone(92, 0.1, 0.4, 'triangle', 0.6); hiss(0.35, 0.34, 260, 2600); } },
       chisel: { grains: { count: 26, life: 750, v: 0.16, up: 0.2, s: 0.0035, from: 0xbcb5a6, to: 0x73736e, wide: 0.05 }, sound: ({ tone, hiss }) => { tone(62, 0.5, 0.9, 'sine', 0.45); tone(230, 0.09, 0.5, 'triangle', 0.4); hiss(0.14, 0.5, 1900, 400, 'lowpass'); } },
       split: { grains: { count: 34, life: 900, v: 0.24, up: 0.45, s: 0.005, from: 0xa9a498, to: 0x73736e, wide: 0.015 }, sound: ({ tone, hiss }) => { hiss(0.13, 0.6, 4200, 900, 'highpass'); tone(165, 0.22, 0.5, 'triangle', 0.4); setTimeout(() => { hiss(0.22, 0.3, 2400, 500); tone(118, 0.18, 0.35, 'triangle', 0.6); }, 80); } },
     },

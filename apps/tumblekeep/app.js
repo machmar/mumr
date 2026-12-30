@@ -73,9 +73,13 @@ function press(id) {
     hostBody().ask('virtual', { cx: hc.x + Math.cos(hc.yaw) * d, cy: hc.y + Math.sin(hc.yaw) * d, ang: hc.yaw });
   }
 }
-// everybody's wrists with the host's ids, in the common frame (for the moss on overgrown hands)
-function handsCommon(a) {
-  return (a.everyone || []).map((s) => ({ s, id: MINE.has(s.id) ? `p${a.S.me}-${s.id}` : s.id })).filter(({ s }) => !s.foot && s.points && s.points.length).map(({ s, id }) => Object.assign({ id }, T.wristOf(a.sourceToCommon(s))));
+// the overgrown hands, anybody's, with the host's ids, in the common frame; and the engine is told how much of each the moss hides (its cutout and its ghost fingers give way there)
+function mossyHands(a) {
+  const numb = (state() || {}).numb || {};
+  return (a.everyone || []).map((s) => ({ s, id: MINE.has(s.id) ? `p${a.S.me}-${s.id}` : s.id })).filter(({ s, id }) => numb[id] && !s.foot && s.points && s.points.length).map(({ s, id }) => {
+    a.coverHand(s.id, T.mossCover(numb[id], a.S.serverNow()));
+    return Object.assign({}, a.sourceToCommon(s), { id });
+  });
 }
 
 app = await createApp({
@@ -91,7 +95,7 @@ app = await createApp({
   draw: (a, now) => {
     const s = state(), tables = s && s.phase === 'setup' ? M.room.tables(serverRoom(), T.minTable(s.map)) : [], snap = stream.at(now);
     if (s && s.phase === 'setup') pickTables(a, now, s, tables);
-    draw.update({ state: s, held: heldTable(a, now, s, snap), course: courseOf(s), snap, tables, pointed, now, clock: a.S.serverNow(), hands: handsCommon(a), note: hostHere() ? '' : NO_HOST, touches: { main: a.boardTouches('main') } });
+    draw.update({ state: s, held: heldTable(a, now, s, snap), course: courseOf(s), snap, tables, pointed, now, clock: a.S.serverNow(), hands: mossyHands(a), note: hostHere() ? '' : NO_HOST, touches: { main: a.boardTouches('main') } });
     sound.update(s, snap, Math.min(0.1, (now - lastFrame) / 1000), a.S.serverNow());
     lastFrame = now;
   },

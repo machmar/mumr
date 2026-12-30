@@ -127,7 +127,7 @@ export async function createApp(o) {
   const handMask = createHandMask({ THREE, renderer, scene });
   handMask.enabled = o.handMask !== false;
   const dim = createDim3d({ THREE, scene });                     // the room's dim (dim.js): after the cutouts, before everything else
-  const handCover = dim.cover(handMask.patch, 'hand');           // (while the dim covers the hands they dim and light themselves: dim3d.js covers)
+  const handCover = [0, 1].map((i) => dim.cover(handMask.patch(i), 'hand'));           // (while the dim covers the hands they dim and light themselves: dim3d.js covers)
   const handWall = o.handWall ? createHandWall({ THREE, parent: world }) : null;
   const controllers = createControllers({ THREE, renderer, scene, world });     // (every controller in the room drawn as its own model: issue #2)
   const ctrlRays = o.rays === false ? null : createPointers({ THREE, parent: world });   // (a pointing controller's line, everybody's: rays: false when the app draws its own)
@@ -358,6 +358,7 @@ export async function createApp(o) {
 
   // ---- every frame
   let head = [0, 0, 0, 1.6, 0], redrawAt = 0, drag = null, statusAt = 0, headLogAt = 0, netAt = 0;
+  let covers = new Map();                                       // (app.coverHand: said in the last frame's draw, used in the next)
   const handPinch = new Map(), v3 = new THREE.Vector3(), planeState = {};
   function readHead(frame) {
     if (frame && xr) {
@@ -376,6 +377,11 @@ export async function createApp(o) {
     headCommon: () => { const c = toC([head[0], head[1], head[3]]); return { x: c[0], y: c[1], z: c[2], yaw: yawToC(head[2]), pitch: head[4] || 0 }; }, presence, menus, lineup, sys, room, grips, handMask, get feet() { return FEET; }, set feet(v) { FEET = ['off', 'show', 'kick'].includes(v) ? v : 'off'; }, life, say, bodies, ownerText,
     head: () => head, xr: () => xr, gestures: [], everyone: [],
     dim: (want) => S.dim(want), dimLevel: () => M.dim.level(S.doc.dim, S.serverNow()),
+    // something this app draws covers a hand (moss on it, a glove): how far each of its 25 joints is covered, 0 to 1. The engine then keeps that
+    // hand out of its way there: this page's own hand loses its cutout, and the ghost fingers of anybody's hand fade. id: as in app.everyone
+    // ('left', 'p1-left'). Say it in draw, every frame while it is so; the hand is as always again as soon as it is not said. Say it on every
+    // page, for everybody's hands, from shared state (Rule 1)
+    coverHand: (id, amounts) => { covers.set(id, amounts); },
     boardTouches: (id) => boardTouching.get(`board:${id}`) || [], buzz: (id, v, ms) => buzz(id, v, ms), lights: { hemi, sun }, relight: (list) => dim.lights(list), relightQuality: (o) => dim.quality(o) };
   // the hands on the hand wall: everybody's, with their gestures (this page's first, then the others by slot)
   const hex = (c) => `#${(c >>> 0).toString(16).padStart(6, '0')}`;
@@ -385,7 +391,13 @@ export async function createApp(o) {
       return { name: `${mine ? 'you' : `player ${slot + 1}`}, ${side}`, colour: slot === null ? '#ece9e2' : hex(PLAYER_COLOURS[slot % PLAYER_COLOURS.length]), source: src, g, order: mine ? -1 : slot };
     }).sort((a, b) => a.order - b.order);
   }
-  const pics = { n: 0, late: 0, at: 0 };                         // (pictures drawn since the log's last line on them, and how many of them came late)
+  let pics = M.life.pics(0);                                     // (pictures drawn since the log's last line on them, how many of them came late, what they cost: life.js)
+  function render(now, game) {
+    const t0 = performance.now();
+    renderer.render(scene, camera);
+    const t1 = performance.now(), r = renderer.info.render;
+    pics.page += t0 - now; pics.game += game; pics.draw += t1 - t0; pics.most = Math.max(pics.most, t1 - now); pics.calls += r.calls; pics.tris += r.triangles;
+  }
   function onFrame(time, frame) {
     const now = performance.now(), dt = Math.min(0.05, Math.max(0, (now - last) / 1000)), hz = (xr && xr.session.frameRate) || 72;
     pics.n++; if (now - last > 1500 / hz) pics.late++; last = now;
@@ -415,7 +427,7 @@ export async function createApp(o) {
       const h = handsXR.find((q) => q.id === id && q.jp), g = ghosts[id];
       if (!h || !ghost) { g.mesh.visible = false; continue; }
       const gr = grips.of(id);
-      g.update(h.jp, h.jr, o.ghostColour === 'grips' ? GHOST_COLOURS[gr.kind] || GHOST_COLOURS.idle : typeof o.ghostColour === 'function' ? o.ghostColour(id, own, gr) : GHOST_COLOURS.idle);
+      g.update(h.jp, h.jr, o.ghostColour === 'grips' ? GHOST_COLOURS[gr.kind] || GHOST_COLOURS.idle : typeof o.ghostColour === 'function' ? o.ghostColour(id, own, gr) : GHOST_COLOURS.idle, covers.get(id));
     }
     ownShoes.update(feet);
     mouseDot.visible = !xr && !!mouse;
@@ -432,13 +444,15 @@ export async function createApp(o) {
     const all = presence.hands(lineup.active ? [] : own.concat(FEET === 'kick' ? feet : []), now);         // (a hand that lines up does not touch anything)
     if (!lineup.active) for (const b of bodies) b.frame(now, own);
     if (!lineup.active) propsStep(dt, now / 1000, all, now);
+    const g0 = performance.now();
     if (o.step) o.step(dt, now / 1000, all, own);
+    const stepMs = performance.now() - g0;
     for (const b of bodies) b.send(now);
     menusFrame(now, dt, head, handsXR, tips);
     windowsFrame(now, dt, head, handsXR);
     modelFrame(now, own);
     const othersNow = presence.others(now);
-    players.update(othersNow.map((q) => ({ slot: q.slot, head: q.head, sources: q.sources })), dt);
+    players.update(othersNow.map((q) => ({ slot: q.slot, head: q.head, sources: q.sources })), dt, covers);
     controllers.update(controllerList(othersNow, own));
     if (ctrlRays) ctrlRays.update(controllerRays());
     players.marks(Object.assign(lineup.marks(), { camKnobs: lineup.active ? camKnobs.knobs(camsMine).slice(0, 8) : [] }));
@@ -450,14 +464,17 @@ export async function createApp(o) {
     }
     room3d.set(room.local()); room3d.group.visible = !xr || lineup.active;
     if (handWall) handWall.update(room.local(), wallHands(), now, viewerPreview || viewerSpot());
-    if (xr) { handMask.cover(dim.over ? handCover : null); handMask.update(); }
+    if (xr) { handMask.cover(dim.over ? handCover : null); handMask.update(covers); }
     dim.surfaces(room.local(), world);                                 // (the real surfaces the app's lights light: the room this page uses)
     dim.update(M.dim.level(S.doc.dim, S.serverNow()));
+    const g1 = performance.now();
+    covers = new Map();
     if (o.draw) o.draw(app, now);
+    const drawMs = performance.now() - g1;
     if (!xr) controls.update();
-    renderer.render(scene, camera);
+    render(now, stepMs + drawMs);
     if (now - statusAt > 300) status(now);
-    if (now - pics.at > 5000) { if (xr) life(`xr: ${(1000 * pics.n / (now - pics.at)).toFixed(0)} pictures/s of ${hz}, ${pics.late} late`); Object.assign(pics, { n: 0, late: 0, at: now }); }
+    if (now - pics.at > 5000) { if (xr) life(M.life.picsLine(pics, now - pics.at, hz)); pics = M.life.pics(now); }
     // every 5 s the network in the log: round trip, the other players' hand packets and the bodies' (rate, gaps, age)
     if (S.connected && now - netAt > 5000) { netAt = now; life(M.presence.netLine(link.rtt, presence.report(now), bodies.filter((b) => !S.holds(b.token)).map((b) => ({ token: b.token, from: ownerText(S.holder(b.token)), r: b.report(now) })), (s) => ownerText(s))); }
   }
