@@ -62,12 +62,22 @@
     clear() { this.state.clear(); }
   }
 
-  // The index fingertips as the line-up wants them: [{ id, x, y, z, pinch }] on the floor plan
+  // The index fingertips as the line-up wants them: [{ id, x, y, z, pinch }] on the floor plan (a controller's tip has ctrl: true: it is a point in
+  // the air, which pulls the knobs but takes no spot; stands() is how a controller does that)
   function tips(sources, pinches) {
     const out = [];
     for (const s of sources || []) {
       const p = (s.points || []).find((q) => q.name === 'index' || q.name === 'ctrl');
-      if (p) out.push({ id: s.id, x: p.x, y: p.y, z: p.z, pinch: !!(pinches && pinches[s.id]) });
+      if (p) out.push(Object.assign({ id: s.id, x: p.x, y: p.y, z: p.z, pinch: !!(pinches && pinches[s.id]) }, s.ctrl ? { ctrl: true } : {}));
+    }
+    return out;
+  }
+  // The controllers as the line-up wants them, to be stood on a spot and leaned round (pivot.js): [{ id, p (the grip), q, pinch }] on the floor plan
+  function stands(sources) {
+    const out = [];
+    for (const s of sources || []) {
+      const p = s.ctrl && s.q && (s.points || []).find((q) => q.name === 'palm');
+      if (p) out.push({ id: s.id, p: [p.x, p.y, p.z], q: s.q, pinch: !!s.pinch });
     }
     return out;
   }
@@ -94,5 +104,5 @@
       { name: 'heel', x: ankle[0] - ux * SHOE.back, y: ankle[1] - uy * SHOE.back, z: ankle[2] - SHOE.heelDown }] };
   }
 
-  M.hands = { J, TIP, PALM, PINCH_ON, PINCH_OFF, source, controller, padOf, PAD, PROFILE_KIND, Pinch, tips, nearest, tipsDist, shoe, SHOE };
+  M.hands = { J, TIP, PALM, PINCH_ON, PINCH_OFF, source, controller, padOf, PAD, PROFILE_KIND, Pinch, tips, stands, nearest, tipsDist, shoe, SHOE };
 })(typeof module !== 'undefined' ? (module.exports = require('./ns.js')) : (globalThis.MUMR = globalThis.MUMR || {}));
