@@ -9,7 +9,8 @@
 //   new LineUp(session, space, { keeper, store, key, say, life, aligner }); setKeeper(k) when an XR session starts
 //   ACTIONS                        the ids of its buttons: add them to the session's `actions`
 //   press(id)                      one of them was pressed on this page's menu -> true when it was one of ours
-//   update(nowMs, dt, tips)        every frame; tips: hands.tips() of this page's own hands (floor plan)
+//   update(nowMs, dt, tips, stands)        every frame; tips: hands.tips() of this page's own hands (floor plan); stands: hands.stands(): a controller
+//                                  takes a spot by being stood on it and leaned round in a circle (for whoever cannot see the crosses, a friend does it)
 //   given(frame)                   a frame from elsewhere (a PC rehearsal: ?frame=x,y,deg, or a shared space): lined up without spots
 //   rows(), note()                 what the menu shows while lining up (menus.grid rows) and the line of text for the title
 //   marks()                        what xr/players3d.js draws: this player's spots, knobs and ring, everybody's check marks
@@ -20,6 +21,7 @@
   // three rows for menus.grid from Aligner.fields(): the spot's state, then Create / Delete / Lock (also for another player's menu)
   // what one spot's field says: armed (waiting for a fingertip), placed (how far up), or empty
   function stateText(f, k) {
+    if (f.armed && f.lean !== undefined) return f.lean > 0 ? `keep leaning: ${f.lean} %` : 'stand the controller on it, lean it round';
     return f.armed ? (f.left ? `keep still: ${f.left} s` : 'rest a fingertip') : f.placed ? `placed${f.mm === null || f.mm === undefined ? '' : `, ${f.mm} mm up`}` : k < 2 ? 'empty' : 'no check mark';
   }
   function rowsFrom(fields, lined) {
@@ -91,7 +93,7 @@
       const A = this.aligner;
       if (id === 'lineUp') {
         this.active = !this.active;
-        if (this.active) { A.beginSession(); this.say(A.frame ? 'Line up: rest a fingertip on spot 1 to place the spots again, or use the fields' : `Line up: rest an index fingertip on spot 1 for ${A.cfg.dwell} s`); }
+        if (this.active) { A.beginSession(); this.say(A.leaning ? 'Line up: stand the controller on the end of its handle on spot 1 and lean it round in a circle' : A.frame ? 'Line up: rest a fingertip on spot 1 to place the spots again, or use the fields' : `Line up: rest an index fingertip on spot 1 for ${A.cfg.dwell} s`); }
         else { A.endSession(); if (A.rev !== this.savedRev) this.save(); this.say(A.frame ? `Lined up on two spots ${Math.round(A.frame.dist * 100)} cm apart` : 'Not lined up: you play alone'); }
         return true;
       }
@@ -101,7 +103,7 @@
       const i = +m[1] - 1, n = i + 1, what = i === 2 ? 'The check mark' : `Spot ${n}`;
       if (m[2] === 'create') {
         const r = A.create(i);
-        this.say(r === 'armed' ? (i === 2 ? 'Check mark: rest a fingertip on spot 3' : `Spot ${n}: rest a fingertip on the floor for ${A.cfg.dwell} s`)
+        this.say(r === 'armed' && A.leaning ? `${what}: stand the controller on spot ${n} and lean it round in a circle` : r === 'armed' ? (i === 2 ? 'Check mark: rest a fingertip on spot 3' : `Spot ${n}: rest a fingertip on the floor for ${A.cfg.dwell} s`)
           : r === 'cancelled' ? `${what}: not waiting for it any more` : r === 'locked' ? `${what} is locked: unlock it first` : 'Place spots 1 and 2 first');
       } else if (m[2] === 'delete') {
         const r = A.remove(i);
@@ -114,15 +116,17 @@
       return true;
     }
 
-    update(nowMs, dt, tips) {
+    update(nowMs, dt, tips, stands = []) {
       const A = this.aligner;
+      A.leaning = stands.length > 0;
       if (this.active) {
-        const r = A.update(dt, tips);
+        const r = A.update(dt, tips, stands);
         if (r === 'took1' || r === 'took2') {
           const n = r === 'took1' ? 1 : 2;
           this.say(A.frame ? `Spot ${n} placed: lined up, the spots are ${Math.round(A.frame.dist * 100)} cm apart` : `Spot ${n} placed. Now spot ${n === 1 ? 2 : 1}`);
           this._tell(true);
         } else if (r === 'tooClose') this.say('Too close to the other spot: they must be at least 15 cm apart');
+        else if (r === 'slipped') this.say('It slipped: stand it on the cross again');
         else if (r === 'check') this.say('Check mark placed: the others see whether it is on spot 3');
       }
       this.space.set(A.frame, this.space.floorY);
@@ -151,7 +155,8 @@
       const A = this.aligner;
       if (!this.active) return A.frame ? (A.frame.how === 'given' ? 'lined up (a given frame)' : `lined up, ${Math.round((A.frame.dist || 0) * 100)} cm`) : 'not lined up';
       const w = A.want(), left = Math.ceil(A.cfg.dwell * (1 - A.progress));
-      return A.grabbed ? `spot ${A.grabbed.i + 1}, ${A.grabbed.axis}: ${(A.grabbed.pull * A.cfg.fine * 1000).toFixed(1)} mm` : A.progress > 0 ? `keep still: ${left} s`
+      return A.grabbed ? `spot ${A.grabbed.i + 1}, ${A.grabbed.axis}: ${(A.grabbed.pull * A.cfg.fine * 1000).toFixed(1)} mm` : A.leaning && w !== null ? (A.progress > 0 ? `keep leaning: ${Math.round(100 * A.progress)} %` : `stand the controller on spot ${w + 1} and lean it round in a circle`)
+        : A.progress > 0 ? `keep still: ${left} s`
         : w === 2 ? 'rest a fingertip on the check spot (spot 3)' : w !== null ? `rest a fingertip on spot ${w + 1} for ${A.cfg.dwell} s` : 'pull a knob to adjust, or press Create on a spot';
     }
     // three rows for menus.grid: the spot's state, then Create / Delete / Lock
