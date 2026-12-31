@@ -1,6 +1,7 @@
-// Entering mixed reality, and the XR calls the plain modules need (an ES module; the page gives it THREE's renderer).
+// Entering mixed reality (or VR: mode), and the XR calls the plain modules need (an ES module; the page gives it THREE's renderer).
 //
-//   const xr = await enterXR({ renderer, life, onReset, onEnd, onVisibility, features })
+//   const xr = await enterXR({ renderer, life, onReset, onEnd, onVisibility, features, mode })   mode: 'immersive-ar' (default) or 'immersive-vr' (blind.js mode)
+//   xr.mode, xr.blind         blind: this player cannot see the room (the session is opaque), whatever was asked for
 //   xr.session, xr.refSpace, xr.features (what the browser granted), xr.select (inputSource -> pinching, from select events)
 //   xr.anchorIO(storageKey)   the io for anchor.js Keeper (persistent anchor by its handle in localStorage)
 //   xr.frame                  the current XRFrame: set it at the start of every frame callback (anchors can only be made inside one)
@@ -11,20 +12,21 @@
 const M = () => globalThis.MUMR;
 const OPTIONAL = ['hand-tracking', 'anchors', 'plane-detection', 'mesh-detection', 'body-tracking', 'shared'];
 
-export async function enterXR({ renderer, life = () => {}, onReset = () => {}, onEnd = () => {}, onVisibility = () => {}, features = OPTIONAL } = {}) {
+export async function enterXR({ renderer, life = () => {}, onReset = () => {}, onEnd = () => {}, onVisibility = () => {}, features = OPTIONAL, mode = 'immersive-ar' } = {}) {
+  const want = mode === 'immersive-vr' ? features.concat('bounded-floor') : features;       // (the Guardian area: what a line-up is kept against without anchors)
   const tries = [
-    { requiredFeatures: ['local-floor'], optionalFeatures: features },
-    { requiredFeatures: ['local-floor'], optionalFeatures: features.filter((f) => f !== 'shared' && f !== 'mesh-detection' && f !== 'body-tracking') },
+    { requiredFeatures: ['local-floor'], optionalFeatures: want },
+    { requiredFeatures: ['local-floor'], optionalFeatures: want.filter((f) => f !== 'shared' && f !== 'mesh-detection' && f !== 'body-tracking') },
     { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking'] },
   ];
   let session = null, err = null;
-  for (const init of tries) { try { session = await navigator.xr.requestSession('immersive-ar', init); break; } catch (e) { err = e; life(`xr: refused with ${init.optionalFeatures.join(', ')}: ${e && e.message ? e.message : e}`); } }
-  if (!session) throw err || new Error('no immersive-ar session');
+  for (const init of tries) { try { session = await navigator.xr.requestSession(mode, init); break; } catch (e) { err = e; life(`xr: refused with ${init.optionalFeatures.join(', ')}: ${e && e.message ? e.message : e}`); } }
+  if (!session) throw err || new Error(`no ${mode} session`);
   renderer.xr.setReferenceSpaceType('local-floor');
   await renderer.xr.setSession(session);
   const xr = { session, refSpace: renderer.xr.getReferenceSpace(), features: Array.from(session.enabledFeatures || []), select: new Map(), frame: null,
-    shared: { state: 'not asked', uuid: null }, sharedSpace: null };
-  life(`xr: session started; features ${xr.features.join(', ') || '(the browser does not say)'}`);
+    mode, blind: session.environmentBlendMode === 'opaque', shared: { state: 'not asked', uuid: null }, sharedSpace: null };
+  life(`xr: ${mode} session started, blend mode ${session.environmentBlendMode || 'unknown'}${xr.blind ? ' (this player cannot see the room)' : ''}; features ${xr.features.join(', ') || '(the browser does not say)'}`);
   session.addEventListener('selectstart', (e) => xr.select.set(e.inputSource, true));
   session.addEventListener('selectend', (e) => xr.select.set(e.inputSource, false));
   session.addEventListener('visibilitychange', () => { life(`xr: ${session.visibilityState}`); onVisibility(session.visibilityState); });

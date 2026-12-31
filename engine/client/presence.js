@@ -7,6 +7,7 @@
 (function (M) {
   const SEND_EVERY = 22;        // ms: 45 a second
   const FRESH = 500;            // ms: another player's hands older than this are not used
+  const CLEAR = 0.5;            // m: a live player this near a lost one's last place: that place is known again (known())
   // A hand's speed is worked out from its own headset's clock (the packet's), not from when packets arrive here: a late or a dropped packet
   // then does not make a hand look still and then fast (Marek's run, 2026-10-26: about 1 hand packet in 10 was dropped on the way to the
   // host, a slow push stalled and a quick hit launched). The speed is smoothed over TAU; between packets hands() carries a hand on along
@@ -28,6 +29,7 @@
       this.every = opts.every || SEND_EVERY; this.fresh = opts.fresh || FRESH;
       this.guard = new M.wire.Guard();
       this.players = new Map();          // slot -> { at (ms, ours), clock (ms, theirs), head, sources } in our coordinates
+      this.last = new Map();             // slot -> { at, clock, data } the last packet of everybody ever heard from, in the COMMON frame (known())
       this._sentAt = -1e9;
       this.stats = { sent: 0, got: 0, old: 0 };
       this.net = new Map();              // slot -> { n, gap (ms, their clock), ages: [ms] } since the last report()
@@ -55,15 +57,9 @@
       if (!p || p.name !== 'presence') return false;
       if (!this.guard.fresh(p.type, p.slot, p.clock)) { this.stats.old++; return false; }
       this.session.seen(p.slot, nowMs);
-      const sp = this.space;
-      if (!sp.ok) return false;
-      const h = p.data.head, c = sp.fromCommon([h[0], h[1], h[3]]);
-      const sources = p.data.sources.map((s) => Object.assign({}, s, {
-        points: s.points.map((q) => { const o = sp.fromCommon([q.x, q.y, q.z]); return { name: q.name, x: o[0], y: o[1], z: o[2] }; }),
-        joints: s.joints ? s.joints.map((j) => sp.fromCommon(j)) : undefined,
-        yaw: Number.isFinite(s.yaw) ? sp.yawFromCommon(s.yaw) : undefined,
-        q: s.q ? turnZ(sp.yawFromCommon(0), s.q) : undefined,
-      }));
+      this.last.set(p.slot, { at: nowMs, clock: p.clock, data: p.data });
+      if (!this.space.ok) return false;
+      const { head, sources } = this._own(p.data);
       // each point's and joint's speed (their clock), smoothed: s.points[i].v, s.jv[i]
       const was = this.players.get(p.slot), dt = was ? (p.clock - was.clock) / 1000 : 0;
       for (const src of sources) {
@@ -71,7 +67,7 @@
         src.points.forEach((q, i) => { const o = old && old.points[i] && old.points[i].name === q.name ? old.points[i] : null; q.v = speedOf(o && { p: [o.x, o.y, o.z], v: o.v }, [q.x, q.y, q.z], dt); });
         if (src.joints) src.jv = src.joints.map((j, i) => speedOf(old && old.joints && old.joints[i] ? { p: old.joints[i], v: old.jv && old.jv[i] } : null, j, dt));
       }
-      this.players.set(p.slot, { at: nowMs, clock: p.clock, head: [c[0], c[1], sp.yawFromCommon(h[2]), c[2], h[4]], sources });
+      this.players.set(p.slot, { at: nowMs, clock: p.clock, head, sources });
       this.stats.got++;
       // for the log: how many came, the longest gap between them (their clock), and how old each was on arrival (both clocks set to the
       // server's: ours by the link's pings, theirs as the server passes it on, session.clocks)
@@ -81,6 +77,31 @@
       if (Number.isFinite(mine) && Number.isFinite(theirs)) st.ages.push(nowMs + mine - (p.clock + theirs));
       this.net.set(p.slot, st);
       return true;
+    }
+    // a packet's data (common frame) in our own coordinates
+    _own(data) {
+      const sp = this.space, h = data.head, c = sp.fromCommon([h[0], h[1], h[3]]);
+      const sources = data.sources.map((s) => Object.assign({}, s, {
+        points: s.points.map((q) => { const o = sp.fromCommon([q.x, q.y, q.z]); return { name: q.name, x: o[0], y: o[1], z: o[2] }; }),
+        joints: s.joints ? s.joints.map((j) => sp.fromCommon(j)) : undefined,
+        yaw: Number.isFinite(s.yaw) ? sp.yawFromCommon(s.yaw) : undefined,
+        q: s.q ? turnZ(sp.yawFromCommon(0), s.q) : undefined,
+      }));
+      return { head: [c[0], c[1], sp.yawFromCommon(h[2]), c[2], h[4]], sources };
+    }
+    // Where everybody is AS FAR AS WE KNOW, for a player who cannot see the room: also who went quiet or whose page is gone (live: false, where they
+    // were last seen), because the person may still stand there. Never dropped by time: a lost one goes when they are back, or when a live
+    // player's head comes within CLEAR of the place. Not for a simulation (others() is). -> [{ slot, live, age (ms), head, sources }]
+    known(nowMs) {
+      const S = this.session, out = [];
+      if (!this.space.ok) return out;
+      for (const [slot, p] of this.last) out.push(Object.assign({ slot, live: nowMs - p.at <= this.fresh && S.peers.has(slot) && !!S.lined(slot), age: nowMs - p.at }, this._own(p.data)));
+      const live = out.filter((p) => p.live);
+      return out.filter((p) => {
+        if (p.live || !live.some((l) => Math.hypot(l.head[0] - p.head[0], l.head[1] - p.head[1]) < CLEAR)) return true;
+        this.last.delete(p.slot);
+        return false;
+      }).sort((a, b) => a.slot - b.slot);
     }
     // the other players that are lined up and heard from lately: [{ slot, time (s, their clock), head, sources }]
     others(nowMs) {
