@@ -77,7 +77,7 @@
       this.grips = new M.grab.Grips(); this.t = 0; this.lastRev = -1;
       this.course = null; this.tableKey = null; this.realAt = undefined; this.roomKey = null; this.roomObj = undefined;
       this.boulders = six(() => null); this.before = six(() => null); this.still = six(() => 0); this.speed = six(() => 0); this.off = six(() => 0); this.touch = six(() => ({ blk: null, v: [0, 0], took: 0 })); this.blast = six(() => false); this.onRoad = six(() => false); this.over_ = six(() => null); this.cracked = [null, null]; this.armed = [false, false]; this.blocks = []; this.breaks = [];
-      this.sticks = [0, 1].map(() => ({ hand: null, off: [0, 0, 0], tilt: [0, 0], dir: null, heldS: 0, pad: null }));
+      this.sticks = [0, 1].map(() => ({ hand: null, off: [0, 0, 0], tilt: [0, 0], dir: null, heldS: 0, pad: false }));
       this.flicks = [0, 1].map(() => ({ hand: null, from: 0, pull: 0 }));
       this.turned = 0; this.bridgeKey = ''; this.seen = new Map(); this.nextId = 2; this.ruins = []; this.holds = new Map(); this.palms = new Map(); this.shut = new Map(); this.lastGrips = []; this.drag = null;      // drag: { slot, cx, cy, ang, at } the virtual table in somebody's fists; holds: hand id -> { blk, prev, v } a block in a hand. A fixed block has a body too, until it takes root on a lane
       this.publish();
@@ -244,12 +244,12 @@
     full(k) { return Math.sqrt(((10 / 7) * this.pull(k) * this.course.rise) / this.course.height); }      // (a low course counts as a high one: the stick is as strong on it)
     knob(k) { const p = this.course.sticks[k]; return [p[0], p[1], p[2] + STICK.H]; }
     trayAt(k, kind) { const c = this.course.trays[k], p = c[kind] || c.trap; return [p[0], p[1], p[2] + TRAY.H]; }
-    // is this hand about to take a block that lies or flies free: thumb and index finger not far apart, with one near them
+    // is this hand about to take a block that lies or flies free: thumb and index finger not far apart, with one near them (a controller: the index finger on the trigger)
     closing(h) {
       const a = (h.points || []).find((p) => p.name === 'thumb'), b = (h.points || []).find((p) => p.name === 'index');
-      if (!a || !b || Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > PICK.GAP) return false;
-      const m = [(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2];
-      return this.blocks.some((x) => x.body && this.farFrom(x, m) < PICK.CLOSING);
+      if (h.ctrl ? !h.pad || !(h.pad.b & M.hands.PAD.trigTouch) : !a || !b || Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > PICK.GAP) return false;
+      const m = M.grab.pinchAt(h);
+      return !!m && this.blocks.some((x) => x.body && this.farFrom(x, m) < PICK.CLOSING);
     }
     // how far a point is from a block's middle (a bridge's stone is large and hollow: from its nearest part, as if that were a small block)
     farFrom(b, at) { const { p, q, parts } = b.body; return parts ? 0.02 + Math.min(...parts.map((x) => boxDist(at, { size: x.size, q, p: p.map((v, i) => v + Q.rotate(q, x.p)[i]) }))) : len(sub(at, p)); }
@@ -335,13 +335,12 @@
         if (h.blk.kind === 'stone' && len(h.v) < SET.SLOW && this.lay(h.blk, h.to, SET.CLICK)) { this.holds.delete(id); continue; }
         this.world.hold(h.blk.body, { p: h.to, q, v: h.v }, { spring: 30, speed: 8, breakAway: 2 });
       }
-      // a controller's thumbstick moves its side's stick while no hand holds it (WebXR: pushed forward is negative y)
-      for (const h of hands) {
-        const side = s.sides[slotOf(h)];
-        if (!h.ctrl || !h.pad || side === undefined || this.sticks[side].hand !== null) continue;
-        const v = [clamp1(-(h.pad.y || 0)), clamp1(h.pad.x || 0)], st = this.sticks[side];
-        if (Math.hypot(v[0], v[1]) > 0.15 || h.id === st.pad) { st.tilt = v; st.pad = Math.hypot(v[0], v[1]) > 0.15 ? h.id : null; }
-      }
+      // a controller's thumbstick moves its side's stick while no hand holds it (WebXR: pushed forward is negative y). Of several, the one pushed furthest; let go or gone, the stick is upright
+      this.sticks.forEach((st, k) => {
+        if (st.hand !== null) return;
+        const v = hands.filter((h) => h.ctrl && h.pad && s.sides[slotOf(h)] === k && !numb(h.id)).map((h) => [clamp1(-(h.pad.y || 0)), clamp1(h.pad.x || 0)]).sort((x, y) => Math.hypot(...y) - Math.hypot(...x))[0];
+        const on = !!v && Math.hypot(...v) > 0.15; if (on || st.pad) st.tilt = on ? v : [0, 0]; st.pad = on;
+      });
       for (const st of this.sticks) {
         const m = Math.hypot(st.tilt[0], st.tilt[1]);
         if (m < 0.2) { st.dir = null; st.heldS = 0; continue; }
