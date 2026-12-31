@@ -47,14 +47,14 @@ export async function enterXR({ renderer, life = () => {}, onReset = () => {}, o
     return { x: m[12], y: -m[14], yaw: Math.atan2(-m[2], m[0]) };
   };
   // (a headset with no camera view and no lasting anchors, i.e. on a PC: the Guardian area is what stays where it is between sessions)
-  const areaOnly = xr.blind && !session.restorePersistentAnchor;
+  const lasting = xr.features.includes('anchors') && !!session.restorePersistentAnchor, areaOnly = xr.blind && !lasting;
   if (areaOnly) session.requestReferenceSpace('bounded-floor').then((s) => { xr.area = s; life(`xr: play area with ${s.boundsGeometry ? s.boundsGeometry.length : 0} corners`); }, (e) => life(`xr: no play area (${e && e.message ? e.message : e}): the line-up is not kept`));
   xr.anchorIO = (key = 'mumr.anchor') => (areaOnly ? M().blind.areaIO({
     space: () => { const id = xr.area ? M().blind.areaId(xr.area.boundsGeometry) : null; return id ? { id } : null; },
     pose: () => poseOf(xr.area), store: { getItem: (k) => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v) }, key: `${key}.area`,
     visible: () => !session.visibilityState || session.visibilityState === 'visible', now: () => performance.now(), life,
   }) : {
-    supported: xr.features.includes('anchors') && !!session.restorePersistentAnchor,
+    supported: lasting,
     stored: () => { try { return localStorage.getItem(key); } catch (e) { return null; } },
     store: (uuid) => { try { localStorage.setItem(key, uuid); } catch (e) { /* not kept */ } },
     restore: (uuid) => session.restorePersistentAnchor(uuid),
