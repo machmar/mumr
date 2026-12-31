@@ -139,6 +139,10 @@ export async function createApp(o) {
   const info = await fetch('/info').then((r) => r.json()).catch(() => ({ build: 0 }));
   const NAME = QS.get('name') || o.name || (QUEST ? 'Quest' : 'PC tab');
   const life = M.life.make({ name: NAME });
+  // (an error inside a frame stops every picture after it: it must be in the log, where no console can be opened)
+  let errs = 0;
+  const failed = (e) => { if (errs++ < 5) life(`page error: ${String((e && e.stack) || e).slice(0, 600).replace(/\s*\n\s*/g, ' | ')}`); };
+  addEventListener('error', (ev) => failed(ev.error || ev.message)); addEventListener('unhandledrejection', (ev) => failed(ev.reason));
   // (an id this headset keeps, so that somebody who comes back is known to be the same one whatever slot they get: presence.js known())
   const PAGE_ID = `${NAME}:${(() => { let v = null; try { v = localStorage.getItem('mumr.page'); if (!v) localStorage.setItem('mumr.page', v = Math.random().toString(36).slice(2, 10)); } catch (e) { v = Math.random().toString(36).slice(2, 10); } return v; })()}`;
   let sayT = -1e9;
