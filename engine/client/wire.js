@@ -9,7 +9,7 @@
 //                    flag 1: 75 x i16, the 25 WebXR joints in mm;  otherwise u8 n, then n x (u8 name (NAMES), 3 x i16 mm)
 //          flags: 1 joints, 2 foot, 4 grip, 8 may push but not hold, 16 pinching, 32 a controller's turn follows (4 x i16, the
 //          quaternion x 32767, floor plan axes), 64 a controller's pad follows (u8 trigger, u8 squeeze, i8 stick x, i8 stick y, u8 bits:
-//          hands.js PAD); a source with 32 or 64 is a controller (ctrl: true)
+//          hands.js PAD); a source with 32 or 64 is a controller (ctrl: true), 128 resting: drawn, but it touches nothing (blind.js Rest)
 //          (byte for byte Nudgy's P packet when there is no controller)
 //   M (4)  menus: JSON (where a player's panels float and what mode they are in; ten a second, small)
 // Positions are in the common frame (align.js Space): heights above the common floor.
@@ -100,7 +100,7 @@
       const w = whole(s), id = P.ids.indexOf(String(s.id));
       out[o] = id < 0 ? 2 : id;
       const q = hasQ(s), pad = hasPad(s);
-      out[o + 1] = (w ? 1 : 0) + (s.foot ? 2 : 0) + (s.grip ? 4 : 0) + (s.noHold ? 8 : 0) + (s.pinch ? 16 : 0) + (q ? 32 : 0) + (pad ? 64 : 0);
+      out[o + 1] = (w ? 1 : 0) + (s.foot ? 2 : 0) + (s.grip ? 4 : 0) + (s.noHold ? 8 : 0) + (s.pinch ? 16 : 0) + (q ? 32 : 0) + (pad ? 64 : 0) + (s.rest ? 128 : 0);
       d.setInt16(o + 2, s.yaw === undefined ? -32768 : ang(s.yaw), true);
       o += 4;
       if (q) { const l = Math.hypot(...s.q) || 1; for (let k = 0; k < 4; k++, o += 2) d.setInt16(o, Math.round((s.q[k] / l) * 32767), true); }
@@ -130,6 +130,7 @@
       if (fl & 4) s.grip = true;
       if (fl & 8) s.noHold = true;
       if (fl & 16) s.pinch = true;
+      if (fl & 128) s.rest = true;
       if (yaw !== -32768) s.yaw = yaw / 1e4;
       o += 4;
       if (fl & 32) {

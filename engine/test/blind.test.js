@@ -236,3 +236,27 @@ test('the wrist menu offers Checked or lining up again', () => {
   assert.ok(ids(true).includes('lineOk') && ids(true).includes('lineUp') && ids(true).includes('sysClose') === ids(false).includes('sysClose'));
   assert.ok(!ids(false).includes('lineOk')); assert.ok(M.sysmenu.SysMenu.ACTIONS.includes('lineOk'));
 });
+
+// ---- the game is left alone until the line-up is right (headset run 2026-12-31: the trigger that pressed Checked also picked a table)
+test('resting: until the line-up is checked and 5 s after, never for a short loss of tracking after that', () => {
+  const r = new M.blind.Rest(), ok = { connected: true, tracked: true, lined: true, trust: 'ok', lining: false }, at = (t, o) => r.update(t, Object.assign({}, ok, o));
+  assert.deepEqual(at(0, { lined: false }), { on: true, left: 0 });
+  assert.deepEqual(at(100, { trust: 'unsure' }), { on: true, left: 0 });
+  assert.deepEqual(at(200, { trust: 'half' }), { on: true, left: 0 });
+  assert.deepEqual(at(1000, { lining: true }), { on: true, left: 0 });
+  assert.deepEqual(at(1001), { on: true, left: 5 });
+  assert.deepEqual(at(5500), { on: true, left: 1 });
+  assert.deepEqual(at(6000), { on: false, left: 0 });
+  assert.equal(at(7000, { tracked: false }).on, true); assert.equal(at(7001).on, false, 'back at once');
+  assert.equal(at(8000, { connected: false }).on, true); assert.equal(at(8001).on, false);
+  assert.equal(new M.blind.Rest().update(0, ok).on, false, 'lined up from the start');
+  assert.deepEqual(M.blind.notice({ connected: true, lined: true, hasRoom: true, unplaced: [], rest: 3 }), { text: 'You can play in 3 s', block: false });
+});
+
+test('a resting hand is sent and drawn for everybody, and no simulation gets it', () => {
+  const { hub, P: [A, B] } = room4(2), s = (id, more) => Object.assign({ id, pinch: true, points: [{ name: 'index', x: 0, y: 0, z: 1 }] }, more);
+  A.now = 1000; B.presence.send(1000, [1, 0, 0, 1.6, 0], [s('left', { rest: true }), s('right')]); hub.flush();
+  assert.deepEqual(A.presence.others(1000)[0].sources.map((q) => q.id), ['left', 'right']);
+  assert.deepEqual(A.presence.hands([s('left', { rest: true }), s('right')], 1000).map((q) => q.id), ['right', 'p1-right']);
+  assert.deepEqual(A.presence.hands([s('left', { rest: true })], 1000, true).map((q) => q.id), ['left', 'p1-left', 'p1-right']);
+});
