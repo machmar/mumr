@@ -187,7 +187,7 @@ export async function createApp(o) {
     camMarks.update(cams.map((c) => camKnobs.pose(c)));          // (the one a hand holds is drawn where the hand has taken it: the world catches up a moment later)
   }
   const sys = new SysMenu(S, lineup, {
-    exit: () => { if (xr) { life('xr: the Exit button ended the session'); xr.session.end(); } else say('Not in mixed reality'); },
+    exit: () => { if (xr) { life('xr: the Exit button ended the session'); xr.session.end(); } else say('Not in the headset'); },
     roomSetup: () => { const r = xr ? xr.roomSetup() : 'none'; say(r === 'started' ? 'Room setup: the headset takes over' : r === 'used' ? 'Room setup was used once: leave mixed reality and come back for it again' : 'No room setup here'); },
     roomUsed: () => !!(xr && xr.roomUsed),
     room, life, cams: camInfo, camReset, camHere,
@@ -301,12 +301,23 @@ export async function createApp(o) {
   ] });
 
   // ---- mixed reality
-  if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-ar').then((ok) => { $('enter').hidden = !ok; if (!ok) $('xrNote').textContent = 'no mixed reality in this browser: desktop rehearsal'; });
+  // (a browser with VR only gets Enter VR; ?vr=1 asks for VR on a headset that has both, and shows a VR player's view on the desktop)
+  let xrMode = null;
+  const blind = () => (xr ? xr.blind : QS.get('vr') === '1'), modeName = () => (xrMode === 'immersive-vr' ? 'VR' : 'mixed reality');
+
+  if (navigator.xr && navigator.xr.isSessionSupported) {
+    const can = (m) => navigator.xr.isSessionSupported(m).catch(() => false);
+    Promise.all([can('immersive-ar'), can('immersive-vr')]).then(([ar, vr]) => {
+      xrMode = M.blind.mode({ ar, vr, forced: QS.get('vr') === '1' });
+      $('enter').hidden = !xrMode;
+      if (xrMode) $('enter').textContent = `Enter ${modeName()}`; else $('xrNote').textContent = 'no mixed reality in this browser: desktop rehearsal';
+    });
+  }
   $('enter').onclick = async () => {
     clicks.unlock();                                           // (the menu's clicks: a page may make no sound before a tap)
     try {
-      xr = await enterXR({ renderer, life, onReset: (F) => keeper && keeper.reset(F), onEnd: ended, onVisibility: (v) => { if (v === 'hidden') away(); } });
-    } catch (e) { $('xrNote').textContent = `Could not start mixed reality: ${e && e.message ? e.message : e}`; return; }
+      xr = await enterXR({ renderer, life, mode: xrMode || 'immersive-ar', onReset: (F) => keeper && keeper.reset(F), onEnd: ended, onVisibility: (v) => { if (v === 'hidden') away(); } });
+    } catch (e) { $('xrNote').textContent = `Could not start ${modeName()}: ${e && e.message ? e.message : e}`; return; }
     scene.background = null; grid.visible = false; mouseDot.visible = false;
     lineup.restart();
     keeper = new M.anchor.Keeper(xr.anchorIO(o.anchorKey || 'mumr.anchor'));
@@ -373,7 +384,7 @@ export async function createApp(o) {
     // the point `dist` m ahead of this player (and `up` m from the floor; default: on the floor), in the common frame; and their head there
     inFront: (dist = 0.5, up = null) => { const h = head, p = [h[0] + Math.cos(h[2]) * dist, h[1] + Math.sin(h[2]) * dist, up === null ? 0 : up]; return toC(p); },
     headCommon: () => { const c = toC([head[0], head[1], head[3]]); return { x: c[0], y: c[1], z: c[2], yaw: yawToC(head[2]), pitch: head[4] || 0 }; }, presence, menus, lineup, sys, room, grips, handMask, get feet() { return FEET; }, set feet(v) { FEET = ['off', 'show', 'kick'].includes(v) ? v : 'off'; }, life, say, bodies, ownerText,
-    head: () => head, xr: () => xr, gestures: [], everyone: [],
+    head: () => head, xr: () => xr, blind, gestures: [], everyone: [],
     dim: (want) => S.dim(want), dimLevel: () => M.dim.level(S.doc.dim, S.serverNow()),
     boardTouches: (id) => boardTouching.get(`board:${id}`) || [], buzz: (id, v, ms) => buzz(id, v, ms), lights: { hemi, sun }, relight: (list) => dim.lights(list), relightQuality: (o) => dim.quality(o) };
   // the hands on the hand wall: everybody's, with their gestures (this page's first, then the others by slot)
@@ -447,7 +458,7 @@ export async function createApp(o) {
     }
     room3d.set(room.local()); room3d.group.visible = !xr || lineup.active;
     if (handWall) handWall.update(room.local(), wallHands(), now, viewerPreview || viewerSpot());
-    if (xr) { handMask.cover(dim.over ? handCover : null); handMask.update(); }
+    if (xr) { handMask.cover(dim.over ? handCover : null); handMask.update(!xr.blind); }     // (no room to see through a hole: no holes)
     dim.surfaces(room.local(), world);                                 // (the real surfaces the app's lights light: the room this page uses)
     dim.update(M.dim.level(S.doc.dim, S.serverNow()));
     if (o.draw) o.draw(app, now);
