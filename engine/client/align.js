@@ -276,7 +276,8 @@
       if (!r) return {};
       const progress = far(r);
       if (r.rms > C.leanRms) {
-        if (progress < 1 || r.rms > C.leanSlip) return {};
+        const late = L.P.solve(2);                                       // (still now, only put down or slipped a moment ago: that ages out by itself)
+        if (progress < 1 || r.rms > C.leanSlip || (late && late.rms <= C.leanRms)) return {};
         L.P.clear();
         return { result: 'slipped' };
       }

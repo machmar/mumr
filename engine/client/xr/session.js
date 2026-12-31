@@ -3,7 +3,7 @@
 //   const xr = await enterXR({ renderer, life, onReset, onEnd, onVisibility, features, mode })   mode: 'immersive-ar' (default) or 'immersive-vr' (blind.js mode)
 //   xr.mode, xr.blind         blind: this player cannot see the room (the session is opaque), whatever was asked for
 //   xr.session, xr.refSpace, xr.features (what the browser granted), xr.select (inputSource -> pinching, from select events)
-//   xr.anchorIO(storageKey)   the io for anchor.js Keeper (persistent anchor by its handle in localStorage)
+//   xr.anchorIO(storageKey)   the io for anchor.js Keeper (persistent anchor by its handle in localStorage; on a PC headset the Guardian area: blind.js)
 //   xr.frame                  the current XRFrame: set it at the start of every frame callback (anchors can only be made inside one)
 //   xr.shared                 the probe of the 'shared' reference space: { state, uuid } (see docs/NOTES.md, Answers 4)
 //   xr.sharedFrame()          the shared space as an align.js frame in this headset's floor plan (null until it has a UUID)
@@ -40,19 +40,27 @@ export async function enterXR({ renderer, life = () => {}, onReset = () => {}, o
   }
   probeShared(xr, life);
 
-  xr.anchorIO = (key = 'mumr.anchor') => ({
+  const poseOf = (space) => {
+    const p = xr.frame && space ? xr.frame.getPose(space, xr.refSpace) : null;
+    if (!p) return null;
+    const m = p.transform.matrix;
+    return { x: m[12], y: -m[14], yaw: Math.atan2(-m[2], m[0]) };
+  };
+  // (a headset with no camera view and no lasting anchors, i.e. on a PC: the Guardian area is what stays where it is between sessions)
+  const areaOnly = xr.blind && !session.restorePersistentAnchor;
+  if (areaOnly) session.requestReferenceSpace('bounded-floor').then((s) => { xr.area = s; life(`xr: play area with ${s.boundsGeometry ? s.boundsGeometry.length : 0} corners`); }, (e) => life(`xr: no play area (${e && e.message ? e.message : e}): the line-up is not kept`));
+  xr.anchorIO = (key = 'mumr.anchor') => (areaOnly ? M().blind.areaIO({
+    space: () => { const id = xr.area ? M().blind.areaId(xr.area.boundsGeometry) : null; return id ? { id } : null; },
+    pose: () => poseOf(xr.area), store: { getItem: (k) => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v) }, key: `${key}.area`,
+    visible: () => !session.visibilityState || session.visibilityState === 'visible', now: () => performance.now(), life,
+  }) : {
     supported: xr.features.includes('anchors') && !!session.restorePersistentAnchor,
     stored: () => { try { return localStorage.getItem(key); } catch (e) { return null; } },
     store: (uuid) => { try { localStorage.setItem(key, uuid); } catch (e) { /* not kept */ } },
     restore: (uuid) => session.restorePersistentAnchor(uuid),
     create: () => (xr.frame && xr.frame.createAnchor ? xr.frame.createAnchor(new XRRigidTransform(), xr.refSpace) : Promise.reject(new Error('no frame'))),
     persist: (a) => (a.requestPersistentHandle ? a.requestPersistentHandle() : Promise.resolve(null)),
-    pose: (a) => {
-      const p = xr.frame && a && a.anchorSpace ? xr.frame.getPose(a.anchorSpace, xr.refSpace) : null;
-      if (!p) return null;
-      const m = p.transform.matrix;
-      return { x: m[12], y: -m[14], yaw: Math.atan2(-m[2], m[0]) };
-    },
+    pose: (a) => poseOf(a && a.anchorSpace),
     visible: () => !session.visibilityState || session.visibilityState === 'visible',
     now: () => performance.now(),
     life,

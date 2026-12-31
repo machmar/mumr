@@ -72,7 +72,8 @@
       this.savedRev = A.rev;
       const off = was && A.points[0] ? Math.hypot(A.points[0][0] - was[0], A.points[0][1] - was[1]) : null;
       this.life(`line-up put back ${why}${A.frame ? `: ${Math.round(A.frame.dist * 100)} cm apart` : ': one spot'}${off === null ? '' : `, spot 1 moved ${Math.round(off * 100)} cm`}`);
-      if (!force) this.say(A.frame ? `Line-up restored (${Math.round(A.frame.dist * 100)} cm): check it on spot 3` : 'One spot restored from the last visit');
+      const told = this.keeper && this.keeper.io && this.keeper.io.restored;
+      if (!force) this.say(A.frame && told ? told : A.frame ? `Line-up restored (${Math.round(A.frame.dist * 100)} cm): check it on spot 3` : 'One spot restored from the last visit');
       else if (off !== null && off > 0.05) this.say('Line-up corrected from the anchor');
       this._tell(true);
       return true;

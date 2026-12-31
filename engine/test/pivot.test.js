@@ -52,7 +52,7 @@ test('a controller leaned about in the air, or with its trigger pulled, takes no
   const f = stand([0, 0, 0]); assert.deepEqual(run(A, (s) => Object.assign(f(s), { pinch: true }), 10), []);
 });
 test('an end that slides is said, and nothing is taken', () => {
-  const A = new M.align.Aligner(), r = run(A, stand(null, { slide: (s) => [0.006 * s, 0, 0] }), 6);
+  const A = new M.align.Aligner(), r = run(A, stand(null, { slide: (s) => [0.012 * s, 0, 0] }), 6);
   assert.ok(r.includes('slipped')); assert.equal(A.points[0], null);
 });
 test('a controller tip resting takes nothing, a fingertip still does', () => {
