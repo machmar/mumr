@@ -4,7 +4,7 @@
 //
 //   const si = createStandins({ THREE, world, colours })          world: the floor group (floor plan (x, y, z) is THREE (x, z, -y))
 //   si.update({ on, room, solids, people, warn, notice, head })   every frame: room (room.js, this page's floor plan) and its blind.solids;
-//        people [{ slot, live, items }] (bodyproxy.js items); warn: blind.warn's sets; notice: a text or null; head [x, y, heading, height, pitch]
+//        people [{ key, slot, live, items }] (bodyproxy.js items); warn: blind.warn's sets; notice: a text or null; head [x, y, heading, height, pitch]
 //
 // The ROOM is a backdrop: drawn first (BACKDROP), and then the depth is put back to far, so that it hides nothing of the game, as a camera picture
 // would not: the dim, the lights on the walls and a card flat on a real table work as they do over the real room. The PEOPLE are solid things.
@@ -98,7 +98,7 @@ export function createStandins({ THREE, world, colours }) {
         q.setFromUnitVectors(up, d.multiplyScalar(1 / len));
         tubes.setMatrixAt(nt, m4.compose(a.add(b).multiplyScalar(0.5), q, s.set(it.r, len, it.r))); tubes.setColorAt(nt++, col);
       }
-      if (warned.has(p.slot) && p.items.length > 2) { const [head, chest, legs] = p.items; ring(head.a, head.r); ring(chest.a, chest.r); ring(legs.b, legs.r); }      // (bodyproxy.js: the head, the chest, the legs)
+      if (warned.has(p.key) && p.items.length > 2) { const [head, chest, legs] = p.items; ring(head.a, head.r); ring(chest.a, chest.r); ring(legs.b, legs.r); }      // (bodyproxy.js: the head, the chest, the legs)
     }
     spheres.count = ns; tubes.count = nt; rings.count = nr;
     for (const o of [spheres, tubes, rings]) { o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }

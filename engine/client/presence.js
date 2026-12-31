@@ -7,7 +7,7 @@
 (function (M) {
   const SEND_EVERY = 22;        // ms: 45 a second
   const FRESH = 500;            // ms: another player's hands older than this are not used
-  const CLEAR = 0.5;            // m: a live player this near a lost one's last place: that place is known again (known())
+  const CLEAR = 0.2;            // m: a live player's head this near a lost one's last place: they stand there themselves (known()); a friend who helps is further away
   // A hand's speed is worked out from its own headset's clock (the packet's), not from when packets arrive here: a late or a dropped packet
   // then does not make a hand look still and then fast (Marek's run, 2026-10-26: about 1 hand packet in 10 was dropped on the way to the
   // host, a slow push stalled and a quick hit launched). The speed is smoothed over TAU; between packets hands() carries a hand on along
@@ -30,10 +30,19 @@
       this.guard = new M.wire.Guard();
       this.players = new Map();          // slot -> { at (ms, ours), clock (ms, theirs), head, sources } in our coordinates
       this.last = new Map();             // slot -> { at, clock, data } the last packet of everybody ever heard from, in the COMMON frame (known())
+      this.gone = [];                    // the same of whoever left (their slot may be somebody else's by now), with { key, slot, page, xr }
+      this.who = new Map();              // slot -> { page, xr }: which headset it is, and whether it ever was in a headset (tag())
+      this._goneN = 0;
       this._sentAt = -1e9;
       this.stats = { sent: 0, got: 0, old: 0 };
       this.net = new Map();              // slot -> { n, gap (ms, their clock), ages: [ms] } since the last report()
-      session.on('peer', (slot, on) => { if (!on) { this.players.delete(slot); this.guard.forget(slot); } });
+      session.on('peer', (slot, on) => {
+        if (on) return;
+        this.players.delete(slot); this.guard.forget(slot);
+        const l = this.last.get(slot), w = this.who.get(slot) || {};
+        if (l) { this.gone = this.gone.filter((g) => !w.page || g.page !== w.page); this.gone.push(Object.assign({ key: `gone${this._goneN++}`, slot }, w, l)); }
+        this.last.delete(slot); this.who.delete(slot);
+      });
       session.on('leave', () => { this.players.clear(); });
     }
     // Every frame: this page's head and hands go out when there is somebody to see them. Says whether a packet went.
@@ -89,17 +98,22 @@
       }));
       return { head: [c[0], c[1], sp.yawFromCommon(h[2]), c[2], h[4]], sources };
     }
+    // Who sits in a slot (the menus' info says it): page, an id each headset keeps; xr: in a headset now. Once true it stays: whoever takes the
+    // headset off still stands there, a PC tab never did
+    tag(slot, page, xr) { const w = this.who.get(slot); this.who.set(slot, { page: page || (w && w.page), xr: !!xr || !!(w && w.xr) }); }
     // Where everybody is AS FAR AS WE KNOW, for a player who cannot see the room: also who went quiet or whose page is gone (live: false, where they
-    // were last seen), because the person may still stand there. Never dropped by time: a lost one goes when they are back, or when a live
-    // player's head comes within CLEAR of the place. Not for a simulation (others() is). -> [{ slot, live, age (ms), head, sources }]
+    // were last seen), because the person may still stand there. Never dropped by time: a lost one goes when the same headset is back, or when a
+    // live player's head comes within CLEAR of the place. A slot is not a person: somebody else may get it.
+    // Not for a simulation (others() is). -> [{ key, slot, live, xr (undefined: not said yet), age (ms), head, sources }]
     known(nowMs) {
       const S = this.session, out = [];
       if (!this.space.ok) return out;
-      for (const [slot, p] of this.last) out.push(Object.assign({ slot, live: nowMs - p.at <= this.fresh && S.peers.has(slot) && !!S.lined(slot), age: nowMs - p.at }, this._own(p.data)));
+      for (const [slot, p] of this.last) out.push(Object.assign({ key: slot, slot, live: nowMs - p.at <= this.fresh && S.peers.has(slot) && !!S.lined(slot), age: nowMs - p.at }, this.who.get(slot), this._own(p.data)));
+      for (const p of this.gone) out.push(Object.assign({ key: p.key, slot: p.slot, page: p.page, xr: p.xr, live: false, age: nowMs - p.at }, this._own(p.data)));
       const live = out.filter((p) => p.live);
       return out.filter((p) => {
-        if (p.live || !live.some((l) => Math.hypot(l.head[0] - p.head[0], l.head[1] - p.head[1]) < CLEAR)) return true;
-        this.last.delete(p.slot);
+        if (p.live || !live.some((l) => (l.page && l.page === p.page) || (l.xr !== false && Math.hypot(l.head[0] - p.head[0], l.head[1] - p.head[1]) < CLEAR))) return true;
+        if (p.key === p.slot) this.last.delete(p.slot); else this.gone = this.gone.filter((g) => g.key !== p.key);
         return false;
       }).sort((a, b) => a.slot - b.slot);
     }
