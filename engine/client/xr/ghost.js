@@ -19,7 +19,7 @@ export function makeGhost(THREE) {
   const P = new THREE.Vector3(), Q = new THREE.Vector3(), c = new THREE.Vector3(), t = new THREE.Vector3(), n = new THREE.Vector3(), b = new THREE.Vector3(), up = new THREE.Vector3();
   return class GhostHand {
     constructor(opacity = 0.4, opts = {}) {
-      this.chains = opts.full ? WHOLE : FINGERS; this.R = opts.full ? FULL : TIP;
+      this.opacity = opacity; this.chains = opts.full ? WHOLE : FINGERS; this.R = opts.full ? FULL : TIP;
       const R = this.R, nV = this.chains.length * (R.rings.length * SEG + 1), pos = new Float32Array(nV * 3), col = new Float32Array(nV * 4), idx = [];
       let v = 0;
       for (let f = 0; f < this.chains.length; f++) {
@@ -42,8 +42,8 @@ export function makeGhost(THREE) {
       this.mesh.frustumCulled = false; this.mesh.visible = false; if (!this.solid) this.mesh.renderOrder = 5;
     }
     // jp: 25 joint positions (XR, 75 numbers), jr: their radii. Each finger is a tube along its joints, as thick as the joints say, with
-    // a round end past its tip.
-    update(jp, jr, colour) {
+    // a round end past its tip. cover: how far something the app draws covers each joint (createApp's coverHand): the ghost fades with it.
+    update(jp, jr, colour, cover) {
       const pos = this.mesh.geometry.attributes.position.array, R = this.R;
       let v = 0;
       for (const chain of this.chains) {
@@ -73,7 +73,9 @@ export function makeGhost(THREE) {
       this.mesh.geometry.attributes.position.needsUpdate = true;
       if (this.solid) this.mesh.geometry.computeVertexNormals();
       this.mesh.material.color.setHex(colour === undefined ? GHOST_COLOURS.idle : colour);
-      this.mesh.visible = true;
+      const seen = cover ? 1 - cover.reduce((a, v) => a + v, 0) / cover.length : 1;
+      if (!this.solid) this.mesh.material.opacity = this.opacity * seen;
+      this.mesh.visible = seen > 0;
     }
     dispose() { if (this.mesh.parent) this.mesh.parent.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
   };

@@ -17,3 +17,5 @@ Before building, changing or reviewing anything, check it against this rule. Ful
 ---
 
 Read first: `docs/GUIDE.md` (what to use for what, coordinates, hands and controllers, testing, pitfalls: enough to write an app), then as needed `docs/ARCHITECTURE.md`, `docs/PLAN.md`, `docs/HOWTO-NEW-APP.md`, `APPS.md`.
+
+**Tumblekeep has a house style, "Sleeping giants".** Before designing, modelling or changing anything a player sees or hears in it (maps, pieces, boards, effects, sounds, the PC and webcam views), read `apps/tumblekeep/STYLE.md` and look at its pictures (`apps/tumblekeep/art/`, references in `art/refs/`), then build from them. (Marek, 2026-12-19.)

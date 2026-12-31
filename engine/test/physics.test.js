@@ -357,3 +357,7 @@ test('a hand shape with its own speed pushes at that speed, not at the speed its
   };
   assert.ok(run(true) < 0.45, `with its own speed the box goes about as fast as the hand (${run(true).toFixed(2)} m/s)`);
 });
+
+test('the built-in world refuses a round body (they need Jolt)', () => {
+  assert.throws(() => new P.World().add(P.makeBall({ r: 0.02, p: [0, 0, 0.1] })), /round bodies need Jolt/);
+});

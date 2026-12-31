@@ -265,7 +265,9 @@ export function makePanels(THREE, renderer) {
     _paint() {
       const lay = this.lay; if (!lay) return;
       const dark = this._darkIds(), look = Object.assign({}, this.look, { dark, slide: this.slide });
-      if (!lay.folded) { drawGrid(this.ctx, lay, look); this.tex.needsUpdate = true; }
+      // (only when something changed: three boards sent to the graphics chip ten times a second cost the headset a frame each time, 2026-12-23)
+      const key = lay.folded ? this.painted : JSON.stringify([lay, look]);
+      if (key !== this.painted) { this.painted = key; drawGrid(this.ctx, lay, look); this.tex.needsUpdate = true; }
       if (this.fold) this._foldFaces(dark.some((id) => id === 'sysOpen' || id === 'sysClose'));
     }
     // the buttons that are pressed (black): a fingertip near a button only lifts it

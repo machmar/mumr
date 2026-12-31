@@ -62,3 +62,9 @@ test('the life log numbers its lines, posts each at once, sends again what faile
   assert.strictEqual(again.pid, life.pid, 'a reload in the same tab is the same page');
   assert.strictEqual(again('reloaded'), 4, 'and goes on counting');
 });
+
+test('the picture rate line says what a picture costs: the page, the game in it, the draw call, and how much is drawn', () => {
+  const p = { n: 310, late: 6, page: 1612, game: 961, draw: 1488, most: 14.13, calls: 34100, tris: 43710000 };
+  assert.equal(M.life.picsLine(p, 5000, 72), 'xr: 62 pictures/s of 72, 6 late; each: page 5.2 ms (game 3.1) + draw call 4.8 ms, at most 14.1; 110 draws, 141k triangles');
+  assert.equal(M.life.picsLine(M.life.pics(0), 5000, 72), 'xr: 0 pictures/s of 72, 0 late');      // (none drawn: no costs, and no NaN)
+});

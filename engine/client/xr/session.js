@@ -1,6 +1,6 @@
 // Entering mixed reality (or VR: mode), and the XR calls the plain modules need (an ES module; the page gives it THREE's renderer).
 //
-//   const xr = await enterXR({ renderer, life, onReset, onEnd, onVisibility, features, mode })   mode: 'immersive-ar' (default) or 'immersive-vr' (blind.js mode)
+//   const xr = await enterXR({ renderer, life, onReset, onEnd, onVisibility, features, mode, rate })   mode: 'immersive-ar' (default) or 'immersive-vr' (blind.js mode); rate: pictures a second to ask for (the headset's own choice without it)
 //   xr.mode, xr.blind         blind: this player cannot see the room (the session is opaque), whatever was asked for
 //   xr.session, xr.refSpace, xr.features (what the browser granted), xr.select (inputSource -> pinching, from select events)
 //   xr.anchorIO(storageKey)   the io for anchor.js Keeper (persistent anchor by its handle in localStorage; on a PC headset the Guardian area: blind.js)
@@ -12,7 +12,7 @@
 const M = () => globalThis.MUMR;
 const OPTIONAL = ['hand-tracking', 'anchors', 'plane-detection', 'mesh-detection', 'body-tracking', 'shared'];
 
-export async function enterXR({ renderer, life = () => {}, onReset = () => {}, onEnd = () => {}, onVisibility = () => {}, features = OPTIONAL, mode = 'immersive-ar' } = {}) {
+export async function enterXR({ renderer, life = () => {}, onReset = () => {}, onEnd = () => {}, onVisibility = () => {}, features = OPTIONAL, mode = 'immersive-ar', rate = 0 } = {}) {
   const want = mode === 'immersive-vr' ? features.concat('bounded-floor') : features;       // (the Guardian area: what a line-up is kept against without anchors)
   const tries = [
     { requiredFeatures: ['local-floor'], optionalFeatures: want },
@@ -24,6 +24,7 @@ export async function enterXR({ renderer, life = () => {}, onReset = () => {}, o
   if (!session) throw err || new Error(`no ${mode} session`);
   renderer.xr.setReferenceSpaceType('local-floor');
   await renderer.xr.setSession(session);
+  if (rate && session.updateTargetFrameRate && Array.from(session.supportedFrameRates || []).includes(rate)) session.updateTargetFrameRate(rate).catch((e) => life(`xr: ${rate} pictures a second refused: ${e && e.message ? e.message : e}`));
   const xr = { session, refSpace: renderer.xr.getReferenceSpace(), features: Array.from(session.enabledFeatures || []), select: new Map(), frame: null,
     mode, blind: session.environmentBlendMode === 'opaque', shared: { state: 'not asked', uuid: null }, sharedSpace: null };
   life(`xr: ${mode} session started, blend mode ${session.environmentBlendMode || 'unknown'}${xr.blind ? ' (this player cannot see the room)' : ''}; features ${xr.features.join(', ') || '(the browser does not say)'}`);

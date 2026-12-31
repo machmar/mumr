@@ -24,6 +24,19 @@ t('free fall from 1 m takes sqrt(2h/g) within 2%', () => {
   near(at, Math.sqrt(2 / G), Math.sqrt(2 / G) * 0.02, 'fall time');
 });
 
+t('a body with its own gravity (gravity: 1/16) falls that much more slowly, and others as usual', () => {
+  const w = worldWith([], { floor: false }), slow = w.add(M.physics.makeBall({ r: 0.02, p: [0, 0, 1] })), usual = w.add(M.physics.makeBall({ r: 0.02, p: [1, 0, 1] }));
+  slow.gravity = 1 / 16;
+  for (let i = 0; i < 24; i++) w.step(1 / 60);
+  const a = 1 - slow.p[2], b = 1 - usual.p[2];
+  assert.ok(Math.abs(a * 16 / b - 1) < 0.03, `${a} and ${b}`);
+});
+t('3000 still boxes are a few bodies (one for each friction), not 3000: the system stays its size, what lies on them stays there, and each keeps its friction', () => {
+  const b = cube({ p: [0, 0, 0.5] }), s = cube({ p: [4, 0, 0.5] }), W = worldWith([b, s], { maxBodies: 128 });
+  W.fixtures = Array.from({ length: 3000 }, (_, i) => ({ size: [0.1, 0.1, 0.2], p: [((i % 60) - 30) * 0.1, (Math.floor(i / 60) - 25) * 0.1, 0.1], q: [0, 0, 0, 1] })).concat({ size: [2, 1, 0.2], p: [4.5, 0, 0.1], q: [0, 0, 0, 1], friction: 0 }); W.setRoom(null);
+  run(W, 2); near(b.p[2], 0.2 + H, 0.005, 'on the boxes'); assert.strictEqual(W.cap, 128); assert.ok(W._statics.length <= 3, `${W._statics.length} bodies`);
+  s.v = [1, 0, 0]; b.v = [1, 0, 0]; run(W, 0.3); assert.ok(s.v[0] > 0.95, `slides on the slippery ones: ${s.v[0]}`); assert.ok(b.v[0] < 0.1, `stops on the others: ${b.v[0]}`);
+});
 t('a dropped cube rests on a face on the floor, and sleeps', () => {
   const b = cube({ p: [0, 0, 0.5] }), W = worldWith([b]);
   run(W, 3);
@@ -206,4 +219,41 @@ t('solver knobs: a tower of 54 blocks stands still on 20 velocity and 6 position
   const drift = Math.max(...blocks.map((b, i) => Math.hypot(b.p[0] - (Math.floor(i / 3) % 2 ? ((i % 3) - 1) * Wd : 0), b.p[1] - (Math.floor(i / 3) % 2 ? 0 : ((i % 3) - 1) * Wd))));
   assert.ok(drift < 0.004, `drift ${drift}`);
   near(blocks[53].p[2], Hh / 2 + 17 * Hh, 0.004, 'top block');
+});
+
+test('a ball rolls down a tilted fixture, turning as it goes (round bodies, makeBall)', async () => {
+  await jolt.load();
+  const w = new P.JoltWorld({ floor: true });
+  const tilt = P.quat.fromAxisAngle([0, 1, 0], 0.15);                  // a ramp falling towards +x
+  w.setFixtures([{ size: [1, 0.3, 0.02], p: [0, 0, 0.1], q: tilt }]);
+  const b = w.add(P.makeBall({ r: 0.0225, density: 2500, p: [-0.4, 0, 0.2] }));
+  for (let i = 0; i < 120; i++) w.step(1 / 60);
+  assert.ok(b.p[0] > -0.2, `rolled down: x ${b.p[0]}`);
+  assert.ok(Math.hypot(b.w[0], b.w[1], b.w[2]) > 1, `it turns (rolls), not slides: w ${b.w}`);
+  w.destroy();
+});
+t('a kinematic body goes where its caller puts it, shoves what is in its way, and nothing stops it', () => {
+  const wall = P.makeBox({ size: [0.1, 0.4, 0.2], p: [0, 0, 0.1] }), c = cube({ p: [0.3, 0, H] }); wall.kinematic = true; const W = worldWith([wall, c]);
+  let x = 0; run(W, 1, () => { x += 0.5 / 72; wall.p[0] = x; wall.v[0] = 0.5; W.wake(wall); });
+  near(wall.p[0], 0.5, 0.02, 'the wall'); near(wall.p[2], 0.1, 1e-3, 'it does not fall'); assert.ok(c.p[0] > wall.p[0] + 0.1, `shoved along: ${c.p[0]}`);
+});
+const cornersOf = (list) => list.map(({ size, p }) => [-1, 1].flatMap((i) => [-1, 1].flatMap((j) => [-1, 1].map((k) => [p[0] + (i * size[0]) / 2, p[1] + (j * size[1]) / 2, p[2] + (k * size[2]) / 2]))));
+t('a body whose parts lie on top of each other stands on the lowest ones', () => {
+  const P4 = [-1, 1].flatMap((y) => [-1, 1].map((z) => ({ size: [0.05, 0.01, 0.012], p: [0, y * 0.04, z * 0.006] })));
+  const b = P.makeBox({ size: [0.05, 0.09, 0.024], p: [0, 0, 0.06] }); b.hulls = cornersOf(P4); b.round = 0.001; run(worldWith([b]), 3); near(b.p[2], 0.012, 0.0015, 'on its lower boxes'); assert.ok(Math.abs(b.q[0]) < 0.03 && Math.abs(b.q[1]) < 0.03);
+});
+t('a body of several parts is hollow where they leave room: a ball lies in the channel, and it lies flat', () => {
+  const u = P.makeBox({ size: [0.2, 0.3, 0.12], p: [0, 0, 0.1] }); u.hulls = cornersOf([{ size: [0.2, 0.3, 0.04], p: [0, 0, -0.04] }, { size: [0.2, 0.04, 0.08], p: [0, 0.13, 0.02] }, { size: [0.2, 0.04, 0.08], p: [0, -0.13, 0.02] }]);
+  const ball = P.makeBall({ r: 0.03, p: [0, 0, 0.4] }), W = worldWith([u, ball]); run(W, 3); near(u.p[2], 0.06, 0.004, 'on its floor'); near(ball.p[2], 0.07, 0.005, 'in the channel'); assert.ok(Math.abs(u.q[0]) < 0.02 && Math.abs(u.q[1]) < 0.02);
+});
+t('a box lies on a thin floor, not in it, with other still things close under the floor', () => {
+  for (const gap of [0.0006, 0.003, 0.006, 0.009]) {
+    const q = [0, 0, 0, 1], W = worldWith([]); W.setFixtures([{ size: [0.3, 0.2, 0.01], p: [0, 0, 0.095], q }, { size: [0.04, 0.13, 0.013], p: [0.023, 0.04, 0.0835 - gap], q }, { size: [0.04, 0.1, 0.013], p: [0, 0.2, 0.0835 - gap], q }]);
+    for (const x of [0, 0.01, 0.03, 0.05]) { const b = W.add(P.makeBox({ size: [0.025, 0.025, 0.025], density: 4000, p: [x, 0, 0.1135] })); run(W, 2, () => near(b.p[2], 0.1125, 0.0011, `${gap} under it, at ${x}`)); assert.ok(M.physics.quat.rotate(b.q, [0, 0, 1])[2] > 0.9999, 'flat'); W.remove(b); }
+  }
+});
+t('a still thing with `hulls` has their shape, not its box\'s; other corners in the same box are built anew', () => {
+  const wedge = (z) => [[-0.1, -0.1, -0.05], [-0.1, 0.1, -0.05], [0.1, -0.1, -0.05], [0.1, 0.1, -0.05], [-0.1, -0.1, z], [-0.1, 0.1, z]], fixture = (z) => [{ size: [0.2, 0.2, 0.1], p: [0, 0, 0.05], q: [0, 0, 0, 1], hulls: [wedge(z)] }];
+  const drop = () => P.makeBall({ r: 0.02, p: [0.05, 0, 0.3] }), a = drop(), W = worldWith([a]); W.setFixtures(fixture(0.05)); run(W, 2); assert.ok(a.p[0] > 0.1, `it rolls down the slant: ${a.p[0]}`);
+  W.remove(a); W.setFixtures(fixture(-0.045)); const b = W.add(drop()); let low = 1; run(W, 0.6, () => { low = Math.min(low, b.p[2]); }); assert.ok(low < 0.03, `the low one now: ${low}`);
 });

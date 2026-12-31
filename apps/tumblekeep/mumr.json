@@ -1,0 +1,7 @@
+{
+  "title": "MUMR tumblekeep",
+  "index": "index.html",
+  "bodies": ["tumble"],
+  "owned": { "24": "tumble" },
+  "host": "host.js"
+}

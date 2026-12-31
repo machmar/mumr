@@ -275,3 +275,29 @@ test('boxes: the solid things as turned boxes (what hides the virtual world and 
   assert.ok(Math.abs(b[1].z1 - 0.74) < 1e-9 && Math.abs(b[1].z1 - b[1].z0 - M.room.TABLE_T) < 1e-9);
   assert.deepStrictEqual(M.room.boxes(null), []);
 });
+
+test('tables: a big top is ok, a small one is not; the long side gives the direction', () => {
+  const room = { planes: [{ l: 'table', v: false, p: [[0, 0, 0.74], [0.6, 0, 0.74], [0.6, 1.2, 0.74], [0, 1.2, 0.74]] },
+    { l: 'desk', v: false, p: [[2, 0, 0.7], [2.5, 0, 0.7], [2.5, 0.4, 0.7], [2, 0.4, 0.7]] }] };
+  const t = M.room.tables(room, { l: 1.0, w: 0.48 });
+  assert.strictEqual(t.length, 2);
+  const big = t.find((x) => x.ok);
+  assert.ok(Math.abs(big.hx - 0.6) < 1e-6 && Math.abs(big.hy - 0.3) < 1e-6, `${big.hx} ${big.hy}`);
+  assert.ok(Math.abs(Math.abs(Math.sin(big.ang)) - 1) < 1e-6, 'long side along y');
+  assert.strictEqual(big.z, 0.74);
+  assert.strictEqual(t.filter((x) => !x.ok).length, 1);
+  assert.ok(/^table:/.test(big.id));
+});
+test('a table plane of our own is a table: tables() finds it and support() stands on it', () => {
+  const pl = M.room.tablePlane({ cx: 1, cy: 2, hx: 0.6, hy: 0.3, ang: 0.3, z: 0.72 });
+  const room = { planes: [pl] };
+  const [t] = M.room.tables(room);
+  assert.ok(Math.abs(t.cx - 1) < 1e-6 && Math.abs(t.cy - 2) < 1e-6 && Math.abs(t.hx - 0.6) < 1e-6 && Math.abs(t.hy - 0.3) < 1e-6);
+  assert.ok(Math.abs(M.room.support(room, 1, 2, 2) - 0.72) < 1e-6);
+});
+test('rayTable: pointing down at a table finds it, pointing past it finds nothing', () => {
+  const tabs = M.room.tables({ planes: [M.room.tablePlane({ cx: 1, cy: 0, hx: 0.6, hy: 0.3, ang: 0, z: 0.72 })] });
+  assert.strictEqual(M.room.rayTable(tabs, [0, 0, 1.5], [0.7, 0, -0.7]).id, tabs[0].id);
+  assert.strictEqual(M.room.rayTable(tabs, [0, 0, 1.5], [0, 1, 0]), null);
+  assert.strictEqual(M.room.rayTable(tabs, [0, 0, 1.5], [-0.7, 0, -0.7]), null);
+});

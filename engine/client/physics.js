@@ -33,6 +33,12 @@
     return { id: ++nextId, size: [sx, sy, sz], mass, inv: 1 / mass, inertia: [(mass / 12) * (sy * sy + sz * sz), (mass / 12) * (sx * sx + sz * sz), (mass / 12) * (sx * sx + sy * sy)],
       p: (p || [0, 0, sz / 2]).slice(), q: q.slice(), v: [0, 0, 0], w: [0, 0, 0], restitution, friction: Object.assign({}, friction), angularDamping, rollingResistance, sleep: Object.assign({ v: SLEEP_V, w: SLEEP_W, after: SLEEP_AFTER }, sleep), calm: 0, asleep: false, held: null };
   }
+  // a solid ball of radius r (Jolt only: the built-in World is boxes only). size is its bounding cube, for code that reads b.size.
+  function makeBall({ r, density = 1050, restitution = 0.3, friction = { s: 0.6, k: 0.5 }, angularDamping = 0.02, rollingResistance = 0.01, sleep = {}, p, q = [0, 0, 0, 1] } = {}) {
+    const b = makeBox({ size: [2 * r, 2 * r, 2 * r], density, restitution, friction, angularDamping, rollingResistance, sleep, p: p || [0, 0, r], q });
+    const mass = density * (4 / 3) * Math.PI * r * r * r, I = 0.4 * mass * r * r;
+    return Object.assign(b, { ball: r, mass, inv: 1 / mass, inertia: [I, I, I] });
+  }
   // the 8 corners in the world
   function corners(b) {
     const out = [];
@@ -93,7 +99,7 @@
       this.kin = { spheres: [], plates: [] };      // the hands this step: spheres { p, r, v } and plates { centre, normal, axes, half, v }
       this.handPrev = new Map();                   // id + part -> { p, t }: for the hands' speed
     }
-    add(b) { if (!this.bodies.includes(b)) this.bodies.push(b); return b; }
+    add(b) { if (b.ball) throw new Error('round bodies need Jolt'); if (!this.bodies.includes(b)) this.bodies.push(b); return b; }
     remove(b) { const i = this.bodies.indexOf(b); if (i >= 0) this.bodies.splice(i, 1); }
     setRoom(room) { this.room = room || null; for (const b of this.bodies) this.wake(b); }
     wake(b) { b.asleep = false; b.calm = 0; }
@@ -461,5 +467,5 @@
       blend: (a, b, f) => { const q = quat.slerp(a.slice(3, 7), b.slice(3, 7), f); return a.map((v, i) => (i >= 3 && i <= 6 ? q[i - 3] : i === 13 ? a[13] : v + (b[i] - v) * f)); } });
   }
 
-  M.physics = { quat, makeBox, corners, World, handSpheres, handLite, plate, handQuat, registerPacket };
+  M.physics = { quat, makeBox, makeBall, corners, World, handSpheres, handLite, plate, handQuat, registerPacket };
 })(typeof module !== 'undefined' ? (module.exports = require('./ns.js')) : (globalThis.MUMR = globalThis.MUMR || {}));
