@@ -67,6 +67,9 @@ NOTES 1, 2026-10-22).
 | `engine/client/util.js` | `num`, `wrap`, `clone`, `Emitter` | - |
 | `engine/client/link.js` | the WebSocket: join, reconnect with back-off, watchdog (4 s, ignoring a paused page), ping and round trip, the server's clock, close codes | - |
 | `engine/client/align.js` | frames, `Space`, `Aligner` (the line-up with knobs, locks, save/load against an anchor, `rebase`), `Resets` | - |
+| `engine/client/pivot.js` | the point a controller stands on while it is leaned round (a line-up without seeing the crosses) | - |
+| `engine/client/bodyproxy.js` | a player's body as spheres and capsules, from the head and hands: the webcam page's people cutout, a VR player's figures | - |
+| `engine/client/blind.js` | a player who cannot see the room (VR): which session to ask for, what is too near, the message, the line-up kept against the Guardian area; drawn by `xr/standins3d.js` | room |
 | `engine/client/wire.js` | the packet registry, the common header, presence (`P`), JSON types (`M`), `Guard` | - |
 | `engine/client/session.js` | the Document: kinds, built-in settings/players/frame/check/do, press routing, owned things and `request`, tokens, keyframes, pending own changes | util, link (handed in) |
 | `engine/client/presence.js` | head and hands out (common frame) and in (own frame), everybody's hands for the simulation | session, wire, align |
