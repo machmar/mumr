@@ -22,10 +22,11 @@
   const owner = (id) => String(id).replace(/-?(left|right)$/, '');          // the player a hand belongs to ('p1-left' -> 'p1')
   const LOST = 3;                         // s a hold is kept, the body held still, while the hand's packets do not come (bad Wi-Fi: gaps of up to 7 s, 2026-10-29)
   const PLACED_STILL = 0.5;               // s a block put on top must lie still before it counts (one that is still sliding is not placed)
-  // the turn of a hand from its joints (WebXR: 0 wrist, 6 index and 21 little finger knuckles, 11 the middle one), or null (a controller, the desktop)
+  // the turn of a hand from its joints (WebXR: 0 wrist, 6 index and 21 little finger knuckles, 11 the middle one), or a controller's own turn, or null (the desktop)
   const MUL = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
   function handQ(src) {
     const j = src && src.joints;
+    if (!j && src && src.ctrl && Array.isArray(src.q) && src.q.length === 4 && src.q.every(Number.isFinite)) return src.q.slice();
     if (!j || j.length < 25 || ![0, 6, 11, 21].every((k) => j[k] && j[k].every(Number.isFinite))) return null;
     const f = sub(j[11], j[0]), fl = len(f); if (fl < 1e-4) return null;
     const x = f.map((v) => v / fl), a = sub(j[6], j[21]), d = a[0] * x[0] + a[1] * x[1] + a[2] * x[2], y0 = [a[0] - d * x[0], a[1] - d * x[1], a[2] - d * x[2]], yl = len(y0);
