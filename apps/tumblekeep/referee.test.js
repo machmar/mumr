@@ -876,3 +876,31 @@ t('a boulder in the belly is in no danger and no danger; a match that ends then 
   run(ref, 0.5, () => [{ id: 'p0-right', slot: 0, points: [{ name: 'palm', x: it.p[0], y: it.p[1], z: it.p[2] + 0.03 }] }]); assert.deepStrictEqual(ref.rules.s.numb, {}, 'no moss through the road');
   ref.command('end'); run(ref, 0.1); assert.strictEqual(ref.world.bodies.length, 0); assert.strictEqual(ref.boulderBody(1), null);
 });
+
+// ---- controllers: a source with pad and no thumb (hands.js controller)
+const stickPad = (x, y, b = M.hands.PAD.trigTouch) => ({ t: 0, s: 0, x, y, b });
+const ctrl = (id, slot, at, pad, more) => ({ id, slot, ctrl: true, pinch: false, grip: false, q: [0, 0, 0, 1], pad, points: [{ name: 'index', x: at[0], y: at[1], z: at[2] }, { name: 'palm', x: at[0], y: at[1] - 0.06, z: at[2] }, { name: 'ctrl', x: at[0], y: at[1], z: at[2] }], ...more });
+const AWAY = [0, -2, 1];
+t('a controller\'s thumbstick: pushed forward it tilts its own side\'s stick forward, to the right right; let go or lost from sight, the stick is upright', () => {
+  const ref = started(), tilt = (k) => ref.sticks[k].tilt;
+  run(ref, 0.1, () => [ctrl('p1-right', 1, AWAY, stickPad(0, -1))]); assert.deepStrictEqual(tilt(1), [1, 0]); assert.deepStrictEqual(tilt(0), [0, 0]);
+  run(ref, 0.1, () => [ctrl('p1-right', 1, AWAY, stickPad(1, 0))]); assert.ok(tilt(1)[0] === 0 && tilt(1)[1] === 1);
+  run(ref, 0.1, () => [ctrl('p1-right', 1, AWAY, stickPad(0.05, 0.05))]); assert.deepStrictEqual(tilt(1), [0, 0]);
+  run(ref, 0.1, () => [ctrl('p1-right', 1, AWAY, stickPad(0, -1))]); run(ref, 0.1); assert.deepStrictEqual(tilt(1), [0, 0], 'its controller is gone');
+});
+t('of two controllers the thumbstick pushed furthest steers, in any order; an overgrown one does not steer', () => {
+  const ref = started(), a = ctrl('p0-left', 0, AWAY, stickPad(0, -1)), b = ctrl('p0-right', 0, AWAY, stickPad(0, 0.4));
+  for (const two of [[a, b], [b, a]]) { run(ref, 0.1, () => two); assert.strictEqual(ref.sticks[0].tilt[0], 1); }
+  ref.rules.numb('p0-left', ref.t); run(ref, 0.1, () => [a]); assert.deepStrictEqual(ref.sticks[0].tilt, [0, 0]);
+});
+t('a controller reaches for a loose block without pushing it away, takes it with the trigger or the squeeze, and with the finger off the trigger it pushes', () => {
+  for (const [how, off] of [[{ pinch: true }, 0], [{ grip: true }, 0.06]]) for (const b of [M.hands.PAD.trigTouch, 0]) {
+    const ref = started(), k = add(ref.course.trays[1].loose, [0, 0, TRAY.H]), put = add(k, [0, 0, 0.3]);
+    run(ref, 0.3, (s) => [hand('p1-left', 1, s < 0.1 ? k : put, true)]);
+    const blk = ref.blocks[0]; ref.holds.clear(); ref.world.release(blk.body); blk.fresh = false; blk.body.gravity = 0; blk.body.p = put.slice(); blk.body.v = [0, 0, 0]; run(ref, 1 / 60); const from = blk.body.p.slice(), moved = () => Math.hypot(...blk.body.p.map((v, i) => v - from[i]));
+    run(ref, 0.5, (s) => [ctrl('p1-right', 1, add(from, [0, off - 0.2 * (1 - s / 0.5), 0]), stickPad(0, 0, b))]);
+    if (!b) { if (!off) assert.ok(moved() > 0.005, `it pushes: ${moved()}`); continue; }
+    assert.ok(moved() < 0.003, `it was pushed ${moved()} m`);
+    run(ref, 0.1, () => [ctrl('p1-right', 1, add(from, [0, off, 0]), stickPad(0, 0, b), how)]); assert.strictEqual(ref.holds.get('p1-right')?.blk, blk);
+  }
+});
