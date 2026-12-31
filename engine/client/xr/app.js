@@ -79,6 +79,7 @@ import { createCameraMarks } from './cammark3d.js';
 import { createControllers } from './controllers3d.js';
 import { createPointers } from './pointer3d.js';
 import { createProps3d } from './props3d.js';
+import { createStandins } from './standins3d.js';
 
 export { GHOST_COLOURS, PLAYER_COLOURS };
 const HOST = 15, MENU_W = 0.42;
@@ -130,6 +131,7 @@ export async function createApp(o) {
   const handWall = o.handWall ? createHandWall({ THREE, parent: world }) : null;
   const controllers = createControllers({ THREE, renderer, scene, world });     // (every controller in the room drawn as its own model: issue #2)
   const ctrlRays = o.rays === false ? null : createPointers({ THREE, parent: world });   // (a pointing controller's line, everybody's: rays: false when the app draws its own)
+  const standins = createStandins({ THREE, world, colours: PLAYER_COLOURS });      // (for a player who cannot see the room: the room, the people, warnings)
   const mouseDot = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), new THREE.MeshBasicMaterial({ color: 0xf2c14e })); mouseDot.visible = false; world.add(mouseDot);
 
   // ---- the shared world
@@ -456,17 +458,36 @@ export async function createApp(o) {
       const pt = app.pointing().map((q) => q.hit && q.hit.id).filter(Boolean);
       for (const ps of propSets) props3d.update(ps.P, app, ps.active(), new Set(pt.filter((k) => k.startsWith(`${ps.spec.name}:`)).map((k) => k.slice(ps.spec.name.length + 1))));
     }
-    room3d.set(room.local()); room3d.group.visible = !xr || lineup.active;
+    room3d.set(room.local()); room3d.group.visible = (!xr && !blind()) || lineup.active; if (!xr) grid.visible = !blind();
     if (handWall) handWall.update(room.local(), wallHands(), now, viewerPreview || viewerSpot());
     if (xr) { handMask.cover(dim.over ? handCover : null); handMask.update(!xr.blind); }     // (no room to see through a hole: no holes)
     dim.surfaces(room.local(), world);                                 // (the real surfaces the app's lights light: the room this page uses)
     dim.update(M.dim.level(S.doc.dim, S.serverNow()));
     if (o.draw) o.draw(app, now);
     if (!xr) controls.update();
+    const hidden = blindFrame(now, own) ? appThings.filter((q) => q.visible) : [];       // (nobody walks about in a game with no room and no people in it)
+    for (const q of hidden) q.visible = false;
     renderer.render(scene, camera);
+    for (const q of hidden) q.visible = true;
     if (now - statusAt > 300) status(now);
     // every 5 s the network in the log: round trip, the other players' hand packets and the bodies' (rate, gaps, age)
     if (S.connected && now - netAt > 5000) { netAt = now; life(M.presence.netLine(link.rtt, presence.report(now), bodies.filter((b) => !S.holds(b.token)).map((b) => ({ token: b.token, from: ownerText(S.holder(b.token)), r: b.report(now) })), (s) => ownerText(s))); }
+  }
+  // ---- a player who cannot see the room (blind.js): the room, the people and what is too near, in place of the camera picture -> whether the
+  // game must not be drawn. While connected the room is the server's only (rule 1), never this headset's own scan.
+  const inHeadset = new Map(), ALL_PEOPLE = QS.get('people') === 'all';      // slot -> their last word on it (kept when they leave); ?people=all: PC tabs too, for a rehearsal
+  let appThings = [], solidsOf = null, solidList = [];
+  function blindFrame(now, own) {
+    for (const [slot, m] of menus.peers) if (m.info && typeof m.info.xr === 'boolean') inHeadset.set(slot, m.info.xr);
+    if (!blind()) { standins.update({ on: false }); return false; }
+    const r = S.connected && !(S.doc.room && space.ok) ? null : room.local(), B = M.blind;
+    if (r !== solidsOf) { solidsOf = r; solidList = B.solids(r); }
+    const people = presence.known(now).filter((p) => ALL_PEOPLE || inHeadset.get(p.slot) !== false).map((p) => ({ slot: p.slot, live: p.live, items: M.bodyproxy.build(p.head, p.sources, { grow: B.GROW, handGrow: 0 }) }));
+    const note = B.notice({ connected: S.connected, lined: space.ok, hasRoom: !!S.doc.room, unplaced: [...S.peers].filter(([slot, p]) => !p.host && !S.lined(slot)).map(([slot]) => slot).sort() });
+    standins.update({ on: true, room: r, solids: solidList, people, head,
+      warn: B.warn(head, own.flatMap((s) => (s.points || []).map((p) => [p.x, p.y, p.z])), solidList, people),
+      notice: note && !(sys.open && sys.shown) ? note.text : null });          // (the open wrist card is never covered: it is the way out of most of these)
+    return !!note && note.block;
   }
   // ---- controllers (issue #2): the pretend one on the desktop (?ctrl=1: the mouse is a right controller, Shift the trigger, Ctrl the squeeze, Alt
   // points; it faces the way the view looks), which controller this player holds (the document's ctrlp, for every page's model), and the models
@@ -883,7 +904,10 @@ export async function createApp(o) {
     renderer.setSize(w, h, false); camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize); resize();
+  // (what the app puts into the scene: hidden while a VR player must not see the game)
+  const before = new Set([...scene.children, ...world.children]);
   if (o.setup) o.setup(app);
+  appThings = [common, ...[...scene.children, ...world.children].filter((q) => !before.has(q) && !q.isLight)];
   renderer.setAnimationLoop(onFrame);
   // a page of another build reloads itself (outside mixed reality): a headset never runs an old page by accident
   setInterval(async () => { if (xr) return; try { const i = await (await fetch('/info')).json(); if (i.build && info.build && i.build !== info.build) location.reload(); } catch (e) { /* the server is away */ } }, 3000);
