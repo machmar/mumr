@@ -1,6 +1,6 @@
 // Entering mixed reality (or VR: mode), and the XR calls the plain modules need (an ES module; the page gives it THREE's renderer).
 //
-//   const xr = await enterXR({ renderer, life, onReset, onEnd, onVisibility, features, mode })   mode: 'immersive-ar' (default) or 'immersive-vr' (blind.js mode)
+//   const xr = await enterXR({ renderer, life, onReset, onEnd, onVisibility, features, mode, hands })   hands: false = controllers only (?hands=off); mode: 'immersive-ar' (default) or 'immersive-vr' (blind.js mode)
 //   xr.mode, xr.blind         blind: this player cannot see the room (the session is opaque), whatever was asked for
 //   xr.session, xr.refSpace, xr.features (what the browser granted), xr.select (inputSource -> pinching, from select events)
 //   xr.anchorIO(storageKey)   the io for anchor.js Keeper (persistent anchor by its handle in localStorage; on a PC headset the Guardian area: blind.js)
@@ -12,12 +12,13 @@
 const M = () => globalThis.MUMR;
 const OPTIONAL = ['hand-tracking', 'anchors', 'plane-detection', 'mesh-detection', 'body-tracking', 'shared'];
 
-export async function enterXR({ renderer, life = () => {}, onReset = () => {}, onEnd = () => {}, onVisibility = () => {}, features = OPTIONAL, mode = 'immersive-ar' } = {}) {
-  const want = mode === 'immersive-vr' ? features.concat('bounded-floor') : features;       // (the Guardian area: what a line-up is kept against without anchors)
+export async function enterXR({ renderer, life = () => {}, onReset = () => {}, onEnd = () => {}, onVisibility = () => {}, features = OPTIONAL, mode = 'immersive-ar', hands = true } = {}) {
+  // (hands off: a headset that guesses fingers while its controllers are held, as the Steam Frame does, then gives the controllers)
+  const want = (mode === 'immersive-vr' ? features.concat('bounded-floor') : features).filter((f) => hands || f !== 'hand-tracking');       // (the Guardian area: what a line-up is kept against without anchors)
   const tries = [
     { requiredFeatures: ['local-floor'], optionalFeatures: want },
     { requiredFeatures: ['local-floor'], optionalFeatures: want.filter((f) => f !== 'shared' && f !== 'mesh-detection' && f !== 'body-tracking') },
-    { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking'] },
+    { requiredFeatures: ['local-floor'], optionalFeatures: hands ? ['hand-tracking'] : [] },
   ];
   let session = null, err = null;
   for (const init of tries) { try { session = await navigator.xr.requestSession(mode, init); break; } catch (e) { err = e; life(`xr: refused with ${init.optionalFeatures.join(', ')}: ${e && e.message ? e.message : e}`); } }
