@@ -267,3 +267,15 @@ t('a hand whose packets stop (bad Wi-Fi) keeps its block, held still, for a few 
   run(w, 3.5, () => []);
   assert.strictEqual(w.heldBy(i), null, 'gone for more than 3 s: let go');
 });
+
+t('a block out of the tower turns with a controller too (it has no finger joints, only its own turn)', () => {
+  const w = tower(); w.awake = true; run(w, 0.5);
+  const i = 3 * 4 + 0, b = w.blocks[i].body, p0 = b.p.slice(), hd = S.toCommon({ x: 0, y: 0, yaw: w.place.yaw }, [0, -1, 0]), beyond = w.d.W / 2 + 0.008;
+  const out = (d) => [p0[0] + hd[0] * (d + beyond), p0[1] + hd[1] * (d + beyond), p0[2]];
+  const ctl = (at, pinch, a) => ({ id: 'r', ctrl: true, pinch, q: [0, 0, Math.sin(a / 2), Math.cos(a / 2)], points: ['index', 'palm', 'ctrl'].map((name) => ({ name, x: at[0], y: at[1], z: at[2] })) });
+  run(w, 3, (s) => [ctl(out(Math.min(0.12, 0.05 * s)), s > 0.2, 0)]);
+  assert.strictEqual(w.heldBy(i), 'r'); assert.ok(w.clear(i), 'clear of the tower');
+  const q1 = b.q.slice();
+  run(w, 3, (s) => [ctl(out(0.12), true, Math.min(1, s) * Math.PI / 2)]);
+  assert.ok(Math.abs(turnDeg(b.q, q1) - 90) < 3, `it turned ${turnDeg(b.q, q1).toFixed(1)} degrees`);
+});

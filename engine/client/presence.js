@@ -7,6 +7,7 @@
 (function (M) {
   const SEND_EVERY = 22;        // ms: 45 a second
   const FRESH = 500;            // ms: another player's hands older than this are not used
+  const CLEAR = 0.2;            // m: a live player's head this near a lost one's last place: they stand there themselves (known()); a friend who helps is further away
   // A hand's speed is worked out from its own headset's clock (the packet's), not from when packets arrive here: a late or a dropped packet
   // then does not make a hand look still and then fast (Marek's run, 2026-10-26: about 1 hand packet in 10 was dropped on the way to the
   // host, a slow push stalled and a quick hit launched). The speed is smoothed over TAU; between packets hands() carries a hand on along
@@ -28,10 +29,20 @@
       this.every = opts.every || SEND_EVERY; this.fresh = opts.fresh || FRESH;
       this.guard = new M.wire.Guard();
       this.players = new Map();          // slot -> { at (ms, ours), clock (ms, theirs), head, sources } in our coordinates
+      this.last = new Map();             // slot -> { at, clock, data } the last packet of everybody ever heard from, in the COMMON frame (known())
+      this.gone = [];                    // the same of whoever left (their slot may be somebody else's by now), with { key, slot, page, xr }
+      this.who = new Map();              // slot -> { page, xr }: which headset it is, and whether it ever was in a headset (tag())
+      this._goneN = 0;
       this._sentAt = -1e9;
       this.stats = { sent: 0, got: 0, old: 0 };
       this.net = new Map();              // slot -> { n, gap (ms, their clock), ages: [ms] } since the last report()
-      session.on('peer', (slot, on) => { if (!on) { this.players.delete(slot); this.guard.forget(slot); } });
+      session.on('peer', (slot, on) => {
+        if (on) return;
+        this.players.delete(slot); this.guard.forget(slot);
+        const l = this.last.get(slot), w = this.who.get(slot) || {};
+        if (l) { this.gone = this.gone.filter((g) => !w.page || g.page !== w.page); this.gone.push(Object.assign({ key: `gone${this._goneN++}`, slot }, w, l)); }
+        this.last.delete(slot); this.who.delete(slot);
+      });
       session.on('leave', () => { this.players.clear(); });
     }
     // Every frame: this page's head and hands go out when there is somebody to see them. Says whether a packet went.
@@ -55,15 +66,9 @@
       if (!p || p.name !== 'presence') return false;
       if (!this.guard.fresh(p.type, p.slot, p.clock)) { this.stats.old++; return false; }
       this.session.seen(p.slot, nowMs);
-      const sp = this.space;
-      if (!sp.ok) return false;
-      const h = p.data.head, c = sp.fromCommon([h[0], h[1], h[3]]);
-      const sources = p.data.sources.map((s) => Object.assign({}, s, {
-        points: s.points.map((q) => { const o = sp.fromCommon([q.x, q.y, q.z]); return { name: q.name, x: o[0], y: o[1], z: o[2] }; }),
-        joints: s.joints ? s.joints.map((j) => sp.fromCommon(j)) : undefined,
-        yaw: Number.isFinite(s.yaw) ? sp.yawFromCommon(s.yaw) : undefined,
-        q: s.q ? turnZ(sp.yawFromCommon(0), s.q) : undefined,
-      }));
+      this.last.set(p.slot, { at: nowMs, clock: p.clock, data: p.data });
+      if (!this.space.ok) return false;
+      const { head, sources } = this._own(p.data);
       // each point's and joint's speed (their clock), smoothed: s.points[i].v, s.jv[i]
       const was = this.players.get(p.slot), dt = was ? (p.clock - was.clock) / 1000 : 0;
       for (const src of sources) {
@@ -71,7 +76,7 @@
         src.points.forEach((q, i) => { const o = old && old.points[i] && old.points[i].name === q.name ? old.points[i] : null; q.v = speedOf(o && { p: [o.x, o.y, o.z], v: o.v }, [q.x, q.y, q.z], dt); });
         if (src.joints) src.jv = src.joints.map((j, i) => speedOf(old && old.joints && old.joints[i] ? { p: old.joints[i], v: old.jv && old.jv[i] } : null, j, dt));
       }
-      this.players.set(p.slot, { at: nowMs, clock: p.clock, head: [c[0], c[1], sp.yawFromCommon(h[2]), c[2], h[4]], sources });
+      this.players.set(p.slot, { at: nowMs, clock: p.clock, head, sources });
       this.stats.got++;
       // for the log: how many came, the longest gap between them (their clock), and how old each was on arrival (both clocks set to the
       // server's: ours by the link's pings, theirs as the server passes it on, session.clocks)
@@ -82,6 +87,36 @@
       this.net.set(p.slot, st);
       return true;
     }
+    // a packet's data (common frame) in our own coordinates
+    _own(data) {
+      const sp = this.space, h = data.head, c = sp.fromCommon([h[0], h[1], h[3]]);
+      const sources = data.sources.map((s) => Object.assign({}, s, {
+        points: s.points.map((q) => { const o = sp.fromCommon([q.x, q.y, q.z]); return { name: q.name, x: o[0], y: o[1], z: o[2] }; }),
+        joints: s.joints ? s.joints.map((j) => sp.fromCommon(j)) : undefined,
+        yaw: Number.isFinite(s.yaw) ? sp.yawFromCommon(s.yaw) : undefined,
+        q: s.q ? turnZ(sp.yawFromCommon(0), s.q) : undefined,
+      }));
+      return { head: [c[0], c[1], sp.yawFromCommon(h[2]), c[2], h[4]], sources };
+    }
+    // Who sits in a slot (the menus' info says it): page, an id each headset keeps; xr: in a headset now. Once true it stays: whoever takes the
+    // headset off still stands there, a PC tab never did
+    tag(slot, page, xr) { const w = this.who.get(slot); this.who.set(slot, { page: page || (w && w.page), xr: !!xr || !!(w && w.xr) }); }
+    // Where everybody is AS FAR AS WE KNOW, for a player who cannot see the room: also who went quiet or whose page is gone (live: false, where they
+    // were last seen), because the person may still stand there. Never dropped by time: a lost one goes when the same headset is back, or when a
+    // live player's head comes within CLEAR of the place. A slot is not a person: somebody else may get it.
+    // Not for a simulation (others() is). -> [{ key, slot, live, xr (undefined: not said yet), age (ms), head, sources }]
+    known(nowMs) {
+      const S = this.session, out = [];
+      if (!this.space.ok) return out;
+      for (const [slot, p] of this.last) out.push(Object.assign({ key: slot, slot, live: nowMs - p.at <= this.fresh && S.peers.has(slot) && !!S.lined(slot), age: nowMs - p.at }, this.who.get(slot), this._own(p.data)));
+      for (const p of this.gone) out.push(Object.assign({ key: p.key, slot: p.slot, page: p.page, xr: p.xr, live: false, age: nowMs - p.at }, this._own(p.data)));
+      const live = out.filter((p) => p.live);
+      return out.filter((p) => {
+        if (p.live || !live.some((l) => (l.page && l.page === p.page) || (l.xr !== false && Math.hypot(l.head[0] - p.head[0], l.head[1] - p.head[1]) < CLEAR))) return true;
+        if (p.key === p.slot) this.last.delete(p.slot); else this.gone = this.gone.filter((g) => g.key !== p.key);
+        return false;
+      }).sort((a, b) => a.slot - b.slot);
+    }
     // the other players that are lined up and heard from lately: [{ slot, time (s, their clock), head, sources }]
     others(nowMs) {
       const S = this.session, out = [];
@@ -90,11 +125,13 @@
     }
     // this page's hands and everybody else's, as one list for a simulation (ids made unique: 'p1-left'). The others' hands are carried on
     // along their speed for the time since their packet came (at most PREDICT), and keep it (points[i].v, jv) for the physics.
-    hands(own, nowMs) {
-      const all = (own || []).slice();
+    // A resting hand (its player is not lined up for sure yet: blind.js Rest) is left out, whoever's it is; resting: true, for drawing, keeps it.
+    hands(own, nowMs, resting = false) {
+      const all = (own || []).filter((s) => resting || !s.rest);
       for (const o of this.others(nowMs)) {
         const k = Math.min(PREDICT, Math.max(0, (nowMs - this.players.get(o.slot).at) / 1000)), on = (p, v) => (v ? [p[0] + v[0] * k, p[1] + v[1] * k, p[2] + v[2] * k] : p);
         for (const s of o.sources) {
+          if (s.rest && !resting) continue;
           const out = Object.assign({}, s, { id: `p${o.slot}-${s.id}`, slot: o.slot, time: o.time });
           out.points = s.points.map((q) => { const c = on([q.x, q.y, q.z], q.v); return Object.assign({}, q, { x: c[0], y: c[1], z: c[2] }); });
           if (s.joints) out.joints = s.joints.map((j, i) => on(j, s.jv && s.jv[i]));

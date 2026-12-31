@@ -67,6 +67,13 @@
     still: 0.010,      // m: and one that stays within this of where it has been on average...
     dwell: 10,         // s: ...for this long takes the spot: the average of that time. (No pinch: pinching moves the fingertip.)
     minDist: 0.15,     // m: the second spot at least this far from the first
+    // A controller takes a spot by standing on the end of its handle there and being leaned round (pivot.js), as its tip is a point in the air:
+    leanSecs: 4,       // s: for at least this long,
+    leanSpread: 0.10,  // leaned round this far (a circle of about 8 degrees),
+    leanRms: 0.004,    // m: with the end this still (more, up to leanSlip: it slipped; more than that: it is only carried about)
+    leanSlip: 0.03,
+    leanEnd: [0.02, 0.25],   // m: how far the end of a handle can be from the grip
+    leanLift: 0.10,    // m: and it is lifted this much before it takes another
     // Fine adjustment: each taken spot has three knobs, one for each direction (along the line to the other spot,
     // across it, up). A pinch that starts at a knob holds it; the knob then follows the hand along its direction
     // and the spot moves a twentieth as far. Spot 3 (the check mark) has them too: its "other spot" is spot 1.
@@ -99,13 +106,15 @@
       this.target = null;              // a spot asked for with create(): 0, 1 or 2 (the check mark). It wins over the counter
       this.locked = [false, false, false];    // a locked spot cannot be moved, replaced or deleted
       this._tips = new Map();          // id -> what that fingertip has been doing
+      this._leans = new Map();         // id -> { P: Pivot, low (the grip's height when it took a spot) } of a controller
+      this._t = 0; this.leaning = false;       // (seconds of update(); this player holds a controller)
     }
     // Lining up is entered (again): the next fingertip takes spot 1, then spot 2. The spots that are there stay (with
     // their knobs, and the frame stays in force) until the new ones replace them; a locked spot is skipped.
     beginSession() {
       this.counter = 0; this.target = null;
       this.held = -1; this.grabbed = null; this.progress = 0; this.at = null;
-      this._tips.clear();
+      this._tips.clear(); this._leans.clear();
     }
     // The line-up as numbers that outlive a session of the headset. `f` is the frame of something that stays where it is
     // in the room between sessions (a persistent anchor), in this session's own coordinates: the spots are kept as
@@ -136,7 +145,7 @@
       const T = (x, y) => { const q = toCommon(from, x, y); return fromCommon(to, q[0], q[1]); };
       this.points = this.points.map((p) => { if (!p) return p; const q = T(p[0], p[1]); return [q[0], q[1]].concat(p.slice(2)); });
       if (this.frame) { const o = T(this.frame.x, this.frame.y); this.frame = Object.assign({}, this.frame, { x: o[0], y: o[1], yaw: wrap(this.frame.yaw + to.yaw - from.yaw) }); }
-      this._tips.clear(); this.grabbed = null; this.held = -1; this.progress = 0; this.at = null;      // (what the hands were doing was in the old coordinates)
+      this._tips.clear(); this._leans.clear(); this.grabbed = null; this.held = -1; this.progress = 0; this.at = null;      // (what the hands were doing was in the old coordinates)
       this.rev++;
     }
     // Lining up is left: nothing is waited for any more.
@@ -182,7 +191,7 @@
     // What the panel shows for the three spots: [{ placed, locked, armed, left (seconds), mm (height of the spot: of spot 3 above the common floor) }]
     fields() {
       const w = this.want(), dwell = this.cfg.dwell;
-      return [0, 1, 2].map((i) => ({ placed: i === 2 ? !!this.lastCheck : !!this.points[i], locked: this.locked[i], armed: w === i,
+      return [0, 1, 2].map((i) => Object.assign(this.leaning && w === i ? { lean: Math.round(100 * this.progress) } : {}, { placed: i === 2 ? !!this.lastCheck : !!this.points[i], locked: this.locked[i], armed: w === i,
         left: w === i && this.progress > 0 ? Math.ceil(dwell * (1 - this.progress)) : null,
         mm: i === 2 ? (this.lastCheck ? Math.round((this.lastCheck[2] || 0) * 1000) : null) : this.points[i] ? Math.round((this.points[i][2] || 0) * 1000) : null }));
     }
@@ -240,10 +249,47 @@
       });
       return out;
     }
-    // tips: the index fingertips now, [{ id, x, y, z (above this headset's floor), pinch }]. Returns what happened
-    // in this frame: 'took1' / 'took2' (spot 1 or 2 was taken or replaced), 'tooClose', 'moved' (spot 1 or 2), 'movedCheck', 'check' or null.
-    update(dt, tips) {
+    // Spot `want` is at `mean` (a rested fingertip, or a leaned controller) -> what update() says about it
+    _take(want, mean) {
+      if (want === 2) { this.target = null; this.lastCheck = toCommon(this.frame, mean[0], mean[1]).concat([0]); this.rev++; return 'check'; }      // (it rests on the common floor: the up knob lifts it)
+      const o = this.points[1 - want];
+      if (o && Math.hypot(mean[0] - o[0], mean[1] - o[1]) < this.cfg.minDist) return 'tooClose';        // (it stays wanted: try again)
+      this.points[want] = mean;
+      if (o) this._refit();
+      if (this.target === want) this.target = null;
+      this.counter = Math.max(this.counter, want + 1);
+      this.rev++;
+      return want === 0 ? 'took1' : 'took2';
+    }
+    // One controller, [{ id, p, q, pinch }] of hands.js stands(): -> { result, progress, at }
+    _lean(h) {
+      const C = this.cfg, want = this.want();
+      let L = this._leans.get(h.id);
+      if (!L) this._leans.set(h.id, L = { P: new M.pivot.Pivot(), low: null });
+      if (L.low !== null && h.p[2] > L.low + C.leanLift) L.low = null;
+      if (h.pinch || L.low !== null || want === null || (want === 2 && !this.frame)) { L.P.clear(); return {}; }
+      L.P.add(this._t, h.p, h.q);
+      // (the last seconds alone too: while it was being put down it still moved)
+      const standing = (r) => !!r && Math.abs(r.c[2]) < C.floor && Math.hypot(...r.t) >= C.leanEnd[0] && Math.hypot(...r.t) <= C.leanEnd[1];
+      const all = [L.P.solve(), L.P.solve(C.leanSecs + 0.1)].filter(standing), far = (k) => Math.min(1, k.secs / C.leanSecs, k.spread / C.leanSpread);
+      const good = all.filter((k) => k.rms <= C.leanRms).sort((a, b) => far(b) - far(a)), r = good[0] || all.sort((a, b) => a.rms - b.rms)[0];
+      if (!r) return {};
+      const progress = far(r);
+      if (r.rms > C.leanRms) {
+        const late = L.P.solve(2);                                       // (still now, only put down or slipped a moment ago: that ages out by itself)
+        if (progress < 1 || r.rms > C.leanSlip || (late && late.rms <= C.leanRms)) return {};
+        L.P.clear();
+        return { result: 'slipped' };
+      }
+      if (progress < 1) return { progress, at: r.c };
+      L.P.clear(); L.low = h.p[2];
+      return { result: this._take(want, r.c.slice()) };
+    }
+    // tips: the index fingertips now, [{ id, x, y, z (above this headset's floor), pinch }]; stands: the controllers (hands.js stands). Returns what happened
+    // in this frame: 'took1' / 'took2' (spot 1 or 2 was taken or replaced), 'tooClose', 'slipped' (a leaned controller's end moved), 'moved' (spot 1 or 2), 'movedCheck', 'check' or null.
+    update(dt, tips, stands = []) {
       const C = this.cfg, seen = new Set();
+      this._t += dt; this.leaning = stands.length > 0;
       let result = null, progress = 0, at = null;
       for (const tip of tips || []) {
         if (!Number.isFinite(tip.x) || !Number.isFinite(tip.y) || !Number.isFinite(tip.z)) continue;
@@ -268,6 +314,7 @@
           continue;
         }
         // ---- taking a spot: resting on the floor, not pinching, for long enough. The spot is where it was on average.
+        if (tip.ctrl) continue;
         const want = this.want();
         if (tip.z >= C.floor || tip.pinch) { s.t = 0; s.n = 0; s.spent = null; continue; }
         if (s.spent) { if (Math.hypot(tip.x - s.spent[0], tip.y - s.spent[1]) > 0.05) s.spent = null; else continue; }      // it has to leave before it can take another
@@ -278,20 +325,14 @@
         const mean = [s.sx / s.n, s.sy / s.n, s.sz / s.n];
         if (s.t < C.dwell) { if (s.t / C.dwell > progress) { progress = s.t / C.dwell; at = mean; } continue; }
         s.t = 0; s.n = 0; s.spent = mean;
-        if (want === 2) { this.target = null; this.lastCheck = toCommon(this.frame, mean[0], mean[1]).concat([0]); result = 'check'; this.rev++; }      // (it rests on the common floor: the up knob lifts it)
-        else {
-          const o = this.points[1 - want];
-          if (o && Math.hypot(mean[0] - o[0], mean[1] - o[1]) < C.minDist) result = 'tooClose';        // (it stays wanted: try again)
-          else {
-            this.points[want] = mean;
-            if (o) this._refit();
-            if (this.target === want) this.target = null;
-            this.counter = Math.max(this.counter, want + 1);
-            result = want === 0 ? 'took1' : 'took2';
-            this.rev++;
-          }
-        }
+        result = this._take(want, mean);
       }
+      for (const h of stands) {
+        const r = this._lean(h);
+        if (r.result) result = r.result;
+        if (r.progress > progress) { progress = r.progress; at = r.at; }
+      }
+      for (const id of [...this._leans.keys()]) if (!stands.some((h) => h.id === id)) this._leans.delete(id);
       for (const [id, s] of this._tips) if (!seen.has(id)) { if (s.grab) { this.grabbed = null; this.held = -1; } this._tips.delete(id); }      // a hand that tracking lost lets go
       this.progress = progress; this.at = at;
       return result;

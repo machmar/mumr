@@ -99,6 +99,26 @@ never drawn as a hand: every page draws the model of that exact controller (`xr/
 The engine draws the line of a pointing controller for everybody. An app that draws its own pointing rays (apps/cube does, with a sign)
 passes `rays: false`. To tell hands and controllers apart, use `gesture.ctrl` or `source.ctrl`. Do not guess from the points.
 
+**A controller can line up** too, for a player who cannot see the crosses: a friend stands it on the end of its handle on cross 1 and leans it
+round in a circle for about 4 s, lifts it, then the same on cross 2. The wrist menu floats over the left controller while you look at it.
+
+### A player who cannot see the room (VR, e.g. a Rift S on a PC)
+
+`createApp` does all of it: a browser with VR only gets **Enter VR**. If the session is opaque (`app.blind()`), the player gets the server's room
+as gray boxes, the others as figures in their colours (gray and "not tracked" where somebody was last seen), white outlines within 50 cm, and a
+message when something is wrong. Without a line-up or a server the game is not drawn. Everybody is drawn or named in the message. A line-up
+that came back from the last visit, or was carried through a reset, counts only after a friend looked and **Checked** was pressed on the wrist
+menu (the browser tells the size of the Guardian area, not where it is). Until the line-up is right, and for 5 s after, this player's hands are drawn but
+touch nothing of the game on any page or the host (`rest` on the source; `presence.hands()` leaves them out); the wrist menu works. An app has
+nothing to add, but:
+
+- Play it once with `&ctrl=1`: never need a finger joint for something the game cannot do without. (Lookout cannot be played with controllers yet.)
+- What an app adds to `scene` or `world` in `setup` is hidden with the game. Add a group there, not single meshes later.
+
+On the PC: Meta Horizon Link running and set as the active OpenXR runtime, then **Microsoft Edge, not Chrome** (Chrome stayed black on the
+Rift S, 2026-12-31), the same `https://<PC>:8443/` address, Enter VR. Then line up, and a friend looks whether the drawn controllers sit on the
+real ones. People without a headset, pets and moved chairs are not shown: clear the floor, keep Guardian on.
+
 ## 5. Props in detail
 
 ```js
@@ -125,6 +145,8 @@ must collide, put them in one set.
    room and `&ctrl=1` for a pretend controller. Left mouse on the floor is a fingertip: Shift makes it a pinch (or the trigger), Ctrl a fist
    (or squeeze), Alt makes the controller point. In the console, `__mumr.poke(x, y, pinch, fist, z)` moves the pretend hand and
    `__mumr.frame()` runs one frame (a tab in the background draws none). The preview configs are in `.claude/launch.json`.
+   `&vr=1` shows what a VR player sees (add `&people=all`, or PC tabs are nobody); on a Quest `?vr=1` makes the button Enter VR.
+   `?hands=off` on a headset: controllers only, hand tracking is not asked for (Steam Frame: it guesses fingers while the controllers are held).
 3. **Headsets**, with the server and its log running first. Before blaming the code for a two-headset fault, check in the log that both
    headsets fetched the page after the last change.
 

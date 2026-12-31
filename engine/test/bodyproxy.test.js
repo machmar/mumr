@@ -1,4 +1,4 @@
-// The stand-in bodies that hide the world behind real people on the webcam page (webcam/bodyproxy.js).
+// The stand-in bodies that hide the world behind real people on the webcam page (bodyproxy.js).
 const test = require('node:test');
 const assert = require('node:assert');
 const M = require('../client/webcam/index.js');
@@ -74,4 +74,10 @@ test('buildInto: the same stand-ins into a pool kept between frames, several pla
   const items = pool.items.slice(); pool.n = 0; B.buildInto(pool, h1, src, { grow: 0.06 });
   assert.ok(pool.items.every((it, i) => it === items[i]), 'the next frame reuses the same objects');
   assert.strictEqual(B.buildInto(pool, [0, 0, 0, -1], []), 0, 'nonsense: nothing');
+});
+
+test('hands can keep their real size on a fatter body (what a VR player sees)', () => {
+  const ps = B.build([0, 0, 0, 1.65, 0], [hand('left', 0.4, 0.2, 1.2)], { grow: 0.06, handGrow: 0 });
+  assert.ok(ps.some((p) => Math.abs(p.r - (B.CHEST_R + 0.06)) < 1e-9), 'the chest is fatter');
+  assert.ok(ps.some((p) => Math.abs(p.r - B.HAND_R) < 1e-9), 'the fingers are not');
 });

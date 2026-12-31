@@ -45,3 +45,22 @@ test('presence carries a controller\'s turn and buttons, into and out of the com
   const a = sp.toCommon([0, 0]), b = sp.toCommon([f0[0], f0[1]]);
   assert.ok(Math.abs(b[0] - a[0] - f1[0]) < 1e-9 && Math.abs(b[1] - a[1] - f1[1]) < 1e-9, `${f1} vs ${[b[0] - a[0], b[1] - a[1]]}`);
 });
+
+// ---- the wrist menu on the left controller (nobody without a tracked hand could line up or leave)
+test('the wrist menu floats over a controller that is looked at, turned to the eyes', () => {
+  const now = { t: 0 }, sys = () => new M.sysmenu.SysMenu({ others: 0 }, null, { now: () => now.t });
+  // the head at the origin of the floor, 1.6 m up, looking along floor plan +x; a grip `d` m away, `deg` to the side of the gaze
+  const head = [0, 0, 0, 1.6, 0], grip = (d, deg) => [d * Math.cos(deg * Math.PI / 180), 1.6, -d * Math.sin(deg * Math.PI / 180)];
+  const s = sys(), g = [0.4 * Math.cos(-0.3), 1.6 + 0.4 * Math.sin(-0.3), 0], p = s.placeCtrl(head, g, 0);
+  assert.ok(p, 'shown');
+  assert.ok(Math.hypot(p.x - g[0], p.h - g[1] - 0.12, p.y - 0) < 1e-6, '12 cm over the grip');
+  const n = M.menus.axes(p).normal, e = [0 - p.x, 1.6 - p.h, p.y], l = Math.hypot(...e);
+  assert.ok((n[0] * e[0] + n[1] * e[1] + n[2] * e[2]) / l > Math.cos(Math.PI / 180), 'its front to the eyes');
+  assert.ok(!sys().placeCtrl(head, grip(0.4, 35), 0), '35 degrees off: it does not come');
+  const t = sys(); assert.ok(t.placeCtrl(head, grip(0.4, 20), 0)); assert.ok(t.placeCtrl(head, grip(0.4, 35), 0), 'but it stays');
+  assert.ok(!t.placeCtrl(head, grip(0.4, 41), 0), 'until 40');
+  assert.ok(!sys().placeCtrl(head, grip(0.71, 0), 0), 'too far away');
+  assert.ok(!sys().placeCtrl(head, null, 0), 'no controller');
+  const f = sys(); f.press('sysOpen'); f.placeCtrl(head, grip(0.4, 60), 0); now.t = M.sysmenu.HIDDEN + 1; f.placeCtrl(head, grip(0.4, 60), 0);
+  assert.equal(f.open, false, 'the open home menu folds out of view');
+});

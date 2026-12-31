@@ -1,3 +1,4 @@
+// (Used by the webcam page, and since 2026-12-31 by a VR player's page, which draws the bodies: blind.js, xr/standins3d.js.)
 // REAL PEOPLE HIDE THE WORLD on the webcam page (Marek, 2026-10-31): a fat, conservative stand-in body for one player, built from what the presence
 // stream already carries (the head, the hands, the feet when the app sends them). The webcam page draws it depth-only (peoplecut.js), so the virtual
 // world is not painted over a real person standing in front of it. No THREE and no DOM, so that Node can test it.
@@ -7,6 +8,7 @@
 //     head     [x, y, heading, height, pitch]: the presence head, in the common floor frame (x, y on the floor, height above the common floor)
 //     sources  the presence sources: hands { id, points: [{ name, x, y, z }], joints: [[x, y, z] x 25] (optional) }, feet { foot: true, points: [toe, heel] }
 //     opts     { grow }: a margin (m) added to every radius (crude mode errs fat: GROW_CRUDE; with the ML mask fat is free: GROW_ML)
+//              { handGrow }: the same for the fingers and the palm (default: grow)
 // Everything is in the floor plan, z up. Nothing here throws: input that makes no sense (no head, NaN, a head under the floor) gives [].
 (function (M) {
   // ---- the numbers (metres), each a guess on the fat side, to be tuned on a real run (docs/NOTES.md)
@@ -54,7 +56,7 @@
 
   function make(head, sources, opts, emit) {
     if (!Array.isArray(head) || !fin(head[0]) || !fin(head[1]) || !fin(head[3]) || !(head[3] >= HEAD_MIN)) return;
-    const g = opts && fin(opts.grow) && opts.grow > 0 ? opts.grow : 0, list = Array.isArray(sources) ? sources : [];
+    const g = opts && fin(opts.grow) && opts.grow > 0 ? opts.grow : 0, hg = opts && fin(opts.handGrow) && opts.handGrow >= 0 ? opts.handGrow : g, list = Array.isArray(sources) ? sources : [];
     const yaw = fin(head[2]) ? head[2] : 0, fx = Math.cos(yaw), fy = Math.sin(yaw), rx = Math.sin(yaw), ry = -Math.cos(yaw);       // forward, and right of it
     const ex = head[0], ey = head[1], ez = head[3], cx = ex - fx * HEAD_BACK, cy = ey - fy * HEAD_BACK;
     // the head
@@ -78,14 +80,14 @@
         const lx = (sx + wx) / 2, ly = (sy + wy) / 2, lz = (sz + wz) / 2 - ELBOW_DOWN;
         emit('capsule', sx, sy, sz, lx, ly, lz, ARM_R + g); emit('capsule', lx, ly, lz, wx, wy, wz, ARM_R + g);
       } else emit('capsule', sx, sy, sz, wx, wy, wz, ARM_R + g);
-      if (J) { for (const ch of CHAINS) for (let k = 1; k < ch.length; k++) { const a = J[ch[k - 1]], b = J[ch[k]]; emit('capsule', a[0], a[1], a[2], b[0], b[1], b[2], HAND_R + g); } }
+      if (J) { for (const ch of CHAINS) for (let k = 1; k < ch.length; k++) { const a = J[ch[k - 1]], b = J[ch[k]]; emit('capsule', a[0], a[1], a[2], b[0], b[1], b[2], HAND_R + hg); } }
       else {
         let more = 0, first = true;
-        for (const q of P) { if (!okq(q)) continue; if (first) { first = false; continue; } emit('capsule', wx, wy, wz, q.x, q.y, q.z, HAND_R + g); more++; }
-        if (!more) emit('sphere', wx, wy, wz, wx, wy, wz, HAND_R + g);
+        for (const q of P) { if (!okq(q)) continue; if (first) { first = false; continue; } emit('capsule', wx, wy, wz, q.x, q.y, q.z, HAND_R + hg); more++; }
+        if (!more) emit('sphere', wx, wy, wz, wx, wy, wz, HAND_R + hg);
       }
     }
   }
 
   M.bodyproxy = { build, buildInto, HEAD_R, HEAD_BACK, HEAD_MIN, NECK_DROP, CHEST_R, HIP_DROP, LEGS_R, SHOULDER_DROP, SHOULDER_SIDE, SHOULDER_BACK, ARM_R, ARM_STRAIGHT, ELBOW_DOWN, HAND_R, GROW_CRUDE, GROW_ML, CHAINS };
-})(typeof module !== 'undefined' ? (module.exports = require('../ns.js')) : (globalThis.MUMR = globalThis.MUMR || {}));
+})(typeof module !== 'undefined' ? (module.exports = require('./ns.js')) : (globalThis.MUMR = globalThis.MUMR || {}));

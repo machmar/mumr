@@ -21,12 +21,14 @@
 //   ACTIONS                  add them to the session's actions; press(id) from the 'action' listener -> true when it was one of ours
 //   info()                   what another page needs to draw this menu: { open, lining, fields, lined, dist, note, spot, asking, players, ... }
 //   SysMenu.layout(info)     the layout (like menus.grid, plus `card`, `wrist`, `folded`) for anybody's wrist menu; SysMenu.width(info): its width in metres
+//   placeCtrl(head, grip, floorY)  the same over a left controller (grip: [x, y, z], XR; null: none), shown while it is looked at from near
 //   place(head, jp, floorY)  where it floats this frame (a panel pose), or null while the wrist does not look at you
 (function (M) {
   const OWN = ['sysOpen', 'sysClose', 'exit', 'exitYes', 'exitNo', 'roomSetup', 'spot1', 'spot2', 'spot3', 'spotBack', 'spotLock', 'spotReplace', 'spotDelete', 'camMenu', 'camNext', 'camHere', 'camRough', 'camReset', 'camBack'];
   const OPEN_W = 0.22, FOLDED_W = 0.02, MAP_W = 0.32;
   const HIDDEN = 5000;          // ms hidden in a row before the open home menu folds (Marek: 10 s, then 5)
   const WRIST_SIDE = 'left';
+  const CTRL = { up: 0.12, far: 0.7, show: Math.cos(30 * Math.PI / 180), hide: Math.cos(40 * Math.PI / 180) };      // over a controller: m above the grip, m from the eyes, how near the gaze
 
   // The card in canvas pixels, 40 per cm (22 cm = 880 px): sizes from the spec
   const PX = 40, CARD_CM = 22, MARGIN = 0.5, GAP = 0.8, BTN_H = 3, HEAD = 1.2, ARROW = 2, ARROW_GAP = 0.8;
@@ -148,7 +150,7 @@
     }
     info() {
       const L = this.lineup, f = L ? L.frame : null, S = this.session;
-      return { open: this.open, lining: !!(L && L.active), fields: L && L.active ? L.aligner.fields() : null, lined: !!f,
+      return { open: this.open, lining: !!(L && L.active), fields: L && L.active ? L.aligner.fields() : null, lined: !!f, unsure: !!(L && L.trust === 'unsure'),
         dist: f && f.how !== 'given' ? +(f.dist || 0).toFixed(2) : null, note: L ? L.note() : '', roomUsed: !!this.opts.roomUsed && this.opts.roomUsed(),
         room: this.opts.room ? this.opts.room.info() : null, cam: this.opts.cams ? this._cams() : null, camOpen: !!(L && L.active && this.camOpen), spot: L && L.active ? this.spot : null, asking: this.asking, players: S && Number.isFinite(S.others) ? S.others + 1 : 1 };
     }
@@ -179,6 +181,9 @@
           info.lined ? { slot: 2, id: 'spot3', label: 'Check spot', value: st(2), active: !!(F[2] && F[2].armed) } : { slot: 2, label: 'Check spot', value: 'after spots 1 and 2' },
           roomSlot(info.room), camSlot(info.cam), { slot: 5, id: 'lineUp', label: 'Done' }], 1);
       }
+      if (info.unsure) return card('MUMR', 'do the controllers sit on the real ones?', [
+        { slot: 0, id: 'lineOk', label: 'Checked', value: 'they do' }, { slot: 1, id: 'lineUp', label: 'Line up', value: 'they do not' },
+        { slot: 5, id: 'exit', label: 'Exit', value: 'asks again' }], 0);
       return card('MUMR', info.players > 1 ? `${info.players} players` : 'alone', [
         { slot: 0, id: 'lineUp', label: info.lined ? 'Lined up' : 'Line up', value: info.dist ? `${info.dist} m` : info.lined ? 'given' : 'not yet', active: !!info.lined },
         { slot: 1, id: 'roomSetup', label: 'Room setup', value: info.roomUsed ? 'restarts MR' : 'scan / edit' },
@@ -202,6 +207,18 @@
       return (this.pose = { x: p[0], y: -p[2], h: p[1], yaw: 0, pitch: 0, q: M.align.quatFromBasis(c.right, c.up, c.normal) });
     }
   }
+
+  // A controller has no inside of a wrist to turn to the eyes: the card floats over it, facing them
+  SysMenu.prototype.placeCtrl = function (head, grip, floorY) {
+    if (!grip || !head) return this._hidden('the controller not tracked');
+    const cp = Math.cos(head[4] || 0), eye = [head[0], head[3] + floorY, -head[1]], fwd = [cp * Math.cos(head[2]), Math.sin(head[4] || 0), -cp * Math.sin(head[2])];
+    const d = [grip[0] - eye[0], grip[1] - eye[1], grip[2] - eye[2]], l = Math.hypot(...d);
+    this.shown = l > 0.05 && l <= CTRL.far && (d[0] * fwd[0] + d[1] * fwd[1] + d[2] * fwd[2]) / l >= (this.shown ? CTRL.hide : CTRL.show);
+    if (!this.shown) return this._hidden('the controller out of view');
+    this.hiddenAt = null;
+    const p = [grip[0], grip[1] + CTRL.up, grip[2]], n = [eye[0] - p[0], eye[1] - p[1], eye[2] - p[2]];
+    return (this.pose = { x: p[0], y: -p[2], h: p[1], yaw: Math.atan2(-n[2], n[0]), pitch: Math.atan2(n[1], Math.hypot(n[0], n[2])) });
+  };
 
   M.sysmenu = { SysMenu, OPEN_W, FOLDED_W, WRIST_SIDE, HIDDEN, PX };
 })(typeof module !== 'undefined' ? (module.exports = require('./ns.js')) : (globalThis.MUMR = globalThis.MUMR || {}));

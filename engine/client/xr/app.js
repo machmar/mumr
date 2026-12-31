@@ -79,6 +79,7 @@ import { createCameraMarks } from './cammark3d.js';
 import { createControllers } from './controllers3d.js';
 import { createPointers } from './pointer3d.js';
 import { createProps3d } from './props3d.js';
+import { createStandins } from './standins3d.js';
 
 export { GHOST_COLOURS, PLAYER_COLOURS };
 const HOST = 15, MENU_W = 0.42;
@@ -130,12 +131,19 @@ export async function createApp(o) {
   const handWall = o.handWall ? createHandWall({ THREE, parent: world }) : null;
   const controllers = createControllers({ THREE, renderer, scene, world });     // (every controller in the room drawn as its own model: issue #2)
   const ctrlRays = o.rays === false ? null : createPointers({ THREE, parent: world });   // (a pointing controller's line, everybody's: rays: false when the app draws its own)
+  const standins = createStandins({ THREE, world, colours: PLAYER_COLOURS });      // (for a player who cannot see the room: the room, the people, warnings)
   const mouseDot = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), new THREE.MeshBasicMaterial({ color: 0xf2c14e })); mouseDot.visible = false; world.add(mouseDot);
 
   // ---- the shared world
   const info = await fetch('/info').then((r) => r.json()).catch(() => ({ build: 0 }));
   const NAME = QS.get('name') || o.name || (QUEST ? 'Quest' : 'PC tab');
   const life = M.life.make({ name: NAME });
+  // (an error inside a frame stops every picture after it: it must be in the log, where no console can be opened)
+  let errs = 0;
+  const failed = (e) => { if (errs++ < 5) life(`page error: ${String((e && e.stack) || e).slice(0, 600).replace(/\s*\n\s*/g, ' | ')}`); };
+  addEventListener('error', (ev) => failed(ev.error || ev.message)); addEventListener('unhandledrejection', (ev) => failed(ev.reason));
+  // (an id this headset keeps, so that somebody who comes back is known to be the same one whatever slot they get: presence.js known())
+  const PAGE_ID = `${NAME}:${(() => { let v = null; try { v = localStorage.getItem('mumr.page'); if (!v) localStorage.setItem('mumr.page', v = Math.random().toString(36).slice(2, 10)); } catch (e) { v = Math.random().toString(36).slice(2, 10); } return v; })()}`;
   let sayT = -1e9;
   const say = (text) => { $('say').textContent = text; sayT = performance.now(); life(`said: ${text}`); };
   life(`page loaded (${navigator.userAgent.slice(0, 80)})`);
@@ -187,7 +195,7 @@ export async function createApp(o) {
     camMarks.update(cams.map((c) => camKnobs.pose(c)));          // (the one a hand holds is drawn where the hand has taken it: the world catches up a moment later)
   }
   const sys = new SysMenu(S, lineup, {
-    exit: () => { if (xr) { life('xr: the Exit button ended the session'); xr.session.end(); } else say('Not in mixed reality'); },
+    exit: () => { if (xr) { life('xr: the Exit button ended the session'); xr.session.end(); } else say('Not in the headset'); },
     roomSetup: () => { const r = xr ? xr.roomSetup() : 'none'; say(r === 'started' ? 'Room setup: the headset takes over' : r === 'used' ? 'Room setup was used once: leave mixed reality and come back for it again' : 'No room setup here'); },
     roomUsed: () => !!(xr && xr.roomUsed),
     room, life, cams: camInfo, camReset, camHere,
@@ -301,16 +309,27 @@ export async function createApp(o) {
   ] });
 
   // ---- mixed reality
-  if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-ar').then((ok) => { $('enter').hidden = !ok; if (!ok) $('xrNote').textContent = 'no mixed reality in this browser: desktop rehearsal'; });
+  // (a browser with VR only gets Enter VR; ?vr=1 asks for VR on a headset that has both, and shows a VR player's view on the desktop)
+  let xrMode = null;
+  const blind = () => (xr ? xr.blind : QS.get('vr') === '1'), modeName = () => (xrMode === 'immersive-vr' ? 'VR' : 'mixed reality');
+
+  if (navigator.xr && navigator.xr.isSessionSupported) {
+    const can = (m) => navigator.xr.isSessionSupported(m).catch(() => false);
+    Promise.all([can('immersive-ar'), can('immersive-vr')]).then(([ar, vr]) => {
+      xrMode = M.blind.mode({ ar, vr, forced: QS.get('vr') === '1' });
+      $('enter').hidden = !xrMode;
+      if (xrMode) $('enter').textContent = `Enter ${modeName()}`; else $('xrNote').textContent = 'no mixed reality in this browser: desktop rehearsal';
+    });
+  }
   $('enter').onclick = async () => {
     clicks.unlock();                                           // (the menu's clicks: a page may make no sound before a tap)
     try {
-      xr = await enterXR({ renderer, life, onReset: (F) => keeper && keeper.reset(F), onEnd: ended, onVisibility: (v) => { if (v === 'hidden') away(); } });
-    } catch (e) { $('xrNote').textContent = `Could not start mixed reality: ${e && e.message ? e.message : e}`; return; }
+      xr = await enterXR({ renderer, life, mode: xrMode || 'immersive-ar', onReset: (F) => keeper && keeper.reset(F), onEnd: ended, onVisibility: (v) => { if (v === 'hidden') away(); }, hands: QS.get('hands') !== 'off' });
+    } catch (e) { $('xrNote').textContent = `Could not start ${modeName()}: ${e && e.message ? e.message : e}`; return; }
     scene.background = null; grid.visible = false; mouseDot.visible = false;
     lineup.restart();
     keeper = new M.anchor.Keeper(xr.anchorIO(o.anchorKey || 'mumr.anchor'));
-    lineup.setKeeper(keeper);
+    lineup.setKeeper(keeper, xr.blind); tracked = false;
     follower.pose = null;
     if (QS.get('shared') === '1') say('Shared space asked for: see the server log');
   };
@@ -358,9 +377,12 @@ export async function createApp(o) {
   // ---- every frame
   let head = [0, 0, 0, 1.6, 0], redrawAt = 0, drag = null, statusAt = 0, headLogAt = 0, netAt = 0;
   const handPinch = new Map(), v3 = new THREE.Vector3(), planeState = {};
+  let tracked = false, sure = false;                         // this headset knows where it is; and measures it, not only guesses (emulatedPosition)
   function readHead(frame) {
     if (frame && xr) {
-      const vp = frame.getViewerPose(xr.refSpace);
+      const vp = frame.getViewerPose(xr.refSpace), was = sure;
+      tracked = !!vp; sure = tracked && !vp.emulatedPosition;
+      if (sure !== was) life(`xr: head ${sure ? 'tracked' : tracked ? 'position only guessed' : 'not tracked'}`);
       if (vp) { const p = vp.transform.position, q = vp.transform.orientation; const fx = -2 * (q.x * q.z + q.w * q.y), fy = -2 * (q.y * q.z - q.w * q.x), fz = -(1 - 2 * (q.x * q.x + q.y * q.y)); return [p.x, -p.z, Math.atan2(-fz, fx), p.y - space.floorY, Math.asin(Math.max(-1, Math.min(1, fy)))]; }
       return head;
     }
@@ -373,13 +395,13 @@ export async function createApp(o) {
     // the point `dist` m ahead of this player (and `up` m from the floor; default: on the floor), in the common frame; and their head there
     inFront: (dist = 0.5, up = null) => { const h = head, p = [h[0] + Math.cos(h[2]) * dist, h[1] + Math.sin(h[2]) * dist, up === null ? 0 : up]; return toC(p); },
     headCommon: () => { const c = toC([head[0], head[1], head[3]]); return { x: c[0], y: c[1], z: c[2], yaw: yawToC(head[2]), pitch: head[4] || 0 }; }, presence, menus, lineup, sys, room, grips, handMask, get feet() { return FEET; }, set feet(v) { FEET = ['off', 'show', 'kick'].includes(v) ? v : 'off'; }, life, say, bodies, ownerText,
-    head: () => head, xr: () => xr, gestures: [], everyone: [],
+    head: () => head, xr: () => xr, blind, gestures: [], everyone: [],
     dim: (want) => S.dim(want), dimLevel: () => M.dim.level(S.doc.dim, S.serverNow()),
     boardTouches: (id) => boardTouching.get(`board:${id}`) || [], buzz: (id, v, ms) => buzz(id, v, ms), lights: { hemi, sun }, relight: (list) => dim.lights(list), relightQuality: (o) => dim.quality(o) };
   // the hands on the hand wall: everybody's, with their gestures (this page's first, then the others by slot)
   const hex = (c) => `#${(c >>> 0).toString(16).padStart(6, '0')}`;
   function wallHands() {
-    return app.gestures.map((g) => {
+    return gesturesAll.map((g) => {
       const src = app.everyone.find((s) => s.id === g.id), mine = !src || src.slot === undefined, slot = mine ? S.me : src.slot, side = /left/.test(g.id) ? 'left' : /right/.test(g.id) ? 'right' : g.id;
       return { name: `${mine ? 'you' : `player ${slot + 1}`}, ${side}`, colour: slot === null ? '#ece9e2' : hex(PLAYER_COLOURS[slot % PLAYER_COLOURS.length]), source: src, g, order: mine ? -1 : slot };
     }).sort((a, b) => a.order - b.order);
@@ -403,10 +425,15 @@ export async function createApp(o) {
       own = [CTRL_DESK ? deskController(mouse, mz) : { id: 'mouse', pinch: !!mouse.pinch, fist: !!mouse.fist, points: [{ name: 'index', x: mouse.x, y: mouse.y, z: mz }, { name: 'thumb', x: mouse.x, y: mouse.y, z: mz }] }];
     }
     ownProfiles(own, now);
+    // a player who cannot see the room touches nothing of the game until their line-up is right, and 5 s after; the wrist menu works all along
+    resting = blind() ? rest.update(now, { connected: S.connected, tracked: !xr || sure, lined: space.ok, trust: lineup.trust, lining: lineup.active }) : AWAKE;
+    for (const s of own.concat(feet)) if (resting.on) s.rest = true; else delete s.rest;
+    const live = resting.on ? [] : own;
     // everybody's hands and what they are doing (grab.js): for the ghost fingers' colours, the hand wall and the app
-    app.everyone = presence.hands(own, now);
-    app.gestures = grips.update(app.everyone);
-    fistMoves(own);
+    app.everyone = presence.hands(own, now, true);
+    gesturesAll = grips.update(app.everyone);
+    app.gestures = gesturesAll.filter((g) => !app.everyone.some((s) => s.id === g.id && s.rest));
+    fistMoves(live);
     const ghost = S.stateOf(null).ghost !== false;
     for (const id of ['left', 'right']) {
       const h = handsXR.find((q) => q.id === id && q.jp), g = ghosts[id];
@@ -419,17 +446,17 @@ export async function createApp(o) {
     if (mouse) mouseDot.position.set(mouse.x, Number.isFinite(mouse.z) ? mouse.z : 0.05, -mouse.y);
     // lining up, then everything that is shared
     const tipList = M.hands.tips(own, Object.fromEntries(own.map((s) => [s.id, !!s.pinch])));
-    lineup.update(now, dt, tipList);
+    lineup.update(now, dt, tipList, M.hands.stands(own));
     const camsOwn = space.ok ? Object.values(S.doc.cameras).map((c) => M.cams.toOwn(space.frame, c)) : [];       // (a camera needs a frame to be placed in: none until lined up)
     const chosen = sys.camId(), camsMine = camsOwn.filter((c) => c && c.id === chosen).map((c) => (sys.camRough ? Object.assign({}, c, { grab: true }) : c));     // (the knobs hang only at the camera chosen in the camera menu; Rough move: its body knob too)
     camFrame(now, tipList, camsOwn, camsMine);
     S.tick(now);
     room.update(now, [head[0], head[1]]);
-    presence.send(now, head, own.concat(feet));
+    if (!xr || tracked) presence.send(now, head, own.concat(feet));      // (an old head sent on would look alive to everybody)
     const all = presence.hands(lineup.active ? [] : own.concat(FEET === 'kick' ? feet : []), now);         // (a hand that lines up does not touch anything)
-    if (!lineup.active) for (const b of bodies) b.frame(now, own);
+    if (!lineup.active) for (const b of bodies) b.frame(now, live);
     if (!lineup.active) propsStep(dt, now / 1000, all, now);
-    if (o.step) o.step(dt, now / 1000, all, own);
+    if (o.step) o.step(dt, now / 1000, all, live);
     for (const b of bodies) b.send(now);
     menusFrame(now, dt, head, handsXR, tips);
     windowsFrame(now, dt, head, handsXR);
@@ -445,17 +472,39 @@ export async function createApp(o) {
       const pt = app.pointing().map((q) => q.hit && q.hit.id).filter(Boolean);
       for (const ps of propSets) props3d.update(ps.P, app, ps.active(), new Set(pt.filter((k) => k.startsWith(`${ps.spec.name}:`)).map((k) => k.slice(ps.spec.name.length + 1))));
     }
-    room3d.set(room.local()); room3d.group.visible = !xr || lineup.active;
+    room3d.set(room.local()); room3d.group.visible = (!xr && !blind()) || lineup.active; if (!xr) grid.visible = !blind();
     if (handWall) handWall.update(room.local(), wallHands(), now, viewerPreview || viewerSpot());
-    if (xr) { handMask.cover(dim.over ? handCover : null); handMask.update(); }
+    if (xr) { handMask.cover(dim.over ? handCover : null); handMask.update(!xr.blind); }     // (no room to see through a hole: no holes)
     dim.surfaces(room.local(), world);                                 // (the real surfaces the app's lights light: the room this page uses)
     dim.update(M.dim.level(S.doc.dim, S.serverNow()));
     if (o.draw) o.draw(app, now);
     if (!xr) controls.update();
+    const hidden = blindFrame(now, own) ? appThings.filter((q) => q.visible) : [];       // (nobody walks about in a game with no room and no people in it)
+    for (const q of hidden) q.visible = false;
     renderer.render(scene, camera);
+    for (const q of hidden) q.visible = true;
     if (now - statusAt > 300) status(now);
     // every 5 s the network in the log: round trip, the other players' hand packets and the bodies' (rate, gaps, age)
     if (S.connected && now - netAt > 5000) { netAt = now; life(M.presence.netLine(link.rtt, presence.report(now), bodies.filter((b) => !S.holds(b.token)).map((b) => ({ token: b.token, from: ownerText(S.holder(b.token)), r: b.report(now) })), (s) => ownerText(s))); }
+  }
+  // ---- a player who cannot see the room (blind.js): the room, the people and what is too near, in place of the camera picture -> whether the
+  // game must not be drawn. While connected the room is the server's only (rule 1), never this headset's own scan.
+  const ALL_PEOPLE = QS.get('people') === 'all';                              // (?people=all: PC tabs too, for a rehearsal)
+  const AWAKE = { on: false, left: 0 }, rest = new M.blind.Rest();
+  let resting = AWAKE, gesturesAll = [];
+  let appThings = [], solidsOf = null, solidList = [], roomKept = null;
+  function blindFrame(now, own) {
+    for (const [slot, m] of menus.peers) if (m.info && typeof m.info.xr === 'boolean') presence.tag(slot, typeof m.info.page === 'string' ? m.info.page : null, m.info.xr);
+    if (!blind()) { standins.update({ on: false }); return false; }
+    const r = !S.connected ? roomKept || room.local() : S.doc.room && space.ok ? room.local() : null, B = M.blind;
+    if (S.connected) roomKept = r;                                       // (the server gone: the walls stay where they were)
+    if (r !== solidsOf) { solidsOf = r; solidList = B.solids(r); }
+    const known = presence.known(now), people = known.filter((p) => ALL_PEOPLE || p.xr !== false).map((p) => ({ key: p.key, slot: p.slot, live: p.live, items: M.bodyproxy.build(p.head, p.sources, { grow: B.GROW, handGrow: 0 }) }));
+    const note = B.notice({ connected: S.connected, tracked: !xr || sure, lined: space.ok, trust: lineup.trust, hasRoom: !!S.doc.room, unplaced: B.missing(S, presence, known), rest: resting.left });
+    standins.update({ on: true, room: r, solids: solidList, people, head,
+      warn: B.warn(head, own.flatMap((s) => (s.points || []).map((p) => [p.x, p.y, p.z])), solidList, people),
+      notice: note && !(sys.open && sys.shown) ? note.text : null });          // (the open wrist card is never covered: it is the way out of most of these)
+    return !!note && note.block;
   }
   // ---- controllers (issue #2): the pretend one on the desktop (?ctrl=1: the mouse is a right controller, Shift the trigger, Ctrl the squeeze, Alt
   // points; it faces the way the view looks), which controller this player holds (the document's ctrlp, for every page's model), and the models
@@ -486,7 +535,7 @@ export async function createApp(o) {
   // the lines of the pointing controllers (this page's and the others'): to the button it would press, or what of the room it meets, or 3 m
   function controllerRays() {
     const out = [], r = room.local();
-    for (const g of app.gestures) {
+    for (const g of gesturesAll) {
       const s = app.everyone.find((q) => q.id === g.id);
       if (!g.point || !s || !s.ctrl) continue;
       const f = g.point.from, d = g.point.dir, slot = s.slot === undefined ? S.me : s.slot;
@@ -622,7 +671,7 @@ export async function createApp(o) {
     const things = local.map((t) => ({ id: t.id, kind: t.kind, at: ms.to(t.at), yaw: ms.yawTo(t.yaw || 0), size: t.size, colour: t.colour, preview: t.preview ? ms.to(t.preview) : undefined, src: t }));
     for (const m of models) { m.F = F; m.things = things; }
     // the hands: this page's own reach into any model
-    for (const ev of modelHands.update(lineup.active ? [] : own.map(ms.src), models)) {
+    for (const ev of modelHands.update(lineup.active || resting.on ? [] : own.map(ms.src), models)) {
       if (ev.what === 'move' || ev.what === 'turn' || ev.what === 'scale') { modelPose = ms.poseFrom(ev.pose); modelHot = ev.what; continue; }
       const th = things.find((t) => t.id === ev.id);
       if (th && th.src.drag) th.src.drag(ev.phase, ms.from(ev.at));
@@ -669,11 +718,12 @@ export async function createApp(o) {
   function menusFrame(now, dt, hd, handsXR, tips) {
     const at = { x: hd[0], y: hd[1], th: hd[2], py: hd[3] + space.floorY };
     if (!follower.pose) { if (xr) follower.snap(at); else follower.set({ x: 0.9, y: 0.55, h: 0.95, yaw: -2.4, pitch: 0.15 }); }
-    const sysInfo = sys.info(), ownInfo = { players: S.others + 1, xr: !!xr, sys: sysInfo, model: modelPose ? { k: +(modelPose.k || 1).toFixed(3) } : undefined };
+    const sysInfo = sys.info(), ownInfo = { players: S.others + 1, xr: !!xr, page: PAGE_ID, sys: sysInfo, model: modelPose ? { k: +(modelPose.k || 1).toFixed(3) } : undefined };
     const want = new Set(HAS_MENU ? ['own:main'] : []), busyKeys = new Set();
     const list = HAS_MENU ? [{ key: 'own:main', owner: null, id: 'main', pose: follower.pose, w: MENU_W, lay: o.menu(S.stateOf(null), ownInfo) }] : [];
     const leftHand = handsXR.find((h) => h.id === M.sysmenu.WRIST_SIDE && h.jp);
-    const wristPose = xr ? sys.place(hd, leftHand ? leftHand.jp : null, space.floorY) : { x: 0.55, y: 0.85, h: 0.95, yaw: -2.0, pitch: 0.15 };
+    const leftCtrl = leftHand ? null : handsXR.find((h) => h.id === M.sysmenu.WRIST_SIDE && h.ctrl);
+    const wristPose = xr ? (leftCtrl ? sys.placeCtrl(hd, leftCtrl.grip, space.floorY) : sys.place(hd, leftHand ? leftHand.jp : null, space.floorY)) : { x: 0.55, y: 0.85, h: 0.95, yaw: -2.0, pitch: 0.15 };
     if (wristPose) { want.add('own:wrist'); list.push({ key: 'own:wrist', owner: null, id: 'wrist', pose: wristPose, w: SysMenu.width(sysInfo), lay: SysMenu.layout(sysInfo), ignore: M.sysmenu.WRIST_SIDE }); }
     // the boards: where the app's shared data puts them (the common frame), the same for everybody; their layouts are worked out four times a second
     for (const b of boards) {
@@ -702,7 +752,8 @@ export async function createApp(o) {
     // info.touch, so that a button pressed by someone else goes down on every page)
     const touching = new Map(), mine = [], camPos = [hd[0], hd[3] + space.floorY, -hd[1]];
     const addTouch = (key, button, held, d) => { const s = M.menus.shape(held, d); if (!touching.has(key)) touching.set(key, []); touching.get(key).push({ button, top: s.top, push: s.push, held }); };
-    const r = poke.update(list, tips, now);
+    const pressable = resting.on ? list.filter((q) => q.id === 'wrist') : list;      // (the wrist cards are the way out)
+    const r = poke.update(pressable, tips, now);
     for (const key of r.busy) busyKeys.add(key);
     for (const t of r.touches) { addTouch(t.key, t.button, t.held, t.d); if (mine.length < 4) mine.push({ o: typeof t.owner === 'string' ? -2 : t.owner === null ? -1 : t.owner, p: t.panel, b: t.button, h: t.held ? 1 : 0, d: Math.round(t.d * 1000) }); }
     for (const pr of r.presses) { click('press', pr.key, pr.button); buzz(pr.tip, 0.4, 20); act(pr.owner, pr.button); }
@@ -727,7 +778,7 @@ export async function createApp(o) {
       const was = rayWas.get(h.id) || false;
       rayWas.set(h.id, h.pinch);
       if (!h.pinch || was) continue;
-      const hit = rayPanel(list, h.tip, h.dir);
+      const hit = rayPanel(pressable.filter((q) => q.ignore !== h.id), h.tip, h.dir);      // (not the wrist card by the controller it floats over)
       if (hit) { pressed(hit.pn.owner, hit.id, hit.pn.key); buzz(h.id, 0.4, 20); }
     }
     // the handle under our menu: a pinch that starts at it carries the menu; where it is let go is where it stays
@@ -872,7 +923,10 @@ export async function createApp(o) {
     renderer.setSize(w, h, false); camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize); resize();
+  // (what the app puts into the scene: hidden while a VR player must not see the game)
+  const before = new Set([...scene.children, ...world.children]);
   if (o.setup) o.setup(app);
+  appThings = [common, ...[...scene.children, ...world.children].filter((q) => !before.has(q) && !q.isLight)];
   renderer.setAnimationLoop(onFrame);
   // a page of another build reloads itself (outside mixed reality): a headset never runs an old page by accident
   setInterval(async () => { if (xr) return; try { const i = await (await fetch('/info')).json(); if (i.build && info.build && i.build !== info.build) location.reload(); } catch (e) { /* the server is away */ } }, 3000);
