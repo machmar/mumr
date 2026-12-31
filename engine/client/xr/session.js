@@ -22,6 +22,11 @@ export async function enterXR({ renderer, life = () => {}, onReset = () => {}, o
   let session = null, err = null;
   for (const init of tries) { try { session = await navigator.xr.requestSession(mode, init); break; } catch (e) { err = e; life(`xr: refused with ${init.optionalFeatures.join(', ')}: ${e && e.message ? e.message : e}`); } }
   if (!session) throw err || new Error(`no ${mode} session`);
+  // VR on a PC draws into the plain base layer. THREE takes a projection layer wherever the browser has them (renderState.layers), and on the Rift S in
+  // Edge not one picture came (Tumblekeep, 2026-12-31); the plain layer is what the WebXR samples use there. It only asks renderState this one thing.
+  const layers = !!(session.renderState && session.renderState.layers !== undefined);
+  if (mode === 'immersive-vr' && layers) Object.defineProperty(session, 'renderState', { configurable: true, value: { layers: undefined } });
+  life(`xr: ${mode}, the browser ${layers ? 'has' : 'has no'} projection layers${mode === 'immersive-vr' && layers ? ': the plain layer is used' : ''}`);
   renderer.xr.setReferenceSpaceType('local-floor');
   await renderer.xr.setSession(session);
   const xr = { session, refSpace: renderer.xr.getReferenceSpace(), features: Array.from(session.enabledFeatures || []), select: new Map(), frame: null,
