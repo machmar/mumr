@@ -476,11 +476,12 @@ export async function createApp(o) {
   // ---- a player who cannot see the room (blind.js): the room, the people and what is too near, in place of the camera picture -> whether the
   // game must not be drawn. While connected the room is the server's only (rule 1), never this headset's own scan.
   const inHeadset = new Map(), ALL_PEOPLE = QS.get('people') === 'all';      // slot -> their last word on it (kept when they leave); ?people=all: PC tabs too, for a rehearsal
-  let appThings = [], solidsOf = null, solidList = [];
+  let appThings = [], solidsOf = null, solidList = [], roomKept = null;
   function blindFrame(now, own) {
     for (const [slot, m] of menus.peers) if (m.info && typeof m.info.xr === 'boolean') inHeadset.set(slot, m.info.xr);
     if (!blind()) { standins.update({ on: false }); return false; }
-    const r = S.connected && !(S.doc.room && space.ok) ? null : room.local(), B = M.blind;
+    const r = !S.connected ? roomKept || room.local() : S.doc.room && space.ok ? room.local() : null, B = M.blind;
+    if (S.connected) roomKept = r;                                       // (the server gone: the walls stay where they were)
     if (r !== solidsOf) { solidsOf = r; solidList = B.solids(r); }
     const people = presence.known(now).filter((p) => ALL_PEOPLE || inHeadset.get(p.slot) !== false).map((p) => ({ slot: p.slot, live: p.live, items: M.bodyproxy.build(p.head, p.sources, { grow: B.GROW, handGrow: 0 }) }));
     const note = B.notice({ connected: S.connected, lined: space.ok, hasRoom: !!S.doc.room, unplaced: [...S.peers].filter(([slot, p]) => !p.host && !S.lined(slot)).map(([slot]) => slot).sort() });
@@ -705,7 +706,8 @@ export async function createApp(o) {
     const want = new Set(HAS_MENU ? ['own:main'] : []), busyKeys = new Set();
     const list = HAS_MENU ? [{ key: 'own:main', owner: null, id: 'main', pose: follower.pose, w: MENU_W, lay: o.menu(S.stateOf(null), ownInfo) }] : [];
     const leftHand = handsXR.find((h) => h.id === M.sysmenu.WRIST_SIDE && h.jp);
-    const wristPose = xr ? sys.place(hd, leftHand ? leftHand.jp : null, space.floorY) : { x: 0.55, y: 0.85, h: 0.95, yaw: -2.0, pitch: 0.15 };
+    const leftCtrl = leftHand ? null : handsXR.find((h) => h.id === M.sysmenu.WRIST_SIDE && h.ctrl);
+    const wristPose = xr ? (leftCtrl ? sys.placeCtrl(hd, leftCtrl.grip, space.floorY) : sys.place(hd, leftHand ? leftHand.jp : null, space.floorY)) : { x: 0.55, y: 0.85, h: 0.95, yaw: -2.0, pitch: 0.15 };
     if (wristPose) { want.add('own:wrist'); list.push({ key: 'own:wrist', owner: null, id: 'wrist', pose: wristPose, w: SysMenu.width(sysInfo), lay: SysMenu.layout(sysInfo), ignore: M.sysmenu.WRIST_SIDE }); }
     // the boards: where the app's shared data puts them (the common frame), the same for everybody; their layouts are worked out four times a second
     for (const b of boards) {
@@ -759,7 +761,7 @@ export async function createApp(o) {
       const was = rayWas.get(h.id) || false;
       rayWas.set(h.id, h.pinch);
       if (!h.pinch || was) continue;
-      const hit = rayPanel(list, h.tip, h.dir);
+      const hit = rayPanel(list.filter((q) => q.ignore !== h.id), h.tip, h.dir);      // (not the wrist card by the controller it floats over)
       if (hit) { pressed(hit.pn.owner, hit.id, hit.pn.key); buzz(h.id, 0.4, 20); }
     }
     // the handle under our menu: a pinch that starts at it carries the menu; where it is let go is where it stays
