@@ -5,9 +5,9 @@
 //     reaches in from the left, -1: from the right), pitch (how far it bends down over the wall), top, foot (heights of its post) }
 //   pose(spot, x) -> { hinge, hand, index: each { p, q } }: where its three pieces are; x: how far the spring is bent (0 at rest, 1 pulled all the way back, less than 0: swung past),
 //     from LEAST to MOST. The pieces are made for a hand from the left; one from the right is the same seen in a mirror (y -> -y)
-//   posts(course) -> [{ x, y, yaw, r, top, foot, v, broken }]: the columns the hands stand on, whole ones of the map's own basalt. Where one can go down to the table it does (foot: the table);
+//   posts(course) -> [{ x, y, yaw, r, top, foot, v, broken }]: the columns the big hands stand on (a small one's pillar is a part of its stand: models/tunnels.py), whole ones of the map's own basalt. Where one can go down to the table it does (foot: the table);
 //     where a road is in the way, a few of them hang from under the start's own road like a broken cliff (broken: their lower ends), and leave room for a boulder on the road below
-//   postSolids(course) -> the same as boxes for the physics, only the big hands' (the host only)
+//   postSolids(course) -> the same as boxes for the physics (the host only)
 (function (T) {
   const node = typeof module !== 'undefined', K = node ? require('./course.js') : T, KIT = (node ? require('./models/kit.js') : T).KIT;
   const Q = (node ? require('../../engine/client/index.js') : globalThis.MUMR).physics.quat, C = K.C, WALL = C.LANE_W / 2 + C.RAIL_T, R = KIT.column.r;
@@ -51,9 +51,8 @@
   }
   function posts(c) {
     const out = [];
-    for (const s of spots(c)) {
+    for (const s of spots(c).filter((q) => q.big)) {
       const [x, y] = s.hinge;
-      if (!s.big) { out.push({ x, y, yaw: s.yaw, r: R / 2, top: s.top, foot: s.foot - 0.002, v: s.side, big: false, side: s.side }); continue; }
       const l = c.lanes[s.side], start = l.main[0][2], roads = c.lanes.flatMap((q) => [q.main, q.side].filter(Boolean)), low = (z) => z < start - 0.03;
       // its flat side lies along the wall it stands beside: the start's own (on the fork that of the second road, which leaves at an angle)
       const own = [l.main, l.side].filter(Boolean).map((P) => near([P.slice(0, 2)], x, y)).sort((a, b) => a.d - b.d)[0], flat = (Math.sqrt(3) / 2) * R, side = Math.sign(-Math.sin(own.dir) * (l.main[0][0] - x) + Math.cos(own.dir) * (l.main[0][1] - y));
@@ -72,7 +71,7 @@
     }
     return out;
   }
-  const postSolids = (c) => posts(c).filter((p) => p.big).map((p) => ({ kind: 'scenery', size: [1.5 * p.r, Math.sqrt(3) * p.r, p.top - p.foot], p: [p.x, p.y, (p.top + p.foot) / 2], q: turn(p.yaw) }));
+  const postSolids = (c) => posts(c).map((p) => ({ kind: 'scenery', size: [1.5 * p.r, Math.sqrt(3) * p.r, p.top - p.foot], p: [p.x, p.y, (p.top + p.foot) / 2], q: turn(p.yaw) }));
 
   Object.assign(T, { HAND, SWING: { LEAN, BEND, TILT, FORWARD, PITCH, LEAST, MOST }, spots, pose, posts, postSolids });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.TUMBLE = globalThis.TUMBLE || {}));

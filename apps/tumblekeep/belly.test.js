@@ -16,7 +16,7 @@ let clock = 0; const tick = (ref) => { clock += 1000 / 60; ref.step(1 / 60, cloc
 // side k's boulder rolls from `at` (m along its lane), `off` beside its middle, at `u` (1: as fast as rolling the whole course down) -> the boulder
 function put(ref, k, at, off = 0, u = 0.5) {
   ref.rules.s.boulders[k].since = -1e3; tick(ref); assert.ok(ref.rules.launch(k, ref.t)); const b = ref.boulderBody(k), s = K.spotOn(ref.course, k, at, off), v = u * ref.full(k);
-  b.p = [s.p[0], s.p[1], s.p[2] + b.ball + 0.0005]; b.v = [s.dir[0] * v, s.dir[1] * v, s.grade * v]; b.w = [-b.v[1] / b.ball, b.v[0] / b.ball, 0]; ref.world.wake(b); return b;
+  b.p = [s.p[0], s.p[1], s.p[2] + b.ball + 0.0005]; b.v = [s.dir[0] * v, s.dir[1] * v, s.grade * v]; b.w = [-b.v[1] / b.ball, b.v[0] / b.ball, 0]; ref.world.keepAwake(b, true); ref.world.wake(b); return b;      // (awake, as the flick keeps it)
 }
 const t = (name, f) => test(name, () => { try { f(); } finally { made.splice(0).forEach((x) => x.destroy()); } });
 
@@ -55,25 +55,54 @@ t('the belly stays up as long as the game settings say, everybody is sent how hi
 });
 t('the road rises with it: what lies there is lifted, the course knows it, and at the end of the match it is flat', () => {
   const ref = match(), c = ref.course, B = c.bellies[0], mid = (B.from + B.to) / 2, z = () => K.locate(c, 0, K.along(c.lanes[0].main, c.lanes[0].cumMain, mid)).z, flat = z(), b = put(ref, 0, mid, 0, 0); ref.bellies.wake(0); let high = 0;
-  for (let i = 0; i < 40; i++) { tick(ref); const at = ref.spot(0, b.p); if (at.at > B.from && at.at < B.to) assert.ok(b.p[2] - at.z > 0.012 && b.p[2] - at.z < 0.022, `on the road: ${b.p[2] - at.z}`); high = Math.max(high, b.p[2] - 0.015 - flat); }
+  for (let i = 0; i < 40; i++) { tick(ref); const at = ref.spot(0, b.p); if (at.at > B.from && at.at < B.to) assert.ok(b.p[2] - at.z > 0.012 && b.p[2] - at.z < 0.028, `on the road, or tossed a centimetre: ${b.p[2] - at.z}`); high = Math.max(high, b.p[2] - 0.015 - flat); }
   assert.ok(Math.abs(z() - flat - B.amp) < 1e-6 && B.amp > 0.095 && B.amp < 0.105, `10 cm on a 1.4 m table: ${B.amp}`); assert.ok(high > 0.8 * B.amp, `lifted by ${high}`); ref.command('end'); tick(ref); assert.ok(Math.abs(z() - flat) < 1e-9);
 });
-t('up the risen belly a slow boulder creeps: it takes its time, but never rolls back; one that is held back with the stick does', () => {
-  for (const back of [false, true]) {
-    const ref = match(), B = ref.course.bellies[0]; ref.bellies.wake(0); for (let i = 0; i < 60; i++) tick(ref); const b = put(ref, 0, B.from - 0.03, 0, 0.1); let far = 0, fell = 0, secs = 0;
-    for (let i = 0; i < 60 * 8; i++) { if (back && far > B.from + 0.06) ref.sticks[0].tilt = [-1, -1].map((_, j) => { const at = ref.spot(0, b.p), ax = ref.stickAxes(0), a = j ? ax.r : ax.f; return -(a[0] * at.dir[0] + a[1] * at.dir[1]); }); tick(ref); if (!ref.boulders[0]) break; const at = ref.spot(0, b.p).at; if (at > B.from && at < B.to) secs += 1 / 60; far = Math.max(far, at); fell = Math.max(fell, far - at); }
-    if (back) assert.ok(fell > 0.03, `it did not roll back: ${fell}`); else { assert.ok(far > B.to && fell < 0.002, `${far} of ${B.to}, back ${fell}`); assert.ok(secs > 1.2 && secs < 4, `over it in ${secs} s`); }
-    made.pop().destroy();
+// (headset run 7: on the risen belly nothing but the physics may move a boulder. No creep, no glue, no other pull than its own)
+const risen = (l, w, h) => { const ref = match(l, w, h); ref.bellies.wake(0); for (let i = 0; i < 60; i++) tick(ref); return ref; };
+t('a fast boulder jumps off the top of the risen belly, higher the faster it comes; a slow one goes up as far as its speed carries it and rolls back', () => {
+  for (const h of [1, 0.5, 1.5]) {
+    const over = [1.6, 2.2].map((u) => { const ref = risen(1.4, 0.7, h), B = ref.course.bellies[0], b = put(ref, 0, B.from - 0.01, 0, u); let most = 0; for (let i = 0; i < 90 && ref.boulders[0]; i++) { tick(ref); const at = ref.spot(0, b.p); if (at.at > (B.from + B.to) / 2) most = Math.max(most, b.p[2] - b.ball - at.z); } made.pop().destroy(); return most; });
+    assert.ok(over[0] > 0.02 && over[1] > over[0] + 0.01, `height ${h}: ${over.map((x) => (x * 100).toFixed(1))} cm over the road`);
+    const ref = risen(1.4, 0.7, h), B = ref.course.bellies[0], b = put(ref, 0, B.from - 0.01, 0, 0.3), z0 = b.p[2], worth = (0.7 * (0.3 * ref.full(0)) ** 2) / ref.pull(0); let top = z0, far = 0, at = 0;
+    for (let i = 0; i < 150; i++) { tick(ref); at = ref.spot(0, b.p).at; top = Math.max(top, b.p[2]); far = Math.max(far, at); }
+    assert.ok(far > B.from + 0.01 && far < (B.from + B.to) / 2 && far - at > 0.01, `height ${h}: up to ${far - B.from}, then at ${at - B.from}`); assert.ok(top - z0 < worth * 1.15 + 0.004, `it rose ${top - z0}, its speed is worth ${worth}`); made.pop().destroy();
   }
 });
-for (const [l, w] of [[1.2, 0.6], [1.4, 0.7], [2.4, 1.2]]) t(`${l} x ${w}: a boulder nobody steers gets to the gate over the belly, asleep and awake, low and high`, () => {
-  for (const h of [1, 0.5, 1.5]) for (const up of [0, 1]) {
-    const ref = match(l, w, h), b = put(ref, 0, 0.03, 0, 0.2), what = `height ${h}, ${up ? 'up' : 'flat'}`;
-    for (let i = 0; i < 60 * 40 && !ref.breaks.length; i++) { if (up) ref.bellies.wake(0); else ref.bellies.left[0] = 0; tick(ref); } assert.strictEqual(ref.breaks.length && ref.breaks[0].why, 'gate', `${what}: at ${ref.boulders[0] && ref.spot(0, b.p).at} of ${ref.course.lanes[0].length}`); made.pop().destroy();
+t('from the foot of the risen belly until it is back on the road only the physics changes a boulder\'s speed, and it is pulled as it is anywhere, in the air as hard as a blasted one (headset run 8): slow or fast, in the middle or along a wall, also a blasted one', () => {
+  for (const [u, off, blast] of [[0.3, 0, false], [0.7, 0.0245, false], [1, 0, false], [1.5, 0.0245, false], [3, 0, true]]) {
+    const ref = risen(), B = ref.course.bellies[0], b = put(ref, 0, B.from + 0.002, off, u), step = ref.world.step.bind(ref.world), what = `${u} u, ${off}`; ref.blast[0] = ref.onRoad[0] = blast; let was = null, n = 0, air = false, flew = 0;
+    ref.world.step = (dt) => { if (was) { assert.deepStrictEqual([...b.v, ...b.w], was, `${what}: its speed was changed`); assert.strictEqual(b.gravity, air ? 0.3 : 1 / 14, `${what}: pulled ${b.gravity}, in the air: ${air}`); n++; if (air) flew++; } const v = [...b.v]; step(dt); const at = ref.spot(0, b.p); air = Math.hypot(b.v[0] - v[0], b.v[1] - v[1], b.v[2] - v[2] + 9.81 * b.gravity * dt) < 0.002; was = at.at > B.from && (at.at < B.to || (was && air)) ? [...b.v, ...b.w] : null; };
+    for (let i = 0; i < 60 && ref.boulders[0]; i++) tick(ref); assert.ok(n > 8 && (u < 1.5 || flew > 8), `${what}: ${n}, in the air ${flew}`); made.pop().destroy();
   }
 });
-t('a hard flick keeps to the road over the drop, as far as it does on the plain road', () => {
-  for (const pull of [0.1, 0.2, 0.3, 0.4]) { const ref = match(); ref.rules.s.boulders[0].since = -1e3; tick(ref); ref.flick(0, pull); for (let i = 0; i < 60 * 30 && !ref.breaks.length; i++) tick(ref); assert.strictEqual(ref.breaks.length && ref.breaks[0].why, 'gate', `${pull}`); made.pop().destroy(); }
+t('a boulder that jumped off the belly is not lost in the air, however far beside the road, but only where it comes down', () => {
+  const ref = risen(), B = ref.course.bellies[0], b = put(ref, 0, B.from - 0.01, 0, 2.5); let beside = 0, up = 0, v = 0, fell = 0;
+  for (let i = 0; i < 60 * 6 && !ref.breaks.length; i++) { const at = ref.spot(0, b.p); if (b.p[2] - b.ball - at.z > 0.03) { up++; beside = Math.max(beside, at.d); } v = b.v[2]; tick(ref); fell = b.v[2] - v; }
+  assert.ok(up > 20 && beside > 0.07, `in the air ${up} ticks, ${beside} beside the road`); assert.ok(fell > 0.02, `it broke without touching anything: ${fell}`);
+});
+t('a boulder let go with the stick rolls back down the hill too: it does not fall asleep on it', () => {
+  const ref = match(); ref.rules.s.boulders[0].since = -1e3; tick(ref); tick(ref); ref.sticks[0].tilt = [1, 0]; tick(ref); assert.strictEqual(ref.rules.s.boulders[0].state, 'rolling'); assert.ok(ref.boulders[0].noSleep);
+});
+t('a boulder that rolls back between the tall stones does not wake the giant again; one that lands there anew does', () => {
+  const ref = match(), D = ref.course.drops[0], spot = (at) => { const s = K.spotOn(ref.course, 0, at, 0.0249); Object.assign(b, { p: [s.p[0], s.p[1], s.p[2] + b.ball], v: [0, 0, 0], w: [0, 0, 0] }); tick(ref); }, b = put(ref, 0, D.lip - 0.03, 0.0249, 0);
+  spot(D.foot + 0.05); assert.ok(ref.bellies.left[0] > 0, 'landed crooked'); spot(D.land + 0.02); ref.bellies.left[0] = 0; spot(D.foot + 0.05); assert.strictEqual(ref.bellies.left[0], 0, 'rolled back'); spot(D.lip - 0.03); spot(D.foot + 0.05); assert.ok(ref.bellies.left[0] > 0, 'landed again');
+});
+t('the hill itself costs a boulder no health, and one that stays at its foot goes on to the gate when the belly has sunk', () => {
+  for (const [l, w, h] of [[1.2, 0.6, 1], [2.4, 1.2, 1], [1.4, 0.7, 0.5], [1.4, 0.7, 1.5]]) for (const u of [0.3, 0.6, 1]) {
+    const ref = match(l, w, h), D = ref.course.drops[0], what = `${l} x ${w}, height ${h}, ${u} u`; assert.ok(ref.rules.set('belly', 5)); const b = put(ref, 0, D.lip - 0.03, 0.0245, u); let hp = 100;
+    for (let i = 0; i < 60 * 40 && !ref.breaks.length; i++) { tick(ref); if (u > 0.3 && ref.spot(0, b.p).at > ref.course.bellies[0].to) break; if (ref.boulders[0]) hp = ref.rules.s.boulders[0].hp; }
+    assert.strictEqual(hp, 100, what); if (u === 0.3) assert.strictEqual(ref.breaks.length && ref.breaks[0].why, 'gate', `${what}: ${b.p}`); made.pop().destroy();
+  }
+});
+for (const [l, w] of [[1.2, 0.6], [1.4, 0.7], [2.4, 1.2]]) t(`${l} x ${w}: a boulder nobody steers gets to the gate over the sleeping belly, low and high`, () => {
+  for (const h of [1, 0.5, 1.5]) {
+    const ref = match(l, w, h), b = put(ref, 0, 0.03, 0, 0.2), what = `height ${h}`;
+    for (let i = 0; i < 60 * 40 && !ref.breaks.length; i++) { ref.bellies.left[0] = 0; tick(ref); } assert.strictEqual(ref.breaks.length && ref.breaks[0].why, 'gate', `${what}: at ${ref.boulders[0] && ref.spot(0, b.p).at} of ${ref.course.lanes[0].length}`); made.pop().destroy();
+  }
+});
+t('a hard flick keeps to the road over the drop, as far as it does on the plain road (over a sleeping belly)', () => {
+  for (const pull of [0.1, 0.2, 0.3, 0.4]) { const ref = match(); ref.rules.s.boulders[0].since = -1e3; tick(ref); ref.flick(0, pull); for (let i = 0; i < 60 * 30 && !ref.breaks.length; i++) { ref.bellies.left[0] = 0; tick(ref); } assert.strictEqual(ref.breaks.length && ref.breaks[0].why, 'gate', `${pull}`); made.pop().destroy(); }
 });
 test('drawn: the belly lies close under its road and never comes through it, asleep, half up and awake; its road rises as far as the host\'s, and nothing else moves', () => {
   const Ln = require('./land.js'), part = require('./models/glb.js')(require('node:path').join(__dirname, 'models', 'belly.glb')).part('belly');

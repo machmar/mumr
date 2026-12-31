@@ -15,11 +15,13 @@ It replaces the pressure stone that raises a wall (built on 2026-12-23, never co
 
 ### Can you get past the button?
 
-The road is 8 cm wide, the boulder 3 cm. It touches the road in one point under its middle, and its middle can be at most 2.5 cm from the middle of the road. The button covers three quarters of the road (M, headset run 5; built 2026-12-27): an oval stone 6 cm across the road and 4 cm along it, always against one wall, so along the other a boulder misses it by 5 mm. It is about *choosing the right side*. In a bend, and just behind one, it always lies against the inner wall: measured on Jolt at every place, nobody can hold a boulder along the inner wall there. So the buyer chooses the side only where the road is straighter.
+The road is 8 cm wide, the boulder 3 cm. It touches the road in one point under its middle, and its middle can be at most 2.5 cm from the middle of the road. The button is a round stone, 5.3 cm across: two thirds of the road (M, headset run 8; built 2026-12-31). It lies anywhere across the road (M). Only the middle of a boulder presses it. One that rides a wall may press it: the older rule, that it just gets past, is dropped (M, run 8).
+
+It is never in the hand and nothing the physics knows: pinched, it slides along the road under the hand, from its trap to 30 cm before it, wherever the hand goes (M, headset run 6).
 
 There is **one kind of button** (M, 2026-12-23: "the person that is placing the button can choose where the button will be placed", how far from the trap and left, middle or right). A bar with an opening and a sliding button were Claude's idea, and Marek does not want them.
 
-Checks to build in: there is always a way past at least 5 mm wide for the middle of the boulder; two buttons on one road are at least 10 cm apart; none on a start pad, a jump, a crossing or behind the barrier.
+Checks to build in: with the button in the middle of the road a boulder that rides a wall gets past it; two buttons on one road are at least 10 cm apart; none on a start pad, a jump, a crossing or behind the barrier.
 
 ## The principles
 
@@ -29,7 +31,7 @@ Every trap and every button, now and later, follows these (Claude's proposal, 20
 2. **Seen first.** From the road you can tell which trap it is, where its button is and how far it reaches, before you get there.
 3. **One rhythm.** Press (a clack), a short warning (about half a second; 0.25 s for the mouth, which is further on), the trap acts, and it gets ready again by itself.
 4. **One language.** It is made of the road's own stone. Only its light has a colour: that of the side that set it. Flat when it waits, it moves only when set off.
-5. **One handling.** 150 gold, lifted off the stand, set in a ringed place, its button laid within 30 cm. It stays for the match.
+5. **One handling.** 150 gold, lifted off the stand, set in a ringed place, its button slid to a spot within 30 cm. It stays for the match.
 6. **Shared.** The host runs it, everybody sees the same state (Rule 1). Any boulder sets it off.
 7. **Keeps its distance.** Traps, buttons and what they reach never overlap on a road.
 
@@ -88,7 +90,7 @@ There will be more traps. Every way below is made of stone, stands on your own l
 
 Traps ride out of one tunnel, up onto the stand, and into the other (M). Flick it: it spins on with the speed of your hand and snaps to a trap (M). Lift the trap off the stand to buy it.
 
-**As built** (2026-12-23): `models/tunnels.glb`, `carousel.js`, `selector.js`, `selector-draw.js`. The model had a ring at the foot of the stand to choose the kind of button; there is only one kind, so Marek had it taken off (2026-12-23). He likes the rest as it is: do not change it. Beside it, at the free end of the ledge, a small slate says in two short sentences what the thing on the stand does (M, headset run 5; built 2026-12-27: `logic.js` words, `stand.js`).
+**As built** (2026-12-23): `models/tunnels.glb`, `carousel.js`, `selector.js`, `selector-draw.js`. The model had a ring at the foot of the stand to choose the kind of button; there is only one kind, so Marek had it taken off (2026-12-23). He likes the rest as it is: do not change its shape. Since headset run 6 (M; built 2026-12-30) the stones of each arch are one body, and the tunnels stand on the same surface as the hand, the stick and the blocks, equally high, in one look and one model. Beside it, at the free end of the ledge, a small slate says in two short sentences what the thing on the stand does (M, headset run 5; built 2026-12-27: `logic.js` words, `stand.js`).
 
 ### 2. The turning column
 

@@ -1,4 +1,5 @@
-# Builds the trap tunnels (../STYLE.md, ../art/selector-1.jpg, ../carousel.js): tunnels.glb: the carousel on which a player chooses a trap, the small traps and buttons on it, and the two traps' pieces for the road.
+# Builds each side's stand (../STYLE.md, ../art/selector-1.jpg, ../carousel.js): tunnels.glb: one ledge with the carousel on which a player chooses a trap, the small traps on it, and beside it the
+# controls: what the small hand stands on, the stick, and the two pedestals for the stones (controls()). 'end' closes the ledge where there is no carousel.
 #   import sys; sys.path.insert(0, 'apps/tumblekeep/models'); import desk_blender as d, tunnels as t
 #   t.build(); t.bake(); t.finish(); t.export(); t.save()          (desk.py --name tunnels blender ... --get tunnels.glb tunnels.blend)
 # Shaped as in the concept: 1 unit is 2.2 cm, x to the player's right, y from the player to the map, z up; finish() turns it into the ledge's own frame (x to the map, y to the left) in metres.
@@ -16,16 +17,16 @@ def here(p, q=1): return Vector((-p[1] / U * -q, p[0] / U, (p[2] if len(p) > 2 e
 S0, TOP, FLOOR = here(WAY['stand']), WAY['stand'][2] / U, WAY['mouth'][2] / U; C0 = Vector((0, S0.y, 0)); OPEN, HIGH, DARK = (WAY[k] / U for k in ('open', 'high', 'dark'))
 HX, HY, DEEP = .1 / U - .002, .07 / U - .002, .02 / U
 # where each group is shaped (x), how fine its picture is, and how far off the light one its detailed one is looked for (out, in)
-AT = dict(ledge=0, rim=0, under=0, hill=0, stone=0, pine=0, mini_mouth=18, mini_chisel=21, mini_road=24, mini_round=27, mini_bar=29, mini_slider=31, mouth_road=36, mouth_shut=41, chisel_frame=48, chisel_blade=54)
-GROUPS = list(AT); STILL = ('ledge', 'rim', 'under', 'hill', 'stone', 'pine')
-FINE = dict(ledge=.62, rim=1.0, under=.12, hill=.9, stone=1.15, pine=.7, mini_mouth=1.5, mini_chisel=1.4, mini_road=1.25, mini_round=1.4, mini_bar=1.4, mini_slider=1.3, mouth_road=.9, mouth_shut=.9, chisel_frame=.72, chisel_blade=.85)
-REACH = dict(ledge=(.12, .3), rim=(.10, .25), under=(.12, .3), hill=(.16, .4), mini_mouth=(.06, .16), mouth_road=(.08, .22), pine=(.05, .16)); R = random.Random(5)
+AT = dict(ledge=0, rim=0, under=0, hill=0, stone=0, pine=0, cledge=0, crim=0, cunder=0, cstone=0, cpine=0, mini_mouth=18, mini_chisel=21, mini_road=24, end=36, stick=42)
+GROUPS = list(AT); STILL = GROUPS[:6]; CONTROLS = GROUPS[6:11]                                            # (what lies at 0 stands in its place on the one ledge)
+FINE = dict(ledge=.62, rim=1.0, under=.12, hill=.9, stone=1.15, pine=.7, cledge=.62, crim=1.0, cunder=.12, cstone=1.1, cpine=.7, mini_mouth=1.5, mini_chisel=1.4, mini_road=1.25, end=.9, stick=1.3)
+REACH = dict(cledge=(.12, .3), crim=(.10, .25), cunder=(.12, .3), cpine=(.05, .16), end=(.10, .25), ledge=(.12, .3), rim=(.10, .25), under=(.12, .3), hill=(.16, .4), mini_mouth=(.06, .16), pine=(.05, .16)); R = random.Random(5)
 
 MATS = {}
 def m_(n):
     MOSS = b.MOSS
     spec = dict(mossy=dict(col=(.27, .26, .235), rough=.9, noise=(.17, .17, .155), bump=.8, bscale=5, moss=MOSS, mossy=.36), giant=dict(col=(.30, .29, .26), rough=.9, noise=(.17, .17, .155), bump=.8, bscale=5),
-        basalt=dict(col=(.10, .105, .11), rough=.75, noise=(.17, .165, .155), bump=.5, bscale=6), ground=dict(col=(.04, .09, .015), rough=1, noise=(.10, .12, .03), bump=1, bscale=6), grass=dict(col=(.05, .115, .018), rough=1, noise=(.12, .16, .035), bscale=6),
+        basaltmoss=dict(col=(.10, .105, .11), rough=.75, noise=(.17, .165, .155), bump=.5, bscale=6, moss=MOSS, mossy=.30), basalt=dict(col=(.10, .105, .11), rough=.75, noise=(.17, .165, .155), bump=.5, bscale=6), ground=dict(col=(.04, .09, .015), rough=1, noise=(.10, .12, .03), bump=1, bscale=6), grass=dict(col=(.05, .115, .018), rough=1, noise=(.12, .16, .035), bscale=6),
         slab=dict(col=(.50, .46, .38), rough=.85, noise=(.36, .33, .28), bump=.5, bscale=6), kerb=dict(col=(.33, .31, .28), rough=.9, noise=(.22, .21, .19), bump=.6, bscale=6), kerbmoss=dict(col=(.33, .31, .28), rough=.9, noise=(.22, .21, .19), bump=.6, bscale=6, moss=MOSS, mossy=.10),
         pale=dict(col=(.42, .40, .35), rough=.85, noise=(.31, .29, .25), bump=.5, bscale=6), slate=dict(col=(.045, .048, .052), rough=.9, noise=(.065, .066, .068), bump=.25, bscale=7), bark=dict(col=(.08, .045, .02), rough=1), pine=dict(col=(.018, .06, .022), rough=1, noise=(.04, .10, .03), bscale=5, bump=.6),
         bone=dict(col=(.75, .68, .52), rough=.6, noise=(.6, .5, .36), bscale=6), dark=dict(col=(.004, .004, .004), rough=1), carved=dict(col=(.045, .042, .038), rough=1))[n]
@@ -107,30 +108,41 @@ def hills():
             d = p - m; a, s, u = d.dot(o), abs(d.dot(Z.cross(o))), p.z - FLOOR - HIGH; return p.z < -.02 or a > -DARK - .12 and (math.hypot(s, u) if u > 0 else s) < OPEN + .07
         V, F_ = thinned(h, 488, drop); low('hill', V, F_); rough(h, (.4, .07), (.14, .035)); at[q] = BVHTree.FromPolygons(V, F_)
     return at
+XL = here((0, .185 + .26), -1)[0]                                                                           # the controls' far end: the ledge goes on to the left as far as the small hand's foot needs (course.js: C.SHELF_LEFT)
+def bump(x, y): return .045 * math.sin(x * 1.1 + 1) * math.cos(y * 1.5) + .03 * math.sin(x * 2.7 + y * 2.1)
+def rim(g, P):
+    """the light rim along the places P (outer, inner), anticlockwise from above: its inside, top and outside, in lengths that fit in the texture"""
+    for (a, i), (e, j) in zip(P, P[1:]):
+        k = math.ceil(math.dist(a, e) / 5.5); at = lambda p, q, u: (p[0] + (q[0] - p[0]) * u + AT[g], p[1] + (q[1] - p[1]) * u)
+        for m in range(k):
+            V = [(*at(p, q, u), z) for p, q, z in ((i, j, -.06), (i, j, .045), (a, e, .045), (a, e, -DEEP)) for u in (m / k, (m + 1) / k)]; low(g, V, [(2 * n + 1, 2 * n, 2 * n + 2, 2 * n + 3) for n in range(3)])
 def still():
-    r = random.Random(3); hill = hills(); T = {}; L = Piece('ledge'); s = L.hi; n = 90
-    bump = lambda x, y: .045 * math.sin(x * 1.1 + 1) * math.cos(y * 1.5) + .03 * math.sin(x * 2.7 + y * 2.1)
+    r = random.Random(3); hill = hills(); T = {}; L = Piece('ledge'); s = L.hi; n = 90; E = Piece('end')
     V = [(-HX + .1 + 2 * (HX - .1) * i / n, -HY + .1 + 2 * (HY - .1) * j / n) for i in range(n + 1) for j in range(n + 1)]; s.add([(x, y, bump(x, y) - .03 + r.uniform(-.012, .012)) for x, y in V], [(i * (n + 1) + j, (i + 1) * (n + 1) + j, (i + 1) * (n + 1) + j + 1, i * (n + 1) + j + 1) for i in range(n) for j in range(n)], m_('ground'), True)
     for y, x in ((-HY, 0), (HY, 0), (0, -HX), (0, HX)):                                                   # the rim: rough stones, down to the ledge's underside
-        l = 2 * (HY if x else HX); k = round(l / .62); w = .30
+        l = 2 * (HY if x else HX); k = round(l / .62); w = .30; to = E if x < 0 else L                              # (the side towards the controls closes their end where there is no carousel)
         for i in range(k):
-            t = -l / 2 + (i + .5) * l / k; h = r.uniform(-.04, .03); p = (x - math.copysign(w / 2 + .012, x), t) if x else (t, y - math.copysign(w / 2 + .012, y)); s.box((*p, (.05 + h - DEEP) / 2), ((w, l / k - .03) if x else (l / k - .03, w)) + (DEEP + .05 + h,), I, m_('kerb'), .010)
-    s.box((0, 0, -DEEP / 2 - .08), (2 * HX - .12, 2 * HY - .12, DEEP - .18), I, m_('carved')); L.done(.045); NX, NY = 9, 7; g = lambda i, j: Vector((-HX + .28 + 2 * (HX - .28) * i / NX, -HY + .28 + 2 * (HY - .28) * j / NY, -.02)); tr = lambda p: any(t.ray_cast(p + Z * 9, -Z)[0] and t.ray_cast(p + Z * 9, -Z)[0].z > .1 for t in hill.values()) or (p - C0).length < 1.42
+            t = -l / 2 + (i + .5) * l / k; h = r.uniform(-.04, .03); p = (x - math.copysign(w / 2 + .012, x), t) if x else (t, y - math.copysign(w / 2 + .012, y)); p = (p[0] - .324 + AT['end'], p[1]) if x < 0 else p; to.hi.box((*p, (.05 + h - DEEP) / 2), ((w, l / k - .03) if x else (l / k - .03, w)) + (DEEP + .05 + h,), I, m_('kerb'), .010)
+    s.box((0, 0, -DEEP / 2 - .08), (2 * HX - .12, 2 * HY - .12, DEEP - .18), I, m_('carved')); L.done(.045); E.done(.045); NX, NY = 9, 7; g = lambda i, j: Vector((-HX + (2 * HX - .28) * i / NX, -HY + .28 + 2 * (HY - .28) * j / NY, -.02)); tr = lambda p: any(t.ray_cast(p + Z * 9, -Z)[0] and t.ray_cast(p + Z * 9, -Z)[0].z > .1 for t in hill.values()) or (p - C0).length < 1.42
     low('ledge', [g(i, j) for i in range(NX + 1) for j in range(NY + 1)], [f for i in range(NX) for j in range(NY) for f in [(i * (NY + 1) + j, (i + 1) * (NY + 1) + j, (i + 1) * (NY + 1) + j + 1, i * (NY + 1) + j + 1)] if not all(tr(g(i + a, j + e)) for a in (0, 1) for e in (0, 1))])
-    q = [(-1, -1), (1, -1), (1, 1), (-1, 1)]; V = [(x * (HX - w), y * (HY - w), z) for w, z in ((.31, -.06), (.31, .045), (0, .045), (0, -DEEP)) for x, y in q]; [low('rim', [V[4 * j + k] for j in range(4) for k in (i, (i + 1) % 4)], [(2 * j + 1, 2 * j, 2 * j + 2, 2 * j + 3) for j in range(3)]) for i in range(4)]; low('under', V[12:], [(3, 2, 1, 0)])
+    a, c = HX - .31, HY - .31; rim('rim', [((-HX, -HY), (-HX, -c)), ((HX, -HY), (a, -c)), ((HX, HY), (a, c)), ((-HX, HY), (-HX, c))]); rim('end', [((-HX, -HY), (-HX - .31, -c)), ((-HX, HY), (-HX - .31, c))]); low('under', [(x, y, -DEEP) for x, y in ((-HX, -HY), (HX, -HY), (HX, HY), (-HX, HY))], [(3, 2, 1, 0)])
     # tunnels: the arch's stones with their light, the dark behind them
     P = Piece('stone', 'arches')
     for sd in (-1, 1):
-        m, F, o = arch(sd); f = m + Z * (FLOOR + HIGH)
+        m, F, o = arch(sd); f = m + Z * (FLOOR + HIGH); ks = []
         for i in range(9):
-            a = pi * (-.03 + 1.06 * i / 8); G = F @ Matrix.Rotation(a, 3, 'Z'); e = Vector((math.cos(a), math.sin(a), 0)); k = r.uniform(-.02, .05); P.box(f + F @ (e * (OPEN + .16 + k / 2)), (.31 + k, .335, WAY['arch'] / U * 2 + r.uniform(-.05, .03)), G, 'kerbmoss', .015); P.bar(f + F @ (e * (OPEN + .15) + Z * (WAY['arch'] / U + .035)), (.05, .24, 0), G)
-        for x in (-1, 1): P.box(m + F @ Vector((x * (OPEN + .17), (FLOOR + HIGH - .24) / 2 - .03, 0)), (.34, FLOOR + HIGH - .22, WAY['arch'] / U * 2 + .02), F, 'kerb', .015, skip='-z -y')
+            a = pi * (-.03 + 1.06 * i / 8); G = F @ Matrix.Rotation(a, 3, 'Z'); e = Vector((math.cos(a), math.sin(a), 0)); k = r.uniform(-.02, .05); P.box(f + F @ (e * (OPEN + .16 + k / 2)), (.31 + k, .335, WAY['arch'] / U * 2 + r.uniform(-.05, .03)), G, 'kerbmoss', .015, lo=False); ks.append(k); P.bar(f + F @ (e * (OPEN + .15) + Z * (WAY['arch'] / U + .035)), (.05, .24, 0), G)
+        for x in (-1, 1): P.box(m + F @ Vector((x * (OPEN + .17), (FLOOR + HIGH - .24) / 2 - .03, 0)), (.34, FLOOR + HIGH - .22, WAY['arch'] / U * 2 + .02), F, 'kerb', .015, lo=False)
         W = OPEN + .13; D = [m - o * (DARK - .012) + F @ Vector((x, y, 0)) for x, y in [(-W, 0), (W, 0)] + [(W * math.cos(a), FLOOR + HIGH + W * math.sin(a)) for a in [pi * i / 8 for i in range(9)]]]; P.hi.add(D, [tuple(range(len(D)))], m_('dark')); low('stone', D, [tuple(range(len(D)))])
-        C = [(1, -FLOOR - HIGH - .04)] + [(math.cos(i * pi / 9), math.sin(i * pi / 9)) for i in range(10)] + [(-1, -FLOOR - HIGH - .04)]; V = []      # a collar from the stones' backs into the hill: from the side nobody looks in behind them
-        for x, y in C:
-            at = lambda r, a, y=y: f + F @ Vector((x * r, y * r if y >= 0 else y, a)); h, n_ = hill[sd].ray_cast(at(OPEN + .15, -.2, max(y, .15 - FLOOR - HIGH)), -o)[:2]
-            V += [at(OPEN + .20, -.22), at(OPEN + .15, min(-.35, (h - f).dot(o) - .1) if h and n_.dot(o) > 0 else -.35)]      # (a face that looks away is the hill's far side: here the stones already stand in it)
-        N = [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(C) - 1)]; P.hi.add(V, N, m_('kerb')); low('stone', V, N)
+        # the light arch is one body: its stones lie in the texture. From one foot over the top to the other; at each place its inside, front, outside, and a collar into the hill (nobody looks in behind it)
+        A = WAY['arch'] / U; low_ = -FLOOR - HIGH - .04; c = 1 / math.cos(pi * .06625); K = [(1, low_, 0, .34), (1, -.17, 0, .33)] + [(math.cos(a), math.sin(a), .005, .315 + (ks[i - 1] + ks[i]) / 2) for i in range(1, 9) for a in [pi * (-.03 + 1.06 * (i - .5) / 8)]] + [(-1, -.17, 0, .33), (-1, low_, 0, .34)]
+        def body(d):                                                                                     # d: so much inside the stones
+            V = []
+            for x, y, i0, i1 in K:
+                up = abs(x) < 1; at = lambda q, a: f + F @ Vector((x * q, y * q if up else y, a)); r0, r1 = ((OPEN + v) * (c if up else 1) for v in (i0 + d, i1 - d)); h, n_ = hill[sd].ray_cast(f + F @ Vector((x * (OPEN + .15), max(y * (OPEN + .15) if up else y, .15 + low_ + .04), -.2)), -o)[:2]
+                V += [at(r0, -A), at(r0, A - d), at(r1, A - d), at(r1, -A), at(OPEN + .15, min(-A - .06, (h - f).dot(o) - .1) if h and n_.dot(o) > 0 else -A - .06)]      # (a face that looks away is the hill's far side: here the stones already stand in it)
+            return V
+        N = [(5 * i + j, 5 * i + j + 1, 5 * i + j + 6, 5 * i + j + 5) for i in range(len(K) - 1) for j in range(4)]; V = body(.035); P.hi.add(V, [f for f in N if f[0] % 5 != 3], m_('kerb')); P.hi.add(V, [f for f in N if f[0] % 5 == 3], m_('mossy')); low('stone', body(0), N)
     P.done(.02)
     # the rail: two slabs across, a dark groove for the traps' foot, kerbs, and rough walls down to the ground
     P = Piece('stone', 'rail'); D0, D1, NS = .90, LEN + DARK - .02, 7
@@ -157,7 +169,7 @@ def still():
     # pines
     s = Soup('hi.pines')
     for i, (x, y, h) in enumerate(((-2.95, 1.62, .95), (3.15, 1.75, .85), (-3.95, -.95, .80), (-3.62, -.62, .58), (3.9, -1.05, .75), (.12, 2.3, .95), (-.55, 2.45, .72), (.78, 2.5, .66))):
-        g = [t.ray_cast(Vector((x, y, 9)), -Z)[0] for t in hill.values()]; z = max([p.z for p in g if p] + [0]) - .05
+        g = [t.ray_cast(Vector((x, y, 9)), -Z)[0] for t in hill.values()]; z = max([p.z for p in g if p] + [0]) - .06 - .12 * h      # (their lowest branches lie on the ground)
         for V, F, _ in b.pine(x, y, z, h, i, 6 if i < 6 else 5): s.add(V, F, m_('pine'))
         for V, F, _ in b.pine(x, y, z, h, i, 6 if i < 6 else 5)[:3]: low('pine', V, F)
     b.done(s); s = Soup('hi.tufts'); b.MATS['grass'] = m_('grass')
@@ -199,56 +211,50 @@ def mini_road():
         for sd in (-1, 1): P.box(at(0, sd * .355, .06), (l - .02, .1, .24), F, 'kerb', .006, lo=False); P.bar(at(0, sd * .355, .19), (l - .02, .04, 0), F)
     for j, (x, y, h) in enumerate(((.58, -.2, .46), (.58, .2, .46), (.36, 0, .46), (.3, -.32, .30), (-.60, .2, .16), (-.45, -.22, .10), (-.22, .28, .09))): P.drum((x, y, 0), .16 if j < 4 else .13, 0, h, 'basalt', 6, top=j > 2, turn=j)
     P.ball((.50, 0, .715), .15, 8, 4); P.done(.010)
-def flag(P, r=.42, h=.12, p=(0, 0, 0), n=16):
-    p = Vector(p); P.drum(p, r, 0 if p.z == 0 else -p.z, h, 'slab', n, r2=r * .95); P.round(p + Z * (h + .006), r * .74, .03 * r / .42, 16); k = r / .42
-    for x0, y0, x1, y1 in ((-.13, -.2, -.13, .2), (.13, -.2, .13, .2), (-.13, 0, .13, 0)): P.bar(p + Vector(((x0 + x1) / 2 * k, (y0 + y1) / 2 * k, h + .006)), ((abs(x1 - x0) + .035) * k, (abs(y1 - y0) + .035) * k, 0))
-def buttons():
-    P = Piece('mini_round'); flag(P, .60, .15); P.done(.02)
-    P = Piece('mini_bar'); P.box((0, 0, .075), (1.34, .42, .15), None, 'slab', .006, skip='-z'); P.bar((0, 0, .156), (1.10, .05, 0)); [P.bar((x, 0, .157), (.045, .24, 0)) for x in (-.55, .55)]; P.done(.02)
-    P = Piece('mini_slider'); [P.box((0, y, .065), (1.36, .10, .15), None, 'kerb', .006, skip='-z') for y in (-.30, .30)]; [P.box((x, 0, .065), (.10, .50, .15), None, 'kerb', .006, skip='-z -y +y') for x in (-.63, .63)]; P.box((0, 0, .012), (1.2, .52, .03), None, 'carved', 0, skip='-z -x +x -y +y'); flag(P, .24, .13, (.28, 0, .02), 12); P.done(.012)
-
-# ---- the pieces for the road, at their real size: y along the road, 0 is its surface
-def lips(a):
-    """the lips round the hole at angle a: how far out their middle is, half their width, their height; thinner at the corners of the mouth"""
-    k = abs(math.sin(a)) ** 1.3; w = .19 + .10 * k; return HOLE + w, w, .20 + .19 * k - (.05 * math.exp(-((a - pi / 2) / .22) ** 2))
-HOLE, ROAD, KERB, THICK = .018 / U, .04 / U, .05 / U, .01 / U
-def mouth_road():
-    x0 = AT['mouth_road']; c = clay((x0 - 1.6, -1.6, -.15), (x0 + 1.6, 1.6, .6), .022); n = 60; P = Piece('mouth_road', 'throat')
-    for i in range(n):
-        (r0, w0, h0), (r1, w1, h1) = lips(2 * pi * i / n), lips(2 * pi * (i + 1) / n); a, e = 2 * pi * i / n, 2 * pi * (i + 1) / n
-        for q, d in ((-.35, .82), (.35, .70), (0, 1)): c.cap(c.G, c.W, (x0 + (r0 + q * w0) * math.cos(a), (r0 + q * w0) * math.sin(a), h0 * d - w0 * .62), (x0 + (r1 + q * w1) * math.cos(e), (r1 + q * w1) * math.sin(e), h1 * d - w1 * .62), w0 * .62, w1 * .62, .05)
-    for i in range(34):                                                                                  # folds across the lips
-        a = 2 * pi * (i + R.uniform(-.3, .3)) / 34; r, w, h = lips(a); p = lambda q, z: (x0 + (r + q * w) * math.cos(a), (r + q * w) * math.sin(a), z); c.cap(c.G, c.W, p(-.7, h * .86), p(.0, h * 1.06), .022, .012, .04, 'cut')
-    X_, Y_ = np.meshgrid(c.gx - x0, c.gy, indexing='ij'); D = np.hypot(X_, Y_)[:, :, None]; c.keep(np.maximum(-c.gz[None, None, :] - .02, HOLE - .004 - D)); h = b.voxels(c.G, 'hi.lips', m_('giant'), 'high'); rough(h, (.4, .02), (.12, .012))
-    N = 22; V = []; prof = ((0, 0, -.44), (0, 0, .30), (.35, 0, .82), (1.0, 0, 1.0), (1.55, 0, .74), (1.95, 0, .12), (2.0, 0, -.05)); k = len(prof)
-    for i in range(N):
-        a = 2 * pi * i / N; r, w, hh = lips(a); V += [(x0 + (HOLE + q * w) * math.cos(a) * 1.004, (HOLE + q * w) * math.sin(a) * 1.004, z if j in (0, k - 1) else z * hh) for j, (q, _, z) in enumerate(prof)]
-    low('mouth_road', V, [(i * k + j, i * k + j + 1, (i + 1) % N * k + j + 1, (i + 1) % N * k + j) for i in range(N) for j in range(k - 1)]); bot = [(x0 + HOLE * 1.01 * math.cos(2 * pi * i / N), HOLE * 1.01 * math.sin(2 * pi * i / N), -.43) for i in range(N)]; low('mouth_road', bot, [tuple(range(N))])
-    M = 60; T = [(x0 + r * math.cos(2 * pi * i / M), r * math.sin(2 * pi * i / M), z) for r, z in ((HOLE, .02), (HOLE, -.14), (HOLE * .995, -.45)) for i in range(M)]; P.hi.add(T, [(j * M + i, j * M + (i + 1) % M, (j + 1) * M + (i + 1) % M, (j + 1) * M + i)[::-1] for j in (0,) for i in range(M)], m_('giant'), True); P.hi.add(T, [(M + i, M + (i + 1) % M, 2 * M + (i + 1) % M, 2 * M + i)[::-1] for i in range(M)] + [tuple(range(2 * M, 3 * M))], m_('dark'))
-    for sd, nt in ((1, 5), (-1, 4)):                                                                      # teeth, on the lips' inner edge: none of them reaches into the hole
-        for i in range(nt):
-            a = sd * pi / 2 + (i - (nt - 1) / 2) * .26; e = Vector((math.cos(a), math.sin(a), 0)); hh = lips(a)[2]; P.box(e * (HOLE + .045) + Z * (hh * .52 - .02), (.09, .175, hh * .80 + .04), Matrix((e, Z.cross(e), Z)).transposed(), 'bone', .003, .92, skip='-z')
-    P.done(.02); solid('floor', [(x0 + x * ROAD, y * 2.5, -.06) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [(0, 1, 2, 3)])
-def mouth_shut():
-    P = Piece('mouth_shut'); x0 = P.x.x; w = HOLE; c = clay((x0 - 1, -1, -.6), (x0 + 1, 1, .15), .016); c.box(c.G, c.W, (x0 - w, -w, -THICK), (x0 + w, w, .0), .03, .01); seam = lambda x: .05 * math.cos(x * 3.6) - .10 * math.exp(-(x / .16) ** 2) * .6 + .02; n = 26
-    for i in range(n): x, e = (-w * .96 + 1.92 * w * (i + j) / n for j in (0, 1)); c.cap(c.G, c.W, (x0 + x, seam(x), -.02), (x0 + e, seam(e), -.02), .075, .075, .09, 'cut')
-    for i in range(30): sd = R.choice((-1, 1)); x = w * .94 * (2 * (i + .5) / 30 - 1); l = R.uniform(.25, .55) * (1 - .4 * abs(x)); c.cap(c.G, c.W, (x0 + x, seam(x) + sd * .08, -.004), (x0 + x * 1.03, seam(x) + sd * (.08 + l), .016), .034, .018, .03, 'cut')
-    for sd in (-1, 1):
-        E = [(x0 + w * .97 * u, sd * (.70 * math.sqrt(max(0, 1 - u * u * .93)) - .02), -.005) for u in np.linspace(-1, 1, 22)]; [c.cap(c.G, c.W, a, e, .045, .045, .08, 'cut') for a, e in zip(E, E[1:])]
-    b.voxels(c.G, 'hi.shut', m_('giant'), 'high'); w -= .0; P.box((0, 0, -THICK / 2), (2 * w, 2 * w, THICK), None, 'giant', 0, hi=False, skip='-z')
-def chisel():
-    P = Piece('chisel_frame'); t0, t1 = .04 / U, .0545 / U; a, e = ROAD + .035, KERB + .20                # the posts clasp the road's walls; over the road two beams, with a slot between them for the blade
-    for x in (-1, 1): P.box((x * (a + e) / 2, 0, (t0 - THICK) / 2), (e - a, .98, t0 + THICK), None, 'kerb', .012, .94, cut=.05); P.box((x * (a + e) / 2 + x * .01, 0, (t0 + t1) / 2 - .02), (e - a + .10, 1.24, t1 - t0 + .04), None, 'kerbmoss', .012, cut=.05)
-    for y in (-1, 1): P.box((0, y * .415, (t0 + t1) / 2), (2 * a + .10, .27, t1 - t0 - .02), None, 'kerb', .008, cut=.04)
-    for x, z, v, h in ((-1.1, t1 - .06, -1, .5), (.35, t1 - .04, -1, .42), (1.35, t0 + .06, -1, -.35), (.9, t1 - .05, 1, .45), (-.6, t0 + .06, 1, -.4), (-2.12, 1.1, -1, .9), (2.2, 1.5, -1, .8), (2.1, .9, 1, -.7), (-2.2, 1.3, 1, .8)):
-        p = Vector((x, v * (.556 if abs(x) < 1.8 else .487), z))
-        for j in range(5): e = p + Vector((R.uniform(-.10, .10), 0, -h / 5)); d = e - p; P.box((p + e) / 2, (.030 - .005 * j, .012, d.length + .01), Matrix.Rotation(math.atan2(d.x, d.z), 3, 'Y'), 'carved', 0, lo=False); p = e
-    P.done(.035); x0 = P.x.x; solid('kerbs', [(x0 + s * x, y * 3, z) for s in (-1, 1) for x in (ROAD, KERB) for y in (-1, 1) for z in (-THICK, .025 / U)], [(8 * j + q[0], 8 * j + q[1], 8 * j + q[2], 8 * j + q[3]) for j in (0, 1) for q in ((0, 1, 3, 2), (4, 6, 7, 5), (1, 5, 7, 3))]); solid('lane', [(x0 + x * ROAD, y * 3, -.01) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [(0, 1, 2, 3)])
-    P = Piece('chisel_blade'); w, h = .03 / U, .0145 / U; V = [P.x + Vector((x * w * k, y * d, z)) for z, d, k in ((0, .008, 1), (.36, .135, 1), (.42, .195, .985), (h, .195, .97)) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; f = [(4 * j + i, 4 * j + (i + 1) % 4, 4 * j + 4 + (i + 1) % 4, 4 * j + 4 + i) for j in range(3) for i in range(4)] + [(3, 2, 1, 0), (12, 13, 14, 15)]
-    P.hi.add(V, f, m_('pale')); low('chisel_blade', V, f)
-    for i in range(16): x = -w + 2 * w * (i + R.uniform(.2, .8)) / 16; sd = 1 if i % 2 else -1; z = R.uniform(.10, .22); P.box((x, sd * (.008 + z * .353), z), (.02, .016, R.uniform(.12, .22)), Matrix.Rotation(-sd * math.atan(.353), 3, 'X') @ Matrix.Rotation(R.uniform(-.3, .3), 3, 'Y'), 'carved', .003, lo=False)
-    for sd in (-1, 1): P.bar((0, sd * .203, .535), (2 * w * .93, .06, 0), Matrix((X * -sd, Z, Vector((0, sd, 0)))).transposed())
+# ---- the controls, on the same ledge to the left of the carousel; the places are course.js's (flicks, hinges, sticks, trays): what stands there is touched there
+HAND, STICK, FIXED, LOOSE = (here((0, y + .26), -1)[0] for y in (.153, .031, -.046, -.12)); STEP = .010 / U; POST = .04957 / U      # STEP: how high the pedestals' tops are; POST: where the hand's round stone stands
+def controls():
+    r = random.Random(11); L = Piece('cledge'); s = L.hi; x0, x1 = XL, -HX; w = x1 - x0; n, m = 150, 90
+    V = [(x0 + .1 + (w + .30) * i / n, -HY + .1 + 2 * (HY - .1) * j / m) for i in range(n + 1) for j in range(m + 1)]; s.add([(x, y, bump(x, y) - .03 + r.uniform(-.012, .012)) for x, y in V], [(i * (m + 1) + j, (i + 1) * (m + 1) + j, (i + 1) * (m + 1) + j + 1, i * (m + 1) + j + 1) for i in range(n) for j in range(m)], m_('ground'), True)
+    for y, x in ((-HY, 0), (HY, 0), (0, x0)):                                                             # the rim, as the carousel's
+        l = 2 * HY if x else w; k = round(l / .62)
+        for i in range(k): t = (i + .5) * l / k + (-HY if x else x0); h = r.uniform(-.04, .035); d = .15 + .012; p = (x + d, t) if x else (t, y - math.copysign(d, y)); s.box((*p, (.05 + h - DEEP) / 2), ((.3, l / k - .03) if x else (l / k - .03, .3)) + (DEEP + .05 + h,), I, m_('kerbmoss' if r.random() < .3 else 'kerb'), .010)
+    s.box(((x0 + x1) / 2, 0, -DEEP / 2 - .08), (w - .12, 2 * HY - .12, DEEP - .18), I, m_('carved')); L.done(.045)
+    s = Soup('hi.path')                                                                                   # a worn path past everything one can touch: flat stones, painted onto the light ledge
+    for i in range(33):
+        for v in (-.17, .17):
+            x = x0 + .75 + i * .55 + r.uniform(-.06, .06); y = -2.18 + .14 * math.sin(x * .75) - .16 * max(0, (x + 5) / 4) + v + r.uniform(-.04, .04); k = r.randint(5, 7); a0 = r.uniform(0, 6); q = r.uniform(.17, .25)
+            if r.random() < .12: continue
+            ring = [(x + q * 1.35 * math.cos(a0 + 2 * pi * j / k) * r.uniform(.88, 1.1), y + q * .8 * math.sin(a0 + 2 * pi * j / k) * r.uniform(.88, 1.1)) for j in range(k)]; z = bump(x, y) + r.uniform(-.035, -.012); s.add([(*p, z - .1) for p in ring] + [(*p, z + .015) for p in ring], [(j, (j + 1) % k, k + (j + 1) % k, k + j) for j in range(k)] + [tuple(range(k, 2 * k))], m_('kerbmoss' if r.random() < .5 else 'kerb'))
+    b.done(s, bevel=.02, seg=2); c = HY - .31; k = 3; low('cledge', [(x0 + .28 + (w - .28) * i / k, y, -.02) for i in range(k + 1) for y in (-HY + .28, HY - .28)], [(2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1) for i in range(k)])
+    rim('crim', [((x1, HY), (x1, c)), ((x0, HY), (x0 + .31, c)), ((x0, -HY), (x0 + .31, -c)), ((x1, -HY), (x1, -c))]); low('cunder', [(x, y, -DEEP) for x, y in ((x0, -HY), (x1, -HY), (x1, HY), (x0, HY))], [(3, 2, 1, 0)])
+    def joints(P, c, r0, r1, z0, z1, n, turn=0.0):                                                       # thin dark lines over a step's top and side: it is laid of n stones
+        for i in range(n): a = turn + 2 * pi * (i + r.uniform(-.12, .12)) / n; F = Matrix.Rotation(a, 3, 'Z'); q = Vector((math.cos(a), math.sin(a), 0)); P.box(Vector(c) + q * ((r0 + r1) / 2) + Z * ((z0 + z1) / 2 + .002), (r1 - r0, .026, z1 - z0), F, 'carved', 0, lo=False)
+    def groove(P, c, q, z, n=48): P.hi.add([P.x + Vector(c) + Vector(((q + d) * math.cos(2 * pi * i / n), (q + d) * math.sin(2 * pi * i / n), z)) for d in (.014, -.014) for i in range(n)], [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], m_('carved'))
+    # what the small hand stands on: two steps, a pillar and its head; and the two pedestals, in the shape of the carousel's stand
+    P = Piece('cstone', 'handstand'); c = (HAND, 0, 0); P.drum(c, 1.02, -.05, .12, 'kerb', 10, inner=.84); P.drum(c, .86, .12, .34, 'pale', 10, inner=.40); P.drum(c, .42, .33, 1.92, 'kerb', 8, top=False, r2=.335, hi=False); hs = (.33, .74, 1.06, 1.42, 1.70, 1.92); [P.drum(c, .425 - .053 * (z0 - .33) + r.uniform(-.012, .012), z0 + .008, z1 - .008, ('kerbmoss', 'kerb', 'pale', 'kerb', 'kerb')[i], 8, r2=.418 - .053 * (z1 - .33), lo=False, turn=r.uniform(-.05, .05)) for i, (z0, z1) in enumerate(zip(hs, hs[1:]))]; P.drum(c, .32, .3, 1.95, 'carved', 8, lo=False, r2=.27); joints(P, c, .42, .862, .13, .342, 7, .3); joints(P, c, .8, 1.022, -.04, .122, 9); P.drum(c, .455, 1.90, POST, 'pale', 8, r2=.44); low('cstone', *(lambda q: (q, [tuple(range(8))[::-1]]))([(HAND + .455 * math.cos(2 * pi * i / 8), .455 * math.sin(2 * pi * i / 8), 1.90) for i in range(8)])); P.round((HAND, 0, .347), .66, .026, 18); P.done(.02)
+    P = Piece('cstone', 'pedestals')
+    for x in (FIXED, LOOSE): c = (x, 0, 0); P.drum(c, 1.50, -.05, .10, 'kerb', 12, inner=1.36); P.drum(c, 1.40, .10, .29, 'pale', 12, inner=1.26, turn=pi / 12); P.drum(c, 1.31, .29, STEP - .002, 'kerb', 12); joints(P, c, 1.2, 1.402, .11, .292, 9, x); joints(P, c, 1.3, 1.502, -.04, .102, 11, x); groove(P, c, 1.08, STEP + .001); [joints(P, c, .30, 1.08, STEP - .05, STEP, 6, x), groove(P, c, .30, STEP + .001)]; P.round((x, 0, STEP + .006), 1.21, .028, 24)
     P.done(.02)
+    # the stick's socket: a ring of stone round the ball it turns on
+    P = Piece('cstone', 'socket'); c = (STICK, 0, 0); P.drum(c, 1.10, -.05, .10, 'kerb', 12, inner=.90); P.drum(c, .95, .10, .34, 'pale', 12, inner=.49); P.drum(c, .62, .0, .345, 'carved', 24, lo=False); joints(P, c, .62, .952, .11, .342, 8, .2); joints(P, c, .9, 1.102, -.04, .102, 10); P.round((STICK, 0, .347), .79, .026, 18); P.done(.02)
+    P = Piece('cstone', 'basalt')
+    for i, (x, y, h) in enumerate(((-19.52, 1.32, 1.25), (-18.98, 1.62, .85), (-19.50, 1.94, .55), (-15.55, 2.22, .95), (-16.08, 2.52, .55), (-15.00, 2.55, .40), (-11.42, 2.28, .60), (-11.05, 2.62, .95), (-11.98, 2.56, .35))): P.drum((x, y, 0), .305, -.05, h, 'basaltmoss', 6, turn=.2 + .03 * i)
+    P.done(.022); s = Soup('hi.cpines')
+    for i, (x, y, h) in enumerate(((-19.45, 2.52, .95), (-18.35, 2.45, .70), (-14.35, 2.42, .85), (-13.75, 2.62, .58), (-8.35, 2.38, .92), (-7.78, 2.62, .64), (-5.05, 2.35, .80), (-19.55, -1.45, .62), (-11.62, -1.35, .60))):
+        for V, F, _ in b.pine(x, y, -.06 - .12 * h, h, i, 6): s.add(V, F, m_('pine'))
+        for V, F, _ in b.pine(x, y, -.06 - .12 * h, h, i, 6)[:3]: low('cpine', V, F)
+    b.done(s); s = Soup('hi.ctufts'); free = lambda x, y: all(math.hypot(x - q, y) > R_ for q, R_ in ((HAND, 1.05), (STICK, 1.13), (FIXED, 1.52), (LOOSE, 1.52))) and abs(y + 2.18) > .5
+    for _ in range(1500):
+        x, y = r.uniform(x0 + .4, x1 + .3), r.uniform(-HY + .4, HY - .4)
+        if free(x, y): b.tuft(s, r, x, y, bump(x, y) - .04, r.uniform(.04, .09))
+    b.done(s)
+    # the stick, from the place it turns on (0): a ball that rolls in its socket, a standing stone, and the light at its top in three claws of stone
+    P = Piece('stick'); g = 'stick'; P.hi.ball(P.x, .60, m_('pale'), 32, 18); n = 8; A = [math.radians(v) for v in (28, 62, 95, 124)]; low(g, [P.x + .605 * Vector((math.sin(a) * math.cos(2 * pi * i / n), math.sin(a) * math.sin(2 * pi * i / n), math.cos(a))) for a in A for i in range(n)], [(j * n + i, (j + 1) * n + i, (j + 1) * n + (i + 1) % n, j * n + (i + 1) % n) for j in range(3) for i in range(n)])
+    P.drum((0, 0, 0), .33, .48, .80, 'kerb', 6, top=False, r2=.27, turn=.5); P.drum((0, 0, 0), .255, .78, 2.02, 'kerbmoss', 6, top=False, r2=.18, turn=.5); P.drum((0, 0, 0), .24, 1.98, 2.20, 'pale', 6, r2=.26, turn=.5); low(g, [P.x + Vector((.24 * math.cos(.5 + 2 * pi * i / 6), .24 * math.sin(.5 + 2 * pi * i / 6), 1.98)) for i in range(6)], [tuple(range(6))[::-1]])
+    for z in (1.02, 1.12, 1.78): P.drum((0, 0, 0), .262 - (z - .78) * .06, z, z + .035, 'carved', 6, lo=False, turn=.5)
+    for i in range(3): a = .5 + pi / 6 + 2 * pi * i / 3; F = Matrix.Rotation(a, 3, 'Z') @ Matrix.Rotation(.16, 3, 'Y'); P.box(Vector((.235 * math.cos(a), .235 * math.sin(a), 2.40)), (.085, .15, .52), F, 'pale', .006, .62, skip='-z')
+    q = [Vector((0, 0, 2.26))] + [Vector((.215 * math.cos(2 * pi * i / 6 + .5), .215 * math.sin(2 * pi * i / 6 + .5), 2.62)) for i in range(6)] + [Vector((0, 0, 3.10))]; light(g, [P.x + v for v in q], [f for i in range(6) for f in ((0, 1 + (i + 1) % 6, 1 + i), (7, 1 + i, 1 + (i + 1) % 6))]); P.done(.012)
 
 # ---- all of it, and its place in one texture
 HIGHS = {}; CLOSE = True                                                                                 # (False for a quick look: a looser texture)
@@ -257,17 +263,17 @@ def build():
     with bpy.context.temp_override(window=b.window()):
         for c in ('high', 'low', 'glow', 'kit', 'map'): col(c).hide_viewport = False
         for o in [o for o in bpy.data.objects if o.name.split('.')[0] in ('hi', 'lo', 'glow')]: bpy.data.objects.remove(o)
-        for f, g in ((still, None), (mini_mouth, 'mini_mouth'), (mini_chisel, 'mini_chisel'), (mini_road, 'mini_road'), (buttons, None), (mouth_road, 'mouth_road'), (mouth_shut, 'mouth_shut'), (chisel, None)):
+        for f, g in ((still, None), (mini_mouth, 'mini_mouth'), (mini_chisel, 'mini_chisel'), (mini_road, 'mini_road'), (controls, None)):
             t0 = time.time(); had = set(o.name for o in bpy.data.objects); f(); new = [o.name for o in bpy.data.objects if o.name not in had and o.name.startswith('hi.') and not o.name.startswith('hi.shade')]
             if g: HIGHS[g] = new
             print(f'  {f.__name__} {time.time() - t0:.1f} s', flush=True)
-        H = lambda *w: [o.name for o in bpy.data.objects if o.name.startswith('hi.') and o.name[3:].split('_')[0] in w]; HIGHS.update(ledge=['hi.ledge', 'hi.tufts'], under=['hi.ledge'], rim=['hi.ledge'], hill=H('hill'), stone=['hi.arches', 'hi.rail', 'hi.stand', 'hi.foot'], pine=['hi.pines'], **{k: ['hi.' + k] for k in ('mini_round', 'mini_bar', 'mini_slider', 'chisel_frame', 'chisel_blade')})
+        H = lambda *w: [o.name for o in bpy.data.objects if o.name.startswith('hi.') and o.name[3:].split('_')[0] in w]; g_ = ['hi.ledge', 'hi.cledge', 'hi.path', 'hi.tufts', 'hi.ctufts']; HIGHS.update(ledge=g_, cledge=g_, cunder=['hi.cledge'], crim=['hi.cledge'], end=['hi.end'], stick=['hi.stick'], cstone=['hi.handstand', 'hi.pedestals', 'hi.socket', 'hi.basalt'], cpine=['hi.cpines'], under=['hi.ledge'], rim=['hi.ledge'], hill=H('hill'), stone=['hi.arches', 'hi.rail', 'hi.stand', 'hi.foot'], pine=['hi.pines'])
         turned_ = facing()
         for g, (V, F, C) in GLOW.items(): o = obj('glow.' + g, V, F, b.glowing(), 'glow'); b.colour(o, C)
         V, F, part = [], [], []
         for i, g in enumerate(GROUPS): v, f = LO[g]; n = len(V); V += v; F += [tuple(j + n for j in q) for q in f]; part += [i] * len(f)
         o = obj('lo.skin', V, F, b.surface(SKIN), 'low', True); o.data.attributes.new('part', 'INT', 'FACE').data.foreach_set('value', part); o.data.set_sharp_from_angle(angle=math.radians(38)); o.data.uv_layers.new(name='UV'); bpy.context.view_layer.update()
-        n_ = {g: sum(len(f) - 2 for f in LO[g][1]) for g in GROUPS}; n_.update({'glow.' + g: sum(len(f) - 2 for f in GLOW[g][1]) for g in GLOW}); n_['still'] = sum(n_[g] for g in STILL + ('glow.stone',)); r = unwrap(o, part); split(o, part)
+        n_ = {g: sum(len(f) - 2 for f in LO[g][1]) for g in GROUPS}; n_.update({'glow.' + g: sum(len(f) - 2 for f in GLOW[g][1]) for g in GLOW}); n_['still'] = sum(n_[g] for g in STILL + ['glow.stone']); n_['controls'] = sum(n_[g] for g in CONTROLS + ['glow.cstone']); r = unwrap(o, part); split(o, part)
     return dict(triangles=n_, turned=turned_, **r)
 def facing():
     """the game draws only the front of a face: every line of light has to look away from the stone it lies on -> how many had to be turned round"""
@@ -314,15 +320,10 @@ def finish():
         bm = bmesh.new()
         for n in sources: bm.from_mesh(bpy.data.objects[n].data)
         me = bpy.data.objects[sources[0]].data.copy(); bm.to_mesh(me); bm.free(); me.name = name; me.transform(TURN @ Matrix.Translation((-AT[sources[0].split('.')[1]], 0, 0))); me.validate(); o = bpy.data.objects.new(name, me); k.objects.link(o); made[name] = sum(len(p.vertices) - 2 for p in me.polygons)
-    put('tunnels', ['lo.' + g for g in STILL]); [put(g, ['lo.' + g]) for g in GROUPS if g not in STILL]
-    for g in GLOW: put('glow' if g == 'stone' else g + '_glow', ['glow.' + g])
+    put('tunnels', ['lo.' + g for g in STILL]); put('controls', ['lo.' + g for g in CONTROLS]); [put(g, ['lo.' + g]) for g in GROUPS if g not in STILL + CONTROLS]
+    for g in GLOW: put(dict(stone='glow', cstone='controls_glow').get(g, g + '_glow'), ['glow.' + g])
     return made
-def export():
-    """tunnels.glb: both pictures at half the size they were baked at (1024), so the thin joints are smooth"""
-    n = b.surface(SKIN).node_tree.nodes['color']; full = n.image; H = b.TEX // 2; a = b.px(full).reshape(H, 2, H, 2, 4).mean((1, 3))      # (not b.halved: that is for normals, it makes every texel's length 1)
-    n.image = h = bpy.data.images.new(full.name + '_half', H, H, alpha=False); h.pixels.foreach_set(a.ravel()); h.update(); h.pack()
-    try: return b.write_glb('tunnels', [o.name for o in col('kit').objects], (SKIN,))
-    finally: n.image = full; bpy.data.images.remove(h)
+def export(): return b.write_glb('tunnels', [o.name for o in col('kit').objects], (SKIN,))                # (the colours as they were baked, 2048: the ledge is 54 cm long; the relief at half of it, as everywhere)
 def save(name='tunnels.blend', slim=True):
     if slim:
         for n in ('high', 'low', 'glow'):
@@ -334,20 +335,18 @@ def save(name='tunnels.blend', slim=True):
         if i.name.startswith('kit_') and i.is_dirty: i.pack()
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(b.HERE, name), compress=True)
 
-def stage(kind='high', poses=None, wide=True):
-    """what the windows on both computers show: the collection 'map' with everything in its place, the traps as carousel.js puts them (poses: a file it wrote), and the pieces for the road beside it"""
+def stage(kind='high', poses=None):
+    """what the windows on both computers show: the collection 'map' with everything in its place, the traps as carousel.js puts them (poses: a file it wrote)"""
     m = col('map'); m.hide_render = m.hide_viewport = False; TURN = Matrix.Rotation(-pi / 2, 4, 'Z') @ Matrix.Scale(U, 4)
     for o in list(m.objects): bpy.data.objects.remove(o)
     def show(g, M):
+        parts = dict(still=STILL + CONTROLS).get(g, [g]); own = sum((HIGHS[x] for x in parts), []) if kind == 'high' else ['lo.' + x for x in parts]; own += ['glow.' + x for x in parts]
         for o in list(bpy.data.objects):
-            n = o.name; part = 'stone' if g == 'still' else g; own = HIGHS.get(g, []); at = AT[part]
-            if (kind == 'high' and n in (sum((HIGHS[x] for x in STILL), []) if g == 'still' else own)) or (kind != 'high' and n in ([f'lo.{x}' for x in STILL] if g == 'still' else ['lo.' + g])) or n == 'glow.' + part: c = o.copy(); m.objects.link(c); c.name = 'map.' + n; c.hide_render = False; c.matrix_world = M @ Matrix.Translation((-at, 0, 0))
+            n = o.name
+            if n in own: c = o.copy(); m.objects.link(c); c.name = 'map.' + n; c.hide_render = False; c.matrix_world = M @ Matrix.Translation((-AT[parts[0]], 0, 0))
     side = bpy.data.materials.get('t_orange') or mat('t_orange', (1.0, .13, 0), .5, emit=(1.0, .13, 0), es=1.6)      # (the game gives the light its side's colour)
-    show('still', Matrix()); P = json.load(open(poses)) if poses else []
+    show('still', Matrix()); show('stick', Matrix.Translation((STICK, 0, 0))); P = json.load(open(poses)) if poses else []
     for g, q in zip(('mini_road', 'mini_mouth', 'mini_chisel'), P):
         if not q['hidden']: x, y, z, w = q['q']; W = Matrix.Translation(q['p']) @ Matrix((*[Vector(v) for v in __import__('mathutils').Quaternion((w, x, y, z)).to_matrix()],)).to_4x4() @ Matrix.Scale(q['size'], 4); show(g, TURN.inverted() @ W @ TURN)
-    if wide:
-        for g, x, y in (('mini_round', -2.2, -4.6), ('mini_bar', 0, -4.6), ('mini_slider', 2.2, -4.6), ('mouth_road', -6.5, -4.4), ('mouth_shut', -6.5, -7.4), ('chisel_frame', 7.6, -4.4)): show(g, Matrix.Translation((x, y, -DEEP if g != 'chisel_frame' else -DEEP + THICK)))
-        show('chisel_blade', Matrix.Translation((7.6, -4.4, -DEEP + THICK + .04 / U))); show('mini_mouth', Matrix.Translation((-1.2, -6.4, -DEEP))); show('mini_chisel', Matrix.Translation((1.2, -6.4, -DEEP)))
     for o in m.objects:
         if 'glow.' in o.name: o.material_slots[0].link = 'OBJECT'; o.material_slots[0].material = side

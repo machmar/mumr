@@ -16,16 +16,16 @@ export function createNature(THREE, root) {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); geo.computeVertexNormals(); return geo;
   }
 
-  // ---- a boulder: the stone, and over it one mesh of what does not take the light: the two lines, then the cracks, the worse ones last. A line's shader compares each place's `dies` (marble.js) with what is left, so its cracks have sharp edges
-  const stoneG = lump(new THREE.SphereGeometry(1, 28, 18), 0.006, [col(0x807e79), col(0xa9a498)]), stoneM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), litM = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  // ---- a boulder, one mesh: the stone, and over it what does not take the light: the two lines, then the cracks, the worse ones last. `dies`: -2 stone, -1 a crack, else a line. A line's shader compares each place's `dies` (marble.js) with what is left, so its cracks have sharp edges
+  const stoneG = lump(new THREE.SphereGeometry(1, 28, 18), 0.006, [col(0x807e79), col(0xa9a498)]), stoneM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), ballM = stoneM.clone(); ballM.side = THREE.DoubleSide;
   const GLOW = SIDES.map((s) => col(s.glow)), OUT = col(0x1c1a18), CRACK = col(0x26221e);
   const cracking = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float dies;\nvarying float vDies;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDies = dies;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float left, was, beat, glow;\nuniform vec3 dead;\nvarying float vDies;').replace('#include <color_fragment>', '#include <color_fragment>\nif (vDies > 0.0) diffuseColor.rgb = mix(dead, diffuseColor.rgb, vDies < left ? glow : vDies < was ? beat : 0.0);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float left, was, beat, glow;\nuniform vec3 dead;\nvarying float vDies;').replace('#include <color_fragment>', '#include <color_fragment>\nif (vDies > 0.0) diffuseColor.rgb = mix(dead, diffuseColor.rgb, vDies < left ? glow : vDies < was ? beat : 0.0);').replace('#include <opaque_fragment>', 'if (vDies > -1.5) outgoingLight = diffuseColor.rgb;\n#include <opaque_fragment>');
   };
   function boulder(side, n) {
-    const M = T.marble(n), p = [], c = [], dies = [], idx = [], ends = [], N0 = M.lines[0].length, W0 = M.lines[0][0].dies.length, wears = { left: { value: 100 }, was: { value: 100 }, beat: { value: 0 }, glow: { value: 1 }, dead: { value: OUT } };
-    const point = (v, r, k, d = -1) => { p.push(v[0] * r, v[2] * r, -v[1] * r); c.push(k.r, k.g, k.b); dies.push(d); };
+    const M = T.marble(n), S = stoneG.attributes, N = S.position.count, p = [...S.position.array], nor = [...S.normal.array], c = [...S.color.array], dies = new Array(N).fill(-2), idx = [...stoneG.index.array], ends = [], N0 = M.lines[0].length, W0 = M.lines[0][0].dies.length, wears = { left: { value: 100 }, was: { value: 100 }, beat: { value: 0 }, glow: { value: 1 }, dead: { value: OUT } };
+    const point = (v, r, k, d = -1) => { p.push(v[0] * r, v[2] * r, -v[1] * r); nor.push(0, 1, 0); c.push(k.r, k.g, k.b); dies.push(d); };
     M.lines.forEach((line, band) => {
       const lat = (band ? -1 : 1) * T.BAND_LAT, first = p.length / 3;
       line.forEach(({ u, dies: d }) => d.forEach((h, j) => { const e = 0.16 * (j / (W0 - 1) - 0.5); point([Math.cos(lat + e) * Math.cos(u), Math.cos(lat + e) * Math.sin(u), Math.sin(lat + e)], 1.016, GLOW[side], h); }));
@@ -40,8 +40,8 @@ export function createNature(THREE, root) {
       }
       ends.push(idx.length);
     });
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('dies', new THREE.Float32BufferAttribute(dies, 1)); g.setIndex(idx);
-    const mat = litM.clone(); mat.onBeforeCompile = (s) => { Object.assign(s.uniforms, wears); cracking(s); }; const o = new THREE.Group(), lit = new THREE.Mesh(g, mat); o.add(new THREE.Mesh(stoneG, stoneM), lit);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('dies', new THREE.Float32BufferAttribute(dies, 1)); g.setIndex(idx);
+    const mat = ballM.clone(); mat.onBeforeCompile = (s) => { Object.assign(s.uniforms, wears); cracking(s); }; const o = new THREE.Mesh(g, mat);
     let level = -1, t0 = -1e9;
     // hp: its health; glow: 0..1, while it is made. What goes dark flickers, comes back for a moment, flickers again and is dead
     o.userData.show = (hp, now, glow = 1) => {
@@ -54,7 +54,7 @@ export function createNature(THREE, root) {
     // while the hand draws its lines: lit(band, angle) says what is drawn already (giant-hand.js); paint(null): all of it
     const paint = (lit) => {
       const a = g.attributes.color; let did = false;
-      M.lines.forEach((line, band) => line.forEach(({ u }, i) => { const k = W0 * (band * N0 + i), q = !lit || lit(band, u) ? GLOW[side] : OUT; if (Math.abs(a.getX(k) - q.r) + Math.abs(a.getZ(k) - q.b) > 0.01) { did = true; for (let e = 0; e < W0; e++) a.setXYZ(k + e, q.r, q.g, q.b); } }));
+      M.lines.forEach((line, band) => line.forEach(({ u }, i) => { const k = N + W0 * (band * N0 + i), q = !lit || lit(band, u) ? GLOW[side] : OUT; if (Math.abs(a.getX(k) - q.r) + Math.abs(a.getZ(k) - q.b) > 0.01) { did = true; for (let e = 0; e < W0; e++) a.setXYZ(k + e, q.r, q.g, q.b); } }));
       if (did) a.needsUpdate = true;
     };
     let drawing = false;

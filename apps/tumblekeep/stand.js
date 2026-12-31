@@ -118,11 +118,12 @@ export function createStands(THREE) {
     const S = sheet(f, stones), tex = new THREE.CanvasTexture(S.c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
     const bone = new THREE.Bone(), own = { bone, tex, p: null, n: null, t: null, fresh: false, moved: false }, k = f.w / f.px, h = f.py * k; bone.rotation.order = 'YXZ'; group.add(bone);
     const spot = (down) => (x, y) => [x / f.w + 0.5, 1 - ((0.5 - y / h) * f.py + down) / S.H], bare = (x, y) => [x / f.w + 0.5, (0.1 + 0.8 * Math.min(1, Math.max(0, y / h + 0.5))) * (PLAIN / S.H)];
-    let shape = null, look = null, ranges = [], last = 0; const height = new Map();
+    let shape = null, look = null, ranges = [], last = 0, seen = null; const height = new Map();
     return { own, show(pose, lay, extra, touches, now) {
       bone.scale.setScalar(pose ? 1 : 0); if (!pose) return;
       bone.position.set(pose.x, pose.h, -pose.y); bone.rotation.set(-pose.pitch, Math.atan2(Math.cos(pose.yaw), -Math.sin(pose.yaw)), 0);
-      const s = JSON.stringify(lay.buttons.map((b) => [b.id, b.x, b.y, b.w, b.h]));
+      const same = seen === lay; seen = lay;                             // (the same as the last time: nothing to compare)
+      const s = same ? shape : JSON.stringify(lay.buttons.map((b) => [b.id, b.x, b.y, b.w, b.h]));
       if (s !== shape) {
         shape = s; const o = { p: [], t: [], three: THREE }; piece(o, 0, 0, f.w, h, Math.min(DEEP, f.w * 0.12), rough, 11 + f.px, spot(0), crest, bare);
         ranges = lay.buttons.map((b) => [b.id, ...piece(o, (b.x + b.w / 2) * k - f.w / 2, h / 2 - (b.y + b.h / 2) * k, b.w * k, b.h * k, 0.016, 0.0035, b.x + b.y, spot(f.py))]);
@@ -130,7 +131,7 @@ export function createStands(THREE) {
         for (const id of [...height.keys()]) if (!ranges.some((r) => r[0] === id)) height.delete(id);
         for (const r of ranges) r.push(0);                              // (what its points have been moved by)
       }
-      const l = JSON.stringify([lay, extra, fonts]); if (l !== look) { look = l; paint(S.start(), f, lay, extra); tex.needsUpdate = true; }
+      const l = same ? look : JSON.stringify([lay, extra, fonts]); if (l !== look) { look = l; paint(S.start(), f, lay, extra); tex.needsUpdate = true; }
       const ease = 1 - Math.exp(-Math.min(0.1, (now - last) / 1000) * 16); last = now;
       for (const r of ranges) {                                         // a stone comes out of the slab, goes in under a fingertip (at once), and sinks when it cannot be pressed
         const b = lay.buttons.find((q) => q.id === r[0]), t = (touches || []).find((q) => q.button === b.id && q.held), was = height.has(b.id) ? height.get(b.id) : 0, goal = b.off ? FLAT : t ? IN : RAISE, z = t && goal < was ? goal : Math.abs(goal - was) < 1e-5 ? goal : was + (goal - was) * ease;
@@ -177,9 +178,15 @@ export function createStands(THREE) {
     const h = (A.FACE.side.py / A.FACE.side.px) * A.FACE.side.w, all = columns(poses[0], FOOT, 1); poses.slice(1).forEach((p, k) => { if (p) all.push(...columns(p, CARRY(p.h - (h / 2) * Math.cos(p.pitch) - 0.006), 2 + k)); });
     const L = T.pillars(all); L.p = L.p.map((v) => v * GROWN); stone = kit.stone(L); group.add(stone);
   }
+  // what they say is worked out ten times a second (their stones move in every picture): it was a quarter of the game's own work on a headset (run 6)
+  const EVERY = 100; let laid = null;
+  function lay({ state, course, note, build, now }) {
+    if (laid && laid.course === course && now >= laid.now && now - laid.now < EVERY) return laid;
+    return laid = { course, now, pose: A.mainPose(course), at: [A.sidePose(course, 0), A.sidePose(course, 1)], main: A.board(state, { note: note || '' }), sides: [0, 1].map((k) => { const l = A.sideBoard(state, k); return [l, l.face.making ? Math.floor(10 * ((build && build[k]) || 0)) / 10 : 0]; }), slates: [0, 1].map((k) => [A.wordsPose(course, k), A.words(state, k)]) };
+  }
   return { group, kit: (k) => { kit = k; stoneKey = null; }, update({ state, course, note, touches, build, now }) {
-    const pose = A.mainPose(course), at = [A.sidePose(course, 0), A.sidePose(course, 1)];
-    main.show(pose, A.board(state, { note: note || '' }), 0, touches && touches.main, now); sides.forEach((s, k) => { const l = A.sideBoard(state, k), made = l.face.making ? Math.floor(10 * ((build && build[k]) || 0)) / 10 : 0; s.show(at[k], l, made, null, now); }); slates.forEach((s, k) => s.show(A.wordsPose(course, k), A.words(state, k), 0, null, now)); join([main, ...sides, ...slates].map((d) => d.own));
+    const L = lay({ state, course, note, build, now }), { pose, at } = L;
+    main.show(pose, L.main, 0, touches && touches.main, now); sides.forEach((s, k) => s.show(at[k], ...L.sides[k], null, now)); slates.forEach((s, k) => s.show(...L.slates[k], 0, null, now)); join([main, ...sides, ...slates].map((d) => d.own));
     if (arm) setArm(pose); if (kit) setStone([pose, ...at]);
   } };
 }

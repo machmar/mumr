@@ -59,6 +59,8 @@ export function createGiantHands(THREE, nature) {
     if (!on) return null; const h = on.plans[k], s = sides[k]; if (c) T.aimHand(h, c);
     // how far it is: while the boulder is made the host says so; then its way home, from the moment this page saw it ready
     let t = null; if (playing && made > 0 && made < 1) { t = made * secs; s.secs = secs; s.done = null; } else if (playing && made >= 1 && s.t !== null && s.t !== undefined) { if (s.done === null) s.done = now; t = s.secs + (now - s.done) / 1000; if (t > s.secs + h.moves.back) t = null; }
+    // (at rest nothing of it changes: it is worked out once)
+    const here = !!land.live.here[k]; if (t !== null || s.fade) s.still = null; else if (s.still && s.still.c === c && s.still.here === here) return s.still.now;
     const m = T.handAt(h, t, t === null ? secs : s.secs), was = s.t === undefined ? t : s.t, broken = t === null ? was !== null && !(was > s.secs + h.moves.back - 0.3) : was === null ? t > 0.6 : Math.abs(t - was) > 0.6; if (broken && s.P) s.fade = { from: s.P, lifts: s.lifts, t0: now };
     if (on.lifts) s.lifts = h.moves.lifts(m, h.x_).slice();
     if (s.fade) { const f = (now - s.fade.t0) / FADE; if (f >= 1) s.fade = null; else { m.P = T.mixHand(s.fade.from, m.P, ease(f)); if (on.lifts) s.lifts = s.lifts.map((v, i) => s.fade.lifts[i] + (v - s.fade.lifts[i]) * ease(f)); } }
@@ -68,7 +70,7 @@ export function createGiantHands(THREE, nature) {
     nature.breaths[k] = T.breath(h, m, o);
     const e = { dig: m.near > 0.1, more: m.near > 0.5, blow: m.blow > 0, land: m.land && t !== null, stroke: m.stroke }, b = s.seen; s.seen = e;
     if (b && o.ball) { const p = o.ball.p, n = 100 * k; if ((e.dig && !b.dig) || (e.more && !b.more)) nature.fly('rubble', p, n + (e.more ? 41 : 40), k, now); if (e.more && !b.more) nature.fly('chip', p, n + 42, k, now); if (e.stroke !== b.stroke && m.rough > 0.05 && m.near >= 1) nature.fly('chip', p, n + e.stroke, k, now); if (e.blow && !b.blow && !h.moves.mouth) nature.fly('dust', p, n + 43, k, now); if (e.land && !b.land) nature.fly('dust', p, n + 44, k, now); }
-    return { m, ball: o.ball };
+    const now_ = { m, ball: o.ball }; if (t === null && was === null && !s.fade) s.still = { c, here, now: now_ }; return now_;
   }
   return { land: setLand, side };
 }

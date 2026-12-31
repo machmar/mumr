@@ -74,7 +74,19 @@ def stone():
     """the giants' stone, with moss on the wrist and the back of the hand only"""
     m = bpy.data.materials.get('giant_hand')
     if m: bpy.data.materials.remove(m)
-    return b.mat('giant_hand', (.30, .29, .26), .9, noise=(.17, .17, .155), bump=.9, bscale=6, moss=b.MOSS, mossy=.24, bare=(((-1.5, .1, 3.3), 1.75), ((2.8, 1, 3.6), 1.5), ((0, 2.9, 6), .9)))
+    m = b.mat('giant_hand', (.30, .29, .26), .9, noise=(.17, .17, .155), bump=1.0, bscale=9, moss=b.MOSS, mossy=.27, bare=(((-1.5, .1, 3.3), 1.6), ((2.8, 1, 3.6), 1.5), ((0, 2.9, 6), .9)))
+    # as worn as the stones it stands on: pale where it sticks out, dark in its creases, specks, and patches of lichen
+    n, l = m.node_tree.nodes, m.node_tree.links; to = next(x for x in n if x.type == 'BSDF_PRINCIPLED').inputs['Base Color']; cur = to.links[0].from_socket; geo = n.new('ShaderNodeNewGeometry')
+    def noise(scale): t = n.new('ShaderNodeTexNoise'); t.inputs['Scale'].default_value = scale; t.inputs['Detail'].default_value = 6; l.new(geo.outputs['Position'], t.inputs['Vector']); return t.outputs[0]
+    def ramp(src, *v): r = n.new('ShaderNodeMapRange'); l.new(src, r.inputs[0]); [setattr(r.inputs[i + 1], 'default_value', x) for i, x in enumerate(v)]; return r.outputs[0]
+    def mix(kind, fac, a, c):
+        x = n.new('ShaderNodeMix'); x.data_type = 'RGBA'; x.blend_type = kind; l.new(a, x.inputs[6]); x.clamp_result = False
+        if isinstance(fac, float): x.inputs[0].default_value = fac
+        else: l.new(fac, x.inputs[0])
+        if isinstance(c, tuple): x.inputs[7].default_value = (*c, 1)
+        else: l.new(c, x.inputs[7])
+        return x.outputs[2]
+    cur = mix('MIX', ramp(noise(5.5), .60, .66, 0, .55), cur, (.40, .40, .30)); cur = mix('MULTIPLY', 1.0, cur, ramp(geo.outputs['Pointiness'], .455, .545, .30, 1.75)); l.new(mix('MULTIPLY', 1.0, cur, ramp(noise(38), .35, .65, .70, 1.25)), to); return m
 def build(tris=dict(hand=860, index=240)):
     """the detailed pieces and the light ones, laid out in one texture of their own"""
     b.setup(); b.calm()

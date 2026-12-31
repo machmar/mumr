@@ -351,7 +351,7 @@ test('no block and no gold on a trap, on its button, nor where its boulder comes
   const c = T.fitCourse(TABLE, 'fork'), yaw = (d) => Math.atan2(d[1], d[0]), x = c.traps[1][1], b = T.spotOn(c, 1, x.at - 0.15, 0.01), traps = [{ side: 0, i: 1, at: b.at, off: b.off, open: null, spit: null }], at = (y, turn, list) => R.placeBlock(c, 0, 'fixed', [y.p[0], y.p[1], y.p[2] + 0.02], yaw(y.dir) + turn, null, [], [], [], list);
   for (const y of [x, x.out, b]) for (const turn of [0, Math.PI / 2]) { assert.strictEqual(at(y, turn, traps).why, 'trap'); assert.ok(at(y, turn, []).ok); assert.ok(at(y, turn, [{ ...traps[0], i: 0, at: null }]).ok); }
   assert.ok(at(b, 0, [{ ...traps[0], at: null }]).ok, 'its button lies on it still');
-  const random = seeded(4); let n = 0; for (let i = 0; i < 400; i++) { const q = R.goldSpot(c, 1, random, { traps }); if (q) { n++; for (const y of [x, x.out, b]) assert.ok(Math.hypot(q[0] - y.p[0], q[1] - y.p[1]) > 0.03, `${q}`); } } assert.ok(n > 300);
+  const random = seeded(4); let n = 0; for (let i = 0; i < 400; i++) { const q = R.goldSpot(c, 1, random, { traps }); if (q) { n++; for (const y of [x, x.out, b]) assert.ok(Math.hypot(q[0] - y.p[0], q[1] - y.p[1]) > (y === b ? T.C.TRAP.button + 0.0115 : 0.03), `${q}`); } } assert.ok(n > 300);
 });
 test('the chisel splits a rolling boulder into three small ones: a third of its health each, and a third of the damage at the gate; the next one is made when the last is gone', () => {
   const r = started(), P = [0, 0, 0]; assert.ok(!r.split(0), 'it does not roll yet'); r.tick(100, 0); r.launch(0, 100); const n = r.s.boulders[0].n; r.knock(0, 1.3); const hp = r.s.boulders[0].hp; assert.ok(Math.abs(hp - 40) < 1e-9);

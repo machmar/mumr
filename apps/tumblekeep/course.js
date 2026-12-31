@@ -30,8 +30,8 @@
   const Q = M.physics.quat, GIANTS = (node ? require('./models/giants.js') : T).GIANTS;
   const C = { RISE: [0.15, 0.5], LANE_W: 0.08, RAIL_T: 0.01, RAIL_H: 0.025, FLOOR_T: 0.01, GATE_T: 0.015, GATE_H: 0.05, MARGIN: 0.05, SHELF: 0.14, EXT: 0.012,
     BUILD: 0.12, WARD: { len: 0.2, h: 0.055 }, JUMP: { run: 0.04, kick: 0.03, up: 0.06, half: 0.04, need: 0.66, high: 1.15 }, TRACK: { half: 0.028, wall: 0.037, top: 0.016 },
-    DEW: 0.026, SNORE: { len: 0.16, mouth: [0.121, 0, 0.096] }, MILL: { r: 0.075 / 0.157, rim: 0.06 }, BANK: 0.12, BRIDGE: { len: 0.15, free: 0.01 }, LEDGE: 0.004, TUNNELS: { wide: 0.2, stand: -0.0136, hill: [0.05, 0.05, 0.05], at: [0.044, 0.06] }, TRAP: { r: 0.024, over: 0.055, free: 0.07, back: 0.3, button: 0.02, wide: 0.03, near: 0.06, far: 0.3, apart: 0.1 },
-    JOIN: 0.2, ROUND: { ramp: 0.04, edge: 0.03, step: 0.012 } };      // DEW: how far off a lane's middle its pool lies. SNORE: how long a stretch a giant breathes across, and where its mouth is (its own frame and size: models/crossing.glb). MILL: its radius, as a share of the plaza's short side (land.js ROUND), and how fast its rim goes (m/s). BANK: how steep the corners beside it are. BRIDGE: how long one is at most, and how far it stays from the barrier before the gate. ROUND: a map with a start ramp has round edges: so far to both sides of the ramp's foot and of a plaza's edge (m), in pieces this long. RISE: a course rises by 15% of its lanes' length, at most 50 cm (a map may have its own)
+    DEW: 0.026, SNORE: { len: 0.16, mouth: [0.121, 0, 0.096] }, MILL: { r: 0.075 / 0.157, rim: 0.06 }, BANK: 0.12, BRIDGE: { len: 0.15, free: 0.01 }, LEFT: 0.185, STEP: 0.01, TUNNELS: { wide: 0.2, stand: -0.0136, hill: [0.05, 0.05, 0.05], at: [0.044, 0.06] }, TRAP: { r: 0.024, over: 0.055, free: 0.07, back: 0.3, button: 0.0267, near: 0.06, far: 0.3, apart: 0.1 },
+    JOIN: 0.2, ROUND: { ramp: 0.04, edge: 0.03, step: 0.012 } };      // LEFT: how far each side's stand goes to its player's left of the shelf's middle, for the small hand's foot. STEP: how high the tops of the stones' pedestals are. DEW: how far off a lane's middle its pool lies. SNORE: how long a stretch a giant breathes across, and where its mouth is (its own frame and size: models/crossing.glb). MILL: its radius, as a share of the plaza's short side (land.js ROUND), and how fast its rim goes (m/s). BANK: how steep the corners beside it are. BRIDGE: how long one is at most, and how far it stays from the barrier before the gate. ROUND: a map with a start ramp has round edges: so far to both sides of the ramp's foot and of a plaza's edge (m), in pieces this long. RISE: a course rises by 15% of its lanes' length, at most 50 cm (a map may have its own)
   const MIN_TABLE = { l: 1.0, w: 0.5 };
   const mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
     a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
@@ -225,12 +225,15 @@
     c.sticks = [0, 1].map((k) => end(k, 0.031));
     c.tunnels = [];
     c.trays = [0, 1].map((k) => ({ fixed: end(k, -0.046), loose: end(k, -0.12) }));
-    if (c.traps.length) for (const k of [0, 1]) {                          // (and beside it, a little lower, the ledge with the tunnels the traps ride through (carousel.js: its own frame); a trap is taken off the stand in its middle)
-      const p = end(k, -0.16 - C.TUNNELS.wide / 2), q = Q.fromAxisAngle([0, 0, 1], c.shelves[k].yaw), box = (size, at) => c.fixtures.push({ kind: 'shelf', size, p: p.map((v, i) => v + Q.rotate(q, at)[i]), q }); p[2] -= C.LEDGE; c.tunnels[k] = { p, yaw: c.shelves[k].yaw };
-      c.trays[k].trap = p.map((v, i) => v + Q.rotate(q, [C.TUNNELS.stand, 0, C.LEDGE])[i]); box([C.SHELF, C.TUNNELS.wide, 0.02], [0, 0, -0.01]); for (const s of [1, -1]) box(C.TUNNELS.hill, [C.TUNNELS.at[0], s * C.TUNNELS.at[1], C.TUNNELS.hill[2] / 2]);
+    if (c.traps.length) for (const k of [0, 1]) {                          // (and beside it, on the same ledge, the tunnels the traps ride through (carousel.js: their own frame); a trap is taken off the stand in its middle)
+      const p = end(k, -0.16 - C.TUNNELS.wide / 2), q = Q.fromAxisAngle([0, 0, 1], c.shelves[k].yaw), box = (size, at) => c.fixtures.push({ kind: 'shelf', size, p: p.map((v, i) => v + Q.rotate(q, at)[i]), q }); c.tunnels[k] = { p, yaw: c.shelves[k].yaw };
+      c.trays[k].trap = p.map((v, i) => v + Q.rotate(q, [C.TUNNELS.stand, 0, 0])[i]); box([C.SHELF, C.TUNNELS.wide, 0.02], [0, 0, -0.01]); for (const s of [1, -1]) box(C.TUNNELS.hill, [C.TUNNELS.at[0], s * C.TUNNELS.at[1], C.TUNNELS.hill[2] / 2]);
     }
-    // the shelves are solid: a loose block taken from a tray, or put down, rests on them
-    for (const sh of c.shelves) c.fixtures.push({ kind: 'shelf', size: sh.size, p: [sh.p[0], sh.p[1], sh.p[2] - sh.size[2] / 2], q: Q.fromAxisAngle([0, 0, 1], sh.yaw) });
+    // the shelves are solid, and so are the two pedestals on each: a loose block taken from there, or put down, rests on them
+    for (const k of [0, 1]) {
+      const yaw = c.shelves[k].yaw, wide = 0.16 + C.LEFT, box = (size, p) => c.fixtures.push({ kind: 'shelf', size, p, q: Q.fromAxisAngle([0, 0, 1], yaw) }), m = end(k, C.LEFT - wide / 2);
+      box([C.SHELF, wide, 0.02], [m[0], m[1], m[2] - 0.01]); for (const t of [c.trays[k].fixed, c.trays[k].loose]) box([0.05, 0.05, C.STEP], [t[0], t[1], t[2] + C.STEP / 2]);
+    }
     return c;
   }
 

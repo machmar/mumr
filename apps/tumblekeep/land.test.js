@@ -302,7 +302,7 @@ const Tr = require('./traps/base.js');
 test('the traps: each free place on a road has a ring in the colour of the side that may use it; and every kind of trap, with every kind of button, has a shape that lies on its road, light enough, and one for the hand', () => {
   const tris = (x) => (x.stone.i.length + x.glow.i.length) / 3;
   for (const [id, h] of [['fork', 0.5], ['s', 1.5], ['spiral', 1]]) {
-    const L = T.landscape(S14, id, h), c = L.course; assert.strictEqual(L.rings.length, 2 * c.traps[0].length); assert.strictEqual(L.place.filter((p) => p.part === 'tray').length, 4);
+    const L = T.landscape(S14, id, h), c = L.course; assert.strictEqual(L.rings.length, 2 * c.traps[0].length); assert.ok(!L.place.some((p) => p.part === 'tray' || p.part === 'shelf'), 'each side\'s stand is a model of its own (models/tunnels.glb)');
     for (const r of L.rings) { const z0 = K.fromCommon(c, c.traps[r.lane][r.i].p); assert.strictEqual(r.side, 1 - r.lane); assert.ok(r.glow.i.length); for (let i = 0; i < r.glow.p.length; i += 3) assert.ok(Math.hypot(r.glow.p[i] - z0[0], r.glow.p[i + 1] - z0[1]) < 0.0275); }
     for (const kind of Tr.TRAPS) for (const button of Tr.BUTTONS) for (const [i, y] of c.traps[1].entries()) {
       const x = Tr.newTrap(0, i, kind, button), s = K.spotOn(c, 1, y.at - 0.12), b = Tr.buttonAt(c, 1, x, [s.p[0], s.p[1], s.p[2] + 0.02]), label = `${id} ${i} ${kind} ${button}`; if (!b) continue;

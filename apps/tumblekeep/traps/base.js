@@ -23,7 +23,7 @@
 //   live(ref, x, n, k)     -> { p, q } (common frame) or null: something of it that moves all the time; the host sends that with every tick
 //   fx                     { burst: { grains (nature.js KINDS), sound({ tone, hiss }) } }: the bursts it puts that are not known elsewhere
 // buttonKind({ ... }): one kind of button
-//   id, name, state, half (m: what it needs of the road to each side of `at`), across(off, c, k, at) -> off: where it lies across the road when a hand lets it go there
+//   id, name, state, half (m: what it needs of the road to each side of `at`), across(off) -> off: the nearest to that it can lie across the road
 //   spots(c, k, x); over(ref, side, before, x, n, k) -> did side's boulder set it off in this step; touched(ref, x, n, k, tips) -> does one of these fingertips, or a loose block, lie on it now (referee.js presses it when that begins)
 (function (T) {
   const node = typeof module !== 'undefined', K = node ? require('../course.js') : T;
@@ -34,16 +34,25 @@
   const newTrap = (side, i, kind = 'mouth', button = 'round') => ({ side, i, kind, button, at: null, off: 0, open: null, ...traps[kind].state, ...buttons[button].state });
 
   const apart = ([a, b], [d, e], free = 0.002) => b + free <= d || e + free <= a;
-  // where the button of trap x ({ i, kind, button }) goes on lane k when it is let go at p: -> { at, off } (spotOn), the nearest free spot, or null. others: the traps with a button on that road already
+  // where the button of trap x slides to on lane k for a hand at p (its height does not matter): -> { at, off } (spotOn), between its trap and X.far before it. at: where it is now; it goes downhill to the hand from there, at most SLIDE m in a tick, so it never jumps to another leg of the road, nor round a square corner
+  const SLIDE = 0.016;
+  function slideTo(c, k, x, p, at) {
+    const here = c.traps[k][x.i].at; at = Math.max(X.button, here - X.far, Math.min(here, at));
+    const from = Math.max(X.button, here - X.far, at - SLIDE), upTo = Math.min(here, at + SLIDE), B = buttonOf(x), far = (a) => { const s = K.spotOn(c, k, a).p; return Math.hypot(p[0] - s[0], p[1] - s[1]); };
+    let d = far(at);
+    for (let step = SLIDE; step > 0.0004;) { const to = [at - step, at + step].map((a) => Math.max(from, Math.min(upTo, a))).map((a) => ({ a, d: far(a) })).sort((a, b) => a.d - b.d)[0]; if (to.d < d - 1e-9) { at = to.a; d = to.d; } else step /= 2; }
+    const s = K.spotOn(c, k, at); return { at, off: B.across((p[1] - s.p[1]) * s.dir[0] - (p[0] - s.p[0]) * s.dir[1]) };
+  }
+  // where the button of trap x ({ i, kind, button }) goes on lane k when it is let go at p: -> { at, off } (spotOn), the nearest free spot, or null (also when it still lies more on its trap than before it). others: the traps with a button on that road already
   function buttonAt(c, k, x, p, others = []) {
-    const n = K.onRoad(c, k, p), B = buttonOf(x), here = c.traps[k][x.i].at; if (n.d > K.C.LANE_W / 2 + 0.03 || Math.abs(p[2] - n.z) > 0.08) return null;
+    const n = K.onRoad(c, k, p), B = buttonOf(x), here = c.traps[k][x.i].at; if (n.d > K.C.LANE_W / 2 + 0.03 || Math.abs(p[2] - n.z) > 0.08 || n.at > here - X.near / 2) return null;
     const places = c.traps[k].map((y) => [y.at, y.out.at].map((at) => [at - X.r, at + X.r])), taken = others.map((o) => trapOf(o).takes(c, k, o));
     const free = (at) => {
       if (at < here - X.far || at > here - X.near || !others.every((o) => Math.abs(o.at - at) >= X.apart) || !K.clearRoad(c, k, at, B.half)) return false;
       const own = [at - B.half, at + B.half], mine = trapOf(x).takes(c, k, { ...x, at });
       return places.flat().concat(taken.flat()).every((y) => apart(own, y)) && mine.every((m) => places.every((y, i) => i === x.i || y.every((z) => apart(m, z, 0))) && others.every((o) => apart(m, [o.at - buttonOf(o).half, o.at + buttonOf(o).half], 0)));
     };
-    for (let j = 0; j < 13; j++) for (const s of [1, -1]) { const at = +(n.at + s * j * 0.004).toFixed(4); if (free(at)) return { at, off: +B.across(n.sd, c, k, at).toFixed(4) }; }
+    for (let j = 0; j < 13; j++) for (const s of [1, -1]) { const at = +(n.at + s * j * 0.004).toFixed(4); if (free(at)) return { at, off: +B.across(n.sd).toFixed(4) }; }
     return null;
   }
   const trapSpots = (c, list) => (list || []).flatMap((x) => { const k = 1 - x.side; return [...trapOf(x).spots(c, k, x), ...(x.at === null ? [] : buttonOf(x).spots(c, k, x))]; });
@@ -62,6 +71,6 @@
     const k = 1 - x.side, parts = [], hide = []; for (const by of [trapOf(x), ...(held ? [] : [buttonOf(x)])]) { const s = by.pieces(t, L, k, x); s.parts.forEach((part, j) => parts.push({ ...part, by, j })); if (s.hide) hide.push(s.hide); } return { parts, hide };
   }
 
-  Object.assign(T, { TRAPS, BUTTONS, trapKind, buttonKind, trapOf, buttonOf, newTrap, buttonAt, trapSpots, trapShape, onOval, passes, rounds, trapFx: () => Object.assign({}, ...[...Object.values(traps), ...Object.values(buttons)].map((o) => o.fx)) });
+  Object.assign(T, { TRAPS, BUTTONS, trapKind, buttonKind, trapOf, buttonOf, newTrap, slideTo, buttonAt, trapSpots, trapShape, onOval, passes, rounds, trapFx: () => Object.assign({}, ...[...Object.values(traps), ...Object.values(buttons)].map((o) => o.fx)) });
   if (node) { require('./mouth.js'); require('./road.js'); require('./chisel.js'); require('./buttons.js'); }      // (index.html loads them in the same order)
 })(typeof module !== 'undefined' ? module.exports : (globalThis.TUMBLE = globalThis.TUMBLE || {}));

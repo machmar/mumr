@@ -615,7 +615,7 @@ t('a boulder that rolls down to its own gate breaks there: 0.3 of the damage, no
 for (const map of ['switchbacks', 'fork', 'spiral']) for (const [l, w] of [[1.2, 0.6], [2.4, 1.0]]) t(`${map}, ${l} x ${w} m: with the giants and columns solid, a boulder rolls the whole lane, through the broken gate and into the ear`, () => {
   const ref = started(map, { planes: [M.room.tablePlane(Object.assign({}, TABLE, { hx: l / 2, hy: w / 2 }))] });
   ref.rules.s.gates[1] = 0; run(ref, 0.1); launch(ref, 0);
-  assert.ok(steer(ref, 0, 60, () => ref.breaks.length > 0)); assert.deepStrictEqual(ref.breaks.map((b) => b.why), ['ear']);
+  assert.ok(steer(ref, 0, 60, () => { ref.bellies.left = [0, 0]; return ref.breaks.length > 0; })); assert.deepStrictEqual(ref.breaks.map((b) => b.why), ['ear']);      // (over a sleeping belly: off a risen one it jumps)
 });
 t('the big hands\' posts are solid on the host, on every map', () => {
   for (const { id } of K.MAPS) { const ref = started(id), want = require('./post.js').postSolids(ref.course); assert.ok(want.length >= 2); for (const w of want) assert.ok(ref.world.fixtures.some((f) => f.p.every((v, i) => Math.abs(v - w.p[i]) < 1e-9) && f.size[2] === w.size[2]), id); }
@@ -888,11 +888,11 @@ t('while it is carried everybody sees it, and an outline where it would go; let 
   run(ref, 0.6, (s) => [hand('p1-right', 1, [c.trays[1].trap[0], c.trays[1].trap[1], 1.2], s < 0.4)]); assert.strictEqual(ref.rules.s.traps.length, 0); assert.strictEqual(ref.blocks.length, 0); assert.ok(ref.rules.s.gold[1] >= Ru.T.COST.trap);
   buy(ref, 1, upTo(c.traps[1][0])); assert.strictEqual(ref.rules.s.traps.length, 0, 'not on its own road');
 });
-t('its button lies on it until a hand takes it off and lets it go on the road before it; anywhere else it is back on the trap. There it stays', () => {
+t('its button lies on it until a hand slides it along the road before it: it never leaves the road, whatever the hand does, and is nothing the physics knows. Let go there it stays; let go on its trap it is back on it', () => {
   const ref = started('s'), c = ref.course, x = c.traps[1][1], to = K.spotOn(c, 1, x.at - 0.14, 0.012); rich(ref, 0); buy(ref, 0, upTo(x));
-  const move = (from, at) => { let mark = null, held = false; run(ref, 0.8, (s) => { for (const it of ref.pack().items) { if (it.kind === N.KIND.mark) mark = it; if (it.kind === N.KIND.button) held = true; } return [hand('p0-right', 0, s < 0.1 ? from : s < 0.3 ? add(from, [0, 0, 0.1]) : at, s < 0.7)]; }); return { mark, held }; };
-  const off = move(upTo(x, 0.01), add(upTo(to), [0, 0, 0.3])); assert.ok(off.held); assert.strictEqual(ref.rules.s.traps[0].at, null, 'let go high in the air'); assert.strictEqual(ref.blocks.length, 0);
-  const { mark } = move(upTo(x, 0.01), upTo(to)); assert.strictEqual(mark.val, 7); const q = ref.rules.s.traps[0]; assert.ok(Math.abs(q.at - to.at) < 0.012 && Math.abs(Math.abs(q.off) - 0.01) < 0.001, `${q.at} ${q.off}`); assert.ok(Math.hypot(...mark.p.map((v, i) => v - K.spotOn(c, 1, q.at, q.off).p[i])) < 0.004);
+  const move = (from, at) => { let mark = null, held = false; const n = ref.world.bodies.length; run(ref, 0.8, (s) => { for (const it of ref.pack().items) { if (it.kind === N.KIND.mark) mark = it; if (it.kind === N.KIND.button) { held = true; const r = K.onRoad(c, 1, it.p); assert.ok(r.d < 0.0138 && it.p[2] - r.z > -0.001 && it.p[2] - r.z < 0.012 && r.at > x.at - 0.301 && r.at < x.at + 0.001, `off its road: ${r.d} ${it.p[2] - r.z} ${x.at - r.at}`); assert.strictEqual(ref.world.bodies.length, n); } } return [hand('p0-right', 0, s < 0.1 ? from : s < 0.3 ? add(from, [0, 0, 0.1]) : at, s < 0.7)]; }); return { mark, held }; };
+  const off = move(upTo(x, 0.01), upTo(x, 0.3)); assert.ok(off.held); assert.strictEqual(ref.rules.s.traps[0].at, null, 'let go over its trap'); assert.strictEqual(ref.blocks.length, 0);
+  const { mark } = move(upTo(x, 0.01), upTo(to, 0.25)); assert.strictEqual(mark.val, 7); const q = ref.rules.s.traps[0]; assert.ok(Math.abs(q.at - to.at) < 0.012 && Math.abs(q.off - to.off) < 0.001, `${q.at} ${q.off}`); assert.ok(Math.hypot(...mark.p.map((v, i) => v - K.spotOn(c, 1, q.at, q.off).p[i])) < 0.004);
   assert.ok(!move(upTo(to, 0.01), upTo(x)).held, 'set is set'); assert.strictEqual(ref.rules.s.traps[0].at, q.at);
 });
 t('a trap does not go where a fixed block stands on its place or on its way out, nor its button onto one', () => {

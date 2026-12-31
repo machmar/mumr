@@ -19,7 +19,7 @@
 //   bellies(landscape, part) -> { p, n, t, i, rise: [side, then how much each point goes up on a whole breath, and how its normal changes] x4 }: both bellies where they lie, asleep; part: one as it was made (metres, z up)
 //   riseOf(landscape, points, normals) -> the same for the road's own points over the bellies, [m (less than 0: side 1's), x, y, z] each
 //   limbs(landscape, part) -> { p, n, t, i }: every piece of the giants but 'giant' itself, joined and where it stands; part(name) -> the piece as it was made (metres, z up)
-//   postStone(course) -> the posts of the four hands (post.js) as one more list of points like `stone`, where the course stands; landscape() has its map's in `stone` already
+//   postStone(course) -> the posts of the two big hands (post.js) as one more list of points like `stone`, where the course stands; landscape() has its map's in `stone` already
 //   screwShape(screw) -> { stone, rim }: a stone screw (screw.js) in its own frame, its foot at the origin, as two lists like `stone` and `glow`; landscape() has where they stand in `screws`
 //   solids(landscape, course) -> the scenery as plain boxes for the physics, { kind: 'scenery', size, p, q } in the common frame (the host only)
 // No THREE, no DOM.
@@ -440,9 +440,6 @@
     // (a plaza is a road as wide as itself: places all over it, as far from its edges as the middle of a lane is from its walls)
     const wideOf = (pz) => { const n = pz.size.slice(0, 2).map((v) => Math.max(0, v / 2 - 0.045)), at = (h) => { const m = Math.ceil(h / 0.0075); return m ? [...Array(m + 1).keys()].map((i) => -h + (2 * h * i) / m) : [0]; }; return at(n[0]).flatMap((x) => at(n[1]).map((y) => [pz.u + x, pz.v + y, pz.z])); };
     const roads = plain.concat(fork ? c.plazas.map(wideOf) : []), ends = (n) => roads.map((D, i) => (i < plain.length ? D.slice(n, -n) : D));
-
-    // the shelves, each with its trays; the stick moves, so draw.js places that itself
-    for (const k of [0, 1]) { const sh = c.shelves[k]; put('shelf', sh.p[0], sh.p[1], 0, sh.yaw); for (const t of [c.trays[k].fixed, c.trays[k].loose]) put('tray', t[0], t[1], 0, sh.yaw); }
 
     // basalt columns on a six-sided grid from the table's middle: up to the lanes they carry, and lower the further they stand from them
     // Where the map says so (`arches`) they are worn through under a lane: the ones there hang from it, shortest in the middle

@@ -56,10 +56,15 @@ for (const map of K.MAPS.map((m) => m.id)) test(`${map}: no hand goes through th
   t.diagnostic(`least room: ${mm(worst.d)} mm (${worst.what})`);
   assert.ok(worst.d > 0.0003, `${mm(worst.d)} mm: ${worst.what}`);
 });
-test('the small hand stays clear of the shelf, the stick, the trays and its own post', () => {
-  const { c } = COURSES[0], s = P.spots(c)[0], post = P.posts(c).find((p) => !p.big && p.side === 0);
-  const F = c.fixtures.concat([['post', post.x, post.y, 1.5 * post.r, Math.sqrt(3) * post.r, post.foot, post.top], ['stick', ...c.sticks[0].slice(0, 2), 0.03, 0.03, 0, 0.075]].map(([kind, x, y, l, w, a, b]) => ({ kind, size: [l, w, b - a], p: [x, y, (a + b) / 2], q: [0, 0, 0, 1] })));
-  const worst = { d: 9 }; swing(s, boxes(F, s, []), worst, 'on the shelf'); assert.ok(worst.d > 0.0003, `${mm(worst.d)} mm: ${worst.what}`);
+test('the small hand stays clear of the stand, the stick, the stones and the pillar it is on', () => {
+  const { c } = COURSES[0], s = P.spots(c)[0], F = c.fixtures.concat([['stick', ...c.sticks[0].slice(0, 2), 0.03, 0.03, 0, 0.075], ['stone', ...c.trays[0].fixed.slice(0, 2), 0.02, 0.05, 0.01, 0.04]].map(([kind, x, y, l, w, a, b]) => ({ kind, size: [l, w, b - a], p: [x, y, (a + b) / 2], q: [0, 0, 0, 1] })));
+  const worst = { d: 9 }; swing(s, boxes(F, s, []), worst, 'on the shelf'); assert.ok(worst.d > 0.0003, `${mm(worst.d)} mm: ${worst.what}`); assert.ok(!P.posts(c).some((p) => !p.big), 'its pillar is a part of the stand');
+  // all of the stand that is under a point of the hand (from above) lies lower than it; the round stone of the hand stands on its pillar, no other piece touches that
+  const g = require('./models/glb.js')(path.join(__dirname, 'models', 'tunnels.glb')).part('controls'), at = (k) => { const p = g.p.slice(3 * k, 3 * k + 3); return [c.shelves[0].p[0] + p[0], c.shelves[0].p[1] + p[1] - 0.26, c.shelves[0].p[2] + p[2]]; }, tri = []; for (let i = 0; i < g.i.length; i += 3) tri.push([0, 1, 2].map((j) => at(g.i[i + j])));
+  let least = 9, foot = 9; for (let x = LEAST; x <= MOST + 1e-9; x += 0.05) { const pose = P.pose(s, x); PIECES.forEach((piece, n) => { for (const p of place(s, [pose.hinge, pose.hand, pose.index, pose.index][n], piece.pts)) for (const [A, B, C_] of tri) {
+    const d = (B[1] - C_[1]) * (A[0] - C_[0]) + (C_[0] - B[0]) * (A[1] - C_[1]); if (Math.abs(d) < 1e-12) continue; const u = ((B[1] - C_[1]) * (p[0] - C_[0]) + (C_[0] - B[0]) * (p[1] - C_[1])) / d, v = ((C_[1] - A[1]) * (p[0] - C_[0]) + (A[0] - C_[0]) * (p[1] - C_[1])) / d; if (u < 0 || v < 0 || u + v > 1) continue;
+    const room = p[2] - (u * A[2] + v * B[2] + (1 - u - v) * C_[2]); if (n) least = Math.min(least, room); else foot = Math.min(foot, room); } }); }
+  assert.ok(least > 0.001, `${mm(least)} mm over the stand`); assert.ok(Math.abs(foot) < 0.0008, `it stands ${mm(foot)} mm over its pillar`);
 });
 test('sprung forward, the big fingertip meets the middle of the boulder', () => {
   for (const { c, label } of COURSES) for (const s of P.spots(c).filter((q) => q.big)) {
@@ -74,7 +79,7 @@ test('every post stands on the table or hangs from its own road, is out of every
   let hang = 0, stand = 0;
   for (const { c, label } of COURSES) {
     const posts = P.posts(c);
-    for (const k of [0, 1]) for (const big of [true, false]) assert.ok(posts.some((p) => { const s = P.spots(c)[k + (big ? 2 : 0)]; return p.big === big && p.side === k && Math.hypot(p.x - s.hinge[0], p.y - s.hinge[1]) < 1e-9 && Math.abs(p.top - s.top) < 1e-9; }), `${label}: a hand without a post`);
+    for (const k of [0, 1]) assert.ok(posts.some((p) => { const s = P.spots(c)[k + 2]; return p.big && p.side === k && Math.hypot(p.x - s.hinge[0], p.y - s.hinge[1]) < 1e-9 && Math.abs(p.top - s.top) < 1e-9; }), `${label}: a hand without a post`);
     for (const p of posts.filter((q) => q.big)) {
       const where = `${label}: side ${p.side}`, start = c.lanes[p.side].main[0][2];
       if (!p.broken) { stand++; assert.ok(p.foot <= c.table.z + 1e-9, `${where}: a post that ends in the air`); } else { hang++; assert.ok(p.top - p.foot > 0.007 && p.foot > c.table.z && p.top > start - 0.045, `${where}: a stump that hangs from nothing`); }

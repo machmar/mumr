@@ -30,7 +30,7 @@
     DEW: { HEAL: 20, R: 0.018, FREE: 0.02 }, SNORE: { EVERY: 5, IN: 1.6, OUT: 1.8 }, BRIDGE: 3, MENDED: 1,
     BLOCK_HP: 100 };
   // the blocks' sizes (m): a fixed block lies across the lane at turn 0; a loose one is a cube
-  const BLOCK = { fixed: [0.016, 0.05, 0.03], loose: [0.025, 0.025, 0.025], stone: [0.06, 0.09, 0.035], trap: [0.04, 0.04, 0.01], button: [0.036, 0.054, 0.008], moss: [0.08, K.C.LANE_W, 0.006], trunk: [Tr.TRUNK.LEN + 0.01, 2 * Tr.TRUNK.WIDE, Tr.TRUNK.HIGH], sleeper: [0.041, 0.043, 0.049], screecher: [0.045, 0.058, 0.067], ramp: [2 * Math.abs(Ra.RAMP.FOOT), Ra.RAMP.WIDE, 0.024] };      // (stone: about one of a fallen bridge's)
+  const BLOCK = { fixed: [0.016, 0.05, 0.03], loose: [0.025, 0.025, 0.025], stone: [0.06, 0.09, 0.035], trap: [0.04, 0.04, 0.01], button: [0.048, 0.048, 0.008], moss: [0.08, K.C.LANE_W, 0.006], trunk: [Tr.TRUNK.LEN + 0.01, 2 * Tr.TRUNK.WIDE, Tr.TRUNK.HIGH], sleeper: [0.041, 0.043, 0.049], screecher: [0.045, 0.058, 0.067], ramp: [2 * Math.abs(Ra.RAMP.FOOT), Ra.RAMP.WIDE, 0.024] };      // (stone: about one of a fallen bridge's)
   // what a side sets on the road for good: each takes root where it is let go. In a hand the moss bed is rolled up and the trunk small: HELD; those three (wide) lie across the whole road
   const ROOTS = ['fixed', 'moss', 'trunk', 'ramp'], HELD = { moss: [0.0144, 0.033, 0.0144], trunk: [0.021, 0.033, 0.021], sleeper: [0.021, 0.022, 0.025], screecher: [0.018, 0.023, 0.027], ramp: [0.031, 0.0236, 0.0075] }, roots = (kind) => ROOTS.includes(kind), wide = (kind) => kind === 'moss' || kind === 'trunk' || kind === 'ramp';
   // The game settings: one for the whole table, anyone changes them, they stay for the next match. choices: [value, what the button says], the

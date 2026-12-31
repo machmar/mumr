@@ -10,15 +10,14 @@
 //   shut(course, k, at, e) -> is anything within e m of `at` (m along lane k) the drop, where a boulder comes down, or the belly: nothing may be set down there
 //   bellyFar(x, y) -> how far a place is from the belly as it was made (models/belly.py; its own frame, m: the origin in the middle of its road, x along that, y to the table's edge), less than 0: over it;  PINES: [x, y, z, height, turn] on it
 //   bellyRise(B, z, f, h) -> [how much higher a point of the belly is on a whole breath, how steeply that grows along it]: the point f of the way along it and h over the table, z: the road's height there
-//   new Bellies(referee): reset(); steps(dt): once a tick before the physics; pull(b, at, k): how hard a boulder that goes over the drop is pulled down (or null); creep(b, at, j, k, dt): helps a slow one up the hill; up: [0 to 1, of both lanes]; items(); moving()
+//   new Bellies(referee): reset(); steps(dt): once a tick before the physics; pull(b, at, k): how hard a boulder that goes over the drop is pulled down (or null); free(b, at, j, met): is it on the risen belly of lane j or flying off it, where only the physics moves it; up: [0 to 1, of both lanes]; items(); moving()
 (function (T) {
   const node = typeof module !== 'undefined', Q = (node ? require('../../engine/client/index.js') : globalThis.MUMR).physics.quat, G = 9.81;
   // SHARE: of the course's height that the drop takes, RUN: how long its cliff is along the road; STONES round the landing, each WIDE along it, the first TALL over the others' height; FAR: how far on a boulder comes down, in no less than LEAST s, and
   // pulled at most HARD times its weight. LEN: the belly at the giant's own size; HILL: how high it rises, as a share of that; EASY: how steep the road is over a sleeping belly, as a share of the rest; N: the pieces it is made of
   // LOW: on a low course the road behind the belly is so many times as steep as before it: it stays above the sleeping giant's back until it is past him (land.test.js)
-  // CREEP: a risen belly is too steep for most boulders: up it one never gets slower than so many of its lengths in a s (unless its player holds it back)
   // RISE, SINK: how long it takes to go up and down (s); NEAR: so near to a wall a boulder touches it
-  const DROP = { SHARE: 1 / 3, RUN: 0.008, STONES: 8, WIDE: 0.0205, TALL: 0.036, FAR: 0.075, LEAST: 0.09, HARD: 3 }, BELLY = { LEN: 0.212, HILL: 0.4, CREEP: 0.4, EASY: 0.45, LOW: 2.5, N: 18, RISE: 0.6, SINK: 3, NEAR: 0.0015 };
+  const DROP = { SHARE: 1 / 3, RUN: 0.008, STONES: 8, WIDE: 0.0205, TALL: 0.036, FAR: 0.075, LEAST: 0.09, HARD: 3 }, BELLY = { LEN: 0.212, HILL: 0.4, EASY: 0.45, LOW: 2.5, N: 18, RISE: 0.6, SINK: 3, NEAR: 0.0015 };
   const HALF = 0.04, WALL = 0.05, TOP = 0.025, THICK = 0.01;      // (the road's: course.js C)
   const mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
   const lerp = (a, b, f) => a + (b - a) * f, ease = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
@@ -88,7 +87,9 @@
       const on = ref.rules.s.phase === 'match';
       if (on) for (const n of [0, 1, 2, 3, 4, 5]) {
         const b = ref.rolling(n); if (!b) continue; const at = ref.spot(n & 1, b.p), j = at.own ? n & 1 : 1 - (n & 1), D = c.drops[j];
-        if (at.at > D.foot && at.at < D.land && at.d > HALF - b.ball - BELLY.NEAR) this.wake(j);
+        // (a boulder that rolls back down the belly and up between the stones again has not landed: it would keep the giant awake for good)
+        if (at.at < D.lip) b.landed = false; else if (at.at >= D.land) b.landed = true;
+        if (at.at > D.foot && !b.landed && at.d > HALF - b.ball - BELLY.NEAR) this.wake(j);
       }
       for (const k of [0, 1]) {
         this.left[k] = on ? Math.max(0, this.left[k] - dt) : 0; const was = this.up[k];
@@ -101,12 +102,11 @@
     }
     // (at: where a boulder is on lane k) between the edge and the end of the tall stones no knock costs it health: the belly is what a crooked landing costs
     soft(at, k) { const D = this.course && !at.side && this.course.drops[k]; return !!D && at.at > D.lip && at.at < D.land; }
-    // boulder b (side k's; b.gravity: how hard it is pulled now) goes up the risen belly of lane j
-    creep(b, at, j, k, dt) {
-      const B = this.course && !at.side && this.course.bellies[j], { ref } = this; if (!B || !(this.up[j] > 0) || at.at < B.from || at.at > B.to || at.grade <= 0) return;
-      const st = ref.sticks[k].tilt, ax = ref.stickAxes(k); if (at.dir.reduce((s, v, i) => s + v * (ax.f[i] * st[0] + ax.r[i] * st[1]), 0) < -0.1) return;
-      const lost = ((5 / 7) * G * b.gravity * at.grade * dt) / (1 + at.grade ** 2), more = Math.min(BELLY.CREEP * B.len + lost - b.v[0] * at.dir[0] - b.v[1] * at.dir[1], lost + 2 * dt); if (more <= 0) return;
-      for (const i of [0, 1]) b.v[i] += at.dir[i] * more; b.v[2] += at.grade * more; b.w[0] -= (at.dir[1] * more) / b.ball; b.w[1] += (at.dir[0] * more) / b.ball; ref.world.wake(b);
+    // is boulder b (at: where it is on lane j) on the risen belly, or in the air since then (met: it touched something in this step)? There only the physics moves it: on its own pull (in the air BLAST.AIR, headset run 8), glued to nothing, and no wall gives it its speed back (headset run 7; referee.js roll, wear)
+    free(b, at, j, met = false) {
+      const B = this.course && !at.side && this.course.bellies[j];
+      if (B && this.up[j] > 0 && at.at > B.from && at.at < B.to && at.d < WALL) b.hill = true; else if (met) b.hill = false;
+      return !!b.hill;
     }
     // over the edge a boulder is pulled down just so that it lands a little way on whatever its speed: a slow one falls lightly, a fast one does not fly off the table
     pull(b, at, k, light) {

@@ -394,14 +394,14 @@ test('every map has three places for a trap on each road, two where the road has
   }
   const off = T.fitCourse(TABLE, 'fork', 1, false); assert.deepStrictEqual(off.traps, []); assert.strictEqual(off.trays[0].trap, undefined);
 });
-test('a trap\'s button goes where a hand lets it go: up to 30 cm before the trap, along the road and across it, with a way past; near a spot that is not free it goes to the nearest one that is', () => {
-  const R = T.C.TRAP.wide;
+test('a trap\'s button goes where a hand lets it go: up to 30 cm before the trap, along the road and across it; near a spot that is not free it goes to the nearest one that is', () => {
+  const R = T.C.TRAP.button;
   for (const m of T.MAPS) for (const [l, w] of SIZES(m.id)) {
     const c = T.fitCourse(Object.assign({}, TABLE, { hx: l / 2, hy: w / 2 }), m.id, 1);
     for (const k of [0, 1]) c.traps[k].forEach((x, i) => {
       let n = 0; for (let d = 0.02; d < 0.33; d += 0.02) for (const off of [-0.03, 0, 0.012]) {
         const s = T.spotOn(c, k, x.at - d, off), b = B.buttonAt(c, k, { i }, [s.p[0], s.p[1], s.p[2] + 0.02]); if (!b) continue; n++; const e = x.at - b.at, label = `${m.id} ${l}, ${i}: ${d} ${off}`;
-        assert.ok(e > 0.059 && e < 0.301, `${label}: ${e} before it`); assert.ok(Math.abs(b.off) <= T.C.LANE_W / 2 - R && 0.025 + Math.abs(b.off) - R > 0.0045, `${label}: a way past`); assert.ok(Math.abs(b.at - (x.at - d)) < 0.055, label);
+        assert.ok(e > 0.059 && e < 0.301, `${label}: ${e} before it`); assert.ok(Math.abs(b.off) <= T.C.LANE_W / 2 - R && Math.abs(b.off - Math.max(R - 0.04, Math.min(0.04 - R, off))) < 0.002, `${label}: ${b.off} across`); assert.ok(Math.abs(b.at - (x.at - d)) < 0.055, label);
         const q = T.spotOn(c, k, b.at, b.off), g = T.locate(c, k, q.p); assert.ok(!g.open && g.s > T.C.BUILD && T.inWard(c, q.p) === null, label);
       }
       assert.ok(n >= 12, `${m.id} ${l} x ${w}, place ${i}: only ${n} spots for its button`);
@@ -411,9 +411,23 @@ test('a trap\'s button goes where a hand lets it go: up to 30 cm before the trap
   const b = B.buttonAt(c, 1, { i: 1 }, at(0.15, 0.01)); assert.ok(Math.abs(Math.abs(b.off) - 0.01) < 0.002 && Math.abs(x.at - b.at - 0.15) < 0.01); assert.strictEqual(B.buttonAt(c, 1, { i: 1 }, at(0.15, 0.09)), null, 'beside the road'); assert.strictEqual(B.buttonAt(c, 1, { i: 1 }, at(0.15, 0, 0.2)), null, 'high over it');
   const next = B.buttonAt(c, 1, { i: 1 }, at(0.15, 0.01), [{ i: 0, ...b }]); assert.ok(!next || Math.abs(next.at - b.at) >= 0.1, 'apart from the other buttons on that road');
 });
+test('each side has one surface: the tunnels and the controls are equally high, the solid ledge has no gap, the pedestals are solid, and nothing a player touches has moved', () => {
+  const Q = require('../../engine/client/index.js').physics.quat, near = (a, b, what) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-9, `${what}: ${a} is not ${b}`));
+  for (const m of T.MAPS) for (const [l, w] of SIZES(m.id)) for (const off of [false, true]) {
+    const c = T.fitCourse(Object.assign({}, TABLE, { hx: l / 2, hy: w / 2 }), m.id, 1, !off);
+    for (const k of [0, 1]) {
+      const s = c.shelves[k], own = (p) => Q.rotate(Q.fromAxisAngle([0, 0, 1], -s.yaw), p.map((v, i) => v - s.p[i])), solid = c.fixtures.filter((f) => f.kind === 'shelf' && Math.abs(own(f.p)[0]) < 0.1).map((f) => ({ p: own(f.p), s: f.size }));
+      near(own(c.flicks[k]), [0, 0.109, 0], 'the hand'); near(own(c.sticks[k]), [0, 0.031, 0], 'the stick'); near(own(c.trays[k].fixed), [0, -0.046, 0], 'the fixed stone'); near(own(c.trays[k].loose), [0, -0.12, 0], 'the loose stone');
+      if (c.tunnels[k]) { near(own(c.tunnels[k].p), [0, -0.26, 0], 'the tunnels'); near(own(c.trays[k].trap), [T.C.TUNNELS.stand, -0.26, 0], 'the trap'); }
+      const top = (x, y) => Math.max(...solid.filter((b) => Math.abs(b.p[0] - x) <= b.s[0] / 2 + 1e-9 && Math.abs(b.p[1] - y) <= b.s[1] / 2 + 1e-9).map((b) => b.p[2] + b.s[2] / 2));
+      for (let y = c.tunnels[k] ? -0.36 : -0.16; y < 0.1851; y += 0.005) assert.ok(Math.abs(top(-0.065, y)) < 1e-9, `${m.id}: ${y.toFixed(3)}`);
+      for (const y of [-0.046, -0.12]) assert.ok(Math.abs(top(0, y) - T.C.STEP) < 1e-9, 'a stone put down lies on its pedestal');
+    }
+  }
+});
 test('the traps have their own stand between two tunnels, on a ledge beside the shelf, far enough from the trays; the displays stand clear of it', () => {
   const A = require('./logic.js'); for (const m of T.MAPS) for (const [l, w] of SIZES(m.id)) {
-    const c = T.fitCourse(Object.assign({}, TABLE, { hx: l / 2, hy: w / 2 }), m.id); assert.strictEqual(c.fixtures.filter((f) => f.kind === 'shelf').length, 8);
+    const c = T.fitCourse(Object.assign({}, TABLE, { hx: l / 2, hy: w / 2 }), m.id); assert.strictEqual(c.fixtures.filter((f) => f.kind === 'shelf').length, 12);
     for (const k of [0, 1]) {
       const p = c.trays[k].trap, L = c.tunnels[k], far = (q) => { const d = [q[0] - L.p[0], q[1] - L.p[1]], a = L.yaw; return Math.hypot(Math.max(0, Math.abs(d[0] * Math.cos(a) + d[1] * Math.sin(a)) - 0.07), Math.max(0, Math.abs(d[1] * Math.cos(a) - d[0] * Math.sin(a)) - 0.1)); };
       for (const q of [c.trays[k].fixed, c.trays[k].loose, c.sticks[k]]) { assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.0735); assert.ok(far(q) > 0.03); } assert.ok(far(p) === 0 && Math.abs(p[2] - c.table.z) < 1e-9);
