@@ -98,3 +98,52 @@ test('the message: the worst thing first', () => {
   assert.deepEqual(n({ ...ok, unplaced: [1] }), { text: 'Player 2 is here but not placed', block: false });
   assert.deepEqual(n({ ...ok, unplaced: [1, 2] }), { text: 'Players 2 and 3 are here but not placed', block: false });
 });
+
+// ---- the line-up kept against the Guardian area (no anchors on a PC headset)
+const settle = async (K, n = 5) => { for (let i = 0; i < n; i++) { K.update(); await null; await null; await null; } };
+const store = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, v) }; };
+const AREA = [{ x: -1, z: -1 }, { x: 2, z: -1 }, { x: 2, z: 1.5 }, { x: -1, z: 1.5 }];
+// one session: `at` is where the area lies in this session's own floor plan; bounds() its outline
+function session(st, at, bounds) {
+  const S = { me: 0, doc: { checks: {} }, setLined() {}, setCheck() {} }, said = [], L = new M.lineup.LineUp(S, new M.align.Space(null, 0), { store: st, say: (t) => said.push(t) });
+  const io = M.blind.areaIO({ space: () => { const id = M.blind.areaId(bounds()); return id ? { id } : null; }, pose: () => at, store: st, key: 'k.area', now: () => 0, visible: () => true, life: () => {} });
+  const K = new M.anchor.Keeper(io); L.setKeeper(K);
+  return { L, K, io, said };
+}
+async function lineUpOnce(st) {
+  const a = session(st, { x: 0.3, y: 0.2, yaw: 0.5 }, () => AREA);
+  await settle(a.K);
+  a.L.aligner.points = [[1, 1, 0], [2, 1.5, 0]]; a.L.aligner._refit(); a.L.aligner.rev++;
+  assert.equal(a.L.save(), true);
+  return a;
+}
+test('the area has a name while it has an outline', () => {
+  assert.equal(M.blind.areaId([]), null); assert.equal(M.blind.areaId(null), null); assert.equal(M.blind.areaId(AREA.slice(0, 2)), null);
+  assert.equal(typeof M.blind.areaId(AREA), 'string');
+});
+test('the next session, with another origin, has the line-up back in the same real place', async () => {
+  const st = store(); await lineUpOnce(st);
+  const at = { x: -2, y: 1, yaw: -1.1 }, b = session(st, at, () => AREA.map((p) => ({ x: p.x + 0.0004, z: p.z })));
+  await settle(b.K);
+  const real = (f, p) => M.align.toCommon(f, p[0], p[1]), was = [[1, 1], [2, 1.5]].map((p) => real({ x: 0.3, y: 0.2, yaw: 0.5 }, p));
+  assert.ok(b.L.lined);
+  b.L.aligner.points.forEach((p, i) => { const q = real(at, p); assert.ok(Math.hypot(q[0] - was[i][0], q[1] - was[i][1]) < 0.001); });
+  assert.ok(b.said.includes('Line-up restored: a friend checks that your controllers sit on the real ones'));
+});
+test('Guardian drawn again: the old line-up is refused and forgotten', async () => {
+  const st = store(); await lineUpOnce(st);
+  const other = AREA.map((p, i) => (i === 2 ? { x: p.x, z: p.z + 0.1 } : p)), b = session(st, { x: 0, y: 0, yaw: 0 }, () => other);
+  await settle(b.K); assert.equal(b.L.lined, false);
+  const c = session(st, { x: 0, y: 0, yaw: 0 }, () => AREA); await settle(c.K); assert.equal(c.L.lined, false, 'nothing is left of it');
+});
+test('drawn again while playing: the area is not followed any more', async () => {
+  let b = AREA; const st = store(), s = session(st, { x: 0, y: 0, yaw: 0 }, () => b);
+  await settle(s.K); assert.ok(s.io.pose(s.K.anchor));
+  b = AREA.map((p) => ({ x: p.x + 0.5, z: p.z })); assert.equal(s.io.pose(s.K.anchor), null);
+});
+test('an outline that comes late still restores; none at all is no anchor and no error', async () => {
+  const st = store(); await lineUpOnce(st);
+  let n = 0; const b = session(st, { x: 1, y: 1, yaw: 1 }, () => (n > 50 ? AREA : [])); for (; n < 60; n++) await settle(b.K, 1);
+  await settle(b.K); assert.ok(b.L.lined);
+  const c = session(store(), { x: 0, y: 0, yaw: 0 }, () => null); await settle(c.K); assert.equal(c.io.supported, false); assert.equal(c.K.anchor, null);
+});

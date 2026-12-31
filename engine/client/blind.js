@@ -9,6 +9,10 @@
 //     The body is an upright line from the floor to the head, measured flat; a hand is a point, measured in space.
 //   notice({ connected, lined, hasRoom, unplaced }) -> { text, block } | null      the worst thing first; block: the game is not drawn;
 //     unplaced: the slots of players who are here but not lined up
+//   areaId(points) -> string | null      the Guardian area's outline (boundsGeometry: [{ x, z }]) as a name; null: no outline
+//   areaIO({ space, pose, store, key, now, visible, life }) -> the io of anchor.js Keeper, with that area in place of a persistent anchor (a PC headset
+//     has none): space() -> { id } | null (it may come late), pose() -> { x, y, yaw } of the area in this session, store: localStorage. An area
+//     drawn again has another outline: what was kept against the old one would put every figure in a wrong place, so it is refused.
 (function (M) {
   const WARN = 0.5;             // m: nearer than this and its outline shows over everything
   const GROW = 0.06;            // m: how much fatter than guessed a figure is drawn (it is late, and only the head and hands are measured)
@@ -47,5 +51,26 @@
     return { text: n.length === 1 ? `Player ${n[0]} is here but not placed` : `Players ${n.slice(0, -1).join(', ')} and ${n[n.length - 1]} are here but not placed`, block: false };
   }
 
-  M.blind = { mode, solids, warn, notice, WARN, GROW };
+  const SAME = 2;               // cm: an outline whose corners all moved less than this is the same one
+  const areaId = (pts) => (pts && pts.length >= 3 ? Array.from(pts, (p) => `${(p.x * 100).toFixed(1)},${(p.z * 100).toFixed(1)}`).join(';') : null);
+  function sameArea(a, b) {
+    const A = String(a).split(/[;,]/).map(Number), B = String(b).split(/[;,]/).map(Number);
+    return A.length === B.length && A.every((v, i) => Math.abs(v - B[i]) < SAME);
+  }
+  function areaIO({ space, pose, store, key, now, visible, life }) {
+    const here = (id) => { const s = space(); return !!s && sameArea(s.id, id); };
+    return {
+      get supported() { return !!space(); },
+      restored: 'Line-up restored: a friend checks that your controllers sit on the real ones',
+      stored: () => { let k = null; try { k = store.getItem(key); } catch (e) { /* blocked */ } return k && here(k) ? k : null; },
+      store: (id) => { try { store.setItem(key, id); } catch (e) { /* not kept */ } },
+      restore: (id) => Promise.resolve({ id }),
+      create: () => { const s = space(); return s ? Promise.resolve({ id: s.id }) : Promise.reject(new Error('no play area')); },
+      persist: (a) => Promise.resolve(a.id),
+      pose: (a) => (here(a.id) ? pose() : null),
+      visible, now, life,
+    };
+  }
+
+  M.blind = { mode, areaId, areaIO, solids, warn, notice, WARN, GROW };
 })(typeof module !== 'undefined' ? (module.exports = require('./ns.js')) : (globalThis.MUMR = globalThis.MUMR || {}));
