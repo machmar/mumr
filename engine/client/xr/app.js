@@ -138,6 +138,8 @@ export async function createApp(o) {
   const info = await fetch('/info').then((r) => r.json()).catch(() => ({ build: 0 }));
   const NAME = QS.get('name') || o.name || (QUEST ? 'Quest' : 'PC tab');
   const life = M.life.make({ name: NAME });
+  // (an id this headset keeps, so that somebody who comes back is known to be the same one whatever slot they get: presence.js known())
+  const PAGE_ID = `${NAME}:${(() => { let v = null; try { v = localStorage.getItem('mumr.page'); if (!v) localStorage.setItem('mumr.page', v = Math.random().toString(36).slice(2, 10)); } catch (e) { v = Math.random().toString(36).slice(2, 10); } return v; })()}`;
   let sayT = -1e9;
   const say = (text) => { $('say').textContent = text; sayT = performance.now(); life(`said: ${text}`); };
   life(`page loaded (${navigator.userAgent.slice(0, 80)})`);
@@ -323,7 +325,7 @@ export async function createApp(o) {
     scene.background = null; grid.visible = false; mouseDot.visible = false;
     lineup.restart();
     keeper = new M.anchor.Keeper(xr.anchorIO(o.anchorKey || 'mumr.anchor'));
-    lineup.setKeeper(keeper);
+    lineup.setKeeper(keeper, xr.blind); tracked = false;
     follower.pose = null;
     if (QS.get('shared') === '1') say('Shared space asked for: see the server log');
   };
@@ -371,9 +373,12 @@ export async function createApp(o) {
   // ---- every frame
   let head = [0, 0, 0, 1.6, 0], redrawAt = 0, drag = null, statusAt = 0, headLogAt = 0, netAt = 0;
   const handPinch = new Map(), v3 = new THREE.Vector3(), planeState = {};
+  let tracked = false, sure = false;                         // this headset knows where it is; and measures it, not only guesses (emulatedPosition)
   function readHead(frame) {
     if (frame && xr) {
-      const vp = frame.getViewerPose(xr.refSpace);
+      const vp = frame.getViewerPose(xr.refSpace), was = sure;
+      tracked = !!vp; sure = tracked && !vp.emulatedPosition;
+      if (sure !== was) life(`xr: head ${sure ? 'tracked' : tracked ? 'position only guessed' : 'not tracked'}`);
       if (vp) { const p = vp.transform.position, q = vp.transform.orientation; const fx = -2 * (q.x * q.z + q.w * q.y), fy = -2 * (q.y * q.z - q.w * q.x), fz = -(1 - 2 * (q.x * q.x + q.y * q.y)); return [p.x, -p.z, Math.atan2(-fz, fx), p.y - space.floorY, Math.asin(Math.max(-1, Math.min(1, fy)))]; }
       return head;
     }
@@ -438,7 +443,7 @@ export async function createApp(o) {
     camFrame(now, tipList, camsOwn, camsMine);
     S.tick(now);
     room.update(now, [head[0], head[1]]);
-    presence.send(now, head, own.concat(feet));
+    if (!xr || tracked) presence.send(now, head, own.concat(feet));      // (an old head sent on would look alive to everybody)
     const all = presence.hands(lineup.active ? [] : own.concat(FEET === 'kick' ? feet : []), now);         // (a hand that lines up does not touch anything)
     if (!lineup.active) for (const b of bodies) b.frame(now, own);
     if (!lineup.active) propsStep(dt, now / 1000, all, now);
@@ -475,16 +480,16 @@ export async function createApp(o) {
   }
   // ---- a player who cannot see the room (blind.js): the room, the people and what is too near, in place of the camera picture -> whether the
   // game must not be drawn. While connected the room is the server's only (rule 1), never this headset's own scan.
-  const inHeadset = new Map(), ALL_PEOPLE = QS.get('people') === 'all';      // slot -> their last word on it (kept when they leave); ?people=all: PC tabs too, for a rehearsal
+  const ALL_PEOPLE = QS.get('people') === 'all';                              // (?people=all: PC tabs too, for a rehearsal)
   let appThings = [], solidsOf = null, solidList = [], roomKept = null;
   function blindFrame(now, own) {
-    for (const [slot, m] of menus.peers) if (m.info && typeof m.info.xr === 'boolean') inHeadset.set(slot, m.info.xr);
+    for (const [slot, m] of menus.peers) if (m.info && typeof m.info.xr === 'boolean') presence.tag(slot, typeof m.info.page === 'string' ? m.info.page : null, m.info.xr);
     if (!blind()) { standins.update({ on: false }); return false; }
     const r = !S.connected ? roomKept || room.local() : S.doc.room && space.ok ? room.local() : null, B = M.blind;
     if (S.connected) roomKept = r;                                       // (the server gone: the walls stay where they were)
     if (r !== solidsOf) { solidsOf = r; solidList = B.solids(r); }
-    const people = presence.known(now).filter((p) => ALL_PEOPLE || inHeadset.get(p.slot) !== false).map((p) => ({ slot: p.slot, live: p.live, items: M.bodyproxy.build(p.head, p.sources, { grow: B.GROW, handGrow: 0 }) }));
-    const note = B.notice({ connected: S.connected, lined: space.ok, hasRoom: !!S.doc.room, unplaced: [...S.peers].filter(([slot, p]) => !p.host && !S.lined(slot)).map(([slot]) => slot).sort() });
+    const known = presence.known(now), people = known.filter((p) => ALL_PEOPLE || p.xr !== false).map((p) => ({ key: p.key, slot: p.slot, live: p.live, items: M.bodyproxy.build(p.head, p.sources, { grow: B.GROW, handGrow: 0 }) }));
+    const note = B.notice({ connected: S.connected, tracked: !xr || sure, lined: space.ok, trust: lineup.trust, hasRoom: !!S.doc.room, unplaced: B.missing(S, presence, known) });
     standins.update({ on: true, room: r, solids: solidList, people, head,
       warn: B.warn(head, own.flatMap((s) => (s.points || []).map((p) => [p.x, p.y, p.z])), solidList, people),
       notice: note && !(sys.open && sys.shown) ? note.text : null });          // (the open wrist card is never covered: it is the way out of most of these)
@@ -702,7 +707,7 @@ export async function createApp(o) {
   function menusFrame(now, dt, hd, handsXR, tips) {
     const at = { x: hd[0], y: hd[1], th: hd[2], py: hd[3] + space.floorY };
     if (!follower.pose) { if (xr) follower.snap(at); else follower.set({ x: 0.9, y: 0.55, h: 0.95, yaw: -2.4, pitch: 0.15 }); }
-    const sysInfo = sys.info(), ownInfo = { players: S.others + 1, xr: !!xr, sys: sysInfo, model: modelPose ? { k: +(modelPose.k || 1).toFixed(3) } : undefined };
+    const sysInfo = sys.info(), ownInfo = { players: S.others + 1, xr: !!xr, page: PAGE_ID, sys: sysInfo, model: modelPose ? { k: +(modelPose.k || 1).toFixed(3) } : undefined };
     const want = new Set(HAS_MENU ? ['own:main'] : []), busyKeys = new Set();
     const list = HAS_MENU ? [{ key: 'own:main', owner: null, id: 'main', pose: follower.pose, w: MENU_W, lay: o.menu(S.stateOf(null), ownInfo) }] : [];
     const leftHand = handsXR.find((h) => h.id === M.sysmenu.WRIST_SIDE && h.jp);

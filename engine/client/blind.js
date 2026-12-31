@@ -4,15 +4,18 @@
 //
 //   mode({ ar, vr, forced }) -> 'immersive-ar' | 'immersive-vr' | null      the session to ask for (forced: ?vr=1, VR although there is more)
 //   solids(room) -> boxes    room.js boxes, with a table solid down to the floor (the scan knows its top only; a hip hits its side)
-//   warn(head, hands, solids, people, at = WARN) -> { solids: Set of indices, people: Set of slots }      what is nearer than `at`
-//     head [x, y, heading, height, pitch], hands [[x, y, z]], people [{ slot, items }] (bodyproxy.js items); one frame for all of them.
+//   warn(head, hands, solids, people, at = WARN) -> { solids: Set of indices, people: Set of keys }      what is nearer than `at`
+//     head [x, y, heading, height, pitch], hands [[x, y, z]], people [{ key, items }] (bodyproxy.js items; key: presence.js known()); one frame for all of them.
 //     The body is an upright line from the floor to the head, measured flat; a hand is a point, measured in space.
-//   notice({ connected, lined, hasRoom, unplaced }) -> { text, block } | null      the worst thing first; block: the game is not drawn;
-//     unplaced: the slots of players who are here but not lined up
+//   missing(session, presence, known) -> slots      players who are here and not drawn where they are: not lined up, or nothing heard from them yet.
+//     Everybody is drawn or named: nobody is ever left out without a word
+//   notice({ connected, tracked, lined, trust, hasRoom, unplaced }) -> { text, block } | null      the worst thing first; block: the game is not drawn;
+//     tracked: this headset knows where it is; trust: lineup.js; unplaced: missing()
 //   areaId(points) -> string | null      the Guardian area's outline (boundsGeometry: [{ x, z }]) as a name; null: no outline
 //   areaIO({ space, pose, store, key, now, visible, life }) -> the io of anchor.js Keeper, with that area in place of a persistent anchor (a PC headset
 //     has none): space() -> { id } | null (it may come late), pose() -> { x, y, yaw } of the area in this session, store: localStorage. An area
-//     drawn again has another outline: what was kept against the old one would put every figure in a wrong place, so it is refused.
+//     drawn again has another outline: what was kept against the old one would put every figure in a wrong place, so it is refused. But Chromium
+//     gives the area's width and depth only, centred: one drawn again at the same size looks the same. So `unsure`: a friend checks what comes back.
 (function (M) {
   const WARN = 0.5;             // m: nearer than this and its outline shows over everything
   const GROW = 0.06;            // m: how much fatter than guessed a figure is drawn (it is late, and only the head and hands are measured)
@@ -38,20 +41,25 @@
   function warn(head, hands, boxes, people, at = WARN) {
     const out = { solids: new Set(), people: new Set() }, eye = [head[0], head[1], head[3]];
     boxes.forEach((b, i) => { if ((b.z0 < eye[2] ? flatBox(b, eye[0], eye[1]) : pointBox(b, eye)) < at || hands.some((h) => pointBox(b, h) < at)) out.solids.add(i); });
-    for (const p of people) if (p.items.some((it) => toLine(eye, it.a, it.b, 2) - it.r < at || hands.some((h) => toLine(h, it.a, it.b, 3) - it.r < at))) out.people.add(p.slot);
+    for (const p of people) if (p.items.some((it) => toLine(eye, it.a, it.b, 2) - it.r < at || hands.some((h) => toLine(h, it.a, it.b, 3) - it.r < at))) out.people.add(p.key);
     return out;
   }
 
-  function notice({ connected, lined, hasRoom, unplaced }) {
+  const missing = (S, presence, known) => [...S.peers].filter(([slot, p]) => !p.host && (!S.lined(slot) || ((presence.who.get(slot) || {}).xr !== false && !known.some((k) => k.key === slot)))).map(([slot]) => slot).sort();
+
+  function notice({ connected, tracked = true, lined, trust = 'ok', hasRoom, unplaced }) {
     if (!connected) return { text: 'No connection: people and room may have moved. Stand still.', block: true };
+    if (!tracked) return { text: 'Stand still: your headset does not know where it is', block: true };
     if (!lined) return { text: 'Stand still: you are not lined up', block: true };
+    if (trust === 'half') return { text: 'Stand still: only one spot is done. A friend does the other one', block: true };
+    if (trust === 'unsure') return { text: 'Stand still: a friend checks that your controllers sit on the real ones. Then press Checked on your wrist menu', block: true };
     if (!hasRoom) return { text: 'No room scan: you cannot see the walls. A friend: Room setup, then Upload room', block: false };
     const n = (unplaced || []).map((s) => s + 1);
     if (!n.length) return null;
     return { text: n.length === 1 ? `Player ${n[0]} is here but not placed` : `Players ${n.slice(0, -1).join(', ')} and ${n[n.length - 1]} are here but not placed`, block: false };
   }
 
-  const SAME = 2;               // cm: an outline whose corners all moved less than this is the same one
+  const SAME = 0.5;             // cm: an outline whose corners all moved less than this is the same one
   const areaId = (pts) => (pts && pts.length >= 3 ? Array.from(pts, (p) => `${(p.x * 100).toFixed(1)},${(p.z * 100).toFixed(1)}`).join(';') : null);
   function sameArea(a, b) {
     const A = String(a).split(/[;,]/).map(Number), B = String(b).split(/[;,]/).map(Number);
@@ -61,7 +69,8 @@
     const here = (id) => { const s = space(); return !!s && sameArea(s.id, id); };
     return {
       get supported() { return !!space(); },
-      restored: 'Line-up restored: a friend checks that your controllers sit on the real ones',
+      unsure: true,
+      changed: (a) => !!space() && !here(a.id),
       stored: () => { let k = null; try { k = store.getItem(key); } catch (e) { /* blocked */ } return k && here(k) ? k : null; },
       store: (id) => { try { store.setItem(key, id); } catch (e) { /* not kept */ } },
       restore: (id) => Promise.resolve({ id }),
@@ -72,5 +81,5 @@
     };
   }
 
-  M.blind = { mode, areaId, areaIO, solids, warn, notice, WARN, GROW };
+  M.blind = { mode, areaId, areaIO, solids, warn, missing, notice, WARN, GROW };
 })(typeof module !== 'undefined' ? (module.exports = require('./ns.js')) : (globalThis.MUMR = globalThis.MUMR || {}));

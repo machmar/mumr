@@ -95,6 +95,8 @@
       }
       if (!this.posed) { this.posed = true; this.bus.emit('ready', this.frame, this.restoring); this.restoring = false; }
     }
+    // the thing the anchor stood for is another one now: start with a new one
+    renew() { this.anchor = null; this.frame = null; this.persistent = false; this.posed = false; this.reanchor = null; this.track.drop(); this.wantCreate = true; }
     // ask for the anchor again by its saved handle (what entering mixed reality does)
     findAgain() {
       const uuid = this.io.stored();

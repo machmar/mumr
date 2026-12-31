@@ -150,7 +150,7 @@
     }
     info() {
       const L = this.lineup, f = L ? L.frame : null, S = this.session;
-      return { open: this.open, lining: !!(L && L.active), fields: L && L.active ? L.aligner.fields() : null, lined: !!f,
+      return { open: this.open, lining: !!(L && L.active), fields: L && L.active ? L.aligner.fields() : null, lined: !!f, unsure: !!(L && L.trust === 'unsure'),
         dist: f && f.how !== 'given' ? +(f.dist || 0).toFixed(2) : null, note: L ? L.note() : '', roomUsed: !!this.opts.roomUsed && this.opts.roomUsed(),
         room: this.opts.room ? this.opts.room.info() : null, cam: this.opts.cams ? this._cams() : null, camOpen: !!(L && L.active && this.camOpen), spot: L && L.active ? this.spot : null, asking: this.asking, players: S && Number.isFinite(S.others) ? S.others + 1 : 1 };
     }
@@ -181,6 +181,9 @@
           info.lined ? { slot: 2, id: 'spot3', label: 'Check spot', value: st(2), active: !!(F[2] && F[2].armed) } : { slot: 2, label: 'Check spot', value: 'after spots 1 and 2' },
           roomSlot(info.room), camSlot(info.cam), { slot: 5, id: 'lineUp', label: 'Done' }], 1);
       }
+      if (info.unsure) return card('MUMR', 'do the controllers sit on the real ones?', [
+        { slot: 0, id: 'lineOk', label: 'Checked', value: 'they do' }, { slot: 1, id: 'lineUp', label: 'Line up', value: 'they do not' },
+        { slot: 5, id: 'exit', label: 'Exit', value: 'asks again' }], 0);
       return card('MUMR', info.players > 1 ? `${info.players} players` : 'alone', [
         { slot: 0, id: 'lineUp', label: info.lined ? 'Lined up' : 'Line up', value: info.dist ? `${info.dist} m` : info.lined ? 'given' : 'not yet', active: !!info.lined },
         { slot: 1, id: 'roomSetup', label: 'Room setup', value: info.roomUsed ? 'restarts MR' : 'scan / edit' },
