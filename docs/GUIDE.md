@@ -109,7 +109,9 @@ round in a circle for about 4 s, lifts it, then the same on cross 2. The wrist m
 as gray boxes, the others as figures in their colours (gray and "not tracked" where somebody was last seen), white outlines within 50 cm, and a
 message when something is wrong. Without a line-up or a server the game is not drawn. Everybody is drawn or named in the message. A line-up
 that came back from the last visit, or was carried through a reset, counts only after a friend looked and **Checked** was pressed on the wrist
-menu (the browser tells the size of the Guardian area, not where it is). An app has nothing to add, but:
+menu (the browser tells the size of the Guardian area, not where it is). Until the line-up is right, and for 5 s after, this player's hands are drawn but
+touch nothing of the game on any page or the host (`rest` on the source; `presence.hands()` leaves them out); the wrist menu works. An app has
+nothing to add, but:
 
 - Play it once with `&ctrl=1`: never need a finger joint for something the game cannot do without. (Lookout cannot be played with controllers yet.)
 - What an app adds to `scene` or `world` in `setup` is hidden with the game. Add a group there, not single meshes later.
