@@ -78,6 +78,9 @@ Not yet: the hollow log, and the webcam page. What is left, in order: `docs/supe
 7. **Game settings**, on the general board: next boulder, build-up time, boulder weight, gate strength, head start, course height, starting gold, the trickle, meteorites, help for whoever is behind,
    mossy hands, map features, sounds. A light stone is a button; a mossy one cannot be pressed now. One for the whole table; each press goes on to the next choice. Head start, course height, map features and starting gold only before a match.
 
+**With controllers** (hands and controllers mix freely, also in one match): the trigger is the pinch, the squeeze the fist, the controller's tip the fingertip. The thumbstick of either one tilts your own
+side's stick, as long as no hand holds that stick. Lift the index finger off the trigger to point at a table, or to push loose blocks about; with it on the trigger the controller goes up to a block without knocking it away.
+
 ## What to try on the headset
 
 Not tried yet: two players at once, a real table, controllers (the thumbstick's direction), "Next
