@@ -11,6 +11,8 @@
 //     Everybody is drawn or named: nobody is ever left out without a word
 //   notice({ connected, tracked, lined, trust, hasRoom, unplaced }) -> { text, block } | null      the worst thing first; block: the game is not drawn;
 //     tracked: this headset knows where it is; trust: lineup.js; unplaced: missing()
+//   new Rest().update(now (ms), { connected, tracked, lined, trust, lining }) -> { on, left (s) }      on: this player's hands touch nothing of the game;
+//     from the first moment the line-up is right for REST more, so that the trigger that pressed Checked does not also press something in the game
 //   areaId(points) -> string | null      the Guardian area's outline (boundsGeometry: [{ x, z }]) as a name; null: no outline
 //   areaIO({ space, pose, store, key, now, visible, life }) -> the io of anchor.js Keeper, with that area in place of a persistent anchor (a PC headset
 //     has none): space() -> { id } | null (it may come late), pose() -> { x, y, yaw } of the area in this session, store: localStorage. An area
@@ -47,12 +49,23 @@
 
   const missing = (S, presence, known) => [...S.peers].filter(([slot, p]) => !p.host && (!S.lined(slot) || ((presence.who.get(slot) || {}).xr !== false && !known.some((k) => k.key === slot)))).map(([slot]) => slot).sort();
 
-  function notice({ connected, tracked = true, lined, trust = 'ok', hasRoom, unplaced }) {
+  const REST = 5000;            // ms
+  class Rest {
+    constructor() { this.until = -Infinity; }
+    update(now, { connected, tracked, lined, trust, lining }) {
+      const wrong = !lined || trust !== 'ok' || lining;
+      if (wrong) this.until = now + REST;
+      return { on: wrong || !connected || !tracked || now < this.until, left: wrong ? 0 : Math.max(0, Math.ceil((this.until - now) / 1000)) };
+    }
+  }
+
+  function notice({ connected, tracked = true, lined, trust = 'ok', hasRoom, unplaced, rest = 0 }) {
     if (!connected) return { text: 'No connection: people and room may have moved. Stand still.', block: true };
     if (!tracked) return { text: 'Stand still: your headset does not know where it is', block: true };
     if (!lined) return { text: 'Stand still: you are not lined up', block: true };
     if (trust === 'half') return { text: 'Stand still: only one spot is done. A friend does the other one', block: true };
     if (trust === 'unsure') return { text: 'Stand still: a friend checks that your controllers sit on the real ones. Then press Checked on your wrist menu', block: true };
+    if (rest > 0) return { text: `You can play in ${rest} s`, block: false };
     if (!hasRoom) return { text: 'No room scan: you cannot see the walls. A friend: Room setup, then Upload room', block: false };
     const n = (unplaced || []).map((s) => s + 1);
     if (!n.length) return null;
@@ -81,5 +94,5 @@
     };
   }
 
-  M.blind = { mode, areaId, areaIO, solids, warn, missing, notice, WARN, GROW };
+  M.blind = { mode, Rest, REST, areaId, areaIO, solids, warn, missing, notice, WARN, GROW };
 })(typeof module !== 'undefined' ? (module.exports = require('./ns.js')) : (globalThis.MUMR = globalThis.MUMR || {}));

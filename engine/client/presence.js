@@ -125,11 +125,13 @@
     }
     // this page's hands and everybody else's, as one list for a simulation (ids made unique: 'p1-left'). The others' hands are carried on
     // along their speed for the time since their packet came (at most PREDICT), and keep it (points[i].v, jv) for the physics.
-    hands(own, nowMs) {
-      const all = (own || []).slice();
+    // A resting hand (its player is not lined up for sure yet: blind.js Rest) is left out, whoever's it is; resting: true, for drawing, keeps it.
+    hands(own, nowMs, resting = false) {
+      const all = (own || []).filter((s) => resting || !s.rest);
       for (const o of this.others(nowMs)) {
         const k = Math.min(PREDICT, Math.max(0, (nowMs - this.players.get(o.slot).at) / 1000)), on = (p, v) => (v ? [p[0] + v[0] * k, p[1] + v[1] * k, p[2] + v[2] * k] : p);
         for (const s of o.sources) {
+          if (s.rest && !resting) continue;
           const out = Object.assign({}, s, { id: `p${o.slot}-${s.id}`, slot: o.slot, time: o.time });
           out.points = s.points.map((q) => { const c = on([q.x, q.y, q.z], q.v); return Object.assign({}, q, { x: c[0], y: c[1], z: c[2] }); });
           if (s.joints) out.joints = s.joints.map((j, i) => on(j, s.jv && s.jv[i]));

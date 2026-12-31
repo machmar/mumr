@@ -408,7 +408,7 @@ export async function createApp(o) {
   // the hands on the hand wall: everybody's, with their gestures (this page's first, then the others by slot)
   const hex = (c) => `#${(c >>> 0).toString(16).padStart(6, '0')}`;
   function wallHands() {
-    return app.gestures.map((g) => {
+    return gesturesAll.map((g) => {
       const src = app.everyone.find((s) => s.id === g.id), mine = !src || src.slot === undefined, slot = mine ? S.me : src.slot, side = /left/.test(g.id) ? 'left' : /right/.test(g.id) ? 'right' : g.id;
       return { name: `${mine ? 'you' : `player ${slot + 1}`}, ${side}`, colour: slot === null ? '#ece9e2' : hex(PLAYER_COLOURS[slot % PLAYER_COLOURS.length]), source: src, g, order: mine ? -1 : slot };
     }).sort((a, b) => a.order - b.order);
@@ -440,10 +440,15 @@ export async function createApp(o) {
       own = [CTRL_DESK ? deskController(mouse, mz) : { id: 'mouse', pinch: !!mouse.pinch, fist: !!mouse.fist, points: [{ name: 'index', x: mouse.x, y: mouse.y, z: mz }, { name: 'thumb', x: mouse.x, y: mouse.y, z: mz }] }];
     }
     ownProfiles(own, now);
+    // a player who cannot see the room touches nothing of the game until their line-up is right, and 5 s after; the wrist menu works all along
+    resting = blind() ? rest.update(now, { connected: S.connected, tracked: !xr || sure, lined: space.ok, trust: lineup.trust, lining: lineup.active }) : AWAKE;
+    for (const s of own.concat(feet)) if (resting.on) s.rest = true; else delete s.rest;
+    const live = resting.on ? [] : own;
     // everybody's hands and what they are doing (grab.js): for the ghost fingers' colours, the hand wall and the app
-    app.everyone = presence.hands(own, now);
-    app.gestures = grips.update(app.everyone);
-    fistMoves(own);
+    app.everyone = presence.hands(own, now, true);
+    gesturesAll = grips.update(app.everyone);
+    app.gestures = gesturesAll.filter((g) => !app.everyone.some((s) => s.id === g.id && s.rest));
+    fistMoves(live);
     const ghost = S.stateOf(null).ghost !== false;
     for (const id of ['left', 'right']) {
       const h = handsXR.find((q) => q.id === id && q.jp), g = ghosts[id];
@@ -464,10 +469,10 @@ export async function createApp(o) {
     room.update(now, [head[0], head[1]]);
     if (!xr || tracked) presence.send(now, head, own.concat(feet));      // (an old head sent on would look alive to everybody)
     const all = presence.hands(lineup.active ? [] : own.concat(FEET === 'kick' ? feet : []), now);         // (a hand that lines up does not touch anything)
-    if (!lineup.active) for (const b of bodies) b.frame(now, own);
+    if (!lineup.active) for (const b of bodies) b.frame(now, live);
     if (!lineup.active) propsStep(dt, now / 1000, all, now);
     const g0 = performance.now();
-    if (o.step) o.step(dt, now / 1000, all, own);
+    if (o.step) o.step(dt, now / 1000, all, live);
     const stepMs = performance.now() - g0;
     for (const b of bodies) b.send(now);
     menusFrame(now, dt, head, handsXR, tips);
@@ -506,6 +511,8 @@ export async function createApp(o) {
   // ---- a player who cannot see the room (blind.js): the room, the people and what is too near, in place of the camera picture -> whether the
   // game must not be drawn. While connected the room is the server's only (rule 1), never this headset's own scan.
   const ALL_PEOPLE = QS.get('people') === 'all';                              // (?people=all: PC tabs too, for a rehearsal)
+  const AWAKE = { on: false, left: 0 }, rest = new M.blind.Rest();
+  let resting = AWAKE, gesturesAll = [];
   let appThings = [], solidsOf = null, solidList = [], roomKept = null;
   function blindFrame(now, own) {
     for (const [slot, m] of menus.peers) if (m.info && typeof m.info.xr === 'boolean') presence.tag(slot, typeof m.info.page === 'string' ? m.info.page : null, m.info.xr);
@@ -514,7 +521,7 @@ export async function createApp(o) {
     if (S.connected) roomKept = r;                                       // (the server gone: the walls stay where they were)
     if (r !== solidsOf) { solidsOf = r; solidList = B.solids(r); }
     const known = presence.known(now), people = known.filter((p) => ALL_PEOPLE || p.xr !== false).map((p) => ({ key: p.key, slot: p.slot, live: p.live, items: M.bodyproxy.build(p.head, p.sources, { grow: B.GROW, handGrow: 0 }) }));
-    const note = B.notice({ connected: S.connected, tracked: !xr || sure, lined: space.ok, trust: lineup.trust, hasRoom: !!S.doc.room, unplaced: B.missing(S, presence, known) });
+    const note = B.notice({ connected: S.connected, tracked: !xr || sure, lined: space.ok, trust: lineup.trust, hasRoom: !!S.doc.room, unplaced: B.missing(S, presence, known), rest: resting.left });
     standins.update({ on: true, room: r, solids: solidList, people, head,
       warn: B.warn(head, own.flatMap((s) => (s.points || []).map((p) => [p.x, p.y, p.z])), solidList, people),
       notice: note && !(sys.open && sys.shown) ? note.text : null });          // (the open wrist card is never covered: it is the way out of most of these)
@@ -549,7 +556,7 @@ export async function createApp(o) {
   // the lines of the pointing controllers (this page's and the others'): to the button it would press, or what of the room it meets, or 3 m
   function controllerRays() {
     const out = [], r = room.local();
-    for (const g of app.gestures) {
+    for (const g of gesturesAll) {
       const s = app.everyone.find((q) => q.id === g.id);
       if (!g.point || !s || !s.ctrl) continue;
       const f = g.point.from, d = g.point.dir, slot = s.slot === undefined ? S.me : s.slot;
@@ -685,7 +692,7 @@ export async function createApp(o) {
     const things = local.map((t) => ({ id: t.id, kind: t.kind, at: ms.to(t.at), yaw: ms.yawTo(t.yaw || 0), size: t.size, colour: t.colour, preview: t.preview ? ms.to(t.preview) : undefined, src: t }));
     for (const m of models) { m.F = F; m.things = things; }
     // the hands: this page's own reach into any model
-    for (const ev of modelHands.update(lineup.active ? [] : own.map(ms.src), models)) {
+    for (const ev of modelHands.update(lineup.active || resting.on ? [] : own.map(ms.src), models)) {
       if (ev.what === 'move' || ev.what === 'turn' || ev.what === 'scale') { modelPose = ms.poseFrom(ev.pose); modelHot = ev.what; continue; }
       const th = things.find((t) => t.id === ev.id);
       if (th && th.src.drag) th.src.drag(ev.phase, ms.from(ev.at));
@@ -766,7 +773,8 @@ export async function createApp(o) {
     // info.touch, so that a button pressed by someone else goes down on every page)
     const touching = new Map(), mine = [], camPos = [hd[0], hd[3] + space.floorY, -hd[1]];
     const addTouch = (key, button, held, d) => { const s = M.menus.shape(held, d); if (!touching.has(key)) touching.set(key, []); touching.get(key).push({ button, top: s.top, push: s.push, held }); };
-    const r = poke.update(list, tips, now);
+    const pressable = resting.on ? list.filter((q) => q.id === 'wrist') : list;      // (the wrist cards are the way out)
+    const r = poke.update(pressable, tips, now);
     for (const key of r.busy) busyKeys.add(key);
     for (const t of r.touches) { addTouch(t.key, t.button, t.held, t.d); if (mine.length < 4) mine.push({ o: typeof t.owner === 'string' ? -2 : t.owner === null ? -1 : t.owner, p: t.panel, b: t.button, h: t.held ? 1 : 0, d: Math.round(t.d * 1000) }); }
     for (const pr of r.presses) { click('press', pr.key, pr.button); buzz(pr.tip, 0.4, 20); act(pr.owner, pr.button); }
@@ -791,7 +799,7 @@ export async function createApp(o) {
       const was = rayWas.get(h.id) || false;
       rayWas.set(h.id, h.pinch);
       if (!h.pinch || was) continue;
-      const hit = rayPanel(list.filter((q) => q.ignore !== h.id), h.tip, h.dir);      // (not the wrist card by the controller it floats over)
+      const hit = rayPanel(pressable.filter((q) => q.ignore !== h.id), h.tip, h.dir);      // (not the wrist card by the controller it floats over)
       if (hit) { pressed(hit.pn.owner, hit.id, hit.pn.key); buzz(h.id, 0.4, 20); }
     }
     // the handle under our menu: a pinch that starts at it carries the menu; where it is let go is where it stays
