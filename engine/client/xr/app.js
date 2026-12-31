@@ -325,7 +325,7 @@ export async function createApp(o) {
   $('enter').onclick = async () => {
     clicks.unlock();                                           // (the menu's clicks: a page may make no sound before a tap)
     try {
-      xr = await enterXR({ renderer, life, mode: xrMode || 'immersive-ar', onReset: (F) => keeper && keeper.reset(F), onEnd: ended, onVisibility: (v) => { if (v === 'hidden') away(); }, rate: o.frameRate });
+      xr = await enterXR({ renderer, life, mode: xrMode || 'immersive-ar', onReset: (F) => keeper && keeper.reset(F), onEnd: ended, onVisibility: (v) => { if (v === 'hidden') away(); }, rate: o.frameRate, hands: QS.get('hands') !== 'off' });
     } catch (e) { $('xrNote').textContent = `Could not start ${modeName()}: ${e && e.message ? e.message : e}`; return; }
     scene.background = null; grid.visible = false; mouseDot.visible = false;
     lineup.restart();
