@@ -8,3 +8,8 @@ for (const page of ['index.html', 'view.html']) test(`${page}: no two files give
   }
   assert.ok(Object.keys(seen).length > 50);
 });
+
+test('webcam.html: the PC view\'s files, with the engine\'s webcam page around them', () => {
+  const list = (p) => [...fs.readFileSync(path.join(__dirname, p), 'utf8').matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1]), v = list('view.html');
+  assert.deepStrictEqual(list('webcam.html'), [v[0], '/mumr/webcam/all.js', ...v.slice(1), '/mumr/webcam/start.js']);
+});

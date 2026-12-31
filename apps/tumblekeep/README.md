@@ -12,13 +12,15 @@ the ear, and the Game settings page. Marek tried step 1 on a headset on 2026-12-
 "The third headset run"). **Step 2** (2026-12-23, not tried on a headset yet): gold from the sky, fixed blocks that are real things from the grab, mossy hands, and
 boulders whose lights fail. **Step 3, begun** (2026-12-23, not tried on a headset yet): the first map features, the giants' snore on the crossing, the dew pools on the double spiral, and the millstone and the crumbling bridges on the fork; and the traps a player buys for the other side's road, on every map (the mouth that swallows, the falling road and the chisel, chosen at the tunnels). **Step 4** (2026-12-24 and 25, not tried on a headset yet): the blocks' sleeping faces, the living giants, the swinging trunk, the moss bed, the ramp, the stone owls on their pedestals, and the giant's own hand that makes the boulder on all five maps.
 The switchbacks' big drop and the giant's belly, the double spiral's hollow trees, and the S's valley and banked bends, are built too (2026-12-25, not tried on a headset yet).
-Not yet: the hollow log, and the webcam page. What is left, in order: `docs/superpowers/plans/2026-12-25-tumblekeep-what-is-left.md`.
+The webcam page is built too (2026-12-31, not tried with a real webcam yet). Not yet: the hollow log. What is left, in order: `docs/superpowers/plans/2026-12-25-tumblekeep-what-is-left.md`.
 
 ## Run it
 
 - Headsets: `node tools/run.js tumblekeep` (the server starts the host, which needs `jolt-physics`: `npm install`).
 - Two browser tabs: `node tools/run.js tumblekeep --http`, then `/?name=A&frame=0,0,0&room=demo` and `/?name=B&frame=1,0.5,40&room=demo&ctrl=1`.
   The demo room's table is too small (0.8 x 0.6 m), so press **Virtual table** on the general board.
+- Over a webcam's picture, on the PC the webcam is plugged into: `https://<PC>:8443/webcam.html` (the players and the game together, with a recorder;
+  Start camera, then click the line-up's floor spots or press Find points: docs/ARCHITECTURE.md 6c). Click once in the page for the game's sound.
 - The host's log: `apps/tumblekeep/mumr-server.log` (`tumblekeep:` lines: the map, the table, start, launches, blocks, why a boulder broke,
   gate damage, gold picked up, overgrown hands).
 

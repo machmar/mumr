@@ -1,14 +1,17 @@
 // Tumblekeep's PC view: a watcher of the shared world (engine WorldFeed), no game logic. It draws the room, every player (head and hands)
 // and the game with the same drawing module the headsets use (draw.js), so the two cannot differ (Rule 1).
-//   /view.html   (?delay=ms: how far in the past it draws, default 60)
+//   /view.html     (?delay=ms: how far in the past it draws, default 60)
+//   /webcam.html   the same view over a webcam's picture (the engine's webcam page, docs/ARCHITECTURE.md 6c: window.view below)
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PLAYER_COLOURS } from '/mumr/xr/players3d.js';
 import { createRoom3d } from '/mumr/xr/room3d.js';
+import { createCameraMarks } from '/mumr/xr/cammark3d.js';
 import { createDraw } from './draw.js';
+import { createSound } from './sound.js';
 
 const M = window.MUMR, A = window.APP, T = window.TUMBLE;
-const DELAY = Math.max(0, Math.min(1000, Number(new URLSearchParams(location.search).get('delay') ?? 60)));
+let DELAY = Math.max(0, Math.min(1000, Number(new URLSearchParams(location.search).get('delay') ?? 60)));
 const canvas = document.getElementById('view'), hud = document.getElementById('hud');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x20242c);
@@ -17,9 +20,13 @@ const controls = new OrbitControls(camera, canvas); controls.target.set(0.6, 0.7
 scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.6));
 const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(1, 3, 2); scene.add(sun);
 const world = new THREE.Group(); scene.add(world);                     // (the common frame: (x, y, z) is THREE (x, z, -y))
-world.add(new THREE.GridHelper(8, 40, 0x55607a, 0x353b4a));
+const grid = new THREE.GridHelper(8, 40, 0x55607a, 0x353b4a); world.add(grid);
+const camMarks = createCameraMarks({ THREE, group: world });             // the real cameras a webcam page aligned, where they really are
 const room3d = createRoom3d({ THREE, parent: world });
 const draw = createDraw({ THREE, parent: world });
+// the headsets' sounds, on the webcam page only (window.mixed): its recorder takes the game's sound from what this page plays, from the first click or key
+const sound = createSound(); let last = performance.now();
+for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, () => { if (window.mixed) sound.start(); }, { passive: true });
 const toV = (x, y, z) => new THREE.Vector3(x, z, -y);
 
 const info = await fetch('/info').then((r) => r.json()).catch(() => ({ build: 0 }));
@@ -44,6 +51,7 @@ function playerObj(slot) {
 function frame() {
   const t = feed.serverNow(), at = t === null ? undefined : t - DELAY, S = feed.session, s = S.doc.tumble || null;
   room3d.set(S.doc.room ? S.doc.room.data : null);
+  camMarks.update(Object.values(S.doc.cameras));
   const here = new Set(), hands = [];
   for (const p of feed.players()) {
     here.add(p.slot);
@@ -64,12 +72,23 @@ function frame() {
   for (const [slot, o] of [...drawn]) if (!here.has(slot)) { world.remove(o.head, o.dots); drawn.delete(slot); }
   const smp = feed.sample(T.TOKEN, null, at);
   draw.update({ state: s, held: smp && smp.data.drag, course: courseOf(s), snap: smp ? smp.data : null, tables: [], pointed: null, now: performance.now(), clock: at, hands });
+  const now = performance.now(); sound.update(s, smp ? smp.data : null, Math.min(0.1, (now - last) / 1000), at); last = now;
   const st = feed.status();
   hud.textContent = `${feed.ready ? 'connected' : 'waiting for the server'}, ${st.players} player(s)` +
     (s ? `\n${s.phase}, map ${s.map}, gates orange ${Math.round(s.gates[0])} : ${Math.round(s.gates[1])} blue, gold ${s.gold.join(' : ')}${s.phase === 'over' ? `, ${['orange', 'blue'][s.winner]} wins` : ''}` : '\nno game state yet (is the host running?)');
-  const w = innerWidth, h = innerHeight;
-  if (canvas.width !== w || canvas.height !== h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+  controls.update();                                                   // (the webcam page puts its own camera in here)
   renderer.render(scene, camera);
-  requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
+function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+renderer.setAnimationLoop(frame);
+// What the webcam page (engine/client/webcam/mixed.js) needs of this view, and the parts its Show menu switches (the displays are the game's, not menus)
+const each = (k) => () => [...drawn.values()].map((o) => o[k]);
+window.view = { feed, scene, camera, renderer, orbit: controls, setDelay: (ms) => { DELAY = ms; }, camMarks, world, frame,
+  parts: {
+    hands: each('dots'),
+    head: each('head'),
+    floor: { objects: () => [room3d.group], static: true },
+    grid: { objects: () => [grid], static: true },
+    cameras: { objects: () => [camMarks.group], static: true },
+  } };

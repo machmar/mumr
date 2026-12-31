@@ -32,7 +32,7 @@ Marek in run 5: the sounds need a complete rework (the snore, the belly's gasp a
 ## 4. Before the evening with friends *(M, 2026-12-30)*
 
 Marek: these must work before the evening with friends.
-- **The mixed reality setup working**: the webcam's mixed view of the players and the game.
+- **The mixed reality setup working**: the webcam's mixed view of the players and the game. (Page built 2026-12-31, `webcam.html`; still to do: try it with a real webcam and a headset.)
 - **The display working.**
 - **A game control page on the PC**, so he can click a menu button for a player instead of telling them which one to press. On it:
   - the game's menus, clickable from the PC;
