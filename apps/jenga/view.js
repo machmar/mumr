@@ -10,6 +10,7 @@ import { PLAYER_COLOURS } from '/mumr/xr/players3d.js';
 import { createRoom3d } from '/mumr/xr/room3d.js';
 import { createCameraMarks } from '/mumr/xr/cammark3d.js';
 import { makeGhost } from '/mumr/xr/ghost.js';
+import { createControllers } from '/mumr/xr/controllers3d.js';
 import { createScene } from './draw.js';
 import { markCursor } from './shades.js';
 
@@ -37,12 +38,14 @@ const scene3d = createScene({ THREE, parent: world, renderer, playerColours: PLA
 const info = await fetch('/info').then((r) => r.json()).catch(() => ({ build: 0 }));
 const life = M.life.make({ name: 'PC view' });
 life(`PC view loaded (${navigator.userAgent.slice(0, 90)})`);
-const OPTS = { game: J.GAME, player: J.PLAYER, kinds: Object.assign({ wallspot: M.room.SPOT_KIND, rlight: M.room.LIGHT_KIND }, J.KINDS) };
+const OPTS = { game: J.GAME, player: J.PLAYER, kinds: Object.assign({ wallspot: M.room.SPOT_KIND, rlight: M.room.LIGHT_KIND, ctrlp: M.hands.PROFILE_KIND }, J.KINDS) };
 const feed = M.worldfeed.WorldFeed.connect(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, { build: info.build, name: 'PC view', session: OPTS });
 
 // the players: a cone for the head, a tracked hand as ghost fingers in the player's colour (as every headset draws the other players' hands:
-// xr/players3d.js), anything else (a controller, a mouse) as dots
+// xr/players3d.js), a controller as its own model (xr/controllers3d.js), anything else (a mouse) as dots
 const GhostHand = makeGhost(THREE), JR = new Float32Array(25).fill(0.009);
+const ctlGroup = new THREE.Group(); world.add(ctlGroup);
+const controllers = createControllers({ THREE, renderer, scene, world: ctlGroup });
 const drawn = new Map(), toV = (x, y, z) => new THREE.Vector3(x, z, -y), mtx = new THREE.Matrix4();
 function playerObj(slot) {
   let o = drawn.get(slot);
@@ -169,7 +172,7 @@ function frame() {
   if (key !== placedKey) { placedKey = key; aim(4); }
   if (now - hudAt > 120) hudAt = now;
   // the players
-  const here = new Set();
+  const here = new Set(), held = [];
   for (const p of feed.players()) {
     here.add(p.slot);
     const o = playerObj(p.slot), pr = feed.sample('presence', p.slot, at);
@@ -180,6 +183,7 @@ function frame() {
       const h = pr.data.head; o.head.position.copy(toV(h[0], h[1], h[3])); o.head.rotation.set(0, h[2], 0);
       for (const s of pr.data.sources) {
         if (s.foot) continue;
+        if (s.ctrl && s.q) { held.push({ key: `${p.slot}:${s.id}`, slot: p.slot, source: s, profile: ((S.doc.ctrlp || {})[p.slot] || {})[s.id] || null }); continue; }
         if (Array.isArray(s.joints) && s.joints.length === 25) {
           used.add(s.id);
           let g = o.hands[s.id];
@@ -193,6 +197,7 @@ function frame() {
     o.dots.count = n; o.dots.instanceMatrix.needsUpdate = true;
   }
   for (const [slot, o] of [...drawn]) if (!here.has(slot)) { world.remove(o.head, o.dots); for (const g of Object.values(o.hands)) { world.remove(g.ghost.mesh); g.ghost.dispose(); } drawn.delete(slot); }
+  controllers.update(held); ctlGroup.visible = true;           // (shown again each frame: the webcam page's Hands switch hides it)
   // the soundtrack plays the host's record and follows the same shared state
   soundNote.style.display = sound.music.ctx && sound.music.ctx.state === 'running' ? 'none' : '';
   if (sound.music.ctx) { const fw = new THREE.Vector3(); camera.getWorldDirection(fw); sound.update(S.doc.jenga || null, snap ? snap.items : null, dt, S.game('music'), { x: camera.position.x, y: -camera.position.z, yaw: Math.atan2(-fw.z, fw.x) }, S.doc.jmusic || null); }
@@ -203,6 +208,8 @@ function frame() {
   requestAnimationFrame(frame);
 }
 setInterval(() => sound.music.tick(), 1000);
+// a page of another build reloads itself (the server refuses an old one)
+setInterval(async () => { try { const i = await (await fetch('/info')).json(); if (i.build && info.build && i.build !== info.build) location.reload(); } catch (e) { /* the server is away */ } }, 3000);
 window.__view = { feed, scene3d, camera, controls, sound, aim, renderer, scene };
 // What the webcam page (webcam.html, engine/client/webcam/mixed.js) needs of this view: the feed, the scene and its camera and controls (the page
 // replaces controls.update, which is called once a frame just before drawing), the delay, the cameras' drawing, the parts of the picture that its
@@ -211,7 +218,7 @@ window.__view = { feed, scene3d, camera, controls, sound, aim, renderer, scene }
 const each = (f) => [...drawn.values()].flatMap(f);
 window.view = { feed, scene, camera, renderer, orbit: controls, setDelay: (ms) => { DELAY = ms; }, camMarks, world, relights: () => scene3d.relights(),
   parts: {
-    hands: () => each((o) => [o.dots, ...Object.values(o.hands).map((g) => g.ghost.mesh)]),
+    hands: () => [ctlGroup, ...each((o) => [o.dots, ...Object.values(o.hands).map((g) => g.ghost.mesh)])],
     head: () => each((o) => [o.head]),
     floor: { objects: () => [room3d.group], static: true },
     cameras: { objects: () => [camMarks.group], static: true },

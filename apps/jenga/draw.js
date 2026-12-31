@@ -305,6 +305,7 @@ export function createScene({ THREE, parent, renderer, playerColours = [0xf2c14e
     g.fillStyle = 'rgba(178,48,28,0.9)'; g.fillRect(30, 30, 8, H - 60);
     g.textBaseline = 'alphabetic'; g.textAlign = 'left';
     g.font = `800 50px ${FONT.head}`; g.fillStyle = '#221a14'; g.fillText('Taking a block', 64, 92);
+    g.font = `600 26px ${FONT.body}`; g.textAlign = 'right'; g.fillText('controller:', W - 40, 62); g.fillText('trigger = pinch', W - 40, 94); g.textAlign = 'left';
     const wood = '#c99a62', red = '#b8402a', ink = '#3a2e24';
     const blk = (x, y, w, h, c = wood) => { g.fillStyle = c; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(40,25,10,0.7)'; g.lineWidth = 3; g.strokeRect(x, y, w, h); };
     const arrow = (xa, ya, xb, yb, c = '#a8301c') => { const a = Math.atan2(yb - ya, xb - xa); g.strokeStyle = g.fillStyle = c; g.lineWidth = 8; g.lineCap = 'round'; g.beginPath(); g.moveTo(xa, ya); g.lineTo(xb - 14 * Math.cos(a), yb - 14 * Math.sin(a)); g.stroke(); g.beginPath(); g.moveTo(xb, yb); g.lineTo(xb - 26 * Math.cos(a - 0.5), yb - 26 * Math.sin(a - 0.5)); g.lineTo(xb - 26 * Math.cos(a + 0.5), yb - 26 * Math.sin(a + 0.5)); g.closePath(); g.fill(); };

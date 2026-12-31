@@ -108,3 +108,12 @@ t('the board follows the phase: what can be pressed in the lobby, in a round, af
   assert.ok(at('roll').buttons.some((b) => /below level 18/.test(at('roll').title.note) || true));
   assert.strictEqual(at('roll').title.note, 'take from below level 18');
 });
+
+test('the aim: from between the fingers of a hand, from the tip of a controller (brighter with its trigger), never from a hand that rests', () => {
+  const p = (name, x) => ({ name, x, y: 0, z: 1 }), same = (q) => q;
+  const hand = { id: 'left', points: [p('index', 0), p('thumb', 0.04)] }, ctl = (t) => ({ id: 'right', ctrl: true, pinch: t > 0.5, pad: { t }, points: [p('index', 1), p('palm', 0.94), p('ctrl', 1)] });
+  const [h, c, full] = L.aimHands([hand, ctl(0), ctl(1)], same);
+  assert.deepStrictEqual(h.at, [0.02, 0, 1]); assert.ok(Math.abs(h.gap - 0.04) < 1e-9);
+  assert.deepStrictEqual(c.at, [1, 0, 1]); assert.ok(c.gap > 0 && c.gap < 0.07, 'shown with the trigger out'); assert.ok(full.gap < c.gap && full.pinch);
+  assert.deepStrictEqual(L.aimHands([Object.assign({ rest: true }, ctl(1)), { id: 'mouse', points: [p('index', 0)] }], same), []);
+});

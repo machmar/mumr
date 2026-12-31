@@ -268,6 +268,18 @@ t('a hand whose packets stop (bad Wi-Fi) keeps its block, held still, for a few 
   assert.strictEqual(w.heldBy(i), null, 'gone for more than 3 s: let go');
 });
 
+t('a trigger let go lets go at once: only a tracked hand keeps its block through a pinch that drops', () => {
+  const hold = (ctrl) => {
+    const w = tower(); w.awake = true; run(w, 0.5);
+    const i = 3 * 17 + 0, b = w.blocks[i].body, at = [b.p[0], b.p[1], b.p[2] + w.d.H / 2 + 0.006];
+    const src = (pinch) => (ctrl ? { id: 'r', ctrl: true, pinch, q: [0, 0, 0, 1], points: ['index', 'palm', 'ctrl'].map((name) => ({ name, x: at[0], y: at[1], z: at[2] })) } : hand('r', at, pinch));
+    run(w, 0.3, () => [src(true)]); assert.strictEqual(w.heldBy(i), 'r');
+    run(w, 0.1, () => [src(false)]);
+    return w.heldBy(i);
+  };
+  assert.strictEqual(hold(true), null, 'a controller'); assert.strictEqual(hold(false), 'r', 'a hand');
+});
+
 t('a block out of the tower turns with a controller too (it has no finger joints, only its own turn)', () => {
   const w = tower(); w.awake = true; run(w, 0.5);
   const i = 3 * 4 + 0, b = w.blocks[i].body, p0 = b.p.slice(), hd = S.toCommon({ x: 0, y: 0, yaw: w.place.yaw }, [0, -1, 0]), beyond = w.d.W / 2 + 0.008;
