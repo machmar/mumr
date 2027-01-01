@@ -7,6 +7,7 @@
 //   warn(head, hands, solids, people, at = WARN) -> { solids: Set of indices, people: Set of keys }      what is nearer than `at`
 //     head [x, y, heading, height, pitch], hands [[x, y, z]], people [{ key, items }] (bodyproxy.js items; key: presence.js known()); one frame for all of them.
 //     The body is an upright line from the floor to the head, measured flat; a hand is a point, measured in space.
+//   figures(known, all) -> people      everybody presence.js known() tells of, as warn and standins3d.js want them, however low their head is; no PC tabs (all: too)
 //   missing(session, presence, known) -> slots      players who are here and not drawn where they are: not lined up, or nothing heard from them yet.
 //     Everybody is drawn or named: nobody is ever left out without a word
 //   notice({ connected, tracked, lined, trust, hasRoom, unplaced }) -> { text, block } | null      the worst thing first; block: the game is not drawn;
@@ -47,6 +48,7 @@
     return out;
   }
 
+  const figures = (known, all) => known.filter((p) => all || p.xr !== false).map((p) => ({ key: p.key, slot: p.slot, live: p.live, items: M.bodyproxy.build(p.head, p.sources, { grow: GROW, handGrow: 0, low: true }) }));
   const missing = (S, presence, known) => [...S.peers].filter(([slot, p]) => !p.host && (!S.lined(slot) || ((presence.who.get(slot) || {}).xr !== false && !known.some((k) => k.key === slot)))).map(([slot]) => slot).sort();
 
   const REST = 5000;            // ms
@@ -94,5 +96,5 @@
     };
   }
 
-  M.blind = { mode, Rest, REST, areaId, areaIO, solids, warn, missing, notice, WARN, GROW };
+  M.blind = { mode, Rest, REST, areaId, areaIO, solids, warn, figures, missing, notice, WARN, GROW };
 })(typeof module !== 'undefined' ? (module.exports = require('./ns.js')) : (globalThis.MUMR = globalThis.MUMR || {}));

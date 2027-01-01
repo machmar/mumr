@@ -379,7 +379,7 @@ export async function createApp(o) {
   let head = [0, 0, 0, 1.6, 0], redrawAt = 0, drag = null, statusAt = 0, headLogAt = 0, netAt = 0;
   let covers = new Map();                                       // (app.coverHand: said in the last frame's draw, used in the next)
   const handPinch = new Map(), v3 = new THREE.Vector3(), planeState = {};
-  let tracked = false, sure = false;                         // this headset knows where it is; and measures it, not only guesses (emulatedPosition)
+  let tracked = false, sure = false, sureAt = -1e9;          // this headset knows where it is; and measures it, not only guesses (emulatedPosition); when it last did
   function readHead(frame) {
     if (frame && xr) {
       const vp = frame.getViewerPose(xr.refSpace), was = sure;
@@ -419,6 +419,11 @@ export async function createApp(o) {
     renderer.render(scene, camera);
     const t1 = performance.now(), r = renderer.info.render;
     pics.page += t0 - now; pics.game += game; pics.draw += t1 - t0; pics.most = Math.max(pics.most, t1 - now); pics.calls += r.calls; pics.tris += r.triangles;
+  }
+  function drawAll(now, own, game) {
+    const hidden = blindFrame(now, own) ? appThings.filter((q) => q.visible) : [];       // (nobody walks about in a game with no room and no people in it)
+    for (const q of hidden) q.visible = false;
+    try { render(now, game); } finally { for (const q of hidden) q.visible = true; }
   }
   function onFrame(time, frame) {
     const now = performance.now(), dt = Math.min(0.05, Math.max(0, (now - last) / 1000)), hz = (xr && xr.session.frameRate) || 72;
@@ -467,7 +472,8 @@ export async function createApp(o) {
     camFrame(now, tipList, camsOwn, camsMine);
     S.tick(now);
     room.update(now, [head[0], head[1]]);
-    if (!xr || tracked) presence.send(now, head, own.concat(feet));      // (an old head sent on would look alive to everybody)
+    if (sure) sureAt = now;
+    if (!xr || (tracked && now - sureAt <= M.hands.GUESS)) presence.send(now, head, own.concat(feet));      // (an old head sent on, or one only guessed for long, would look alive to everybody)
     const all = presence.hands(lineup.active ? [] : own.concat(FEET === 'kick' ? feet : []), now);         // (a hand that lines up does not touch anything)
     if (!lineup.active) for (const b of bodies) b.frame(now, live);
     if (!lineup.active) propsStep(dt, now / 1000, all, now);
@@ -499,10 +505,7 @@ export async function createApp(o) {
     if (o.draw) o.draw(app, now);
     const drawMs = performance.now() - g1;
     if (!xr) controls.update();
-    const hidden = blindFrame(now, own) ? appThings.filter((q) => q.visible) : [];       // (nobody walks about in a game with no room and no people in it)
-    for (const q of hidden) q.visible = false;
-    render(now, stepMs + drawMs);
-    for (const q of hidden) q.visible = true;
+    drawAll(now, own, stepMs + drawMs);
     if (now - statusAt > 300) status(now);
     if (now - pics.at > 5000) { if (xr) life(M.life.picsLine(pics, now - pics.at, hz)); pics = M.life.pics(now); }
     // every 5 s the network in the log: round trip, the other players' hand packets and the bodies' (rate, gaps, age)
@@ -520,7 +523,7 @@ export async function createApp(o) {
     const r = !S.connected ? roomKept || room.local() : S.doc.room && space.ok ? room.local() : null, B = M.blind;
     if (S.connected) roomKept = r;                                       // (the server gone: the walls stay where they were)
     if (r !== solidsOf) { solidsOf = r; solidList = B.solids(r); }
-    const known = presence.known(now), people = known.filter((p) => ALL_PEOPLE || p.xr !== false).map((p) => ({ key: p.key, slot: p.slot, live: p.live, items: M.bodyproxy.build(p.head, p.sources, { grow: B.GROW, handGrow: 0 }) }));
+    const known = presence.known(now), people = B.figures(known, ALL_PEOPLE);
     const note = B.notice({ connected: S.connected, tracked: !xr || sure, lined: space.ok, trust: lineup.trust, hasRoom: !!S.doc.room, unplaced: B.missing(S, presence, known), rest: resting.left });
     standins.update({ on: true, room: r, solids: solidList, people, head,
       warn: B.warn(head, own.flatMap((s) => (s.points || []).map((p) => [p.x, p.y, p.z])), solidList, people),
@@ -949,7 +952,7 @@ export async function createApp(o) {
   const before = new Set([...scene.children, ...world.children]);
   if (o.setup) o.setup(app);
   appThings = [common, ...[...scene.children, ...world.children].filter((q) => !before.has(q) && !q.isLight)];
-  renderer.setAnimationLoop(onFrame);
+  renderer.setAnimationLoop(M.life.steady(onFrame, () => drawAll(performance.now(), [], 0), (e) => { if (errs < 5) console.error(e); failed(e); }));
   // a page of another build reloads itself (outside mixed reality): a headset never runs an old page by accident
   setInterval(async () => { if (xr) return; try { const i = await (await fetch('/info')).json(); if (i.build && info.build && i.build !== info.build) location.reload(); } catch (e) { /* the server is away */ } }, 3000);
   window.__mumr = Object.assign(app, { link, panels: panelsAll, controls, frame: () => onFrame(performance.now(), null), press: pressed, poke: (x, y, pinchOn, fistOn, z) => { mouse = x === undefined ? null : { x, y, pinch: !!pinchOn, fist: !!fistOn, z }; } });

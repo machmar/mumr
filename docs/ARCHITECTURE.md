@@ -75,7 +75,7 @@ NOTES 1, 2026-10-22).
 | `engine/client/presence.js` | head and hands out (common frame) and in (own frame), everybody's hands for the simulation | session, wire, align |
 | `engine/client/body.js` | a Body: claim on reach, busy while touching, send at a rate (slow when still), take only the holder's, `ask`/`do`, keyframes; policies `touch` and `owner` | session, wire |
 | `engine/client/worldfeed.js` | a viewer: the document (a Session) plus every stream by server time, interpolated | session, wire, link |
-| `engine/client/life.js` | the page's life log: numbered lines to `/log` at once (keepalive), resent, last lines in sessionStorage; `picsLine`: the headset's picture rate and what a picture costs, every 5 s | - |
+| `engine/client/life.js` | the page's life log: numbered lines to `/log` at once (keepalive), resent, last lines in sessionStorage; `picsLine`: the headset's picture rate and what a picture costs, every 5 s; `steady`: an error in one picture does not stop the next ones | - |
 | `engine/client/hands.js` | a hand's 25 joints as a source on the floor plan, the pinch (select event, or tips < 22 mm, let go at 35 mm), fingertips for the line-up; a **controller** as a source with the hand's own id (`controller`: tip, grip, turn `q`, buttons `pad`; `PROFILE_KIND`: which controller each player holds), 2026-12-14 | - |
 | `engine/client/follow.js` | where this player's menu floats: it stays while you are near and follows you on a lead when you walk away | - |
 | `engine/client/menus.js` | menu layouts (`grid`), the hit test, panel axes, `Poke` (a fingertip arms a button from above, presses it at 1 cm, holds it until it is back up; `shape`: how far down it is), `Menus` (everyone's panel poses and info through `M`) | session, wire, align |

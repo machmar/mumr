@@ -9,6 +9,7 @@
 //     sources  the presence sources: hands { id, points: [{ name, x, y, z }], joints: [[x, y, z] x 25] (optional) }, feet { foot: true, points: [toe, heel] }
 //     opts     { grow }: a margin (m) added to every radius (crude mode errs fat: GROW_CRUDE; with the ML mask fat is free: GROW_ML)
 //              { handGrow }: the same for the fingers and the palm (default: grow)
+//              { low }: also a head under HEAD_MIN: whoever it is for cannot see the room, and somebody may kneel there (blind.js)
 // Everything is in the floor plan, z up. Nothing here throws: input that makes no sense (no head, NaN, a head under the floor) gives [].
 (function (M) {
   // ---- the numbers (metres), each a guess on the fat side, to be tuned on a real run (docs/NOTES.md)
@@ -55,10 +56,10 @@
   }
 
   function make(head, sources, opts, emit) {
-    if (!Array.isArray(head) || !fin(head[0]) || !fin(head[1]) || !fin(head[3]) || !(head[3] >= HEAD_MIN)) return;
+    if (!Array.isArray(head) || !fin(head[0]) || !fin(head[1]) || !fin(head[3]) || !((opts && opts.low) || head[3] >= HEAD_MIN)) return;
     const g = opts && fin(opts.grow) && opts.grow > 0 ? opts.grow : 0, hg = opts && fin(opts.handGrow) && opts.handGrow >= 0 ? opts.handGrow : g, list = Array.isArray(sources) ? sources : [];
     const yaw = fin(head[2]) ? head[2] : 0, fx = Math.cos(yaw), fy = Math.sin(yaw), rx = Math.sin(yaw), ry = -Math.cos(yaw);       // forward, and right of it
-    const ex = head[0], ey = head[1], ez = head[3], cx = ex - fx * HEAD_BACK, cy = ey - fy * HEAD_BACK;
+    const ex = head[0], ey = head[1], ez = Math.max(HEAD_R, head[3]), cx = ex - fx * HEAD_BACK, cy = ey - fy * HEAD_BACK;
     // the head
     emit('sphere', cx, cy, ez, cx, cy, ez, HEAD_R + g);
     // the chest from under the neck to the hips, the legs from there to the floor (under the feet when they are sent, else straight down)

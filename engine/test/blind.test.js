@@ -116,6 +116,20 @@ test('everybody is drawn or named: a silent friend, an unplaced one; not the hos
   A.S.peers.set(15, { host: true }); assert.deepEqual(who(), [2]);
 });
 
+test('everybody known is drawn, a friend on the floor and a headset put down on it too', () => {
+  const { hub, P: [A, B] } = room4(2);
+  for (const [i, h] of [1.6, 0.8, 0.5, 0.1, -0.3].entries()) {
+    say(hub, A, B, 1000 + i * 50, [1, 0, 0, h, 0]);
+    const [f] = M.blind.figures(A.presence.known(1000 + i * 50));
+    assert.ok(f.items.length >= 3, `eyes ${h} m above the floor: drawn`);
+    assert.ok(f.items.every((it) => it.a[2] >= 0 && it.b[2] >= 0), 'and not under the floor');
+    assert.equal(M.blind.warn([1.3, 0, 0, 1.6, 0], [], [], [f]).people.size, 1, 'and warned about');
+  }
+  A.presence.tag(1, 'pc', false);
+  assert.equal(M.blind.figures(A.presence.known(1201)).length, 0, 'a PC tab is nobody');
+  assert.equal(M.blind.figures(A.presence.known(1201), true).length, 1, 'but for a rehearsal');
+});
+
 // ---- what is near
 const ROOM = { planes: [
   { l: 'table', v: false, p: [[1, 0, 0.72], [2, 0, 0.72], [2, 0.6, 0.72], [1, 0.6, 0.72]] },

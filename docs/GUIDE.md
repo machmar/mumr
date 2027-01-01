@@ -111,7 +111,8 @@ round in a circle for about 4 s, lifts it, then the same on cross 2. The wrist m
 
 `createApp` does all of it: a browser with VR only gets **Enter VR**. If the session is opaque (`app.blind()`), the player gets the server's room
 as gray boxes, the others as figures in their colours (gray and "not tracked" where somebody was last seen), white outlines within 50 cm, and a
-message when something is wrong. Without a line-up or a server the game is not drawn. Everybody is drawn or named in the message. A line-up
+message when something is wrong. Without a line-up or a server the game is not drawn. Everybody is drawn, however low their head
+is, or named in the message. If the app throws in a frame, the people and the room are still drawn. A line-up
 that came back from the last visit, or was carried through a reset, counts only after a friend looked and **Checked** was pressed on the wrist
 menu (the browser tells the size of the Guardian area, not where it is). Until the line-up is right, and for 5 s after, this player's hands are drawn but
 touch nothing of the game on any page or the host (`rest` on the source; `presence.hands()` leaves them out); the wrist menu works. An app has
