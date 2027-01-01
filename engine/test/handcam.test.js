@@ -30,7 +30,7 @@ test('HandCam: put behind the spots at first, moved by a headset, turned by the 
   assert.ok(h.ask({ x: 2.5, y: -1.5, z: 0.8 }));
   assert.ok(!h.ask({ x: 2.5, y: -1.5, z: 40 }), 'not into the ceiling');
   const real = { x: 2.5, y: -1.5, z: 0.8, yaw: 2.4, pitch: -0.3 }, uv = WC.project(real, hfov, W, H, spots.pts[2]);
-  h.setAim(2, uv);
+  h.setAim(2, uv, W, H);
   P = h.pose({ hfov, W, H, spots });
   assert.ok(P.aimed);
   const back = WC.project(P, hfov, W, H, spots.pts[2]);
@@ -53,4 +53,17 @@ test('CamKnobs: a camera placed by hand has a white knob on itself that moves it
   const done = K.update([{ id: 'r', x: 1.5, y: 1.8, z: 1.0, pinch: false }], [c]);
   assert.ok(done.release && done.release.x === 1.5);
   assert.strictEqual(M.cams.clean(c).hand, true, 'the world keeps the flag'); assert.strictEqual(M.cams.clean(Object.assign({}, c, { hand: 1 })).hand, undefined);
+});
+
+test('HandCam: the aim click is kept with the size of the picture it was made in, and holds in a bigger picture of the same shape only', () => {
+  const real = { x: 2.5, y: -1.5, z: 0.8, yaw: 2.4, pitch: -0.3 }, hfov = 1.1, spots = { pts: [[0, 0, 0], [1, 0, 0], [0.5, 0.6, 0]] };
+  for (const old of [false, true]) {                                     // (old: kept before 2027-01-01, without a size: the page asked every camera for 1280 x 720)
+    const st = store(), h = new HandCam(st); h.aimIdeal = (uv) => uv; h.start(spots.pts); h.ask({ x: real.x, y: real.y, z: real.z });
+    h.setAim(2, WC.project(real, hfov, 1280, 720, spots.pts[2]), 1280, 720);
+    if (old) { const d = st.get(M.handcam.KEY); delete d.aim.W; delete d.aim.H; st.set(M.handcam.KEY, d); }
+    const again = new HandCam(st); again.aimIdeal = (uv) => uv;
+    const P = again.pose({ hfov, W: 1920, H: 1080, spots });
+    assert.ok(P.aimed); near(P.yaw, real.yaw, 1e-3, 'yaw'); near(P.pitch, real.pitch, 1e-3, 'pitch');
+    assert.strictEqual(again.pose({ hfov, W: 640, H: 480, spots }).aimed, false, 'another shape: the camera cuts its picture differently');
+  }
 });

@@ -20,6 +20,8 @@
   const BAR_MM = 100;                                         // what each bar is on the printed sheet
   // a bar length typed in (a number, or text such as ' 28.5 '): millimetres from 5 to 1000, or null
   const barNum = (v) => { const x = typeof v === 'string' ? (v.trim() === '' ? NaN : +v.trim()) : v; return typeof x === 'number' && Number.isFinite(x) && x >= 5 && x <= 1000 ? x : null; };
+  const SIZES = ['1280x720', '1920x1080'];                    // what this page has asked cameras for (the first until 2027-01-01, when nothing said where it was measured)
+  const atOk = (at) => Object.fromEntries(Object.entries(at || {}).filter(([k, v]) => ['fov', 'lens', 'latency'].includes(k) && /^\d+x\d+$/.test(v)));
   const median = (a) => { const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
   const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
   const r3 = (v) => +v.toFixed(3);
@@ -58,29 +60,51 @@
       this.fovId = null;                     // the profile applied to this camera, or null: measured or typed here, or assumed
       this._a1 = null; this._a2 = null;      // how its lens bends straight lines (lens.js), or null: not measured
       this._latency = null;                  // how late its picture is, ms, or null: not measured
+      this._at = {};                         // { fov, lens, latency }: in which size of picture each was measured, 'WxH'
       this._cache = null;
     }
     get fovDeg() { return this.shots.length ? median(this.shots) : DEF_FOV; }
     get fovMeasured() { return this.shots.length > 0; }
-    // Which camera, and how big its picture is now: what was kept for that camera at that size comes back.
+    get size() { return `${this.W}x${this.H}`; }
+    _mark(what) { this._at = Object.assign({}, this._at, { [what]: this.size }); }
+    // What was measured in a picture of another size than this one: [{ size: 'WxH', what: ['field of view', 'lens', 'latency'] }]. The numbers do not depend on the size
+    // (the field of view is an angle, lens.js measures by the picture's diagonal), but a camera may cut out another part of its chip, or be slower, at another size.
+    get elsewhere() {
+      const out = [];
+      for (const [k, name, have] of [['fov', 'field of view', this.fovMeasured], ['lens', 'lens', this.lensMeasured], ['latency', 'latency', this.latencyMeasured]]) {
+        const size = this._at[k];
+        if (!have || !size || size === this.size) continue;
+        const e = out.find((x) => x.size === size);
+        if (e) e.what.push(name); else out.push({ size, what: [name] });
+      }
+      return out;
+    }
+    // Which camera, and how big its picture is now: what was kept for that camera at that size comes back; else what was measured at the other size of the same
+    // shape, without the clicks (they are pixels, and the camera may have been moved since).
     use(id, W, H) {
       this.key = `mumr.webcam.${id}.${W}x${H}`; this.W = W; this.H = H;
-      this.clicks = [null, null, null]; this.shots = []; this.choice = 0; this.fovId = null; this._a1 = null; this._a2 = null; this._latency = null; this._cache = null;
-      const d = this.store.get(this.key, null);
+      this.clicks = [null, null, null]; this.shots = []; this.choice = 0; this.fovId = null; this._a1 = null; this._a2 = null; this._latency = null; this._at = {}; this._cache = null;
+      let d = this.store.get(this.key, null), from = this.size;
+      for (const s of d ? [] : SIZES) {
+        const [w, h] = s.split('x').map(Number), o = w * H === h * W ? this.store.get(`mumr.webcam.${id}.${s}`, null) : null;
+        if (o && typeof o === 'object') { d = Object.assign({}, o, { clicks: null, choice: 0 }); from = s; break; }
+      }
       if (d && (d.v === 1 || d.v === 2)) {
         const ok = (c) => Array.isArray(c) && c.length === 2 && c.every(Number.isFinite) && c[0] >= 0 && c[0] <= W && c[1] >= 0 && c[1] <= H;
         if (Array.isArray(d.clicks)) this.clicks = [0, 1, 2].map((i) => (ok(d.clicks[i]) ? d.clicks[i].slice() : null));
         if (Array.isArray(d.shots)) this.shots = d.shots.filter((s) => Number.isFinite(s) && s > 20 && s < 140).slice(-KEEP_SHOTS);
         if (Number.isInteger(d.choice) && d.choice >= 0 && d.choice < 4) this.choice = d.choice;
+        this._at = Object.assign({ fov: from, lens: from, latency: from }, atOk(d.at));
         const pid = d.v === 2 ? d.profileId : d.fovId;
         // a camera that uses a profile has what the profile has now (the profile may have been filled in since, from another camera or another session)
         const prof = typeof pid === 'string' ? this.profiles().find((e) => e.id === pid) : null;
         if (prof) { this.shots = prof.fovDeg === null ? [] : [prof.fovDeg]; this._a1 = null; this._a2 = null; this._latency = null; this.fovId = pid; }
-        if (this.fovId !== null) { const p = this.profiles().find((e) => e.id === this.fovId); this._a1 = p.a1; this._a2 = p.a2; this._latency = p.latencyMs; }
+        if (this.fovId !== null) { const p = this.profiles().find((e) => e.id === this.fovId); this._a1 = p.a1; this._a2 = p.a2; this._latency = p.latencyMs; this._at = this._atOf(p); }
         else if (d.v === 2) { if (lensOk(d.a1, d.a2)) { this._a1 = d.a1; this._a2 = d.a2; } if (latencyOk(d.latencyMs)) this._latency = d.latencyMs; }
       }
     }
-    _save() { this._cache = null; if (this.key) this.store.set(this.key, { v: 2, clicks: this.clicks, shots: this.shots, choice: this.choice, profileId: this.fovId, a1: this._a1, a2: this._a2, latencyMs: this._latency }); }
+    _atOf(e) { return Object.assign({ fov: SIZES[0], lens: SIZES[0], latency: SIZES[0] }, e.at); }
+    _save() { this._cache = null; if (this.key) this.store.set(this.key, { v: 2, clicks: this.clicks, shots: this.shots, choice: this.choice, profileId: this.fovId, a1: this._a1, a2: this._a2, latencyMs: this._latency, at: this._at }); }
     setClick(i, uv) { this.clicks[i] = [uv[0], uv[1]]; this.choice = 0; this._save(); }
     // the lens of this camera as lens.js has it, and the clicks as the ideal (pinhole) picture has them: the solver works in that picture, the clicks stay as they were clicked
     get lens() { return { a1: this.a1, a2: this.a2, W: this.W, H: this.H }; }
@@ -94,16 +118,16 @@
       const s = this.sheetScale, f = WC.fovFromRect(corners.map((c) => this._ideal(c)), FOV_SHEET.w * s.sx, FOV_SHEET.h * s.sy, this.W, this.H);
       const deg = f === null ? NaN : f / D2R;
       if (!(deg > 20 && deg < 140)) return null;
-      this.shots.push(deg); this.shots = this.shots.slice(-KEEP_SHOTS); this.fovId = null; this._save();
+      this.shots.push(deg); this.shots = this.shots.slice(-KEEP_SHOTS); this.fovId = null; this._mark('fov'); this._save();
       return deg;
     }
     // A field of view measured elsewhere (the automatic measurement from the printed markers): kept as one more shot. -> degrees, or null when it is not one
     addFovDeg(deg) {
       if (!(deg > 20 && deg < 140)) return null;
-      this.shots.push(deg); this.shots = this.shots.slice(-KEEP_SHOTS); this.fovId = null; this._save();
+      this.shots.push(deg); this.shots = this.shots.slice(-KEEP_SHOTS); this.fovId = null; this._mark('fov'); this._save();
       return deg;
     }
-    setFov(deg) { this.shots = Number.isFinite(deg) && deg > 20 && deg < 140 ? [deg] : []; this.fovId = null; this._save(); }
+    setFov(deg) { this.shots = Number.isFinite(deg) && deg > 20 && deg < 140 ? [deg] : []; this.fovId = null; this._mark('fov'); this._save(); }
     clearFov() { this.shots = []; this.fovId = null; this._save(); }
 
     // ---- the sheet as it is shown. A phone shows sheet 4 small (and maybe a little stretched): the player measures the two 100 mm bars on the screen, between their end
@@ -125,12 +149,12 @@
     // ---- camera profiles: what has been measured about a camera (field of view, how its lens bends straight lines, how late its picture is) saved under a name, to pick
     // again later (any camera, any picture size). One key (version 2) holds them all; before the first save the old list of named field-of-view calibrations
     // (LIB_KEY, version 1) is read as the same thing without a lens and without a latency, and it is never written. A profile may lack the lens or the latency (null).
-    // -> [{ id, name, fovDeg, a1, a2, latencyMs }] (a record that is damaged gives an empty list; entries that are not whole are left out)
+    // -> [{ id, name, fovDeg, a1, a2, latencyMs, at (see _at; a profile from before 2027-01-01 has none) }] (a record that is damaged gives an empty list; entries that are not whole are left out)
     profiles() {
       const d2 = this.store.get(PROFILE_KEY, null), d1 = d2 && d2.v === 2 && Array.isArray(d2.list) ? null : this.store.get(LIB_KEY, null);
       const list = d2 && d2.v === 2 && Array.isArray(d2.list) ? d2.list : d1 && d1.v === 1 && Array.isArray(d1.list) ? d1.list : [];
       return list.filter((e) => e && typeof e.id === 'string' && e.id && typeof e.name === 'string' && e.name && (e.fovDeg === null || (Number.isFinite(e.fovDeg) && e.fovDeg > 20 && e.fovDeg < 140)))
-        .map((e) => { const ok = lensOk(e.a1, e.a2); return { id: e.id, name: e.name, fovDeg: e.fovDeg, a1: ok ? e.a1 : null, a2: ok ? e.a2 : null, latencyMs: latencyOk(e.latencyMs) ? e.latencyMs : null }; });
+        .map((e) => { const ok = lensOk(e.a1, e.a2); return { id: e.id, name: e.name, fovDeg: e.fovDeg, a1: ok ? e.a1 : null, a2: ok ? e.a2 : null, latencyMs: latencyOk(e.latencyMs) ? e.latencyMs : null, ...(e.at ? { at: atOk(e.at) } : {}) }; });
     }
     get profileId() { return this.fovId; }
     get profileName() { const e = this.fovId ? this.profiles().find((x) => x.id === this.fovId) : null; return e ? e.name : null; }
@@ -150,7 +174,7 @@
       const list = this.profiles(), r = this._name(name, list, null);
       if (r.why) return { ok: false, why: r.why };
       const top = list.reduce((m, e) => Math.max(m, +String(e.id).replace(/\D/g, '') || 0), 0);
-      const entry = { id: `f${top + 1}`, name: r.n, fovDeg: +this.fovDeg.toFixed(2), a1: this.lensMeasured ? this.a1 : null, a2: this.lensMeasured ? this.a2 : null, latencyMs: this.latencyMeasured ? this.latencyMs : null };
+      const entry = { id: `f${top + 1}`, name: r.n, fovDeg: +this.fovDeg.toFixed(2), a1: this.lensMeasured ? this.a1 : null, a2: this.lensMeasured ? this.a2 : null, latencyMs: this.latencyMeasured ? this.latencyMs : null, at: this._at };
       this._saveProfiles(list.concat([entry]));
       this.fovId = entry.id; this._save();
       return { ok: true, entry };
@@ -175,7 +199,7 @@
     useProfile(id) {
       const e = this.profiles().find((x) => x.id === id);
       if (!e) return null;
-      this.shots = e.fovDeg === null ? [] : [e.fovDeg]; this._a1 = e.a1; this._a2 = e.a2; this._latency = e.latencyMs; this.fovId = id; this._save();
+      this.shots = e.fovDeg === null ? [] : [e.fovDeg]; this._a1 = e.a1; this._a2 = e.a2; this._latency = e.latencyMs; this._at = this._atOf(e); this.fovId = id; this._save();
       return e;
     }
     // A new profile with nothing measured in it (fovDeg null: the field of view is assumed), which this camera then uses -> { ok, entry } | { ok: false, why }
@@ -196,6 +220,8 @@
       if (patch && 'fovDeg' in patch) { const v = patch.fovDeg; if (v === null || (Number.isFinite(v) && v > 20 && v < 140)) e.fovDeg = v === null ? null : +v.toFixed(2); else skipped.push('fovDeg'); }
       if (patch && 'lens' in patch) { const l = patch.lens; if (l === null) { e.a1 = null; e.a2 = null; } else if (l && lensOk(l.a1, l.a2)) { e.a1 = l.a1; e.a2 = l.a2; } else skipped.push('lens'); }
       if (patch && 'latencyMs' in patch) { const v = patch.latencyMs; if (v === null || latencyOk(v)) e.latencyMs = v; else skipped.push('latencyMs'); }
+      const taken = (k) => patch && k in patch && patch[k] !== null && !skipped.includes(k);
+      for (const [k, what] of [['fovDeg', 'fov'], ['lens', 'lens'], ['latencyMs', 'latency']]) if (this.W && taken(k)) e.at = Object.assign({}, e.at, { [what]: this.size });
       this._saveProfiles(list);
       if (opts.use || this.fovId === id) this.useProfile(id);
       return { ok: true, entry: e, skipped };
@@ -224,9 +250,9 @@
     get latencyMs() { return this._latency; }
     get latencyMeasured() { return this._latency !== null; }
     // -> true when taken (the limits of lens.js: both within 0.5 either way)
-    setLens(a1, a2) { if (!lensOk(a1, a2)) return false; this._a1 = a1; this._a2 = a2; this.fovId = null; this._save(); return true; }
+    setLens(a1, a2) { if (!lensOk(a1, a2)) return false; this._a1 = a1; this._a2 = a2; this.fovId = null; this._mark('lens'); this._save(); return true; }
     clearLens() { this._a1 = null; this._a2 = null; this.fovId = null; this._save(); }
-    setLatency(ms) { if (!latencyOk(ms)) return false; this._latency = ms; this.fovId = null; this._save(); return true; }
+    setLatency(ms) { if (!latencyOk(ms)) return false; this._latency = ms; this.fovId = null; this._mark('latency'); this._save(); return true; }
     clearLatency() { this._latency = null; this.fovId = null; this._save(); }
 
     // The camera from the clicks and the spots the headset has now: { ok: true, cam, rms, per, idx, alts, choice } or

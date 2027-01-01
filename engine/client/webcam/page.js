@@ -44,7 +44,7 @@ const CSS = `
   #wcPanel button:disabled { color: var(--dim); }
   #wcFovSel { max-width: 250px; }
   #wcPanel button#wcRec.on { background: #a8322c; }
-  #wcRecInfo { color: var(--dim); font-size: 12px; }
+  #wcRecInfo, #wcRecFiles { color: var(--dim); font-size: 12px; }
   #wcStatus { white-space: pre-line; margin: 6px 0; font-size: 13px; }
   #wcExtra, #wcNote { color: var(--dim); font-size: 12px; margin: 4px 0 0; }
 
@@ -166,8 +166,9 @@ const HTML = `
   <div class="row" title="For a close-up, where the spots are not all in the picture: a camera put into the room, carried by hand in a headset (the white knob on it, while lining up) to where the real camera stands, then turned by one click on a spot it sees">Or by hand:
     <button id="wcHand">Place by hand</button><span id="wcAims" hidden> then aim at <button id="wcAim0">Spot 1</button><button id="wcAim1">Spot 2</button><button id="wcAim2">Check spot</button></span></div>
   <div class="row"><label>Profile <select id="wcFovSel" title="The camera profile this camera uses (field of view, lens, latency). They are made, filled in and deleted in the camera calibration"></select></label></div>
-<div class="row" title="Records the camera's picture with the world over it (not the panels), at the camera's own resolution whatever the size of the window, into an HEVC .mp4"><button id="wcRec" disabled>Record</button><select id="wcRecFps"><option>24</option><option>25</option><option>30</option><option>50</option><option>60</option></select> fps <button id="wcSound" title="The sound of the recording: the game (heard from the camera's place) and the room's microphone, mixed into one track or as two">Sound</button> <span id="wcRecInfo"></span></div>
-<div class="row"><button id="wcCalOpen"title="A full-screen mode that measures the field of view, the lens distortion and the latency of this camera">Camera calibration...</button></div>
+<div class="row" title="Records the camera's picture with the world over it (not the panels), at the camera's own resolution whatever the size of the window, into an .mp4 (HEVC, or H.264 where the browser has no HEVC): about 10 GB an hour at 1920 x 1080. It grows on the disk in this browser's own storage, so a page that dies loses no more than seconds, and is copied to Downloads at the end"><button id="wcRec" disabled>Record</button><select id="wcRecFps"><option>24</option><option>25</option><option>30</option><option>50</option><option>60</option></select> fps <button id="wcSound" title="The sound of the recording: the game (heard from the camera's place) and the room's microphone, mixed into one track or as two">Sound</button> <span id="wcRecInfo"></span></div>
+<div id="wcRecFiles"></div>
+<div class="row"><button id="wcCalOpen" title="A full-screen mode that measures the field of view, the lens distortion and the latency of this camera">Camera calibration...</button></div>
   <p id="wcStatus"></p>
   <p id="wcExtra"></p>
   <p id="wcNote"></p>

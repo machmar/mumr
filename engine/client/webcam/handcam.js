@@ -8,7 +8,7 @@
 //   const h = new HandCam(store)             store: { get(k, d), set(k, v) } (the page's)
 //   h.start(spots) / h.stop()                on, with the camera put a little behind the spots' middle the first time (spots: [[x, y, z] | null] x3)
 //   h.ask(m)                                 a headset's move: { x, y, z } (common frame) or { reset: true } (back to the first place) -> true when taken
-//   h.setAim(i, uv)                          spot i was clicked at the ideal pixel uv        h.aim   { i, uv } | null
+//   h.setAim(i, uv, W, H)                    spot i was clicked at the pixel uv of a W x H picture     h.aim   { i, uv, W, H } | null
 //   h.pose({ hfov, W, H, spots })            { x, y, z, yaw, pitch, hfov, aspect, hand: true, aimed } while on, else null (aimed: the click turned it)
 (function (M) {
   const KEY = 'mumr.webcam.hand';
@@ -43,7 +43,7 @@
       const d = store ? store.get(KEY, null) : null;
       if (d && typeof d === 'object') {
         if (ok3(d.pos) && Number.isFinite(d.pos[2])) this.pos = d.pos.slice(0, 3);
-        if (d.aim && Number.isInteger(d.aim.i) && Array.isArray(d.aim.uv)) this.aim = { i: d.aim.i, uv: d.aim.uv.slice(0, 2) };
+        if (d.aim && Number.isInteger(d.aim.i) && Array.isArray(d.aim.uv)) this.aim = { i: d.aim.i, uv: d.aim.uv.slice(0, 2), W: d.aim.W || 1280, H: d.aim.H || 720 };      // (kept without a size until 2027-01-01: every camera was asked for 1280 x 720)
         this.on = !!d.on;
       }
     }
@@ -61,12 +61,12 @@
       if (![m.x, m.y, m.z].every(Number.isFinite) || m.z < -1 || m.z > 5) return false;
       this.pos = [m.x, m.y, m.z]; this._save(); return true;
     }
-    setAim(i, uv) { if (!Number.isInteger(i) || !Array.isArray(uv)) return false; this.aim = { i, uv: uv.slice(0, 2) }; this._save(); return true; }
+    setAim(i, uv, W, H) { if (!Number.isInteger(i) || !Array.isArray(uv)) return false; this.aim = { i, uv: uv.slice(0, 2), W, H }; this._save(); return true; }
     clearAim() { this.aim = null; this._save(); }
     pose({ hfov, W, H, spots }) {
       if (!this.on || !this.pos) return null;
-      const pts = (spots && spots.pts) || [], t = this.aim ? pts[this.aim.i] : null;
-      let dir = t && this.aimIdeal ? aimFrom(this.pos, this.aimIdeal(this.aim.uv), t, hfov, W, H) : null;
+      const pts = (spots && spots.pts) || [], a = this.aim, same = a && a.W * H === a.H * W, t = same ? pts[a.i] : null, k = same ? W / a.W : 1;      // (a picture of another shape is cut differently)
+      let dir = t && this.aimIdeal ? aimFrom(this.pos, this.aimIdeal([a.uv[0] * k, a.uv[1] * k]), t, hfov, W, H) : null;
       const aimed = !!dir;
       if (!dir) { const c = M.cams.centre(pts.filter(ok3), 0); dir = M.cams.lookAt(this.pos, c, { yaw: 0, pitch: -0.3 }); }
       return { x: this.pos[0], y: this.pos[1], z: this.pos[2], yaw: dir.yaw, pitch: dir.pitch, hfov, aspect: W / H, hand: true, aimed };

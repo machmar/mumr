@@ -11,6 +11,7 @@
 // at the same place are of no more use than one, so the second is not taken: it says so, and asks for the next place.
 (function (M) {
   const MIN_MARKERS = 12;          // markers of the board that must be seen
+  // (the pixels: in a picture 1280 wide; a bigger one has as many more, this.px)
   const STILL_MS = 500, MIN_FRAMES = 4, JITTER_PX = 3, MOVE_PX = 25, LOST_MS = 400;
   const SAME_SCALE = 0.12, SAME_CENTRE = 0.08, SAME_LEAN = 0.06;       // two snapshots are the same place when all three agree this closely
   const MAX_SNAPSHOTS = 8;
@@ -51,7 +52,7 @@
   }
 
   class BoardCapture {
-    constructor(opts) { this.ids = new Set(opts.ids || []); this.W = opts.W || 1280; this.H = opts.H || 720; this.reset(); }
+    constructor(opts) { this.ids = new Set(opts.ids || []); this.W = opts.W || 1280; this.H = opts.H || 720; this.px = M.markers.readSize(this.W, this.H).k; this.reset(); }
     reset() { this.snapshots = []; this.infos = []; this.buf = []; this.state = 'looking'; this.taken = null; this.lostAt = null; this.msg = ''; this.seen = 0; this.progress = 0; this.takenMsg = ''; }
     get count() { return this.snapshots.length; }
     get full() { return this.snapshots.length >= MAX_SNAPSHOTS; }
@@ -84,15 +85,15 @@
       return this.status();
     }
     _sameIds(a, b) { if (a.size !== b.size) return false; for (const k of a.keys()) if (!b.has(k)) return false; return true; }
-    _moved(cur, ref) { for (const [id, c] of cur) { const r = ref.get(id); if (!r) continue; for (let i = 0; i < 4; i++) if (Math.hypot(c[i][0] - r[i][0], c[i][1] - r[i][1]) > MOVE_PX) return true; } return false; }
+    _moved(cur, ref) { for (const [id, c] of cur) { const r = ref.get(id); if (!r) continue; for (let i = 0; i < 4; i++) if (Math.hypot(c[i][0] - r[i][0], c[i][1] - r[i][1]) > MOVE_PX * this.px) return true; } return false; }
     _mean() {
       const out = new Map(), n = this.buf.length;
       for (const id of this.buf[0].pts.keys()) out.set(id, [0, 1, 2, 3].map((i) => [this.buf.reduce((s, f) => s + f.pts.get(id)[i][0], 0) / n, this.buf.reduce((s, f) => s + f.pts.get(id)[i][1], 0) / n]));
       return out;
     }
     _steady() {
-      const m = this._mean();
-      for (const f of this.buf) for (const [id, c] of f.pts) for (let i = 0; i < 4; i++) if (Math.abs(c[i][0] - m.get(id)[i][0]) > JITTER_PX || Math.abs(c[i][1] - m.get(id)[i][1]) > JITTER_PX) return false;
+      const m = this._mean(), far = JITTER_PX * this.px;
+      for (const f of this.buf) for (const [id, c] of f.pts) for (let i = 0; i < 4; i++) if (Math.abs(c[i][0] - m.get(id)[i][0]) > far || Math.abs(c[i][1] - m.get(id)[i][1]) > far) return false;
       return true;
     }
     _same(a, b) { return Math.abs(Math.log(a.scale / b.scale)) < SAME_SCALE && Math.hypot(a.centre[0] - b.centre[0], a.centre[1] - b.centre[1]) < SAME_CENTRE * this.W && Math.abs(a.hlean - b.hlean) < SAME_LEAN && Math.abs(a.vlean - b.vlean) < SAME_LEAN; }

@@ -234,7 +234,7 @@ test('profiles: a profile keeps the field of view, the lens and the latency, and
   assert.ok(!c.lensMeasured && !c.latencyMeasured); assert.strictEqual(c.a1, 0); assert.strictEqual(c.a2, 0); assert.strictEqual(c.latencyMs, null);
   c.setFov(64); assert.ok(c.setLens(-0.12, 0.01)); assert.ok(c.setLatency(85));
   const r = c.saveProfile('Webcam A'); assert.ok(r.ok, r.why);
-  assert.deepStrictEqual(r.entry, { id: 'f1', name: 'Webcam A', fovDeg: 64, a1: -0.12, a2: 0.01, latencyMs: 85 });
+  assert.deepStrictEqual(r.entry, { id: 'f1', name: 'Webcam A', fovDeg: 64, a1: -0.12, a2: 0.01, latencyMs: 85, at: { fov: '1280x720', lens: '1280x720', latency: '1280x720' } });
   const d = new CAL.Calib(store); d.use('camB', 640, 480);
   assert.ok(!d.lensMeasured && d.latencyMs === null);
   const e = d.useProfile('f1'); assert.ok(e);
@@ -262,7 +262,7 @@ test('profiles: only something measured is worth saving; the lens alone, or the 
   const c = new CAL.Calib(memory()); c.use('camA', W, H);
   assert.strictEqual(c.saveProfile('x').ok, false);
   c.setLatency(70); const r = c.saveProfile('Latency only'); assert.ok(r.ok);
-  assert.deepStrictEqual(r.entry, { id: 'f1', name: 'Latency only', fovDeg: CAL.DEF_FOV, a1: null, a2: null, latencyMs: 70 });
+  assert.deepStrictEqual(r.entry, { id: 'f1', name: 'Latency only', fovDeg: CAL.DEF_FOV, a1: null, a2: null, latencyMs: 70, at: { latency: '1280x720' } });
 });
 
 test('profiles: a damaged record, or an entry with a lens that is not one, does no harm', () => {
@@ -311,7 +311,7 @@ test('updateProfile: what a calibration found goes into the profile, the rest st
   let r = c.updateProfile(id, { fovDeg: 64.123456 }); assert.ok(r.ok); assert.strictEqual(r.entry.fovDeg, 64.12);
   assert.strictEqual(c.fovDeg, 64.12, 'the camera uses this profile, so it has the new field of view at once'); assert.ok(c.fovMeasured);
   r = c.updateProfile(id, { lens: { a1: -0.12, a2: 0.01 }, latencyMs: 85 });
-  assert.deepStrictEqual(c.profiles()[0], { id, name: 'P', fovDeg: 64.12, a1: -0.12, a2: 0.01, latencyMs: 85 });
+  assert.deepStrictEqual(c.profiles()[0], { id, name: 'P', fovDeg: 64.12, a1: -0.12, a2: 0.01, latencyMs: 85, at: { fov: '1280x720', lens: '1280x720', latency: '1280x720' } });
   assert.strictEqual(c.a1, -0.12); assert.strictEqual(c.latencyMs, 85);
   c.updateProfile(id, { latencyMs: 90 }); assert.strictEqual(c.profiles()[0].fovDeg, 64.12, 'what is not in the patch stays'); assert.strictEqual(c.profiles()[0].a1, -0.12);
   c.updateProfile(id, { fovDeg: null }); assert.strictEqual(c.profiles()[0].fovDeg, null); assert.strictEqual(c.fovMeasured, false); assert.strictEqual(c.fovDeg, CAL.DEF_FOV);
@@ -338,4 +338,33 @@ test('removeProfile: gone for good; a camera that used it is back to the assumed
   assert.strictEqual(c.removeProfile(a), true); assert.strictEqual(c.profileId, b); assert.strictEqual(c.fovDeg, 70.5); assert.deepStrictEqual(c.profiles().map((e) => e.name), ['B']);
   assert.strictEqual(c.removeProfile(b), true); assert.strictEqual(c.profileId, null); assert.strictEqual(c.fovMeasured, false); assert.strictEqual(c.fovDeg, CAL.DEF_FOV); assert.ok(!c.lensMeasured && !c.latencyMeasured);
   assert.strictEqual(c.removeProfile(b), false); assert.deepStrictEqual(c.profiles(), []);
+});
+
+test('another picture size: what was measured at the camera\'s old size is taken over with a word of warning, the clicks are not', () => {
+  const store = memory(), c = new CAL.Calib(store);
+  c.use('cam1', 1280, 720); c.setFov(63); c.setLens(-0.1, 0.02); c.setLatency(85); c.setClick(0, [100, 200]);
+  assert.deepStrictEqual(c.elsewhere, [], 'measured at this size');
+  c.use('cam1', 1920, 1080);
+  assert.deepStrictEqual([c.fovDeg, c.a1, c.a2, c.latencyMs], [63, -0.1, 0.02, 85]); assert.deepStrictEqual(c.clicks, [null, null, null], 'the camera may look elsewhere now');
+  assert.deepStrictEqual(c.elsewhere, [{ size: '1280x720', what: ['field of view', 'lens', 'latency'] }]);
+  c.setFov(64); assert.deepStrictEqual(c.elsewhere, [{ size: '1280x720', what: ['lens', 'latency'] }], 'measured again: the field of view is this size\'s');
+  const d = new CAL.Calib(store); d.use('cam1', 1920, 1080);
+  assert.strictEqual(d.fovDeg, 64); assert.deepStrictEqual(d.elsewhere, [{ size: '1280x720', what: ['lens', 'latency'] }], 'kept');
+  d.use('cam1', 1280, 720); assert.strictEqual(d.fovDeg, 63, 'the old size has its own still'); assert.deepStrictEqual(d.clicks[0], [100, 200]);
+  d.use('cam1', 640, 480); assert.ok(!d.fovMeasured && !d.lensMeasured && !d.latencyMeasured, 'another shape is another part of the lens: nothing is taken over');
+  d.use('cam2', 1920, 1080); assert.ok(!d.fovMeasured, 'another camera');
+});
+
+test('profiles say at which size they were measured; one from before that was made at 1280 x 720, the size the page asked for', () => {
+  const store = memory(), c = new CAL.Calib(store);
+  store.set('mumr.webcam.profiles', { v: 2, list: [{ id: 'f1', name: 'GoPro', fovDeg: 63, a1: -0.1, a2: 0, latencyMs: null }] });
+  c.use('cam1', 1280, 720); c.useProfile('f1'); assert.deepStrictEqual(c.elsewhere, []);
+  c.use('cam1', 1920, 1080);
+  assert.strictEqual(c.profileName, 'GoPro', 'the profile comes along'); assert.deepStrictEqual(c.elsewhere, [{ size: '1280x720', what: ['field of view', 'lens'] }]);
+  c.updateProfile('f1', { fovDeg: 64 }); assert.deepStrictEqual(c.elsewhere, [{ size: '1280x720', what: ['lens'] }]);
+  c.updateProfile('f1', { lens: { a1: -0.11, a2: 0 }, latencyMs: 90 }); assert.deepStrictEqual(c.elsewhere, []);
+  const d = new CAL.Calib(store); d.use('cam3', 1280, 720); d.useProfile('f1');
+  assert.deepStrictEqual(d.elsewhere, [{ size: '1920x1080', what: ['field of view', 'lens', 'latency'] }]);
+  const e = new CAL.Calib(store); e.use('cam4', 1920, 1080); e.setFov(70.5); const made = e.saveProfile('New'); assert.ok(made.ok); assert.deepStrictEqual(e.elsewhere, []);
+  const f = new CAL.Calib(store); f.use('cam5', 1280, 720); f.useProfile(made.entry.id); assert.deepStrictEqual(f.elsewhere, [{ size: '1920x1080', what: ['field of view'] }]);
 });
