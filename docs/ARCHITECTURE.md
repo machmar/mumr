@@ -215,8 +215,10 @@ after the view's own script (apps/cube/webcam.html), which waits for `window.vie
   free, by making an empty file that long for a moment (no browser tells the real free space); if not it stops with the file whole and says so. When fewer than 80 % of
   the pictures are recorded for ten seconds the canvas is drawn with 720 lines from there on and the panel says so; the file, the camera and the calibration stay as they are.
   A page must not reload itself while `window.mixed.rec.busy`.
-  Measured 2027-01-01 on the PC that also runs the game (i5-1135G7, 30 a second asked): Edge 28.6 pictures a second at 1920 x 1080 and 21.6 Mbit/s; Firefox, where taking
-  a picture from the canvas stops the page for about 30 ms, does not keep up at 1920 x 1080 and goes on with 720 lines, 30 a second. So record with Edge for a full picture.
+  Measured 2027-01-01 on the PC that also runs the game (i5-1135G7, on mains power, 30 a second asked, a match, a made-up moving camera): Edge, 10 minutes at 1920 x 1080: 29.95 pictures
+  a second, 22.4 Mbit/s, 1.7 GB, the page at 60 a second and no bigger in memory at the end. Firefox, where taking a picture from the canvas stops the page for about 30 ms:
+  23 to 25 a second at 1920 x 1080, and 720 lines when the PC has other work. On battery the processor runs at half its speed, and Edge too falls back to 720 lines.
+  So record with Edge, and on mains power.
 - Everything that is only this browser's business (clicks, profiles, the Show menu, which panels are rolled up) is kept in `localStorage` under
   `mumr.webcam.*` (Nudgy's `nudgy.mr.webcam.*` are read once when the new key is empty) and changes nothing in the world, except the camera it announces.
 
