@@ -51,7 +51,8 @@
 
   class FovCapture {
     constructor(opts) {
-      this.W = opts.W; this.H = opts.H; this.assumedDeg = opts.hfovDeg || 70;
+      this.W = opts.W; this.H = opts.H; this.px = MK.readSize(opts.W, opts.H).k;      // (px: JITTER_PX and MOVE_PX are for a picture 1280 wide)
+      this.assumedDeg = opts.hfovDeg || 70;
       this._scale = opts.scale || null;      // how big the sheet is shown ({ sx, sy }, or a function that says: 1 is the printed sheet; a phone shows it at about 0.3)
       this.reset();
     }
@@ -93,11 +94,11 @@
     // two views of the sheet are "the same place" when the tilt, the direction it leans and where it is in the picture all agree
     _same(a, b) { return Math.abs(a.tiltDeg - b.tiltDeg) < SAME_TILT && angDiff(a.azimuthDeg, b.azimuthDeg) < SAME_AZ && Math.hypot(a.centre[0] - b.centre[0], a.centre[1] - b.centre[1]) < SAME_CENTRE * this.W; }
     // has any corner of the sheet moved more than MOVE_PX from where it was in `ref` (the flat list of 32 numbers)?
-    _moved(cur, ref) { for (let i = 0; i < 32; i += 2) if (Math.hypot(cur[i] - ref[i], cur[i + 1] - ref[i + 1]) > MOVE_PX) return true; return false; }
+    _moved(cur, ref) { for (let i = 0; i < 32; i += 2) if (Math.hypot(cur[i] - ref[i], cur[i + 1] - ref[i + 1]) > MOVE_PX * this.px) return true; return false; }
     // are all the frames within JITTER_PX of their average, every corner?
     _steady(buf) {
       const m = this._mean(buf).pts;
-      for (const s of buf) for (let i = 0; i < 32; i++) if (Math.abs(s.pts[i] - m[i]) > JITTER_PX) return false;
+      for (const s of buf) for (let i = 0; i < 32; i++) if (Math.abs(s.pts[i] - m[i]) > JITTER_PX * this.px) return false;
       return true;
     }
     _mean(buf) {

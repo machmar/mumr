@@ -234,5 +234,10 @@
     return detect(gray, W, H, Object.assign({}, opts, { codes: SPOT_CODES })).map((m) => ({ i: m.id, uv: centreOf(m.corners), corners: m.corners, size: m.size })).filter((s) => s.uv);
   }
 
-  M.markers = { FOV_CODES, SHEET, SPOT_CODES, SPOT_SHEET, cellsOf, detect, cornerMM, sheetPose, sheetToPicture, centreOf, findSpots };
+  // detect's numbers (its window, its smallest marker) are for a picture about 1280 wide, and a 1920 x 1080 one takes it 2.5 times as long: a bigger picture is
+  // read at { w, h }, and what was found there is made k times as big again: pixels of the real picture
+  function readSize(W, H) { const k = Math.max(1, Math.max(W, H) / 1280); return { w: Math.round(W / k), h: Math.round(H / k), k }; }
+  const enlarge = (found, k) => (k === 1 ? found : found.map((m) => Object.assign({}, m, { corners: m.corners.map((c) => [c[0] * k, c[1] * k]), size: m.size * k }, m.uv ? { uv: [m.uv[0] * k, m.uv[1] * k] } : {})));
+
+  M.markers = { readSize, enlarge, FOV_CODES, SHEET, SPOT_CODES, SPOT_SHEET, cellsOf, detect, cornerMM, sheetPose, sheetToPicture, centreOf, findSpots };
 })(typeof module !== 'undefined' ? (module.exports = require('../ns.js')) : (globalThis.MUMR = globalThis.MUMR || {}));

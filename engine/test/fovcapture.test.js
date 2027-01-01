@@ -253,3 +253,14 @@ test('no bend, or a bend too slight to matter, or fewer than three shots: no gue
   const two = drive({ a1: -0.2, a2: 0, W, H }, [0, 1]); assert.strictEqual(two.lensGuess(), null);
   assert.strictEqual(new FC.FovCapture({ W, H }).lensGuess(), null);
 });
+
+test('the same trembling hand in a 1920 x 1080 picture, where it is half as many pixels again, still gets its snapshot; the same place is still the same place', () => {
+  const big = (p, noise) => seen(p, noise).map((m) => ({ id: m.id, corners: m.corners.map((c) => [c[0] * 1.5, c[1] * 1.5]) }));
+  const cap = new FC.FovCapture({ W: W * 1.5, H: H * 1.5, hfovDeg: 70 });
+  for (let t = 0; t < 3600; t += 120) {
+    const ph = 2 * Math.PI * 2 * (t / 1000), p = pose(0);
+    p.left += 0.0018 * Math.sin(ph); p.up += 0.0014 * Math.cos(ph * 1.3); p.tilt += 0.6 * Math.sin(ph * 0.9);
+    cap.feed(big(p, 0.4), t);
+  }
+  assert.strictEqual(cap.shots.length, 1); assert.ok(Math.abs(cap.fovDeg - TRUE_DEG) / TRUE_DEG < 0.015, `${cap.fovDeg}`);
+});

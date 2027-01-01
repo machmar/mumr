@@ -76,3 +76,8 @@ test('target: an outline for every place, in the picture, leaning the way the pl
   for (const n of [0, 1, 2, 3, 5, 6, 7]) assert.ok(q[n].every(([u, v]) => u >= 0 && u <= W && v >= 0 && v <= H), `place ${n + 1} is in the picture`);
   assert.strictEqual(BC.target(BC.MAX_SNAPSHOTS, W, H, A), null); assert.strictEqual(BC.target(0, W, H, 0), null);
 });
+
+test('the board in a 1920 x 1080 picture: the same tremble is half as many pixels again, and is still steady', () => {
+  const at = (k) => { const cap = new BC.BoardCapture({ ids: IDS, W: W * k, H: H * k }); for (let t = 0; t <= 900; t += 125) cap.feed(view(NEAR, t, 0.7).map((m) => ({ id: m.id, corners: m.corners.map((c) => [c[0] * k, c[1] * k]) })), t); return cap.count; };
+  assert.strictEqual(at(1), 1); assert.strictEqual(at(1.5), 1);
+});

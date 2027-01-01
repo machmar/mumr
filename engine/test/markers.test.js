@@ -87,3 +87,12 @@ test('detect: a dim, low-contrast picture still works, and one picture takes wel
   assert.deepStrictEqual(found.map((m) => m.id), [0, 1, 2, 3]);
   assert.ok(ms < 150, `${ms} ms`);
 });
+
+test('a 1920 x 1080 picture is read at 1280 x 720, what detect was made for, and the corners are the big picture\'s', () => {
+  assert.deepStrictEqual(MK.readSize(1920, 1080), { w: 1280, h: 720, k: 1.5 });
+  assert.deepStrictEqual(MK.readSize(1280, 720), { w: 1280, h: 720, k: 1 }); assert.deepStrictEqual(MK.readSize(640, 480), { w: 640, h: 480, k: 1 });
+  const pose = poseInPicture(), found = MK.enlarge(MK.detect(SIM.renderSheet(pose, { seed: 5, ss: 2 }), W, H), 1.5), P = MK.sheetPose(pose);
+  assert.strictEqual(found.length, 4);
+  for (const m of found) m.corners.forEach((c, i) => { const q = MK.sheetToPicture(P, HFOV, 1920, 1080, ...MK.cornerMM(m.id, i)); assert.ok(Math.hypot(c[0] - q[0], c[1] - q[1]) < 2, `${c} ${q}`); });
+  assert.deepStrictEqual(MK.enlarge([{ i: 1, uv: [10, 20], corners: [[0, 0]], size: 8 }], 1.5), [{ i: 1, uv: [15, 30], corners: [[0, 0]], size: 12 }], 'a line-up sheet, with its dot');
+});

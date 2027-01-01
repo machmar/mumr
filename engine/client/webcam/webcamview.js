@@ -143,23 +143,23 @@ export function createWebcamView({ calib, getSpots, say, marksVisible, feed = nu
     layout();
   }
   function stopAuto() { if (auto) { clearInterval(auto.timer); auto = null; } }
-  // the camera's picture as grey levels for the marker detector: { gray, W, H } (`h.gray` is the buffer that is kept between calls)
-  function grabGray(h) {
-    const W = video.videoWidth, H = video.videoHeight;
-    if (grab.width !== W || grab.height !== H) { grab.width = W; grab.height = H; }
-    grabCtx.drawImage(video, 0, 0, W, H);
-    const d = grabCtx.getImageData(0, 0, W, H).data;
-    if (!h.gray || h.gray.length !== W * H) h.gray = new Uint8Array(W * H);
+  // look for markers in the camera's picture: find(gray, w, h) is given it as grey levels, at the size the detector reads (markers.js readSize) -> { found, W, H }, in the
+  // picture's own pixels (`h.gray` is the buffer that is kept between calls)
+  function look(h, find) {
+    const W = video.videoWidth, H = video.videoHeight, r = MK.readSize(W, H);
+    if (grab.width !== r.w || grab.height !== r.h) { grab.width = r.w; grab.height = r.h; }
+    grabCtx.drawImage(video, 0, 0, r.w, r.h);
+    const d = grabCtx.getImageData(0, 0, r.w, r.h).data;
+    if (!h.gray || h.gray.length !== r.w * r.h) h.gray = new Uint8Array(r.w * r.h);
     const gray = h.gray;
     for (let i = 0, j = 0; i < gray.length; i++, j += 4) gray[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
-    return { gray, W, H };
+    return { found: MK.enlarge(find(gray, r.w, r.h), r.k), W, H };
   }
   function detectTick() {
     if (!auto || auto.busy || auto.finished || !running()) return;
     auto.busy = true;
     try {
-      const { gray, W, H } = grabGray(auto);
-      auto.markers = MK.detect(gray, W, H);
+      auto.markers = look(auto, MK.detect).found;
       const before = auto.cap.shots.length;
       auto.status = auto.cap.feed(idealMarkers(auto.markers), performance.now());
       if (auto.cap.shots.length > before) {
@@ -193,9 +193,9 @@ export function createWebcamView({ calib, getSpots, say, marksVisible, feed = nu
     if (!aim || aim.busy || !running()) return;
     aim.busy = true;
     try {
-      const { gray, W, H } = grabGray(aim);
+      const { found: all, W, H } = look(aim, (g, w, h) => MK.detect(g, w, h, { codes: SC.CODES, prefer: 'largest' }));
       aim.W = W; aim.H = H;
-      const found = MK.detect(gray, W, H, { codes: SC.CODES, prefer: 'largest' }).filter((m) => SC.CORNER_IDS.includes(m.id));
+      const found = all.filter((m) => SC.CORNER_IDS.includes(m.id));
       aim.seen = new Map(found.map((m) => [m.id, m]));
       const missing = SC.CORNER_IDS.filter((i) => !aim.seen.has(i)), now = performance.now();
       aim.quad = null;
@@ -241,8 +241,7 @@ export function createWebcamView({ calib, getSpots, say, marksVisible, feed = nu
     else if (window.innerWidth > 0 && (Math.max(320, window.innerWidth) !== bd.board.w || Math.max(240, window.innerHeight) !== bd.board.h)) { startBoard(); return; }
     bd.busy = true;
     try {
-      const { gray, W, H } = grabGray(bd);
-      const found = MK.detect(gray, W, H, { codes: SC.CODES, prefer: 'largest' });
+      const { found, W, H } = look(bd, (g, w, h) => MK.detect(g, w, h, { codes: SC.CODES, prefer: 'largest' }));
       bd.found = found; bd.W = W; bd.H = H;
       bd.status = bd.cap.feed(found, performance.now());
       const st = bd.status, need = LF.MIN_SNAPSHOTS;
@@ -600,7 +599,7 @@ export function createWebcamView({ calib, getSpots, say, marksVisible, feed = nu
     if (!task || !pend) return;
     const uv = pend; pend = null; hover = null;
     if (task.kind === 'spot') { calib.setClick(task.i, uv); task = null; }
-    else if (task.kind === 'aim') { hand.setAim(task.i, uv); say(`The camera turned to see ${NAMES[task.i]} there`); task = null; }
+    else if (task.kind === 'aim') { hand.setAim(task.i, uv, calib.W, calib.H); say(`The camera turned to see ${NAMES[task.i]} there`); task = null; }
     else {
       task.pts.push(uv);
       if (task.pts.length === 4) {
@@ -681,7 +680,7 @@ export function createWebcamView({ calib, getSpots, say, marksVisible, feed = nu
     finding = { left: 8, seen: [[], [], []], gray: null };
     el.find.disabled = true; say('Looking for the line-up sheets...');
     const step = () => {
-      try { const { gray, W, H } = grabGray(finding); for (const f of MK.findSpots(gray, W, H)) finding.seen[f.i].push(f.uv); }
+      try { for (const f of look(finding, MK.findSpots).found) finding.seen[f.i].push(f.uv); }
       catch (e) { /* a frame that could not be read: the next one */ }
       if (--finding.left > 0) { setTimeout(step, 120); return; }
       const got = [], at = finding.seen.map((list) => (list.length ? [list.reduce((s, p) => s + p[0], 0) / list.length, list.reduce((s, p) => s + p[1], 0) / list.length] : null));
@@ -689,7 +688,7 @@ export function createWebcamView({ calib, getSpots, say, marksVisible, feed = nu
       const missed = NAMES.filter((n, i) => !at[i]);
       // a camera placed by hand (its place from a headset) needs one spot for its aim: the one seen in the most frames, of those the line-up knows
       const sp = getSpots(), aimAt = hand.on ? [0, 1, 2].filter((i) => at[i] && sp && sp.pts[i]).sort((a, b) => finding.seen[b].length - finding.seen[a].length)[0] : undefined;
-      if (aimAt !== undefined) { hand.setAim(aimAt, at[aimAt]); say(`The camera turned to see ${NAMES[aimAt]} there (found by its sheet)`); }
+      if (aimAt !== undefined) { hand.setAim(aimAt, at[aimAt], calib.W, calib.H); say(`The camera turned to see ${NAMES[aimAt]} there (found by its sheet)`); }
       else if (hand.on) say(got.length ? `Found ${got.join(', ')}, but the line-up does not know it yet: line up a headset first` : 'No line-up sheet found: the sheets with one big black square (docs/sheets/align-sheets.pdf) must be in the picture, whole and uncovered');
       else say(got.length ? `Found ${got.join(', ')}${missed.length ? `; not seen: ${missed.join(', ')} (click it, or bring it into the picture and press Find points again)` : ''}`
         : 'No line-up sheet found: the sheets with one big black square (docs/sheets/align-sheets.pdf) must be in the picture, whole and uncovered');
@@ -796,6 +795,9 @@ export function createWebcamView({ calib, getSpots, say, marksVisible, feed = nu
       : `Field of view: ${calib.fovDeg.toFixed(1)} degrees (assumed: measure it with sheet 4)`);
     lines.push(calib.lensMeasured ? `Lens: a1 ${calib.a1.toFixed(3)}, a2 ${calib.a2.toFixed(3)} (measured: the overlay is bent to match)` : 'Lens: not measured (the overlay is drawn without distortion)');
     lines.push(calib.latencyMeasured ? `Latency: ${Math.round(calib.latencyMs)} ms (measured)` : 'Latency: not measured (the address says, else 60 ms)');
+    for (const e of calib.elsewhere) {
+      lines.push(`MEASURED IN A ${e.size.replace('x', ' x ')} PICTURE: ${e.what.join(', ')}. It holds as long as this camera shows the same part of the room in both. Check it: the clicks off by a few px only, and nothing sliding against the picture when it moves. Else measure again (Camera calibration).`);
+    }
     if (calib.sheetBars().h !== null || calib.sheetBars().v !== null) { const s = calib.sheetScale; lines.push(`Sheet shown at ${(s.sx * 100).toFixed(0)} % across and ${(s.sy * 100).toFixed(0)} % down`); }
     if (auto) {
       const st = auto.status, c = auto.cap;
