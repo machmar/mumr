@@ -2,11 +2,11 @@
 // steps come up again, the first one first. What each function is: base.js.
 (function (T) {
   const node = typeof module !== 'undefined', K = node ? require('../course.js') : T, B = node ? require('./base.js') : T, X = K.C.TRAP, R = 0.015, G = 9.81, SIDES = ['orange', 'blue'];
-  // The hole is at the end of its road about when a boulder that nobody pushes is there: END of the time a clean run's speed u needs, and LATE s; a bend counts as BEND m more a radian (it hits the wall there). It begins WAIT of that time after
+  // The hole is at the end of its road about when a boulder that nobody pushes is there: END of the time a clean run's speed u needs from the rim of the button on (there it presses it); a bend counts as BEND m more a radian (it hits the wall there). It begins WAIT of that time after
   // the button, but never under a boulder that has just come over that, and at FROM of its middle speed. Measured on Jolt at every place. (No timing parts all who push 0.4 s after the button from those who do not: on less than 0.65 s of road that gains them about 1 cm.)
   // STEP: m of road each. DOWN s after the last one they come up again, one every UP s.
   // PAST: how far past its place it reaches at most; DEEP: how far the steps sink; every trap keeps X.r round the places of the others
-  const ROAD = { END: 0.95, LATE: 0.04, BEND: 0.05, WAIT: 0.5, FROM: 0.6, STEP: 0.035, DOWN: 5, UP: 0.08, PAST: 0.15, DEEP: 0.05 };
+  const ROAD = { END: 0.95, BEND: 0.05, WAIT: 0.5, FROM: 0.6, STEP: 0.035, DOWN: 5, UP: 0.08, PAST: 0.15, DEEP: 0.05 };
 
   // the stretch of road it takes down: from just behind its button (or behind the last thing of another place that lies between: its ring, the hole its mouth spits out of; or behind the tall stones under a big drop) to a little past its place
   function fallOf(c, k, { i, at }) {
@@ -24,7 +24,7 @@
   function fallTime(c, k, x, u) {
     const st = fallOf(c, k, x), l = c.lanes[k], P = l.side || l.main, cum = l.side ? l.cumSide : l.cumMain, way = (i) => Math.atan2(P[i + 1][1] - P[i][1], P[i + 1][0] - P[i][0]); let bend = 0;
     for (let i = 1; i < P.length - 1; i++) if (cum[i] > x.at && cum[i] < st[1]) { const a = way(i) - way(i - 1); bend += Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); }
-    const end = (ROAD.END * (st[1] - x.at + ROAD.BEND * bend)) / u + ROAD.LATE; return [Math.min(0.75 * end, Math.max(ROAD.WAIT * end, (st[0] - x.at + (2 * (st[1] - st[0])) / fallSteps(st)) / u + 0.05)), end];
+    const end = (ROAD.END * (st[1] - x.at + X.button + ROAD.BEND * bend)) / u; return [Math.min(0.75 * end, Math.max(ROAD.WAIT * end, (st[0] - x.at + (2 * (st[1] - st[0])) / fallSteps(st)) / u + 0.05)), end];
   }
   // s seconds after its button, with n steps: [how many are gone, how many of them are back]
   function fallAt(s, n, [begin, end]) {

@@ -58,6 +58,7 @@ Everything is in `apps/tumblekeep/traps/`. `base.js` describes, at its head, the
 **How:** the road is cut into steps of 3 cm there. A step's floor, walls and columns sink together (they are basalt columns, so it looks natural). The hole itself exists already: the fork's fallen bridges (`hole`, `gone`, the floor boxes taken out of the course). New: the steps, their timing, and drawing those columns as moving pieces instead of a part of the still land.
 
 **As built** (2026-12-24, tested, not on a headset): steps of about 3.5 cm. The wait before the first one falls is about half of the whole chase, so shorter than half a second where the button lies close. The hole reaches the end about when a boulder that nobody pushes would. Measured in 78 cases (every place, map and button distance, a boulder at its own rolling speed): whoever pushes as the button goes down gets away in 77; whoever pushes 0.4 s later in 46, but always when the chase lasts 0.65 s or more; whoever does nothing is caught in 59. A boulder that already comes 10% faster is caught in only 7. After a short chase the push gains 1 cm or less, so no timing can tell that player from one who does nothing: a button close to the trap has to be seen and pushed for early.
+Since 2027-01-01 that time is counted from the rim of the button, where a boulder presses it (the bigger button of run 7 was pressed 9 mm earlier, and the hole ran ahead). The ways out of the mouth keep clear of the road before each place, so that its button always has a spot.
 
 ### Swallowed (3)
 
