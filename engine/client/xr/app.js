@@ -311,12 +311,13 @@ export async function createApp(o) {
 
   // ---- mixed reality
   // (a browser with VR only gets Enter VR; ?vr=1 asks for VR on a headset that has both, and shows a VR player's view on the desktop)
-  let xrMode = null;
+  let xrMode = null, mr = false;                       // (mr: a mixed reality headset, entered or not: whoever wears it may stand in the room already)
   const blind = () => (xr ? xr.blind : QS.get('vr') === '1'), modeName = () => (xrMode === 'immersive-vr' ? 'VR' : 'mixed reality');
 
   if (navigator.xr && navigator.xr.isSessionSupported) {
     const can = (m) => navigator.xr.isSessionSupported(m).catch(() => false);
     Promise.all([can('immersive-ar'), can('immersive-vr')]).then(([ar, vr]) => {
+      mr = ar;
       xrMode = M.blind.mode({ ar, vr, forced: QS.get('vr') === '1' });
       $('enter').hidden = !xrMode;
       if (xrMode) $('enter').textContent = `Enter ${modeName()}`; else $('xrNote').textContent = 'no mixed reality in this browser: desktop rehearsal';
@@ -444,9 +445,10 @@ export async function createApp(o) {
       const mz = Number.isFinite(mouse.z) ? mouse.z : 0.05;           // (the pretend fingertip is 5 cm up unless a rehearsal script says otherwise: __mumr.poke)
       own = [CTRL_DESK ? deskController(mouse, mz) : { id: 'mouse', pinch: !!mouse.pinch, fist: !!mouse.fist, points: [{ name: 'index', x: mouse.x, y: mouse.y, z: mz }, { name: 'thumb', x: mouse.x, y: mouse.y, z: mz }] }];
     }
+    lastGood.read(now, own);
     ownProfiles(own, now);
-    // a player who cannot see the room touches nothing of the game until their line-up is right, and 5 s after; the wrist menu works all along
-    resting = blind() ? rest.update(now, { connected: S.connected, tracked: !xr || sure, lined: space.ok, trust: lineup.trust, lining: lineup.active }) : AWAKE;
+    // hands that line up touch nothing, on any page; those of a player who cannot see the room nothing until it is right, and 5 s after; the wrist menu works all along
+    resting = rest.update(now, { blind: blind(), connected: S.connected, tracked: !xr || sure, lined: space.ok, trust: lineup.trust, lining: lineup.active });
     for (const s of own.concat(feet)) if (resting.on) s.rest = true; else delete s.rest;
     const live = resting.on ? [] : own;
     // everybody's hands and what they are doing (grab.js): for the ghost fingers' colours, the hand wall and the app
@@ -505,6 +507,7 @@ export async function createApp(o) {
     if (o.draw) o.draw(app, now);
     const drawMs = performance.now() - g1;
     if (!xr) controls.update();
+    lastGood.done(now);
     drawAll(now, own, stepMs + drawMs);
     if (now - statusAt > 300) status(now);
     if (now - pics.at > 5000) { if (xr) life(M.life.picsLine(pics, now - pics.at, hz)); pics = M.life.pics(now); }
@@ -514,20 +517,20 @@ export async function createApp(o) {
   // ---- a player who cannot see the room (blind.js): the room, the people and what is too near, in place of the camera picture -> whether the
   // game must not be drawn. While connected the room is the server's only (rule 1), never this headset's own scan.
   const ALL_PEOPLE = QS.get('people') === 'all';                              // (?people=all: PC tabs too, for a rehearsal)
-  const AWAKE = { on: false, left: 0 }, rest = new M.blind.Rest();
-  let resting = AWAKE, gesturesAll = [];
+  const rest = new M.blind.Rest(), lastGood = new M.blind.Last();
+  let resting = { on: false, left: 0, menus: true }, gesturesAll = [];
   let appThings = [], solidsOf = null, solidList = [], roomKept = null;
   function blindFrame(now, own) {
-    for (const [slot, m] of menus.peers) if (m.info && typeof m.info.xr === 'boolean') presence.tag(slot, typeof m.info.page === 'string' ? m.info.page : null, m.info.xr);
+    for (const [slot, m] of menus.peers) if (m.info && typeof m.info.xr === 'boolean') presence.tag(slot, typeof m.info.page === 'string' ? m.info.page : null, m.info.xr || (m.info.mr ? undefined : false));
     if (!blind()) { standins.update({ on: false }); return false; }
     const r = !S.connected ? roomKept || room.local() : S.doc.room && space.ok ? room.local() : null, B = M.blind;
     if (S.connected) roomKept = r;                                       // (the server gone: the walls stay where they were)
     if (r !== solidsOf) { solidsOf = r; solidList = B.solids(r); }
     const known = presence.known(now), people = B.figures(known, ALL_PEOPLE);
-    const note = B.notice({ connected: S.connected, tracked: !xr || sure, lined: space.ok, trust: lineup.trust, hasRoom: !!S.doc.room, unplaced: B.missing(S, presence, known), rest: resting.left });
+    const stopped = lastGood.stopped(now), note = B.notice({ stopped, connected: S.connected, tracked: !xr || sure, lined: space.ok, trust: lineup.trust, hasRoom: !!S.doc.room, unplaced: B.missing(S, presence, known), rest: resting.left });
     standins.update({ on: true, room: r, solids: solidList, people, head,
       warn: B.warn(head, own.flatMap((s) => (s.points || []).map((p) => [p.x, p.y, p.z])), solidList, people),
-      notice: note && !(sys.open && sys.shown) ? note.text : null });          // (the open wrist card is never covered: it is the way out of most of these)
+      notice: note && (stopped || !(sys.open && sys.shown)) ? note.text : null });          // (the open wrist card is never covered: it is the way out of most of these)
     return !!note && note.block;
   }
   // ---- controllers (issue #2): the pretend one on the desktop (?ctrl=1: the mouse is a right controller, Shift the trigger, Ctrl the squeeze, Alt
@@ -743,7 +746,7 @@ export async function createApp(o) {
   function menusFrame(now, dt, hd, handsXR, tips) {
     const at = { x: hd[0], y: hd[1], th: hd[2], py: hd[3] + space.floorY };
     if (!follower.pose) { if (xr) follower.snap(at); else follower.set({ x: 0.9, y: 0.55, h: 0.95, yaw: -2.4, pitch: 0.15 }); }
-    const sysInfo = sys.info(), ownInfo = { players: S.others + 1, xr: !!xr, page: PAGE_ID, sys: sysInfo, model: modelPose ? { k: +(modelPose.k || 1).toFixed(3) } : undefined };
+    const sysInfo = sys.info(), ownInfo = { players: S.others + 1, xr: !!xr, mr: mr || undefined, page: PAGE_ID, sys: sysInfo, model: modelPose ? { k: +(modelPose.k || 1).toFixed(3) } : undefined };
     const want = new Set(HAS_MENU ? ['own:main'] : []), busyKeys = new Set();
     const list = HAS_MENU ? [{ key: 'own:main', owner: null, id: 'main', pose: follower.pose, w: MENU_W, lay: o.menu(S.stateOf(null), ownInfo) }] : [];
     const leftHand = handsXR.find((h) => h.id === M.sysmenu.WRIST_SIDE && h.jp);
@@ -777,7 +780,7 @@ export async function createApp(o) {
     // info.touch, so that a button pressed by someone else goes down on every page)
     const touching = new Map(), mine = [], camPos = [hd[0], hd[3] + space.floorY, -hd[1]];
     const addTouch = (key, button, held, d) => { const s = M.menus.shape(held, d); if (!touching.has(key)) touching.set(key, []); touching.get(key).push({ button, top: s.top, push: s.push, held }); };
-    const pressable = resting.on ? list.filter((q) => q.id === 'wrist') : list;      // (the wrist cards are the way out)
+    const pressable = resting.on && !resting.menus ? list.filter((q) => q.id === 'wrist') : list;      // (the wrist cards are the way out)
     const r = poke.update(pressable, tips, now);
     for (const key of r.busy) busyKeys.add(key);
     for (const t of r.touches) { addTouch(t.key, t.button, t.held, t.d); if (mine.length < 4) mine.push({ o: typeof t.owner === 'string' ? -2 : t.owner === null ? -1 : t.owner, p: t.panel, b: t.button, h: t.held ? 1 : 0, d: Math.round(t.d * 1000) }); }
@@ -952,7 +955,7 @@ export async function createApp(o) {
   const before = new Set([...scene.children, ...world.children]);
   if (o.setup) o.setup(app);
   appThings = [common, ...[...scene.children, ...world.children].filter((q) => !before.has(q) && !q.isLight)];
-  renderer.setAnimationLoop(M.life.steady(onFrame, () => drawAll(performance.now(), [], 0), (e) => { if (errs < 5) console.error(e); failed(e); }));
+  renderer.setAnimationLoop(M.life.steady(onFrame, () => { const now = performance.now(); drawAll(now, lastGood.hands(now), 0); }, (e) => { if (errs < 5) console.error(e); failed(e); }));
   // a page of another build reloads itself (outside mixed reality): a headset never runs an old page by accident
   setInterval(async () => { if (xr) return; try { const i = await (await fetch('/info')).json(); if (i.build && info.build && i.build !== info.build) location.reload(); } catch (e) { /* the server is away */ } }, 3000);
   window.__mumr = Object.assign(app, { link, panels: panelsAll, controls, frame: () => onFrame(performance.now(), null), press: pressed, poke: (x, y, pinchOn, fistOn, z) => { mouse = x === undefined ? null : { x, y, pinch: !!pinchOn, fist: !!fistOn, z }; } });

@@ -112,8 +112,25 @@ test('everybody is drawn or named: a silent friend, an unplaced one; not the hos
   say(hub, A, B, 1000, [1, 0, 0, 1.6, 0]);
   assert.deepEqual(who(), [2]);
   A.presence.tag(2, 'pc', false); assert.deepEqual(who(), []);
-  C.S.setLined(null); hub.flush(); assert.deepEqual(who(), [2]);
+  C.S.setLined(null); hub.flush(); assert.deepEqual(who(), [], 'an open PC tab is nobody, lined up or not');
+  A.presence.tag(2, 'pc', undefined); assert.deepEqual(who(), [2], 'a headset whose player has not entered yet is somebody');
+  A.presence.tag(2, 'pc', true); A.presence.tag(2, 'pc', false); assert.deepEqual(who(), [2], 'and one who left again still is');
   A.S.peers.set(15, { host: true }); assert.deepEqual(who(), [2]);
+});
+
+test('a friend who does the line-up again: between the first new spot and the second they are not placed', () => {
+  const { hub, P: [A, B] } = room4(2), L = new M.lineup.LineUp(B.S, B.space, {});
+  const at = (now) => { const k = A.presence.known(now); return { live: k[0].live, x: +k[0].head[0].toFixed(2), named: M.blind.missing(A.S, A.presence, k) }; };
+  const take = (i, p) => { L.aligner._take(i, p); L._took(i); L._tell(true); B.space.set(L.frame, 0); hub.flush(); };
+  L.press('lineUp'); take(0, [0, 0, 0]); take(1, [2, 0, 0]); L.press('lineUp');
+  say(hub, A, B, 1000, [1, 0, 0, 1.6, 0]); assert.deepEqual(at(1001), { live: true, x: 1, named: [] });
+  L.press('lineUp'); take(0, [0, 2, 0]);                                  // (the new spot 1 with the old spot 2: a wrong frame)
+  say(hub, A, B, 1100, [1, 0, 0, 1.6, 0]); assert.deepEqual(at(1101), { live: false, x: 1, named: [1] }, 'grey where they were last seen right, and named');
+  take(1, [2, 2, 0]);
+  say(hub, A, B, 1200, [1, 2, 0, 1.6, 0]); assert.deepEqual(at(1201), { live: true, x: 1, named: [] });
+  L.press('lineUp'); L.press('lineUp'); take(0, [0.01, 2, 0]); assert.equal(at(1202).live, false);
+  L.press('lineUp'); L.update(1290, 0.02, []); hub.flush();
+  say(hub, A, B, 1300, [1, 2, 0, 1.6, 0]); assert.deepEqual(at(1301).named, [], 'who sees the crosses and is content with one new spot is placed');
 });
 
 test('everybody known is drawn, a friend on the floor and a headset put down on it too', () => {
@@ -273,6 +290,23 @@ test('resting: until the line-up is checked and 5 s after, never for a short los
   assert.equal(at(8000, { connected: false }).on, true); assert.equal(at(8001).on, false);
   assert.equal(new M.blind.Rest().update(0, ok).on, false, 'lined up from the start');
   assert.deepEqual(M.blind.notice({ connected: true, lined: true, hasRoom: true, unplaced: [], rest: 3 }), { text: 'You can play in 3 s', block: false });
+});
+
+test('a player who sees the room rests while lining up, can press every menu, and plays on right after', () => {
+  const r = new M.blind.Rest(), at = (t, lining) => r.update(t, { connected: true, tracked: true, lined: true, trust: 'half', lining, blind: false });
+  assert.deepEqual(at(0, true), { on: true, left: 0, menus: true });
+  assert.deepEqual(at(1, false), { on: false, left: 0, menus: true });
+});
+
+test('after an error: the hands last read for half a second, and the word that the game has stopped after one', () => {
+  const l = new M.blind.Last(), own = [{ id: 'right' }];
+  l.read(1000, own); l.done(1000);
+  for (let t = 1020; t <= 9000; t += 20) { l.read(t, own); assert.equal(l.hands(t), own, 'input is still read: the hands are warned about all along'); }
+  assert.equal(l.stopped(9000), true);
+  assert.equal(l.hands(9500), own); assert.deepEqual(l.hands(9501), [], 'input is not read any more: old hands go');
+  l.done(9600); assert.equal(l.stopped(10600), false); assert.equal(l.stopped(10601), true);
+  const n = (o) => M.blind.notice({ connected: true, lined: true, hasRoom: true, unplaced: [1], stopped: true, ...o }).text;
+  assert.match(n(), /^Stand still: the game has stopped/); assert.match(n({ connected: false }), /^No connection/);
 });
 
 test('a resting hand is sent and drawn for everybody, and no simulation gets it', () => {

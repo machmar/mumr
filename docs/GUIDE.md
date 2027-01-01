@@ -102,7 +102,7 @@ passes `rays: false`. To tell hands and controllers apart, use `gesture.ctrl` or
 
 **A hand nobody can see is not there** (`hands.js` `Seen`, asked in `xr/input.js`): a controller the browser only guesses for more than 2 s (put down, behind
 a back), or a hand or controller more than 1.2 m from the eyes, is not sent, not drawn and touches nothing, on any page; the log says `left out`. While
-lining up a controller may be anywhere. So a source can go at any moment and come back: never keep the last one.
+lining up a controller may be anywhere, and every hand of that player rests (`rest`: drawn, touches nothing, on any page). So a source can go at any moment and come back: never keep the last one.
 
 **A controller can line up** too, for a player who cannot see the crosses: a friend stands it on the end of its handle on cross 1 and leans it
 round in a circle for about 4 s, lifts it, then the same on cross 2. The wrist menu floats over the left controller while you look at it.
@@ -115,7 +115,8 @@ message when something is wrong. Without a line-up or a server the game is not d
 is, or named in the message. If the app throws in a frame, the people and the room are still drawn. A line-up
 that came back from the last visit, or was carried through a reset, counts only after a friend looked and **Checked** was pressed on the wrist
 menu (the browser tells the size of the Guardian area, not where it is). Until the line-up is right, and for 5 s after, this player's hands are drawn but
-touch nothing of the game on any page or the host (`rest` on the source; `presence.hands()` leaves them out); the wrist menu works. An app has
+touch nothing of the game on any page or the host (`rest` on the source; `presence.hands()` leaves them out); the wrist menu works.
+A friend whose line-up is half redone is gray and named too, and after a second of errors the message says that the game has stopped. An app has
 nothing to add, but:
 
 - Play it once with `&ctrl=1`: never need a finger joint for something the game cannot do without. (Lookout cannot be played with controllers yet.)

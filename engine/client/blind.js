@@ -9,11 +9,15 @@
 //     The body is an upright line from the floor to the head, measured flat; a hand is a point, measured in space.
 //   figures(known, all) -> people      everybody presence.js known() tells of, as warn and standins3d.js want them, however low their head is; no PC tabs (all: too)
 //   missing(session, presence, known) -> slots      players who are here and not drawn where they are: not lined up, or nothing heard from them yet.
-//     Everybody is drawn or named: nobody is ever left out without a word
-//   notice({ connected, tracked, lined, trust, hasRoom, unplaced }) -> { text, block } | null      the worst thing first; block: the game is not drawn;
-//     tracked: this headset knows where it is; trust: lineup.js; unplaced: missing()
-//   new Rest().update(now (ms), { connected, tracked, lined, trust, lining }) -> { on, left (s) }      on: this player's hands touch nothing of the game;
-//     from the first moment the line-up is right for REST more, so that the trigger that pressed Checked does not also press something in the game
+//     Everybody is drawn or named: nobody is ever left out without a word (a PC tab is nobody)
+//   notice({ connected, tracked, lined, trust, stopped, hasRoom, unplaced }) -> { text, block } | null      the worst thing first; block: the game is not drawn;
+//     tracked: this headset knows where it is; trust: lineup.js; stopped: Last; unplaced: missing()
+//   new Rest().update(now (ms), { connected, tracked, lined, trust, lining, blind }) -> { on, left (s), menus }      on: this player's hands touch nothing of the game;
+//     from the first moment the line-up is right for REST more, so that the trigger that pressed Checked does not also press something in the game.
+//     blind: false, a player who sees the room: only while lining up (their hands then rest on every page, not only their own), and menus: they can
+//     press every menu all along, not only the wrist cards
+//   new Last(): what a picture drawn after an error in the page can go by: read(now, own) the hands were read, done(now) a whole picture came through;
+//     hands(now) the hands last read, if that was just now; stopped(now): no whole picture for a while
 //   areaId(points) -> string | null      the Guardian area's outline (boundsGeometry: [{ x, z }]) as a name; null: no outline
 //   areaIO({ space, pose, store, key, now, visible, life }) -> the io of anchor.js Keeper, with that area in place of a persistent anchor (a PC headset
 //     has none): space() -> { id } | null (it may come late), pose() -> { x, y, yaw } of the area in this session, store: localStorage. An area
@@ -49,24 +53,35 @@
   }
 
   const figures = (known, all) => known.filter((p) => all || p.xr !== false).map((p) => ({ key: p.key, slot: p.slot, live: p.live, items: M.bodyproxy.build(p.head, p.sources, { grow: GROW, handGrow: 0, low: true }) }));
-  const missing = (S, presence, known) => [...S.peers].filter(([slot, p]) => !p.host && (!S.lined(slot) || ((presence.who.get(slot) || {}).xr !== false && !known.some((k) => k.key === slot)))).map(([slot]) => slot).sort();
+  const missing = (S, presence, known) => [...S.peers].filter(([slot, p]) => !p.host && (presence.who.get(slot) || {}).xr !== false && (!S.placed(slot) || !known.some((k) => k.key === slot))).map(([slot]) => slot).sort();
 
   const REST = 5000;            // ms
   class Rest {
     constructor() { this.until = -Infinity; }
-    update(now, { connected, tracked, lined, trust, lining }) {
+    update(now, { connected, tracked, lined, trust, lining, blind = true }) {
+      if (!blind) { this.until = -Infinity; return { on: lining, left: 0, menus: true }; }
       const wrong = !lined || trust !== 'ok' || lining;
       if (wrong) this.until = now + REST;
       return { on: wrong || !connected || !tracked || now < this.until, left: wrong ? 0 : Math.max(0, Math.ceil((this.until - now) / 1000)) };
     }
   }
 
-  function notice({ connected, tracked = true, lined, trust = 'ok', hasRoom, unplaced, rest = 0 }) {
+  const OLD = 500, STOPPED = 1000;      // ms
+  class Last {
+    constructor() { this.own = []; this.at = this.doneAt = -Infinity; }
+    read(now, own) { this.at = now; this.own = own; }
+    done(now) { this.doneAt = now; }
+    hands(now) { return now - this.at <= OLD ? this.own : []; }
+    stopped(now) { return now - this.doneAt > STOPPED; }
+  }
+
+  function notice({ connected, tracked = true, lined, trust = 'ok', stopped = false, hasRoom, unplaced, rest = 0 }) {
     if (!connected) return { text: 'No connection: people and room may have moved. Stand still.', block: true };
     if (!tracked) return { text: 'Stand still: your headset does not know where it is', block: true };
     if (!lined) return { text: 'Stand still: you are not lined up', block: true };
     if (trust === 'half') return { text: 'Stand still: only one spot is done. A friend does the other one', block: true };
     if (trust === 'unsure') return { text: 'Stand still: a friend checks that your controllers sit on the real ones. Then press Checked on your wrist menu', block: true };
+    if (stopped) return { text: 'Stand still: the game has stopped. Leave VR and load the page again', block: false };
     if (rest > 0) return { text: `You can play in ${rest} s`, block: false };
     if (!hasRoom) return { text: 'No room scan: you cannot see the walls. A friend: Room setup, then Upload room', block: false };
     const n = (unplaced || []).map((s) => s + 1);
@@ -96,5 +111,5 @@
     };
   }
 
-  M.blind = { mode, Rest, REST, areaId, areaIO, solids, warn, figures, missing, notice, WARN, GROW };
+  M.blind = { mode, Rest, REST, Last, areaId, areaIO, solids, warn, figures, missing, notice, WARN, GROW };
 })(typeof module !== 'undefined' ? (module.exports = require('./ns.js')) : (globalThis.MUMR = globalThis.MUMR || {}));

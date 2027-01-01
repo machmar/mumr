@@ -215,8 +215,10 @@
       if (this.connected) this._pend.player.set(name, value);
       this.emit({ k: 'player', slot: this.me, name, value });
     }
+    // lined up, and nothing of it in doubt (trust: lineup.js, only sent while it is not 'ok'): what comes from there is where it says it is
+    placed(slot) { const l = this.lined(slot); return !!l && !l.trust; }
     setLined(line) {
-      this.myLine = line ? { dist: +(+line.dist || 0).toFixed(3), how: String(line.how || 'points') } : null;
+      this.myLine = line ? { dist: +(+line.dist || 0).toFixed(3), how: String(line.how || 'points'), ...(line.trust ? { trust: String(line.trust) } : {}) } : null;
       if (this.connected) this.emit({ k: 'frame', slot: this.me, line: this.myLine });
     }
     // this player's check mark, in the common frame ([x, y, z] or null)
