@@ -8,7 +8,8 @@
 //
 //   new LineUp(session, space, { keeper, store, key, say, life, aligner }); setKeeper(k, blind) when an XR session starts
 //   trust                          may a player who cannot see the room walk by it? 'ok'; 'half': one spot is new and the other is not; 'unsure': it came
-//                                  back or was carried by something that may be wrong, and nobody has looked yet ('lineOk': somebody did)
+//                                  back or was carried by something that may be wrong, and nobody has looked yet ('lineOk': somebody did). The others are told too, as their
+//                                  figure of this player would stand in a wrong place. Who sees the crosses says by closing the line-up that one new spot is right
 //   ACTIONS                        the ids of its buttons: add them to the session's `actions`
 //   press(id)                      one of them was pressed on this page's menu -> true when it was one of ours
 //   update(nowMs, dt, tips, stands)        every frame; tips: hands.tips() of this page's own hands (floor plan); stands: hands.stands(): a controller
@@ -116,7 +117,7 @@
       if (id === 'lineUp') {
         this.active = !this.active;
         if (this.active) { A.beginSession(); this.say(A.leaning ? 'Line up: stand the controller on the end of its handle on spot 1 and lean it round in a circle' : A.frame ? 'Line up: rest a fingertip on spot 1 to place the spots again, or use the fields' : `Line up: rest an index fingertip on spot 1 for ${A.cfg.dwell} s`); }
-        else { A.endSession(); if (A.rev !== this.savedRev) this.save(); this.say(A.frame ? `Lined up on two spots ${Math.round(A.frame.dist * 100)} cm apart` : 'Not lined up: you play alone'); }
+        else { if (!this.blind) this._new.clear(); A.endSession(); if (A.rev !== this.savedRev) this.save(); this.say(A.frame ? `Lined up on two spots ${Math.round(A.frame.dist * 100)} cm apart` : 'Not lined up: you play alone'); }
         return true;
       }
       const m = /^p([123])(create|delete|lock)$/.exec(id);
@@ -159,12 +160,13 @@
       if (A.rev !== this.savedRev && Date.now() - this.savedAt > 1000) this.save();
     }
     // the line-up to everybody when it changed (at most twice a second, unless forced)
-    _tell(force, nowMs = Date.now()) {
-      const f = this.aligner.frame, key = f ? `${(f.dist || 0).toFixed(3)}|${f.how}` : '';
+    _tell(force, nowMs) {
+      const f = this.aligner.frame, trust = this.trust === 'ok' ? undefined : this.trust, key = f ? `${(f.dist || 0).toFixed(3)}|${f.how}|${trust}` : '';
       if (key === this.toldKey && !force) return;
       if (!force && nowMs - this.toldAt < 500) return;
-      this.toldAt = nowMs; this.toldKey = key;
-      this.session.setLined(f ? { dist: f.dist || 0, how: f.how || 'points' } : null);
+      if (!force) this.toldAt = nowMs;
+      this.toldKey = key;
+      this.session.setLined(f ? { dist: f.dist || 0, how: f.how || 'points', trust } : null);
     }
     _check(nowMs) {
       const c = this.aligner.lastCheck, key = c ? c.map((v) => (+v).toFixed(4)).join(',') : '';

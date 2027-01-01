@@ -66,7 +66,7 @@
       if (!p || p.name !== 'presence') return false;
       if (!this.guard.fresh(p.type, p.slot, p.clock)) { this.stats.old++; return false; }
       this.session.seen(p.slot, nowMs);
-      this.last.set(p.slot, { at: nowMs, clock: p.clock, data: p.data });
+      if (!(this.session.lined(p.slot) || {}).trust) this.last.set(p.slot, { at: nowMs, clock: p.clock, data: p.data });      // (a line-up in doubt: it stays where it was last right)
       if (!this.space.ok) return false;
       const { head, sources } = this._own(p.data);
       // each point's and joint's speed (their clock), smoothed: s.points[i].v, s.jv[i]
@@ -98,9 +98,10 @@
       }));
       return { head: [c[0], c[1], sp.yawFromCommon(h[2]), c[2], h[4]], sources };
     }
-    // Who sits in a slot (the menus' info says it): page, an id each headset keeps; xr: in a headset now. Once true it stays: whoever takes the
-    // headset off still stands there, a PC tab never did
-    tag(slot, page, xr) { const w = this.who.get(slot); this.who.set(slot, { page: page || (w && w.page), xr: !!xr || !!(w && w.xr) }); }
+    // Who sits in a slot (the menus' info says it): page, an id each headset keeps; xr: in a headset now (true), a headset
+    // whose player has not entered yet (undefined: somebody may stand there), a PC tab (false). Once true it stays: whoever takes the headset off still
+    // stands there, a PC tab never did
+    tag(slot, page, xr) { const w = this.who.get(slot); this.who.set(slot, { page: page || (w && w.page), xr: (w && w.xr) || xr }); }
     // Where everybody is AS FAR AS WE KNOW, for a player who cannot see the room: also who went quiet or whose page is gone (live: false, where they
     // were last seen), because the person may still stand there. Never dropped by time: a lost one goes when the same headset is back, or when a
     // live player's head comes within CLEAR of the place. A slot is not a person: somebody else may get it. Their hands go at once: an arm does not stay out.
@@ -108,7 +109,7 @@
     known(nowMs) {
       const S = this.session, out = [];
       if (!this.space.ok) return out;
-      for (const [slot, p] of this.last) out.push(Object.assign({ key: slot, slot, live: nowMs - p.at <= this.fresh && S.peers.has(slot) && !!S.lined(slot), age: nowMs - p.at }, this.who.get(slot), this._own(p.data)));
+      for (const [slot, p] of this.last) out.push(Object.assign({ key: slot, slot, live: nowMs - p.at <= this.fresh && S.peers.has(slot) && S.placed(slot), age: nowMs - p.at }, this.who.get(slot), this._own(p.data)));
       for (const p of this.gone) out.push(Object.assign({ key: p.key, slot: p.slot, page: p.page, xr: p.xr, live: false, age: nowMs - p.at }, this._own(p.data)));
       for (const p of out) if (!p.live) p.sources = p.sources.filter((s) => s.foot);
       const live = out.filter((p) => p.live);
