@@ -9,7 +9,7 @@ import { createDraw } from './draw.js';
 import { RAISE } from './stand.js';
 import { createSound } from './sound.js';
 
-const A = window.APP, T = window.TUMBLE, M = window.MUMR;
+const A = window.APP, T = window.TUMBLE;
 const stream = T.makeStream(60);
 const sound = createSound();
 let app = null, draw = null, course = null, courseKey = null, lastFrame = performance.now();
@@ -27,23 +27,18 @@ function courseOf(s) {
 }
 
 // ---- the Tables page (tabledrag.js): the only time hands do anything to tables. Picking a real one: everybody's pointing lights one up, this page asks for its own player's pinch
-const tablesOpen = (s) => !!s && s.phase === 'setup' && s.page === 'tables';
 const picker = new T.TablePick();
-function pickTables(a, now, s, tables) {
-  const hands = (a.gestures || []).map((g) => {
-    const from = g.point && a.toCommon(g.point.from), tip = g.point && a.toCommon(g.point.from.map((v, i) => v + g.point.dir[i]));
-    return { id: g.id, mine: MINE.has(g.id), start: g.kind === 'pinch' && g.start && !!g.at, at: g.at && a.toCommon(g.at), point: g.point && { from, dir: tip.map((v, i) => v - from[i]) } };
-  });
-  const r = picker.update({ open: tablesOpen(s), tables, slabs: A.slabs(courseOf(s), s), over: s && s.table && s.table.virtual ? s.table : null }, hands, now);
+function pickTables(a, now, s) {
+  const r = picker.see(s, serverRoom(), A.slabs(courseOf(s), s), a.gestures || [], now, { toCommon: a.toCommon, mine: (id) => MINE.has(id) });
   if (r.ask) { hostBody().ask('table', { id: r.ask }); app.life(`tumblekeep: asked for table ${r.ask}`); }
-  return r.pointed;
+  return r;
 }
 // ---- the virtual table in somebody's fists (tabledrag.js): the page of whoever holds it draws it where their hands are, at once; the others see it
 // where the host says it is (also after a stone's step: net.js STONES). Let go, it is asked for there, and stays drawn there until the host has laid the course again
 const drag = new T.TableDrag();
 let sentAt = 0, asked = null, held = null;
 function heldTable(a, now, s, snap) {
-  const tb = tablesOpen(s) ? s.table : null, theirs = snap && snap.drag && snap.drag.slot !== a.S.me ? snap.drag : null;
+  const tb = T.tablesOpen(s) ? s.table : null, theirs = snap && snap.drag && snap.drag.slot !== a.S.me ? snap.drag : null;
   // (a hand at a panel means the panel, never the table: headset run 2026-12-22)
   const slabs = A.slabs(courseOf(s), s), fists = (a.gestures || []).filter((g) => g.kind === 'fist' && g.at).map((g) => { const at = a.toCommon(g.at); return { id: g.id, at, start: g.start && !slabs.some((b) => T.nearSlab(at, b)), mine: MINE.has(g.id) }; });
   const pose = drag.update(theirs ? null : tb && A.shown(s, held).table, fists, s ? T.minTable(s.map) : undefined), done = drag.take();      // (somebody else's fists have it: theirs count; taken again before the host has laid it: from where it is drawn)
@@ -88,8 +83,7 @@ app = await createApp({
   bodies: () => [{ token: T.TOKEN, type: 'tumble', policy: 'host', slowEvery: 0, adapter: T.pageAdapter(stream) }],
   setup: ({ common }) => { draw = createDraw({ THREE, parent: common }); },
   draw: (a, now) => {
-    const s = state(), tables = tablesOpen(s) ? M.room.tables(serverRoom(), T.minTable(s.map)) : [], snap = stream.at(now);
-    const pointed = pickTables(a, now, s, tables); held = heldTable(a, now, s, snap);
+    const s = state(), snap = stream.at(now), { tables, pointed } = pickTables(a, now, s); held = heldTable(a, now, s, snap);
     draw.update({ state: s, held, course: courseOf(s), snap, tables, pointed, now, clock: a.S.serverNow(), hands: mossyHands(a), note: hostHere() ? '' : NO_HOST, touches: { main: a.boardTouches('main') } });
     sound.update(s, snap, Math.min(0.1, (now - lastFrame) / 1000), a.S.serverNow());
     lastFrame = now;

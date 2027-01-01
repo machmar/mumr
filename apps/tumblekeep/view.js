@@ -38,6 +38,8 @@ const courseOf = (s) => { const k = JSON.stringify(s && [s.table, s.map, s.set &
 // each player: a cone for the head (pointing where they look) and a dot on every hand joint, in the player's colour; a controller is its own model, as on the headsets
 const ctlGroup = new THREE.Group(); world.add(ctlGroup);
 const controllers = createControllers({ THREE, renderer, scene, world: ctlGroup });
+// which tables the players could pick and which ones they point at, worked out from everybody's hands just as their own pages do it (tabledrag.js)
+const grips = new M.grab.Grips(), picker = new T.TablePick();
 const drawn = new Map(), mtx = new THREE.Matrix4();
 function playerObj(slot) {
   let o = drawn.get(slot);
@@ -76,8 +78,9 @@ function frame() {
   for (const [slot, o] of [...drawn]) if (!here.has(slot)) { world.remove(o.head, o.dots); drawn.delete(slot); }
   controllers.update(held); ctlGroup.visible = true;                   // (shown again each frame: the webcam page's Hands switch hides it)
   const smp = feed.sample(T.TOKEN, null, at);
-  draw.update({ state: s, held: smp && smp.data.drag, course: courseOf(s), snap: smp ? smp.data : null, tables: [], pointed: null, now: performance.now(), clock: at, hands });
-  const now = performance.now(); sound.update(s, smp ? smp.data : null, Math.min(0.1, (now - last) / 1000), at); last = now;
+  const now = performance.now(), c = courseOf(s), { tables, pointed } = picker.see(s, S.doc.room ? S.doc.room.data : null, A.slabs(c, s), grips.update(hands).filter((g) => !hands.some((h) => h.id === g.id && h.rest)), now);      // (a resting hand touches nothing: app.js)
+  draw.update({ state: s, held: smp && smp.data.drag, course: c, snap: smp ? smp.data : null, tables, pointed, now, clock: at, hands });
+  sound.update(s, smp ? smp.data : null, Math.min(0.1, (now - last) / 1000), at); last = now;
   const st = feed.status();
   hud.textContent = `${feed.ready ? 'connected' : 'waiting for the server'}, ${st.players} player(s)` +
     (s ? `\n${s.phase}, map ${s.map}, gates orange ${Math.round(s.gates[0])} : ${Math.round(s.gates[1])} blue, gold ${s.gold.join(' : ')}${s.phase === 'over' ? `, ${['orange', 'blue'][s.winner]} wins` : ''}` : '\nno game state yet (is the host running?)');

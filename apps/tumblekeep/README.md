@@ -9,9 +9,9 @@ rolling at the other side's gate while that side builds blocks in its way. No tu
 gate damage and winning, mossy hands, a display for each side and a general board, the ready ring, the steering arrow and sounds. **Step 1 of the
 revised gameplay** (the design doc, "The order to build it in") is in too: the slow heavy boulder, the flick, courses that rise by 15%, the win in
 the ear, and the Game settings page. Marek tried step 1 on a headset on 2026-12-22, all five maps, and it was changed as he played (his notes: the design doc,
-"The third headset run"). **Step 2** (2026-12-23, not tried on a headset yet): gold from the sky, fixed blocks that are real things from the grab, mossy hands, and
-boulders whose lights fail. **Step 3, begun** (2026-12-23, not tried on a headset yet): the first map features, the giants' snore on the crossing, the dew pools on the double spiral, and the millstone and the crumbling bridges on the fork; and the traps a player buys for the other side's road, on every map (the mouth that swallows, the falling road and the chisel, chosen at the tunnels). **Step 4** (2026-12-24 and 25, not tried on a headset yet): the blocks' sleeping faces, the living giants, the swinging trunk, the moss bed, the ramp, the stone owls on their pedestals, and the giant's own hand that makes the boulder on all five maps.
-The switchbacks' big drop and the giant's belly, the double spiral's hollow trees, and the S's valley and banked bends, are built too (2026-12-25, not tried on a headset yet).
+"The third headset run"). **Step 2** (2026-12-23): gold from the sky, fixed blocks that are real things from the grab, mossy hands, and
+boulders whose lights fail. **Step 3, begun** (2026-12-23): the first map features, the giants' snore on the crossing, the dew pools on the double spiral, and the millstone and the crumbling bridges on the fork; and the traps a player buys for the other side's road, on every map (the mouth that swallows, the falling road and the chisel, chosen at the tunnels). **Step 4** (2026-12-24 and 25): the blocks' sleeping faces, the living giants, the swinging trunk, the moss bed, the ramp, the stone owls on their pedestals, and the giant's own hand that makes the boulder on all five maps.
+The switchbacks' big drop and the giant's belly, the double spiral's hollow trees, and the S's valley and banked bends, are built too (2026-12-25). What has been played on headsets and what has not: "What to try on the headset", below.
 The webcam page is built too (2026-12-31; the match that night was recorded with it, 58 minutes). Not yet: the hollow log. What is left, in order: `docs/superpowers/plans/2026-12-25-tumblekeep-what-is-left.md`.
 
 ## Run it
@@ -89,9 +89,20 @@ side's stick, as long as no hand holds that stick. Lift the index finger off the
 
 ## What to try on the headset
 
-Not tried yet: two players at once, a real table, controllers (the thumbstick's direction), "Next
-boulder: right after the flick", a low course, and all of step 2: how fixed blocks feel in the hand and when thrown, how often gold falls and whether it is worth steering for, the moss
-on a real hand (the engine keeps real hands in front of everything, so it only shows where it is thicker than the hand). Starting values to tune are constants at the top of `course.js` (sizes, rise, the ward), `rules.js`
+Marek played it alone in runs 4 to 8, in run 7 a match on each map (his notes: `docs/superpowers/plans/2026-12-*-tumblekeep-*run*-notes.md`).
+
+**Played by several people on 2026-12-31**, by the host's log: two whole matches, on the fork (11 minutes) and on the switchbacks (26 minutes), each won in the ear. Three headsets were in both, with hands seen on both
+sides; one of them had been opened for controllers only (`?hands=off`). Both were on a virtual table. In them: gold picked up, fixed and loose blocks, the stick and the flick, the crumbling bridges and their stones, the belly, moss beds,
+swinging trunks, ramps, both owls, and all three traps (the mouth only once). Real tables were picked during Setup, often by accident (Marek).
+
+**Not tried on a headset yet:**
+- What was built on 2027-01-01: the Tables page, the ramp as a real kicker, the switchbacks' edge that helps only a fairly straight boulder down, moss from a held block, the new prices, trunks and chisels that thrown blocks break,
+  the new places of the traps' buttons, a hand that nobody sees being gone.
+- A match on a real table.
+- What that log does not show: whether the thumbstick's direction feels right, "Next boulder: right after the flick", a low course, and the moss on a real hand as it was made again after run 5
+  (it bends with the fingers, and the hand's cutout gives way to it): no hand was overgrown in the two matches.
+
+How fixed blocks feel in the hand, and whether gold is worth steering for, is for the players to say. Starting values to tune are constants at the top of `course.js` (sizes, rise, the ward), `rules.js`
 (gold and meteorites, costs, damage, the settings) and `referee.js` (blocks, the boulder's weight, the flick).
 
 ## Files
