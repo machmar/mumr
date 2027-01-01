@@ -144,7 +144,7 @@ must collide, put them in one set.
 
 ## 6. Testing
 
-1. **Node first.** `node --test` runs everything (about 770 tests, one to two minutes). One file: `node --test engine/test/props.test.js`.
+1. **Node first.** `node --test` runs everything (about 1400 tests; Tumblekeep's `giant-hand*` ones are slow, the engine's own take a minute: `node --test engine/test/*.test.js`). One file: `node --test engine/test/props.test.js`.
    Two pretend headsets: `const hub = new Hub({ bodies, owned }); const S = new M.session.Session(hub.link('A'), session); hub.flush();`
    (engine/test/hubfake.js). Python: `py -3 -m unittest discover -s engine/server/tests -p "test_*.py"`.
 2. **Two browser tabs.** `node tools/run.js app --http`, then `/?name=A&frame=0,0,0` and `/?name=B&frame=1,0.5,40`. Add `&room=demo` for a
