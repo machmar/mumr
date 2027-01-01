@@ -2,10 +2,11 @@
 // columns at its end of the table. Light stones on a slab are its buttons: one goes in under a fingertip, one that cannot be pressed now lies flat and is overgrown. What they say, where the
 // stones lie and where it all stands: logic.js (board, sideBoard, mainPose, sidePose), from the shared state, so every page draws the same (Rule 1); the engine only presses the stones (app.js).
 // Beside the stand between the tunnels a small slate says what the thing on it does (logic.js words, wordsPose).
-//   const st = createStands(THREE);  st.group;  st.kit(kit)  (model.js, once it is loaded: the columns)
+//   const st = createStands(THREE);  st.group;  st.still (the general one's slab, arm and columns: it does not go along while the table is carried)
+//    st.kit(kit)  (model.js, once it is loaded: the columns)
 //   st.update({ state, course, note, touches: { main: app.boardTouches('main') }, build: [0..1, 0..1], now })
 //   RAISE: how high a stone stands out of its slab: app.js lets a fingertip press there
-// Draw calls: the arm, all columns, and one for all five slabs with their stones (a words' slate: 246 triangles).
+// Draw calls: the arm, the columns (two), and one for all five slabs with their stones (a words' slate: 246 triangles).
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const A = window.APP, T = window.TUMBLE;
@@ -48,6 +49,22 @@ function drawPlan(g, id, x, y, w, h) {
   for (const r of roads) { g.strokeStyle = '#15171a'; g.lineWidth = 24; line(r); g.strokeStyle = GLOW[r.side]; g.lineWidth = 9; line(r); }
   for (const r of roads) dot(g, ...at(r.P[0]), 12, PALE);
 }
+// what a stone with no words does, cut into it: an arrow, a turn, more, less
+function drawIcon(g, what, x, y, r, ink) {
+  const line = (...P) => { g.beginPath(); P.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...p)); g.stroke(); };
+  g.save(); g.translate(x, y); g.strokeStyle = ink; g.lineWidth = r * 0.34; g.lineCap = g.lineJoin = 'round';
+  if (what === 'minus' || what === 'plus') { line([-r, 0], [r, 0]); if (what === 'plus') line([0, -r], [0, r]); }
+  else if (what === 'cw' || what === 'ccw') { if (what === 'ccw') g.scale(-1, 1); g.beginPath(); g.arc(0, 0, r, -2.6, 1.2); g.stroke(); const a = 1.2, [u, v] = [r * Math.cos(a), r * Math.sin(a)]; line([u + 0.62 * r, v + 0.1 * r], [u, v], [u + 0.12 * r, v - 0.66 * r]); }
+  else { g.rotate({ right: 0, down: 1.5708, left: 3.14159, up: -1.5708 }[what]); line([-r, 0], [r, 0]); line([0.3 * r, -0.7 * r], [r, 0], [0.3 * r, 0.7 * r]); }
+  g.restore();
+}
+// the Tables page: the table as a plan in the middle of the stones that move it, in its own shape and with the map's roads, and its numbers between the stones that change them
+function drawTable(g, s) {
+  const x = 326, y = 470, t = s.table, k = t ? Math.min(270 / t.l, 190 / t.w) : 0;
+  if (t) { g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(x - (t.l * k) / 2, y - (t.w * k) / 2, t.l * k, t.w * k); drawPlan(g, s.map.id, x, y, t.l * k - 36, t.w * k - 36); g.strokeStyle = PALE; g.lineWidth = 5; g.strokeRect(x - (t.l * k) / 2, y - (t.w * k) / 2, t.l * k, t.w * k); }
+  cut(g, t ? t.what : 'No table yet', x, t ? 592 : y, 32, { w: 300 });
+  for (const r of s.rows) { say(g, r.label, 890, r.y - 34, 30); cut(g, r.value, 890, r.y + 16, 56, { w: 220 }); }
+}
 function drawGate(g, q, x, y) {
   const c = GLOW[q.side]; cut(g, q.label, x, y, 46); y += 42;
   g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(x - 164, y + 8, 328, 262); g.fillStyle = '#5d5a55'; g.fillRect(x - 148, y + 64, 145, 198); g.fillRect(x + 3, y + 64, 145, 198); g.fillStyle = '#75726b'; g.fillRect(x - 178, y, 356, 64);
@@ -61,12 +78,14 @@ function drawGate(g, q, x, y) {
 function paintMain(g, f, lay) {
   const s = lay.face, W = f.px;
   g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 4; g.strokeRect(34, f.bare + 22, W - 68, f.py - f.bare - 52); g.strokeStyle = 'rgba(255,255,255,0.10)'; g.lineWidth = 2; g.strokeRect(37, f.bare + 26, W - 74, f.py - f.bare - 58);
-  cut(g, s.title.toUpperCase(), W / 2, 200, 54, { w: W - 160 }); if (s.note) say(g, s.note, W / 2, 246, s.kind === 'settings' ? 26 : 30, { w: W - 130 });      // (below the fingertips, also for somebody who looks from above)
+  cut(g, s.title.toUpperCase(), W / 2, 200, 54, { w: W - 160 }); if (s.note) say(g, s.note, W / 2, 246, s.kind === 'setup' || s.kind === 'match' ? 30 : 26, { w: W - 130 });      // (below the fingertips, also for somebody who looks from above)
   if (s.kind === 'setup') { drawPlan(g, s.map.id, 335, 430, 430, 230); cut(g, s.map.label, 335, 612, 50, { w: 490 }); }
+  if (s.kind === 'tables') { drawTable(g, s); say(g, s.map.needs, 890, 722, 26, { w: 500 }); }
   if (s.kind === 'match') s.gates.forEach((q, i) => drawGate(g, q, i ? 880 : 320, 296));
   for (const b of lay.buttons) {                                       // the stones' faces, a sheet lower than where they lie
     const y = b.y + f.py, x = b.x + b.w / 2, ink = b.off ? 'rgba(40,38,32,0.75)' : INK, w = b.w - 56;
     if (b.off) for (let i = 0; i < 900; i++) { const u = chance(i, 1, b.x) * b.w, v = chance(i, 2, b.y) * b.h; if (Math.min(u, b.w - u, v, b.h - v) > Math.min(30, 0.13 * b.h) * chance(i, 3, 3) + 4) continue; g.fillStyle = chance(i, 4, 4) > 0.5 ? '#3c5d24' : '#537e34'; g.beginPath(); g.arc(b.x + u, y + v, 4 + 7 * chance(i, 5, 5), 0, 7); g.fill(); }
+    if (b.icon) { drawIcon(g, b.icon, x, y + b.h / 2, 26, ink); continue; }
     const big = b.big ? 78 : Math.min(42, b.h * 0.38); cut(g, b.label, x, y + b.h * (b.value ? (b.big ? 0.42 : 0.36) : 0.53), big, { fill: ink, w }); if (b.value) say(g, b.value, x, y + b.h * (b.big ? 0.79 : 0.72), b.big ? 32 : 29, { fill: b.off ? ink : INK2, w, weight: b.active ? 800 : 600 });
     if (b.active) { g.strokeStyle = INK; g.lineWidth = 5; g.strokeRect(b.x + 15, y + 13, b.w - 30, b.h - 26); }                      // (it is not as it normally is: a line carved round it)
   }
@@ -110,13 +129,13 @@ function paintWords(g, f, { face: s }) {
   lines.forEach((l, i) => say(g, l, f.px / 2, 290 + (i - (lines.length - 1) / 2) * 74, px, { fill: PALE, w: f.px - 90 }));
 }
 export function createStands(THREE) {
-  const group = new THREE.Group(); let fonts = 0, arm = null, armKey = null, kit = null, stone = null, stoneKey = null;
+  const group = new THREE.Group(), still = new THREE.Group(); let fonts = 0, arm = null, armKey = null, kit = null;
   document.fonts.load && new FontFace('Cinzel', `url(${CINZEL})`, { weight: '800' }).load().then((f) => { document.fonts.add(f); fonts++; }, () => {});
-  new GLTFLoader().loadAsync(new URL('models/arm.glb', import.meta.url).href).then(({ scene }) => { scene.updateMatrixWorld(true); scene.traverse((o) => { if (o.isMesh) { arm = new THREE.Mesh(o.geometry.clone().applyMatrix4(o.matrixWorld), o.material); arm.userData.y = arm.geometry.attributes.position.array.slice(); } }); if (arm) group.add(arm); }, (e) => console.error('tumblekeep: the arm did not load, its slab floats', e));
+  new GLTFLoader().loadAsync(new URL('models/arm.glb', import.meta.url).href).then(({ scene }) => { scene.updateMatrixWorld(true); scene.traverse((o) => { if (o.isMesh) { arm = new THREE.Mesh(o.geometry.clone().applyMatrix4(o.matrixWorld), o.material); arm.userData.y = arm.geometry.attributes.position.array.slice(); } }); if (arm) still.add(arm); }, (e) => console.error('tumblekeep: the arm did not load, its slab floats', e));
 
-  function display(f, stones, rough, crest, paint) {
+  function display(f, stones, rough, crest, paint, into = group) {
     const S = sheet(f, stones), tex = new THREE.CanvasTexture(S.c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const bone = new THREE.Bone(), own = { bone, tex, p: null, n: null, t: null, fresh: false, moved: false }, k = f.w / f.px, h = f.py * k; bone.rotation.order = 'YXZ'; group.add(bone);
+    const bone = new THREE.Bone(), own = { bone, tex, p: null, n: null, t: null, fresh: false, moved: false }, k = f.w / f.px, h = f.py * k; bone.rotation.order = 'YXZ'; into.add(bone);
     const spot = (down) => (x, y) => [x / f.w + 0.5, 1 - ((0.5 - y / h) * f.py + down) / S.H], bare = (x, y) => [x / f.w + 0.5, (0.1 + 0.8 * Math.min(1, Math.max(0, y / h + 0.5))) * (PLAIN / S.H)];
     let shape = null, look = null, ranges = [], last = 0, seen = null; const height = new Map();
     return { own, show(pose, lay, extra, touches, now) {
@@ -158,7 +177,7 @@ export function createStands(THREE) {
     } else for (const d of all) if (d.moved) { const a = slabs.geometry.attributes.position; a.array.set(d.p, 3 * d.first); a.needsUpdate = true; }
     for (const d of all) d.fresh = d.moved = false;
   }
-  const main = display(A.FACE.main, true, 0.012, 0, paintMain), sides = [0, 1].map(() => display(A.FACE.side, false, 0.012, 0.03, paintSide)), slates = [0, 1].map(() => display(A.FACE.words, false, 0.003, 0, paintWords));
+  const main = display(A.FACE.main, true, 0.012, 0, paintMain, still), sides = [0, 1].map(() => display(A.FACE.side, false, 0.012, 0.03, paintSide)), slates = [0, 1].map(() => display(A.FACE.words, false, 0.003, 0, paintWords));
 
   // the arm reaches down to the floor: what of it would be under the floor is pressed flat there (it is as long as the highest table needs)
   function setArm(pose) {
@@ -173,20 +192,22 @@ export function createStands(THREE) {
   }
   const FOOT = [[-3, 0, 0.05], [-2, -1, 0.09], [-1, -1, 0.04], [0, -1, 0.07], [1, -1, 0.05], [3, 0, 0.12], [4, 1, 0.16], [4, 2, 0.08], [3, 3, 0.15], [2, 5, 0.1], [0, 5, 0.17], [-1, 5, 0.12], [-3, 3, 0.09], [-3, 2, 0.13], [5, 2, 0.05]].map(([i, j, t]) => [i, j + 2, t]);      // (round the arm, which comes out of the floor 18 cm behind the slab)
   const CARRY = (b) => [[-1, 0, b], [0, 0, b - 0.02], [1, 0, b], [0, 1, b + 0.17], [-1, 1, b + 0.09], [1, 1, b + 0.05], [-2, 1, 0.5 * b], [2, 1, 0.36 * b], [-2, 0, 0.16], [2, 0, 0.24], [0, 2, 0.66 * b], [-1, -1, 0.07], [1, -1, 0.12], [-3, 1, 0.2], [3, 0, 0.08], [1, 2, 0.42 * b], [-1, 2, 0.54 * b]];
-  function setStone(poses) {
-    const key = JSON.stringify(poses); if (key === stoneKey) return; stoneKey = key; if (stone) { group.remove(stone); stone.geometry.dispose(); }
-    const h = (A.FACE.side.py / A.FACE.side.px) * A.FACE.side.w, all = columns(poses[0], FOOT, 1); poses.slice(1).forEach((p, k) => { if (p) all.push(...columns(p, CARRY(p.h - (h / 2) * Math.cos(p.pitch) - 0.006), 2 + k)); });
-    const L = T.pillars(all); L.p = L.p.map((v) => v * GROWN); stone = kit.stone(L); group.add(stone);
+  const stones = new Map();                                             // (group -> { key, mesh })
+  function setStone(into, poses, list) {
+    const key = JSON.stringify(poses), was = stones.get(into); if (was && was.key === key) return; if (was && was.mesh) { into.remove(was.mesh); was.mesh.geometry.dispose(); }
+    const all = poses.flatMap((p, k) => (p ? list(p, k) : [])); let mesh = null;
+    if (all.length) { const L = T.pillars(all); L.p = L.p.map((v) => v * GROWN); mesh = kit.stone(L); into.add(mesh); } stones.set(into, { key, mesh });
   }
+  const SIDE_H = (A.FACE.side.py / A.FACE.side.px) * A.FACE.side.w, foot = (p) => columns(p, FOOT, 1), carry = (p, k) => columns(p, CARRY(p.h - (SIDE_H / 2) * Math.cos(p.pitch) - 0.006), 2 + k);
   // what they say is worked out ten times a second (their stones move in every picture): it was a quarter of the game's own work on a headset (run 6)
   const EVERY = 100; let laid = null;
   function lay({ state, course, note, build, now }) {
     if (laid && laid.course === course && now >= laid.now && now - laid.now < EVERY) return laid;
-    return laid = { course, now, pose: A.mainPose(course), at: [A.sidePose(course, 0), A.sidePose(course, 1)], main: A.board(state, { note: note || '' }), sides: [0, 1].map((k) => { const l = A.sideBoard(state, k); return [l, l.face.making ? Math.floor(10 * ((build && build[k]) || 0)) / 10 : 0]; }), slates: [0, 1].map((k) => [A.wordsPose(course, k), A.words(state, k)]) };
+    return laid = { course, now, pose: A.mainPose(course, state), at: [A.sidePose(course, 0), A.sidePose(course, 1)], main: A.board(state, { note: note || '' }), sides: [0, 1].map((k) => { const l = A.sideBoard(state, k); return [l, l.face.making ? Math.floor(10 * ((build && build[k]) || 0)) / 10 : 0]; }), slates: [0, 1].map((k) => [A.wordsPose(course, k), A.words(state, k)]) };
   }
-  return { group, kit: (k) => { kit = k; stoneKey = null; }, update({ state, course, note, touches, build, now }) {
+  return { group, still, kit: (k) => { kit = k; }, update({ state, course, note, touches, build, now }) {
     const L = lay({ state, course, note, build, now }), { pose, at } = L;
     main.show(pose, L.main, 0, touches && touches.main, now); sides.forEach((s, k) => s.show(at[k], ...L.sides[k], null, now)); slates.forEach((s, k) => s.show(...L.slates[k], 0, null, now)); join([main, ...sides, ...slates].map((d) => d.own));
-    if (arm) setArm(pose); if (kit) setStone([pose, ...at]);
+    if (arm) setArm(pose); if (kit) { setStone(still, [pose], foot); setStone(group, at, carry); }
   } };
 }

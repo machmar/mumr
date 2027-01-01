@@ -10,7 +10,7 @@ const made = [];
 function match(l = 1.4, w = 0.7, height = 1) {
   const planes = [M.room.tablePlane(table(l, w))], session = { peers: new Map([[0, {}], [1, {}]]), doc: {}, emit() {} }, ref = new Referee({ Engine: M.physics.JoltWorld, session, room: { local: () => ({ planes }) }, life: () => {} }); made.push(ref);
   ref.step(1 / 60, 16, []); ref.command('map', { id: 'switchbacks' }); while (ref.rules.s.set.height !== height) ref.command('set', { id: 'height' });
-  ref.command('table', { id: M.room.tables(ref.realRoom(), K.minTable('switchbacks')).find((x) => x.ok).id }); assert.ok(ref.command('start')); return ref;
+  ref.command('page', { id: 'tables' }); ref.command('table', { id: M.room.tables(ref.realRoom(), K.minTable('switchbacks')).find((x) => x.ok).id }); assert.ok(ref.command('start')); return ref;
 }
 let clock = 0; const tick = (ref) => { clock += 1000 / 60; ref.step(1 / 60, clock, []); };
 // side k's boulder rolls from `at` (m along its lane), `off` beside its middle, at `u` (1: as fast as rolling the whole course down) -> the boulder

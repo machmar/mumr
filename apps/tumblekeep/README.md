@@ -18,7 +18,7 @@ The webcam page is built too (2026-12-31; the match that night was recorded with
 
 - Headsets: `node tools/run.js tumblekeep` (the server starts the host, which needs `jolt-physics`: `npm install`).
 - Two browser tabs: `node tools/run.js tumblekeep --http`, then `/?name=A&frame=0,0,0&room=demo` and `/?name=B&frame=1,0.5,40&room=demo&ctrl=1`.
-  The demo room's table is too small (0.8 x 0.6 m), so press **Virtual table** on the general board.
+  The demo room's table is too small (0.8 x 0.6 m), so press **Tables** on the general board, then **Virtual table**.
 - Over a webcam's picture, on the PC the webcam is plugged into: `https://<PC>:8443/webcam.html` (the players and the game together, with a recorder;
   Start camera, then click the line-up's floor spots or press Find points: docs/ARCHITECTURE.md 6c). Click once in the page for the game's sound.
 - The host's log: `apps/tumblekeep/mumr-server.log` (`tumblekeep:` lines: the map, the table, start, launches, blocks, why a boulder broke,
@@ -27,8 +27,12 @@ The webcam page is built too (2026-12-31; the match that night was recorded with
 ## How it plays
 
 1. **Setup**, on the general board beside the table: **Next map** picks the map (the S, the crossing, switchbacks, the double spiral, the fork).
-   Point at a real table big enough (at least 1.0 x 0.5 m, for some maps more; outlined white) and pinch, or press **Virtual table** (pressed again: the table
-   moves to in front of you). Make a fist inside it to move it; with a second fist it turns too.
+   **Tables** opens the page where the table is chosen (`art/tables-page.jpg`). It is the only place where tables can be changed, for everybody, and only in Setup:
+   - Point at a real table that is big enough (outlined white; red: too small for this map) and pinch, or pull the trigger.
+   - **Virtual table** puts one in front of you; pressed again, the same one moves there. Make a fist inside it to move it. A second fist turns it, and pulls it bigger or smaller.
+   - The stones change it in steps: its length and width (10 cm), its height (5 cm, from 50 to 120), its place (5 cm) and its turn (15 degrees). Everybody sees a step at once; the course is laid when the stones have been
+     left alone for a moment. It is never smaller than the map needs, and at most 3 x 1.5 m.
+   - **Done** closes the page, and so does a match that starts. On every other page hands do nothing to tables, and the host refuses all of it (`referee.js`).
 2. **Start**, standing at your end: the end you are nearer is your side (orange or blue). Your side's display stands at your corner: gold,
    your gate's health, your boulder, the prices, the players.
 3. Your boulder builds up for 40 s on its pad; a ring glows round it when it is ready. **Push the stick** (on the shelf at your end) and it rolls off,

@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const N = require('./net.js');
 
-const O = { sticks: [[0.5, -1], [0, 0]], boulders: [2, 0], build: [1, 0.25], pulls: [0.5, 0], drag: { slot: 1, cx: 1.5, cy: -0.25, ang: 0.5 }, items: [
+const O = { sticks: [[0.5, -1], [0, 0]], boulders: [2, 0], build: [1, 0.25], pulls: [0.5, 0], drag: { slot: 1, cx: 1.5, cy: -0.25, ang: 0.5, hx: 0.75, hy: 0.375, z: 0.625 }, items: [
   { i: 0, kind: 0, side: 0, p: [1, 2, 0.8], q: [0, 0, 0, 1] }, { i: 7, kind: 4, side: 1, val: 90, p: [1.1, 2, 0.75], q: [0, 0, 0.7071, 0.7071] }] };
 
 test('pack and unpack round-trip; a short or lying packet is refused', () => {
@@ -19,9 +19,9 @@ test('pack and unpack round-trip; a short or lying packet is refused', () => {
 });
 test('blend moves the items between two states and keeps the newer header', () => {
   const a = N.unpack(new DataView(N.pack(O).buffer));
-  const O2 = JSON.parse(JSON.stringify(O)); O2.items[0].p = [2, 2, 0.8]; O2.build = [1, 0.5];
+  const O2 = JSON.parse(JSON.stringify(O)); O2.items[0].p = [2, 2, 0.8]; O2.build = [1, 0.5]; O2.drag.hx = 1.25;
   const b = N.unpack(new DataView(N.pack(O2).buffer)), m = N.blend(a, b, 0.5);
-  assert.ok(Math.abs(m.items[0].p[0] - 1.5) < 1e-6); assert.ok(Math.abs(m.build[1] - 0.5) < 0.01);
+  assert.ok(Math.abs(m.items[0].p[0] - 1.5) < 1e-6); assert.ok(Math.abs(m.build[1] - 0.5) < 0.01); assert.strictEqual(m.drag.hx, 1);
 });
 test('the millstone\'s turn is in the packet', () => {
   const T = require('./net.js'), b = T.pack({ items: [{ i: 60200, kind: T.KIND.mill, side: 0, val: 0, p: [1, 2, 0.8], q: [0, 0, Math.sin(0.4), Math.cos(0.4)] }] }), u = T.unpack(new DataView(b.buffer));

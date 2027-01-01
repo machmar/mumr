@@ -4,7 +4,7 @@
 // No THREE and no DOM; the Node tests drive it with pretend hands and a pretend clock.
 (function (T) {
   const need = (n) => (typeof module !== 'undefined' ? require(`./${n}.js`) : T);
-  const K = need('course'), Ln = need('land'), PO = need('post'), Ru = need('rules'), N = need('net'), SC = need('screw'), B = need('traps/base'), Se = need('selector'), Tr = need('trunk'), Ow = need('owl'), Ra = need('ramp'), Be = need('belly');
+  const K = need('course'), MP = need('maps'), TD = need('tabledrag'), Ln = need('land'), PO = need('post'), Ru = need('rules'), N = need('net'), SC = need('screw'), B = need('traps/base'), Se = need('selector'), Tr = need('trunk'), Ow = need('owl'), Ra = need('ramp'), Be = need('belly');
   const M = typeof module !== 'undefined' ? require('../../engine/client/index.js') : globalThis.MUMR;
   const Q = M.physics.quat;
   // knob height above the shelf, pinch reach, hand offset for full tilt; and how far it has to be pushed to let a ready boulder roll off without a flick
@@ -75,7 +75,7 @@
       this.boulders = six(() => null); this.before = six(() => null); this.still = six(() => 0); this.speed = six(() => 0); this.off = six(() => 0); this.touch = six(() => ({ blk: null, v: [0, 0], took: 0 })); this.blast = six(() => false); this.onRoad = six(() => false); this.over_ = six(() => null); this.cracked = [null, null]; this.armed = [false, false]; this.blocks = []; this.breaks = [];
       this.sticks = [0, 1].map(() => ({ hand: null, off: [0, 0, 0], tilt: [0, 0], dir: null, heldS: 0, pad: false }));
       this.flicks = [0, 1].map(() => ({ hand: null, from: 0, pull: 0 }));
-      this.turned = 0; this.bridgeKey = ''; this.seen = new Map(); this.nextId = 2; this.ruins = []; this.holds = new Map(); this.palms = new Map(); this.shut = new Map(); this.lastGrips = []; this.down = []; this.drag = null;      // drag: { slot, cx, cy, ang, at } the virtual table in somebody's fists; holds: hand id -> { blk, prev, v } a block in a hand. A fixed block has a body too, until it takes root on a lane
+      this.turned = 0; this.bridgeKey = ''; this.seen = new Map(); this.nextId = 2; this.ruins = []; this.holds = new Map(); this.palms = new Map(); this.shut = new Map(); this.lastGrips = []; this.down = []; this.drag = null;      // drag: { slot, cx, cy, ang, hx, hy, z, at } the virtual table in somebody's fists, or moved by the Tables page's stones (slot N.STONES): shown there at once, the course is laid when it is let go, or the stones have been left alone; holds: hand id -> { blk, prev, v } a block in a hand. A fixed block has a body too, until it takes root on a lane
       this.publish();
     }
     destroy() { if (this.world.destroy) this.world.destroy(); }
@@ -123,27 +123,38 @@
       this.life(`tumblekeep: ${SIDE[k]}'s boulder is split into three`); return b.p;
     }
 
+    // the virtual table is let go, whoever held it: it stays where everybody saw it last. After the stones the general board stays where it is, too
+    endDrag() { const d = this.drag, t = this.rules.s.table; this.drag = null; if (d && t && t.virtual) this.rules.setTable(Object.assign({}, t, this.shape(d)), d.slot === N.STONES && !this.boardClose(d)); }
+    // the general board, where it stands on the Tables page (`seat`), would be less than 10 cm from the table there
+    boardClose(t) { const at = this.rules.s.seat; return !at || TD.tableGap(t, TD.boardAt(at)) < 0.1; }
+    // where a virtual table is asked to be and how big (left out: as big as it is), within what the map needs and the biggest there is
+    shape(a) { const t = this.rules.s.table || {}, q = MP.tableSize(this.rules.s.map, 2 * (Number.isFinite(a.hx) ? a.hx : t.hx), 2 * (Number.isFinite(a.hy) ? a.hy : t.hy)); return { cx: a.cx, cy: a.cy, ang: a.ang, hx: q.l / 2, hy: q.w / 2, z: Number.isFinite(a.z) ? Math.max(MP.HEIGHTS[0], Math.min(MP.HEIGHTS[1], +a.z.toFixed(4))) : t.z }; }
+
     // ---- the boards' and the pages' requests (anybody may ask anything): -> true if it did something
     command(what, a = {}, from = null) {
       const r = this.rules, s = r.s, ph = s.phase, fin = (...v) => v.every(Number.isFinite);
+      // tables change only on the Tables page (Marek, 2027-01-01: real ones kept being picked by accident); while somebody's fists hold the virtual one, only they change it
+      if (this.drag && this.drag.slot === N.STONES && !['nudge', 'raise', 'drag', 'move'].includes(what)) this.endDrag();
+      const open = ph === 'setup' && s.page === 'tables', free = open && !(this.drag && this.drag.slot !== N.STONES), virtual = !!s.table && s.table.virtual;
       const ok = {
         table: () => {
-          if (ph !== 'setup') return false;
-          const t = M.room.tables(this.realRoom(), K.minTable(s.map)).find((x) => x.id === a.id && x.ok);
-          return !!t && r.setTable(Object.assign({}, t, { virtual: false }));
+          const min = K.minTable(s.map), t = free && M.room.tables(this.realRoom(), min).find((x) => x.id === a.id);
+          if (t && !t.ok) r.say(`That table is too small: this map needs ${min.l} x ${min.w} m`);
+          return !!t && t.ok && r.setTable(Object.assign({}, t, { virtual: false }));
         },
-        // a new virtual table, or the one there is moved to where it is asked for
-        virtual: () => ph === 'setup' && fin(a.cx, a.cy, a.ang) && r.setTable(Object.assign({ id: 'virtual', virtual: true }, VIRTUAL, { cx: a.cx, cy: a.cy, ang: a.ang })),
-        move: () => ph === 'setup' && !!s.table && s.table.virtual && fin(a.cx, a.cy, a.ang) && !(this.drag && this.drag.slot !== from) && r.setTable(Object.assign({}, s.table, { cx: a.cx, cy: a.cy, ang: a.ang })) && !(this.drag = null),
+        // a new virtual table, or the one there is, as big and as high as it is, moved to where it is asked for
+        virtual: () => free && fin(a.cx, a.cy, a.ang) && r.setTable(Object.assign({ id: 'virtual', virtual: true }, VIRTUAL, virtual ? s.table : {}, this.shape(Object.assign({}, VIRTUAL, virtual ? s.table : {}, a)))),
+        move: () => open && virtual && fin(a.cx, a.cy, a.ang) && !(this.drag && this.drag.slot !== from) && r.setTable(Object.assign({}, s.table, this.shape(a))) && !(this.drag = null),
         // someone holds the virtual table in their fists (tabledrag.js): everybody sees it there, and the course is laid again where it is let go.
         // The first one who took it keeps it; `drag` without a place, or `move`, ends it
         drag: () => {
           if (this.drag && this.drag.slot !== from && this.t - this.drag.at < 1) return false;
-          this.drag = ph === 'setup' && s.table && s.table.virtual && Number.isInteger(from) && fin(a.cx, a.cy, a.ang) ? { slot: from, cx: a.cx, cy: a.cy, ang: a.ang, at: this.t } : null;
+          this.drag = open && virtual && Number.isInteger(from) && fin(a.cx, a.cy, a.ang) ? Object.assign({ slot: from, at: this.t }, this.shape(a)) : null;
           return false;                                                     // (nothing in the Document changed)
         },
         map: () => { const ids = K.MAPS.map((m) => m.id); return r.setMap(a.id && ids.includes(a.id) ? a.id : ids[(ids.indexOf(s.map) + 1) % ids.length]); },
         start: () => {
+          this.endDrag(); this.followTable();
           if (ph !== 'setup' || !this.course) return false;
           const slots = this.here(), count = [0, 0], sides = {};
           for (const k of slots) if (this.seen.has(k)) { sides[k] = Ru.sideOf(this.course, this.seen.get(k)); count[sides[k]]++; }
@@ -152,13 +163,21 @@
           return r.start(slots, (k) => sides[k], this.t);
         },
         again: () => { if (ph === 'setup') return false; this.clearPlay(); return r.again(this.t); },
-        // the game settings: a page of the general board, one for everybody
-        page: () => r.showPage(a.id), set: () => r.set(a.id, a.v), normal: () => r.setBack(),
-        // End: back to Setup with the same table (to change the map or the table); the virtual table raised or lowered
+        // the general board's page, one for everybody: the game settings, the tables
+        page: () => { if (!r.showPage(a.id)) return false; if (s.page !== 'tables') this.endDrag(); return true; }, set: () => r.set(a.id, a.v), normal: () => r.setBack(),
+        // End: back to Setup with the same table (to change the map or the table)
         end: () => { if (ph === 'setup') return false; this.clearPlay(); return r.endMatch(); },
-        raise: () => ph === 'setup' && !!s.table && s.table.virtual && fin(a.dz) && r.setTable(Object.assign({}, s.table, { z: Math.max(0.5, Math.min(1.2, +(s.table.z + a.dz).toFixed(4))) })),
-      }[what];
-      const did = ok ? !!ok() : false;
+        // the stones of the Tables page, a step each: the virtual table higher (m); longer, wider (m), turned (rad), along itself and across (m)
+        raise: () => fin(a.dz) && ok.nudge({ z: a.dz }),
+        nudge: (by = a) => {
+          const keys = ['l', 'w', 'turn', 'x', 'y', 'z'].filter((k) => by[k] !== undefined), t = this.drag || s.table; if (!free || !virtual || !keys.length || !fin(...keys.map((k) => by[k]))) return false;
+          const { l = 0, w = 0, turn = 0, x = 0, y = 0, z = 0 } = by, c = Math.cos(t.ang), q = Math.sin(t.ang);
+          this.drag = Object.assign({ slot: N.STONES, at: this.t }, this.shape({ cx: t.cx + x * c - y * q, cy: t.cy + x * q + y * c, ang: t.ang + turn, hx: t.hx + l / 2, hy: t.hy + w / 2, z: t.z + z }));
+          if (this.boardClose(this.drag)) this.endDrag();
+          return true;
+        },
+      };
+      const did = Object.hasOwn(ok, what) ? !!ok[what]() : false;
       if (did) { this.life(`tumblekeep: ${what}${a.id ? ` ${a.id}` : ''}`); this.followTable(); }
       this.publish();
       return did;
@@ -181,7 +200,7 @@
     // ---- one host tick: dt seconds, nowMs, everybody's hands (common frame)
     step(dt, nowMs, hands) {
       dt = Math.min(dt, 0.025); this.t += dt; this.nowMs = nowMs; hands = (hands || []).filter((h) => !h.foot);
-      if (this.drag && this.t - this.drag.at > 1) this.drag = null;            // (whoever held it is gone)
+      if (this.drag && this.t - this.drag.at > (this.drag.slot === N.STONES ? 0.7 : 1)) this.endDrag();            // (whoever held it is gone, or the stones have been left alone)
       this.followRoom();
       this.followTable();
       for (const h of hands) { const k = slotOf(h), p = h.points && h.points[0]; if (k !== null && p) this.seen.set(k, [p.x, p.y]); }
@@ -213,7 +232,7 @@
         else if (near && near.d <= 0.3) {
           this.rules.s.table = Object.assign({}, near.x, { virtual: false });
           if (this.rules.s.phase === 'match') { this.rules.resetBoulders(this.t); this.rules.say('The table moved: the course is built again'); } else this.rules._touch();
-        } else { this.clearPlay(); this.rules.toSetup('The table is gone: pick one again'); this.life('tumblekeep: the table is gone'); }
+        } else { this.clearPlay(); this.rules.toSetup('The table is gone: press Tables and pick one'); this.life('tumblekeep: the table is gone'); }
       }
       this.roomKey = null;
     }
@@ -223,7 +242,9 @@
         this.tableKey = key;
         this.course = K.courseOf(this.rules.s);
         // the scenery is solid too, worked out from the table and the map like the course
-        const land = this.course && Ln.landscape(this.course.table, this.course.map, this.course.height, this.course.features, this.course.drawn);
+        // (its land is worked out in the table's own directions, and takes most of the time: a table that is only moved, turned or raised keeps it, as on the pages: draw.js drawLand)
+        const c = this.course, lk = c && JSON.stringify([c.table.hx, c.table.hy, c.map, c.height, c.features, c.drawn]); if (lk !== this.landKey) { this.landKey = lk; this.landOf = c && Ln.landscape(c.table, c.map, c.height, c.features, c.drawn); }
+        const land = this.landOf;
         this.scenery = (land ? Ln.solids(land, this.course) : []).concat(this.course ? PO.postSolids(this.course) : []);      // (the big hands' posts on every map)
         this.rules.s.perches = this.course ? Ow.perches(this.course, this.scenery) : [[], []]; this.scenery = this.scenery.concat(this.course ? Ow.perchSolids(this.course, this.rules.s.perches) : []); this.rules._touch();
         this.clearPlay();
