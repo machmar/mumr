@@ -31,29 +31,29 @@ export function createDraw({ THREE, parent }) {
   const box = (size, m) => { const o = new THREE.Mesh(BOX, m); o.scale.set(size[0], size[2], size[1]); return o; };
   const place = (o, p, q) => { o.position.copy(v3(p)); if (q) setQ(o, q); return o; };
 
-  // ---- the tables (Setup): an outline on each top, white if it can be picked, red if too small; the pointed one brighter
-  const tableG = new THREE.Group(); root.add(tableG);
+  // ---- the tables, only while the Tables page is open: a band round each real top, white if it can be picked, red if too small, brighter when anybody points at it; and round the virtual one, at the size it has in somebody's fists
+  const tableG = new THREE.Group(), BAND = 0.014, bandOf = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.35 }), edge = new THREE.Mesh(new THREE.BufferGeometry(), bandOf(0xffffff)); parent.add(tableG); root.add(edge);
+  const band = (hx, hy) => mergeGeometries([[2 * hx, BAND, 0, hy + BAND / 2], [2 * hx, BAND, 0, -hy - BAND / 2], [BAND, 2 * hy, hx + BAND / 2, 0], [BAND, 2 * hy, -hx - BAND / 2, 0]].map(([l, w, x, y]) => new THREE.BoxGeometry(l, 0.006, w).translate(x, 0.004, -y)));
   let tablesKey = null;
   function drawTables(list, pointed, show) {
     tableG.visible = show;
     if (!show) return;
     const key = JSON.stringify(list.map((t) => [t.id, t.ok]));
     if (key !== tablesKey) {
-      tablesKey = key; tableG.clear();
+      tablesKey = key; for (const l of tableG.children) { l.geometry.dispose(); l.material.dispose(); } tableG.clear();
       for (const t of list) {
-        const c = Math.cos(t.ang), s = Math.sin(t.ang), pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => v3([t.cx + i * t.hx * c - j * t.hy * s, t.cy + i * t.hx * s + j * t.hy * c, t.z + 0.004]));
-        const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: t.ok ? 0xffffff : 0xff4040, transparent: true, opacity: 0.35 }));
-        line.userData.id = t.id; tableG.add(line);
+        const line = new THREE.Mesh(band(t.hx, t.hy), bandOf(t.ok ? 0xffffff : 0xff4040));
+        line.position.copy(v3([t.cx, t.cy, t.z])); line.rotation.y = t.ang; line.userData.id = t.id; tableG.add(line);
       }
     }
-    for (const l of tableG.children) l.material.opacity = l.userData.id === pointed ? 1 : 0.35;
+    for (const l of tableG.children) l.material.opacity = pointed && pointed.has(l.userData.id) ? 1 : 0.35;
   }
 
   // ---- the virtual table: a top and four legs, one mesh
   const virt = new THREE.Mesh(new THREE.BufferGeometry(), M.wood); root.add(virt);
   let virtKey = null;
-  function drawVirtual(t) {
-    virt.visible = !!(t && t.virtual);
+  function drawVirtual(t, open, held) {
+    virt.visible = !!(t && t.virtual); edge.visible = virt.visible && open; edge.material.opacity = held ? 1 : 0.35; edge.material.depthTest = !held;      // (held: seen through the land, which keeps its old size till then)
     if (!virt.visible) return;
     const key = JSON.stringify(t);
     if (key === virtKey) return;
@@ -61,13 +61,14 @@ export function createDraw({ THREE, parent }) {
     const parts = [new THREE.BoxGeometry(2 * t.hx, 0.04, 2 * t.hy).translate(0, t.z - 0.02, 0)];
     for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) parts.push(new THREE.BoxGeometry(0.05, t.z - 0.04, 0.05).translate(i * (t.hx - 0.06), (t.z - 0.04) / 2, -j * (t.hy - 0.06)));
     virt.geometry = mergeGeometries(parts); virt.position.set(t.cx, 0, -t.cy); virt.rotation.y = t.ang;
+    edge.geometry.dispose(); edge.geometry = band(t.hx, t.hy); edge.position.set(t.cx, t.z, -t.cy); edge.rotation.y = t.ang;
   }
 
   // ---- the course: its land, or one instanced mesh a kind of fixture (a few hundred boxes) and the shelves; the trays' blocks
   const courseG = new THREE.Group(); root.add(courseG);
   const sticks = [0, 1].map((k) => { const g = new THREE.Group(), rod = new THREE.Mesh(ROD, M.stick), knob = new THREE.Mesh(BALL, M.side[k]), base = new THREE.Mesh(BALL, M.stick); knob.scale.setScalar(0.012); base.scale.set(0.02, 0.006, 0.02); g.add(rod, knob, base); root.add(g); return { g, rod, knob, base }; });
   const KINDS_ = ['fixed', 'loose'];
-  const hands3d = createHands(THREE), stands = createStands(THREE), owls = createOwls(THREE, root), blocks = owls.with(createBlocks(THREE, root)), selector = createSelector(THREE, blocks), trays = KINDS_.map((n) => ({ kind: n, at: [null, null], pair: createPair(THREE, (k) => blocks.make(n, k)) })); root.add(hands3d.group, stands.group, selector.group);
+  const hands3d = createHands(THREE), stands = createStands(THREE), owls = createOwls(THREE, root), blocks = owls.with(createBlocks(THREE, root)), selector = createSelector(THREE, blocks), trays = KINDS_.map((n) => ({ kind: n, at: [null, null], pair: createPair(THREE, (k) => blocks.make(n, k)) })); root.add(hands3d.group, stands.group, selector.group); parent.add(stands.still);
   const gateBox = [null, null], fell = [null, null];                        // a plain map's gates; when each gate fell (this page's clock), null: it stands
   let courseKey = null, kit = null, land = null, landKey = null;
   loadKit(THREE).then((k) => { kit = k; stands.kit(k); courseKey = null; }, (e) => console.error('tumblekeep: the kit did not load, plain boxes instead', e));
@@ -351,17 +352,18 @@ export function createDraw({ THREE, parent }) {
     for (const b of list) if (seenBurst !== null && b.n > seenBurst) nature.fly(b.kind, b.p, b.n, b.side, now);
     if (seenBurst !== null) seenBurst = Math.max(seenBurst, top);
   }
-  // held: where somebody's fists have the virtual table now ({ cx, cy, ang }), or null: all of it moves as one, nothing is built again
+  // held: where somebody's fists have the virtual table now, and how big, or where its stones have moved it ({ cx, cy, ang, hx, hy, z }), or null: all of it moves as one, and only the plain table and the band round it get the size at once; the course is laid on it when it is let go. The general board stays where it is (stands.still)
   function hold(t, held) {
     const on = !!(t && held), a = on ? held.ang - t.ang : 0, c = Math.cos(a), s = Math.sin(a);
     root.rotation.y = a;
-    if (on) root.position.set(held.cx - (t.cx * c - t.cy * s), 0, -(held.cy - (t.cx * s + t.cy * c))); else root.position.set(0, 0, 0);
+    if (on) root.position.set(held.cx - (t.cx * c - t.cy * s), held.z - t.z, -(held.cy - (t.cx * s + t.cy * c))); else root.position.set(0, 0, 0);
   }
   function update({ state, course, snap, tables, pointed, now, clock, hands, held, note, touches }) {
+    const open = !!state && state.phase === 'setup' && state.page === 'tables', seen = A.shown(state, held), was = state && state.table;
     hold(state && state.table, held);
     drawPops(state, course, now || 0);
-    drawTables(tables || [], pointed, !!state && state.phase === 'setup');
-    drawVirtual(state && state.table);
+    drawTables(tables || [], pointed, open);
+    drawVirtual(was && Object.assign({}, was, { hx: seen.table.hx, hy: seen.table.hy }), open, held);
     drawCourse(course);
     drawGates(state, now || 0); drawBridges(state, snap, course); drawBellies(snap, course); drawTrees(snap, course); drawTraps(state, snap, course, now || 0);
     drawWards(course, now || 0);
@@ -374,7 +376,7 @@ export function createDraw({ THREE, parent }) {
     drawSticks(course, snap && snap.sticks);
     drawBodies(course, snap, state, now || 0); blocks.update(now || 0); owls.update(state, snap, course, kit, now || 0, nature.fly);
     nature.update(state, hands, now || 0, course, clock);
-    stands.update({ state, course, note, touches, build: snap && snap.build, now: now || 0 });
+    stands.update({ state: seen, course, note, touches, build: snap && snap.build, now: now || 0 });
   }
   return { root, update, land: () => land };
 }

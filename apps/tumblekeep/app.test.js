@@ -17,14 +17,15 @@ test('the state goes to every page, and a virtual table stays when its maker lea
   assert.deepStrictEqual(sb.doc.tumble.table, STATE.table);
 });
 const by = (lay, id) => lay.buttons.find((b) => b.id === id), can = (lay, id) => { const b = by(lay, id); return !!b && !b.off; };
-test('the general board: the map as its roads, the table button (Move it here once there is a table), Start, then the gates and Again', () => {
+test('the general board: the map as its roads, Tables, Start, then the gates and Again', () => {
   const lay = (s) => A.board(s, {}), none = Object.assign({}, STATE, { table: null });
-  assert.match(by(lay(none), 'virtual').value, /put one here/i); assert.match(by(lay(STATE), 'virtual').value, /move it here/i);
+  assert.ok(can(lay(none), 'tables') && by(lay(none), 'tables').big && by(lay(none), 'tables').active, 'with no table Tables is the stone that stands out'); assert.ok(!by(lay(STATE), 'tables').big); assert.match(by(lay(STATE), 'tables').value, /virtual.*1\.40 x 0\.70 m/);
+  for (const id of ['virtual', 'raise', 'lower']) assert.ok(!by(lay(STATE), id), `${id}: only on the Tables page`);
   assert.ok(can(lay(STATE), 'map') && /fork/i.test(lay(STATE).face.map.label) && lay(STATE).face.map.id === 'fork');
-  assert.ok(!can(lay(none), 'start') && can(lay(STATE), 'start')); assert.match(lay(none).face.note, /point at a real table/i);
-  const small = lay(Object.assign({}, STATE, { table: Object.assign({}, STATE.table, { hx: 0.3 }) })); assert.ok(!can(small, 'start')); assert.match(small.face.note, /too small.* m/i);
+  assert.ok(!can(lay(none), 'start') && can(lay(STATE), 'start')); assert.match(lay(none).face.note, /press tables/i);
+  const small = lay(Object.assign({}, STATE, { table: Object.assign({}, STATE.table, { hx: 0.3 }) })); assert.ok(!can(small, 'start')); assert.match(small.face.note, /too small.* m.*tables/i); assert.ok(by(small, 'tables').big);
   const m = Object.assign({}, STATE, { phase: 'match', gates: [80, 45], hits: [2, 3], sides: { 0: 0, 1: 1 } });
-  assert.ok(can(lay(m), 'again') && !by(lay(m), 'map'));
+  assert.ok(can(lay(m), 'again') && !by(lay(m), 'map') && !by(lay(m), 'tables'));
   assert.deepStrictEqual(lay(m).face.gates.map((g) => [g.label, g.left, g.hits]).sort(), [['Blue', 45, 3], ['Orange', 80, 2]]);
   assert.match(lay(Object.assign({}, m, { phase: 'over', winner: 1 })).face.title, /blue wins/i);
   assert.ok(A.board(null, {}).buttons.length > 0, 'a board before the host has said anything'); assert.match(A.board(null, { note: 'No host' }).face.note, /no host/i);
@@ -39,14 +40,23 @@ test('each side\'s display: its gold, its gate, its boulder, the prices and its 
   assert.match(A.sideBoard(Object.assign({}, s, { phase: 'over', winner: 1 }), 0).face.title, /you lose/i);
   assert.strictEqual(A.sideBoard(null, 0).face.gold, 0);
 });
-test('the board moves a virtual table up and down in Setup (fists move and turn it), and has End during and after a match', () => {
-  for (const id of ['raise', 'lower']) { assert.ok(can(A.board(STATE), id), id); assert.ok(!can(A.board(Object.assign({}, STATE, { table: Object.assign({}, STATE.table, { virtual: false }) })), id), 'a real table does not move'); }
-  assert.match(by(A.board(STATE), 'lower').value, /74 cm/);
+test('the Tables page: a virtual table\'s size, height, turn and place, each with stones that stop at its limits; a real table stays as it is', () => {
+  const on = (table, o) => A.board(Object.assign({}, STATE, { page: 'tables', map: 's', table: table && Object.assign({}, STATE.table, table) }, o)), STEPS = Object.keys(A.STEPS), off = (lay) => STEPS.filter((id) => !can(lay, id)).sort();
+  assert.ok(STEPS.length === 12 && STEPS.every((id) => by(on({}), id))); assert.deepStrictEqual(off(on({ hx: 0.8, hy: 0.4 })), []); assert.deepStrictEqual(off(on({})), ['shorter', 'narrower'].sort()); assert.deepStrictEqual(off(on({ hx: 1.5, hy: 0.75, z: 1.2 })), ['longer', 'raise', 'wider'].sort()); assert.deepStrictEqual(off(on({ hx: 0.8, hy: 0.8, z: 0.5 })), ['lower', 'wider'].sort());
+  assert.strictEqual(off(on({ virtual: false })).length, 12); assert.strictEqual(off(on(null)).length, 12); for (const t of [{}, { virtual: false }, null]) assert.ok(can(on(t), 'virtual') && can(on(t), 'main'));
+  assert.deepStrictEqual(on({ hx: 0.8, hy: 0.4 }).face.rows.map((r) => r.value), ['1.60 m', '0.80 m', '74 cm']); assert.match(on({}).face.title, /tables/i); assert.match(on(null).face.note, /point at a real table/i); assert.match(on({}).face.note, /fist/i); assert.match(on({ hx: 0.5 }).face.note, /too small.*1\.4 x 0\.7 m/i); assert.match(on({}, { say: 'That table is too small' }).face.note, /that table/i);
+  assert.match(by(on(null), 'virtual').value, /put one here/i); assert.match(by(on({}), 'virtual').value, /move it here/i);
+});
+test('while the table is held the board says what it is then, and its stones are those', () => {
+  const s = Object.assign({}, STATE, { page: 'tables', map: 's' }), held = { slot: 1, cx: 1, cy: 0, ang: 0, hx: 0.85, hy: 0.45, z: 0.8 }, lay = A.board(A.shown(s, held));
+  assert.deepStrictEqual(lay.face.rows.map((r) => r.value), ['1.70 m', '0.90 m', '80 cm']); assert.ok(!can(A.board(s), 'shorter') && can(lay, 'shorter')); assert.strictEqual(A.shown(s, null), s); assert.strictEqual(A.shown(null, held), null); assert.ok(!('slot' in A.shown(s, held).table));
+});
+test('the general board has End during and after a match', () => {
   assert.ok(can(A.board(Object.assign({}, STATE, { phase: 'match', sides: {} })), 'end') && can(A.board(Object.assign({}, STATE, { phase: 'over', winner: 0, sides: {} })), 'end'));
 });
 test('every stone lies on its slab, below the giant\'s fingers, and none on another; a page keeps its size', () => {
   const R = require('./rules.js'), m = Object.assign({}, STATE, { phase: 'match', sides: {}, set: new R.Rules().s.set });
-  for (const s of [null, STATE, Object.assign({}, STATE, { table: null }), m, Object.assign({}, m, { phase: 'over', winner: 0 }), Object.assign({}, m, { page: 'settings' }), Object.assign({}, STATE, { page: 'settings' })]) {
+  for (const s of [null, STATE, Object.assign({}, STATE, { table: null }), m, Object.assign({}, m, { phase: 'over', winner: 0 }), Object.assign({}, m, { page: 'settings' }), Object.assign({}, STATE, { page: 'settings' }), Object.assign({}, STATE, { page: 'tables' }), Object.assign({}, STATE, { page: 'tables', table: null })]) {
     const lay = A.board(s, {}); assert.deepStrictEqual([lay.w, lay.h], [A.FACE.main.px, A.FACE.main.py]);
     for (const b of lay.buttons) { assert.ok(b.x >= 40 && b.x + b.w <= lay.w - 40 && b.y >= A.FACE.main.bare && b.y + b.h <= lay.h - 35, b.id); assert.ok(b.w * (A.FACE.main.w / lay.w) >= 0.04 && b.h * (A.FACE.main.w / lay.w) >= 0.034, `${b.id} is big enough for a finger`); }
     lay.buttons.forEach((a, i) => lay.buttons.slice(i + 1).forEach((b) => assert.ok(a.x + a.w + 8 <= b.x || b.x + b.w + 8 <= a.x || a.y + a.h + 8 <= b.y || b.y + b.h + 8 <= a.y, `${a.id} and ${b.id}`)));
@@ -55,7 +65,7 @@ test('every stone lies on its slab, below the giant\'s fingers, and none on anot
 test('the displays stand where they did: the general one beside the table turned to it, each side\'s at its corner turned to its player; the map is drawn as seen from there', () => {
   const T = require('./course.js'), c = T.courseOf(STATE), m = A.mainPose(c), s0 = A.sidePose(c, 0), s1 = A.sidePose(c, 1);
   assert.ok(Math.abs(m.y + 0.65) < 1e-9 && Math.abs(m.yaw - Math.PI / 2) < 1e-9 && Math.abs(m.h - 1.24) < 1e-9);
-  assert.ok(s0.x < 0.3 && s1.x > 1.7 && Math.cos(s0.yaw) < 0 && Math.cos(s1.yaw) > 0); assert.ok(A.mainPose(null).h > 1 && A.sidePose(null, 0) === null);
+  assert.ok(s0.x < 0.3 && s1.x > 1.7 && Math.cos(s0.yaw) < 0 && Math.cos(s1.yaw) > 0); assert.deepStrictEqual(A.mainPose(null, STATE), m, 'also beside a table that is too small for the map, which has no course'); assert.ok(A.mainPose(null).h > 1 && A.sidePose(null, 0) === null);
   for (const { id } of require('./maps.js').MAPS) { const p = A.plan(id); assert.ok(p.roads.length >= 2 && p.roads.every((r) => r.P.length > 1 && (r.side === 0 || r.side === 1)), id); }
   const o = A.plan('s').roads.find((r) => r.side === 0).P[0]; assert.ok(o[0] > 0, 'orange starts at its own end: on the right for somebody who looks at this display');
 });

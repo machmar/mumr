@@ -64,12 +64,15 @@ Marek picked B (2026-12-16). Why: a boulder game lives or dies on how the boulde
 
 ### Picking the table
 
+*(Changed 2027-01-01, M: real tables kept being picked by accident. All of this now happens only on the general board's **Tables page**, in Setup, and the host refuses it anywhere else. There the virtual table
+also gets its size, 3 x 1.5 m at most and never less than the map needs, with two fists or with stones. How it works: `apps/tumblekeep/README.md`, "How it plays".)*
+
 - In Setup, every real table top in `S.doc.room` that is big enough glows faintly in the room (drawn in `app.common`). A table too small
   for the shortest course glows red and cannot be picked.
 - Anyone points at a table and pinches (or pulls the trigger) to pick it. The choice goes into the Document, so everyone sees the same
   table light up.
 - **Virtual table:** a button on the shared board puts a plain wooden table in front of whoever pressed it. Its pose lives in the
-  Document. Anyone can drag it by its edge in Setup. Its top is added to the room as the app's own slab (room.js supports `thick` for an
+  Document. Anyone can move it with a fist inside it, on the Tables page. Its top is added to the room as the app's own slab (room.js supports `thick` for an
   app's slab), so the physics and the hands treat it like a real table. It is also the fallback when there is no room scan or no table
   big enough.
 - The table is locked during a match.
@@ -674,7 +677,7 @@ Lifting a loose block on a flat palm came with the third headset run (below).
 He played alone on the S, on a virtual table. *(All of it is his; what was done about it stands behind it.)*
 
 - **Moving the table is horrible:** it lags, and a pinch at its edge takes it by accident. Only a **fist inside the table** should move it; with a second fist it should also turn, between the
-  two hands. No turn buttons on the board. (Built: `tabledrag.js`.)
+  two hands. No turn buttons on the board. (Built: `tabledrag.js`. Since 2027-01-01 there are turn stones too, on the Tables page, which he asked for.)
 - **He could not tell which colour he was** (issue 8). He played the orange end for a whole match while the game had him as blue.
 - **Blocks go through the scenery.** (Built: giants, columns, trees and stones are solid.)
 - **A hole in the columns at the start of each track.** (Fixed.)

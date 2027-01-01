@@ -12,7 +12,7 @@ function started([l, w] = [1.4, 0.7], height = 1, pull = 0.07) {
   const T_ = { cx: 0, cy: 0, hx: l / 2, hy: w / 2, ang: 0, z: 0.74 }, session = { peers: new Map([[0, {}], [1, {}]]), doc: {}, emit(e) { if (e.k === 'tkstate') this.doc.tumble = e.s; } };
   const ref = new Referee({ Engine: M.physics.JoltWorld, session, room: { local: () => ({ planes: [M.room.tablePlane(T_)] }) }, life: () => {} }); made.push(ref); run(ref, 0.1);
   assert.ok(ref.command('map', { id: 's' })); while (ref.rules.s.set.height !== height) assert.ok(ref.command('set', { id: 'height' }));
-  assert.ok(ref.command('table', { id: M.room.tables(ref.realRoom(), K.MIN_TABLE).find((x) => x.ok).id })); run(ref, 0.1, () => [hand('p0-left', 0, [-l / 2 - 0.3, 0, 1]), hand('p1-left', 1, [l / 2 + 0.3, 0, 1])]); assert.ok(ref.command('start'));
+  ref.command('page', { id: 'tables' }); assert.ok(ref.command('table', { id: M.room.tables(ref.realRoom(), K.MIN_TABLE).find((x) => x.ok).id })); run(ref, 0.1, () => [hand('p0-left', 0, [-l / 2 - 0.3, 0, 1]), hand('p1-left', 1, [l / 2 + 0.3, 0, 1])]); assert.ok(ref.command('start'));
   ref.rules.s.boulders[0].since = -1e3; run(ref, 0.05); ref.flick(0, pull / 0.7); return ref;
 }
 const steer = (ref) => { const b = ref.boulderBody(0), c = ref.course, l = c.lanes[0], q = K.along(l.main, l.cumMain, K.locate(c, 0, b.p).at + 0.08), d = [q[0] - b.p[0], q[1] - b.p[1]], n = Math.hypot(...d) || 1, a = ref.stickAxes(0); ref.sticks[0].tilt = [(d[0] * a.f[0] + d[1] * a.f[1]) / n, (d[0] * a.r[0] + d[1] * a.r[1]) / n]; };

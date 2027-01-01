@@ -45,6 +45,9 @@
   const byId = (id) => MAPS.find((m) => m.id === id) || MAPS[0];
   // the smallest table a map fits on with its lanes kept apart (lane and both rails)
   const minTable = (id) => byId(id).min || { l: 1.0, w: 0.5 };
+  // the biggest virtual table, and the size one gets that is asked to be l x w m: whole centimetres, big enough for the map, never wider than long
+  const MAX_TABLE = { l: 3, w: 1.5 }, HEIGHTS = [0.5, 1.2];      // (HEIGHTS: how low and how high its top can be)
+  function tableSize(id, l, w) { const m = minTable(id), fit = (v, a, b) => Math.max(a, Math.min(b, Math.round(v * 100) / 100)); l = fit(l, m.l, MAX_TABLE.l); return { l, w: fit(w, m.w, Math.min(l, MAX_TABLE.w)) }; }
 
   // a path's points in frame units, each [x, y, h | undefined]; curves sampled every `step` frame units, sharp corners rounded
   function samplePath(cmds, round = 0, step = 3) {
@@ -87,5 +90,5 @@
     return out;
   }
 
-  Object.assign(T, { MAPS, mapById: byId, minTable, samplePath });
+  Object.assign(T, { MAPS, mapById: byId, minTable, MAX_TABLE, HEIGHTS, tableSize, samplePath });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.TUMBLE = globalThis.TUMBLE || {}));

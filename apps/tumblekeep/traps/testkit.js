@@ -13,7 +13,7 @@ const hand = (id, slot, at, pinch) => ({ id, slot, pinch, points: [{ name: 'thum
 function started(map = 's', height = 1) {
   const session = { peers: new Map([[0, {}], [1, {}]]), doc: {}, emit(e) { if (e.k === 'tkstate') this.doc.tumble = e.s; } }, room = { planes: [M.room.tablePlane(TABLE)] };
   const ref = new Referee({ Engine: M.physics.JoltWorld, session, room: { local: () => room }, life: () => {} }); made.push(ref); run(ref, 0.1);
-  assert.ok(ref.command('map', { id: map })); while (ref.rules.s.set.height !== height) assert.ok(ref.command('set', { id: 'height' })); assert.ok(ref.command('table', { id: M.room.tables(ref.realRoom(), K.MIN_TABLE).find((x) => x.ok).id }));
+  assert.ok(ref.command('map', { id: map })); while (ref.rules.s.set.height !== height) assert.ok(ref.command('set', { id: 'height' })); ref.command('page', { id: 'tables' }); assert.ok(ref.command('table', { id: M.room.tables(ref.realRoom(), K.MIN_TABLE).find((x) => x.ok).id }));
   run(ref, 0.1, () => [0, 1].map((k) => hand(`p${k}-left`, k, K.toCommon(ref.course, [(k ? 1 : -1) * (ref.course.table.hx + 0.3), 0, 0.3]), false))); assert.ok(ref.command('start')); ref.rules.s.set.meteor = 0; ref.rules.s.nuggets = []; return ref;
 }
 // side k's boulder on lane j's road, `back` m before the place x (spotOn) and `off` m beside the middle, rolling at v m/s

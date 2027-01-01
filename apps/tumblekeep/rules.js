@@ -60,7 +60,7 @@
 
   class Rules {
     // opts: { random (() -> 0..1, for the gold; only the host runs the rules, everybody sees what came of it) }
-    constructor(opts = {}) { this.random = opts.random || Math.random; this.made = 0; this.s = { phase: 'setup', perches: [[], []], owls: [], set: normal(), page: 'main', map: K.MAPS[0].id, trees: null, table: null, sides: {}, boulders: [], next: [null, null], gates: [R.GATE_HP, R.GATE_HP], gold: [0, 0], hits: [0, 0], winner: null, numb: {}, nuggets: [], bridges: [0, 0], laid: [0, 0], traps: [], pick: [{ trap: 0, button: 0 }, { trap: 0, button: 0 }], snore: null, events: [], evn: 0, bursts: [], say: '', rev: 0 }; this.s.gold = [this.s.set.gold, this.s.set.gold]; this._sky(); this._boulders(0); }
+    constructor(opts = {}) { this.random = opts.random || Math.random; this.made = 0; this.s = { phase: 'setup', perches: [[], []], owls: [], set: normal(), page: 'main', map: K.MAPS[0].id, trees: null, table: null, seat: null, sides: {}, boulders: [], next: [null, null], gates: [R.GATE_HP, R.GATE_HP], gold: [0, 0], hits: [0, 0], winner: null, numb: {}, nuggets: [], bridges: [0, 0], laid: [0, 0], traps: [], pick: [{ trap: 0, button: 0 }, { trap: 0, button: 0 }], snore: null, events: [], evn: 0, bursts: [], say: '', rev: 0 }; this.s.gold = [this.s.set.gold, this.s.set.gold]; this._sky(); this._boulders(0); }
     // the gold's clock: how far it is from the last fall to the next (`need`, 1 on average), and whose lane is next: both once, in either order
     _sky() { this.fall = { far: 0, need: 0.5 + this.random(), turns: [] }; }
     _boulder(nowS) { return { n: ++this.made, state: 'building', since: nowS, hp: R.BOULDER_HP, build: this.s.set.build, weight: this.s.set.weight }; }
@@ -81,7 +81,8 @@
     endMatch() { if (this.s.phase === 'setup') return false; Object.assign(this.s, { phase: 'setup', winner: null, nuggets: [], snore: null, numb: {}, say: '' }); this._boulders(0); return this._touch(); }
     _touch() { this.s.rev++; return true; }
     say(text) { this.s.say = text; return this._touch(); }
-    setTable(t) { if (this.s.phase !== 'setup') return false; this.s.table = t ? Object.assign({}, t) : null; return this._touch(); }
+    // seat: the table the general board stands beside while the Tables page is open (logic.js mainPose). `still`: it stays where it is, so that its stones do not move away from under a finger
+    setTable(t, still = false) { if (this.s.phase !== 'setup') return false; this.s.table = t ? Object.assign({}, t) : null; if (!still) this.s.seat = this.s.table; this.s.say = ''; return this._touch(); }
     // (the double spiral's hollow trees, log.js: each side gets one of the three, drawn anew every time the map is picked)
     setMap(id) { const map = K.MAPS.find((m) => m.id === id), all = Object.keys(Tw.TREES); if (this.s.phase !== 'setup' || !map) return false; this.s.map = id; this.s.trees = map.trees ? [0, 1].map(() => all[Math.floor(this.random() * all.length)]) : null; return this._touch(); }
     // a setting on to its next choice, or to value v; all of them back to normal (during a match only those that may change then)
@@ -94,7 +95,8 @@
       return this._touch();
     }
     setBack() { for (const x of SETTINGS) this.set(x.id, x.def); return this._touch(); }
-    showPage(p) { if (p !== 'main' && p !== 'settings') return false; this.s.page = p; return this._touch(); }
+    // the general board's page, one for everybody: 'main', 'settings', or 'tables' (only in Setup, and the only one on which tables can be changed: referee.js)
+    showPage(p) { if (p !== 'main' && p !== 'settings' && !(p === 'tables' && this.s.phase === 'setup')) return false; if (p === 'tables') Object.assign(this.s, { seat: this.s.table, say: '' }); this.s.page = p; return this._touch(); }
     resetBoulders(nowS) { this._boulders(nowS); return this._touch(); }
     toSetup(why) { Object.assign(this.s, { phase: 'setup', table: null, winner: null, nuggets: [], snore: null, numb: {}, say: why || '' }); this._boulders(0); return this._touch(); }
     // slots: the players here; sideOf(slot) -> 0 | 1

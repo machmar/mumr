@@ -31,7 +31,7 @@ function started(map = 's', roomData, height = 1) {
   run(ref, 0.1);
   assert.ok(ref.command('map', { id: map })); while (ref.rules.s.set.height !== height) assert.ok(ref.command('set', { id: 'height' }));
   const tab = M.room.tables(ref.realRoom(), K.MIN_TABLE).find((x) => x.ok);
-  assert.ok(ref.command('table', { id: tab.id }));
+  ref.command('page', { id: 'tables' }); assert.ok(ref.command('table', { id: tab.id }));
   run(ref, 0.1, () => standing(ref.course));
   assert.ok(ref.command('start'));
   assert.deepStrictEqual(ref.rules.s.sides, { 0: 0, 1: 1 });
@@ -147,7 +147,7 @@ t('the room changes under the picked table: the nearest is kept; gone: back to S
 });
 t('a virtual table: made where asked, moved by a drag, and Virtual table again moves it there', () => {
   const ref = referee({ planes: [] });
-  run(ref, 0.1);
+  run(ref, 0.1); ref.command('page', { id: 'tables' });
   assert.ok(ref.command('virtual', { cx: 2, cy: 0, ang: 0 }));
   assert.ok(ref.course && ref.rules.s.table.virtual);
   assert.ok(ref.command('move', { cx: 2.2, cy: 0.1, ang: 0.3 }));
@@ -296,11 +296,10 @@ t('a fixed block worn away leaves ruins: no fixed block can be placed there agai
 });
 t('the virtual table is raised and lowered from the board; End goes back to the map choice', () => {
   const ref = referee({ planes: [] });
-  run(ref, 0.1);
+  run(ref, 0.1); ref.command('page', { id: 'tables' });
   ref.command('virtual', { cx: 0, cy: 0, ang: 0 });
-  assert.ok(ref.command('raise', { dz: 0.05 })); assert.ok(Math.abs(ref.rules.s.table.z - 0.79) < 1e-9);
-  assert.ok(ref.command('raise', { dz: -0.1 })); assert.ok(Math.abs(ref.rules.s.table.z - 0.69) < 1e-9);
-  run(ref, 0.1);
+  assert.ok(ref.command('raise', { dz: 0.05 })); run(ref, 1); assert.ok(Math.abs(ref.rules.s.table.z - 0.79) < 1e-9);
+  assert.ok(ref.command('raise', { dz: -0.1 })); run(ref, 1); assert.ok(Math.abs(ref.rules.s.table.z - 0.69) < 1e-9);
   assert.ok(ref.command('start'));
   assert.ok(ref.command('end'));
   assert.strictEqual(ref.rules.s.phase, 'setup'); assert.ok(ref.rules.s.table);
@@ -409,7 +408,7 @@ t('only a palm held on the other side\'s boulder freezes a hand, not fingers bru
 });
 t('a low course is half as high, for everybody; the settings survive a new match, and a host that comes back', () => {
   const ref = referee({ planes: [] });
-  run(ref, 0.1); ref.command('virtual', { cx: 0, cy: 0, ang: 0 });
+  run(ref, 0.1); ref.command('page', { id: 'tables' }); ref.command('virtual', { cx: 0, cy: 0, ang: 0 });
   const h = ref.course.rise;
   assert.ok(ref.command('set', { id: 'height' })); assert.ok(Math.abs(ref.course.rise - h / 2) < 1e-9);
   assert.strictEqual(K.courseOf(ref.session.doc.tumble).rise, ref.course.rise, 'the pages build the same one');
@@ -433,13 +432,67 @@ t('a block bursts on the barrier before a gate, carried or let go: its gold is g
 });
 t('the virtual table in somebody\'s fists: everybody sees where it is, the course is laid again when it is let go, and only the first one holds it', () => {
   const ref = referee({ planes: [] });
-  run(ref, 0.1); ref.command('virtual', { cx: 2, cy: 0, ang: 0 });
+  run(ref, 0.1); ref.command('page', { id: 'tables' }); ref.command('virtual', { cx: 2, cy: 0, ang: 0 });
   const c = ref.course;
   ref.command('drag', { cx: 2.5, cy: 0.1, ang: 0.3 }, 0); run(ref, 0.1);
   assert.strictEqual(ref.course, c, 'not laid again while it moves'); assert.ok(ref.moving()); assert.strictEqual(ref.pack().drag.cx, 2.5);
   ref.command('drag', { cx: 9, cy: 9, ang: 0 }, 1); assert.strictEqual(ref.pack().drag.cx, 2.5, 'the first one holds it');
   assert.ok(ref.command('move', { cx: 2.6, cy: 0.1, ang: 0.3 }, 0)); assert.strictEqual(ref.pack().drag, null); assert.ok(Math.abs(ref.course.table.cx - 2.6) < 1e-9);
-  ref.command('drag', { cx: 3, cy: 0, ang: 0 }, 0); run(ref, 1.2); assert.strictEqual(ref.pack().drag, null, 'their page went silent'); assert.ok(Math.abs(ref.course.table.cx - 2.6) < 1e-9);
+  ref.command('drag', { cx: 3, cy: 0, ang: 0 }, 0); run(ref, 1.2); assert.strictEqual(ref.pack().drag, null, 'their page went silent'); assert.ok(Math.abs(ref.course.table.cx - 3) < 1e-9, 'it stays where everybody saw it last');
+});
+const A_ = require('./logic.js');
+// ---- the Tables page: the only place where a table can be changed (Marek, 2027-01-01: real tables kept being picked by accident)
+const ASKS = (ref) => [['table', { id: M.room.tables(ref.realRoom())[0].id }], ['virtual', { cx: 1, cy: 1, ang: 1 }], ['move', { cx: 1, cy: 1, ang: 1, hx: 1, hy: 0.5 }], ['drag', { cx: 1, cy: 1, ang: 1, hx: 1, hy: 0.5 }], ['raise', { dz: 0.05 }], ['nudge', { l: 0.1, x: 0.1, turn: 0.2 }]];
+t('the host refuses every request that changes a table unless the Tables page is open in Setup', () => {
+  const ref = referee(), tables = () => assert.ok(ref.command('page', { id: 'tables' })), refused = (when) => {
+    const was = JSON.stringify(ref.rules.s.table); for (const [what, a] of ASKS(ref)) { assert.strictEqual(ref.command(what, a, 0), false, `${what} ${when}`); assert.strictEqual(ref.drag, null, `${what} ${when}`); } run(ref, 0.05); assert.strictEqual(JSON.stringify(ref.rules.s.table), was, when);
+  };
+  run(ref, 0.1); refused('with no table, on the main page');
+  tables(); assert.ok(ref.command('virtual', { cx: 0, cy: 0, ang: 0 })); ref.command('page', { id: 'main' }); refused('on the main page'); ref.command('page', { id: 'settings' }); refused('in Game settings');
+  tables(); assert.ok(ref.command('start')); assert.strictEqual(ref.session.doc.tumble.page, 'main', 'closed by the match'); refused('in a match');
+  assert.ok(!ref.command('page', { id: 'tables' }), 'not to be opened in a match'); refused('in a match, after asking for the page');
+  ref.rules.s.phase = 'over'; refused('after a match'); ref.command('end'); assert.strictEqual(ref.rules.s.phase, 'setup'); refused('back in Setup');
+  tables(); for (const [what, a] of ASKS(ref).slice(1)) { ref.command(what, a, 0); run(ref, 1.1); } assert.ok(Math.abs(ref.rules.s.table.ang - 1.2) < 1e-9 && ref.rules.s.table.z > 0.78, 'and on the page each of them works');
+});
+t('the host never lays a virtual table smaller than the map needs or bigger than 3 x 1.5 m, by fists or by stones, and steps go along the table', () => {
+  const ref = referee({ planes: [] }), size = () => [2 * ref.rules.s.table.hx, 2 * ref.rules.s.table.hy].map((v) => +v.toFixed(4)), at = { cx: 0, cy: 0, ang: Math.PI / 2 };
+  run(ref, 0.1); ref.command('page', { id: 'tables' }); ref.command('virtual', at); assert.deepStrictEqual(size(), [1.4, 0.7]);
+  ref.command('move', { ...at, hx: 0.1, hy: 0.1 }, 0); assert.deepStrictEqual(size(), [1.4, 0.7]); ref.command('move', { ...at, hx: 9, hy: 9 }, 0); assert.deepStrictEqual(size(), [3, 1.5]); assert.ok(ref.course);
+  ref.command('drag', { ...at, hx: 9, hy: 0.1 }, 0); assert.deepStrictEqual([ref.pack().drag.hx, ref.pack().drag.hy], [1.5, 0.35]); ref.command('move', { ...at, hx: 0.8, hy: 0.4 }, 0); assert.deepStrictEqual(size(), [1.6, 0.8]);
+  const stone = (a) => { assert.ok(ref.command('nudge', a)); run(ref, 1); };
+  assert.ok(ref.command('nudge', { l: 0.1 })); stone({ w: -0.1 }); assert.deepStrictEqual(size(), [1.7, 0.7]); stone({ w: -0.1 }); assert.deepStrictEqual(size(), [1.7, 0.7]);
+  stone({ x: 0.05 }); assert.ok(Math.abs(ref.rules.s.table.cy - 0.05) < 1e-9 && Math.abs(ref.rules.s.table.cx) < 1e-9, 'along a table that stands across'); stone({ turn: 0.5 }); assert.ok(Math.abs(ref.rules.s.table.ang - Math.PI / 2 - 0.5) < 1e-9);
+  const was = JSON.stringify(ref.rules.s.table); assert.ok(!ref.command('nudge', { x: 'a' })); assert.ok(!ref.command('nudge', {})); assert.ok(!ref.command('move', { cx: NaN, cy: 0, ang: 0 }, 0)); run(ref, 1); assert.strictEqual(JSON.stringify(ref.rules.s.table), was);
+});
+t('a drag ends where everybody saw the table last when the page closes or a match starts; while it is held the stones do nothing', () => {
+  const ref = referee(), hold = (cx) => { ref.command('page', { id: 'tables' }); ref.command('drag', { cx, cy: 0, ang: 0, hx: 0.9, hy: 0.45 }, 0); assert.strictEqual(ref.pack().drag.cx, cx); };
+  run(ref, 0.1); ref.command('page', { id: 'tables' }); ref.command('virtual', { cx: 2, cy: 0, ang: 0 });
+  hold(2.5); assert.deepStrictEqual(A_.mainPose(ref.course, ref.rules.s), A_.mainPose({ table: { ...ref.rules.s.table, cx: 2 } }), 'the board waits'); for (const [what, a] of ASKS(ref)) assert.strictEqual(ref.command(what, a, 1), false, what); assert.strictEqual(ref.pack().drag.cx, 2.5);
+  for (const [i, id] of ['main', 'settings'].entries()) { hold(2.5 + i); ref.command('page', { id }); assert.strictEqual(ref.drag, null); assert.deepStrictEqual([ref.course.table.cx, ref.course.table.hx], [2.5 + i, 0.9]); assert.ok(Math.abs(A_.mainPose(ref.course, ref.rules.s).x - 2.5 - i) < 1e-9); }
+  hold(4); assert.ok(ref.command('start')); assert.strictEqual(ref.drag, null); assert.strictEqual(ref.course.table.cx, 4); assert.strictEqual(ref.rules.s.phase, 'match');
+});
+t('a stone\'s step is seen by everybody at once, and the course is laid once, when the stones are left alone; whatever else is asked for counts from there', () => {
+  const ref = referee({ planes: [] }); run(ref, 0.1); ref.command('page', { id: 'tables' }); ref.command('virtual', { cx: 0, cy: 0, ang: 0 }); const c = ref.course, seen = () => ref.pack().drag;
+  for (let i = 1; i <= 3; i++) { ref.command('nudge', { l: 0.1 }, i % 2); ref.command('raise', { dz: 0.05 }, 0); run(ref, 0.3); assert.strictEqual(+(2 * seen().hx).toFixed(4), +(1.4 + 0.1 * i).toFixed(4)); assert.strictEqual(+seen().z.toFixed(4), +(0.74 + 0.05 * i).toFixed(4)); assert.strictEqual(ref.course, c, 'not laid yet'); }
+  ref.command('drag', { cx: 5, cy: 0, ang: 0 }, 0); assert.ok(seen().cx === 0 && !ref.command('move', { cx: 5, cy: 0, ang: 0 }, 0), 'fists wait for it');
+  run(ref, 1); assert.strictEqual(seen(), null); assert.deepStrictEqual([ref.course.table.hx, ref.course.table.z], [0.85, 0.89]);
+  ref.command('nudge', { l: 0.1 }); ref.command('virtual', { cx: 3, cy: 0, ang: 0 }); assert.strictEqual(seen(), null); assert.deepStrictEqual([ref.course.table.cx, ref.course.table.hx], [3, 0.9], 'put somewhere else before it was laid');
+  ref.command('nudge', { x: 0.1 }); ref.command('page', { id: 'main' }); assert.strictEqual(seen(), null); assert.ok(Math.abs(ref.course.table.cx - 3.1) < 1e-9, 'the page closed');
+});
+t('a table that was only moved, turned or raised has the same scenery as one that was put there', () => {
+  const at = { cx: 1, cy: -2, ang: 0.7 }, lay = (...asks) => { const ref = referee({ planes: [] }); run(ref, 0.1); ref.command('map', { id: 'spiral' }); ref.rules.s.trees = ['a', 'b'].map((_, i) => Object.keys(require('./log.js').TREES)[i]); ref.command('page', { id: 'tables' }); for (const a of asks) assert.ok(ref.command('virtual', a)); return JSON.stringify([ref.scenery, ref.rules.s.perches, ref.course.fixtures], (k, v) => (typeof v === 'number' ? +v.toFixed(5) + 0 : v)); };
+  assert.strictEqual(lay({ cx: 0, cy: 0, ang: 0 }, at), lay(at));
+});
+t('a real table that is too small is not picked, and the board says so to everybody; the next table that is picked takes the words away', () => {
+  const ref = referee({ planes: [M.room.tablePlane({ cx: 3, cy: 0, hx: 0.4, hy: 0.3, ang: 0, z: 0.7 }), M.room.tablePlane(TABLE)] }), id = (ok) => M.room.tables(ref.realRoom(), K.minTable('s')).find((x) => x.ok === ok).id;
+  run(ref, 0.1); ref.command('page', { id: 'tables' }); assert.ok(!ref.command('table', { id: id(false) })); assert.match(ref.session.doc.tumble.say, /too small.*1\.4 x 0\.7 m/); assert.strictEqual(ref.rules.s.table, null);
+  assert.ok(ref.command('table', { id: id(true) })); assert.strictEqual(ref.session.doc.tumble.say, '');
+});
+t('the general board stands still while stones change the table, and moves out of its way before it stands in it', () => {
+  const A = require('./logic.js'), ref = referee({ planes: [] }), board = () => A.mainPose(ref.course, ref.rules.s); run(ref, 0.1); ref.command('page', { id: 'tables' }); ref.command('virtual', { cx: 0, cy: 0, ang: 0 });
+  const was = board(); ref.command('nudge', { turn: Math.PI / 12 }); ref.command('nudge', { l: 0.1 }); ref.command('raise', { dz: 0.05 }); assert.deepStrictEqual(board(), was); run(ref, 1); assert.deepStrictEqual(board(), was, 'also when it is laid');
+  for (let i = 0; i < 8; i++) { ref.command('nudge', { w: 0.1 }); const t = ref.drag || ref.rules.s.table, p = board(); assert.ok(require('./tabledrag.js').tableGap(t, [p.x, p.y]) >= 0.1 - 1e-9, `${i}`); } assert.notDeepStrictEqual(board(), was);
+  ref.command('page', { id: 'main' }); assert.deepStrictEqual(board(), A.mainPose(ref.course), 'beside the table again when the page closes');
 });
 t('a loose block dropped on a giant or on the columns lies there, and does not fall through', () => {
   const ref = started('s'), c = ref.course;
@@ -637,7 +690,7 @@ t('the double spiral: the stone screw carries a boulder up to its start, for eve
 t('on a high course a boulder that is steered well comes down every map to the gate (headset run 4)', () => {
   for (const m of K.MAPS) {
     const ref = referee(); run(ref, 0.1); ref.command('map', { id: m.id }); ref.command('set', { id: 'height' }); while (ref.rules.s.set.height !== 1.5) assert.ok(ref.command('set', { id: 'height' }));
-    const tab = M.room.tables(ref.realRoom(), K.MIN_TABLE).find((x) => x.ok); assert.ok(ref.command('table', { id: tab.id })); ref.command('start'); launch(ref, 0, m.id === 'crossing' ? 3 : 0.5);      // (its jump asks for a strong pull)
+    const tab = M.room.tables(ref.realRoom(), K.MIN_TABLE).find((x) => x.ok); ref.command('page', { id: 'tables' }); assert.ok(ref.command('table', { id: tab.id })); ref.command('start'); launch(ref, 0, m.id === 'crossing' ? 3 : 0.5);      // (its jump asks for a strong pull)
     assert.ok(steer(ref, 0, 90, () => ref.breaks.length > 0), `${m.id}: it never arrived`); assert.strictEqual(ref.breaks[0].why, 'gate', m.id); made.pop().destroy();
   }
 });
