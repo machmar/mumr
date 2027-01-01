@@ -53,7 +53,7 @@
   // m: how near a pinch, or a fist, must be to a loose block to take it; for how long (s) after it closed; and how near an opening of thumb and index finger
   // makes a hand stop pushing, so that it does not shove away what it is about to take (they could hardly be picked up: headset run 2026-12-22)
   const PICK = { pinch: 0.045, fist: 0.07, LATE: 0.35, CLOSING: 0.075, GAP: 0.07 };
-  const VIRTUAL = { hx: 0.7, hy: 0.35, z: 0.74 };
+  const VIRTUAL = { hx: 0.7, hy: 0.35, z: 0.74 }, FAR = { at: 20, ang: 100 };      // (FAR: a virtual table's middle is never further from the common frame's, in m, nor turned further, in rad, whatever a page asks)
   const SIDE = ['orange', 'blue'];
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const len = (a) => Math.hypot(a[0], a[1], a[2]);
@@ -127,8 +127,11 @@
     endDrag() { const d = this.drag, t = this.rules.s.table; this.drag = null; if (d && t && t.virtual) this.rules.setTable(Object.assign({}, t, this.shape(d)), d.slot === N.STONES && !this.boardClose(d)); }
     // the general board, where it stands on the Tables page (`seat`), would be less than 10 cm from the table there
     boardClose(t) { const at = this.rules.s.seat; return !at || TD.tableGap(t, TD.boardAt(at)) < 0.1; }
-    // where a virtual table is asked to be and how big (left out: as big as it is), within what the map needs and the biggest there is
-    shape(a) { const t = this.rules.s.table || {}, q = MP.tableSize(this.rules.s.map, 2 * (Number.isFinite(a.hx) ? a.hx : t.hx), 2 * (Number.isFinite(a.hy) ? a.hy : t.hy)); return { cx: a.cx, cy: a.cy, ang: a.ang, hx: q.l / 2, hy: q.w / 2, z: Number.isFinite(a.z) ? Math.max(MP.HEIGHTS[0], Math.min(MP.HEIGHTS[1], +a.z.toFixed(4))) : t.z }; }
+    // where a virtual table is asked to be and how big (left out, or no number: as the virtual one there is, or a new one), within what the map needs and the biggest there is
+    shape(a) {
+      const s = this.rules.s, t = s.table && s.table.virtual ? s.table : VIRTUAL, num = (k) => (Number.isFinite(a[k]) ? a[k] : t[k]), within = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), q = MP.tableSize(s.map, 2 * num('hx'), 2 * num('hy'));
+      return { cx: within(a.cx, -FAR.at, FAR.at), cy: within(a.cy, -FAR.at, FAR.at), ang: within(a.ang, -FAR.ang, FAR.ang), hx: q.l / 2, hy: q.w / 2, z: +within(num('z'), ...MP.HEIGHTS).toFixed(4) };
+    }
 
     // ---- the boards' and the pages' requests (anybody may ask anything): -> true if it did something
     command(what, a = {}, from = null) {
@@ -143,7 +146,7 @@
           return !!t && t.ok && r.setTable(Object.assign({}, t, { virtual: false }));
         },
         // a new virtual table, or the one there is, as big and as high as it is, moved to where it is asked for
-        virtual: () => free && fin(a.cx, a.cy, a.ang) && r.setTable(Object.assign({ id: 'virtual', virtual: true }, VIRTUAL, virtual ? s.table : {}, this.shape(Object.assign({}, VIRTUAL, virtual ? s.table : {}, a)))),
+        virtual: () => free && fin(a.cx, a.cy, a.ang) && r.setTable(Object.assign({ id: 'virtual', virtual: true }, this.shape(a))),
         move: () => open && virtual && fin(a.cx, a.cy, a.ang) && !(this.drag && this.drag.slot !== from) && r.setTable(Object.assign({}, s.table, this.shape(a))) && !(this.drag = null),
         // someone holds the virtual table in their fists (tabledrag.js): everybody sees it there, and the course is laid again where it is let go.
         // The first one who took it keeps it; `drag` without a place, or `move`, ends it
@@ -285,7 +288,7 @@
       for (const h of hands) {
         const side = s.sides[slotOf(h)], pts = (h.points || []), palm = pts.find((p) => p.name === 'palm') || (h.ctrl ? pts[0] : null), blk = (this.holds.get(h.id) || {}).blk;
         const on = (b) => !!palm && len(sub([palm.x, palm.y, palm.z], b.p)) < b.ball + PALM.REACH + (h.ctrl ? 0 : 0.015), by = (b) => !!blk && blk.kind !== 'button' && this.gapTo(blk, b.p) < b.ball + WEAR.TOUCH;
-        const k = side !== undefined ? ALL.find((n) => (n & 1) !== side && this.boulders[n] && !this.boulders[n].belly && (on(this.boulders[n]) || by(this.boulders[n]))) : undefined;
+        const k = side !== undefined ? ALL.find((n) => (n & 1) !== side && this.rolling(n) && (on(this.boulders[n]) || by(this.boulders[n]))) : undefined;
         const t = k === undefined ? 0 : (this.palms.get(h.id) || 0) + dt;
         this.palms.set(h.id, t);
         if (t >= PALM.HOLD && !this.rules.isNumb(h.id, this.t) && this.rules.numb(h.id, this.t, this.session.serverNow ? this.session.serverNow() : this.nowMs)) { this.life(`tumblekeep: ${h.id} is overgrown (its ${on(this.boulders[k]) ? 'palm' : NAME[blk.kind] || blk.kind} on ${SIDE[k & 1]}'s boulder)`); }

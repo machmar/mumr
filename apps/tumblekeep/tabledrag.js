@@ -8,6 +8,8 @@
 //   d.take() -> the place it was let go at, once
 // Picking a real table: point at it, then pinch or pull the trigger.
 //   const p = new TablePick();  p.update({ open, tables, slabs, over }, hands, nowMs) -> { ask: a table's id or null, pointed: Set of ids }
+//   p.see(s, room, slabs, gestures, nowMs, { toCommon, mine }) -> that and `tables`, from the shared state, the server's room and everybody's gestures (the engine's grab.js): what a player's page calls, and the PC view, which has no hands (Rule 1)
+//     toCommon: from the page's own floor plan (left out: they are in the common frame); mine(id): a hand of this page's player
 //     open: the Tables page is; slabs: the boards, { x, y, h, yaw, pitch, w, tall }; over: the virtual table, or null; hands: [{ id, mine, start (a pinch began), at, point: { from, dir } }]
 (function (T) {
   const node = typeof module !== 'undefined', MP = node ? require('./maps.js') : T, M = node ? require('../../engine/client/index.js') : globalThis.MUMR;
@@ -54,6 +56,7 @@
   function nearSlab(p, b) { const [x, y, z] = local(p, b); return Math.hypot(Math.max(0, Math.abs(x) - b.w / 2), Math.max(0, Math.abs(y) - b.tall / 2), z) < NEAR; }
   // how far along dir a ray meets a slab, or null
   function meets(b, from, dir) { const [x, y, z] = local(from, b), [u, v, w] = axes(b).map((e) => dot(dir, e)), k = -z / w; return k > 0 && Math.abs(x + u * k) <= b.w / 2 && Math.abs(y + v * k) <= b.tall / 2 ? k : null; }
+  const tablesOpen = (s) => !!s && s.phase === 'setup' && s.page === 'tables';
   class TablePick {
     constructor() { this.aimed = new Map(); }                              // hand id -> { id, at }: the table it pointed at last, and when
     update({ open, tables, slabs, over }, hands, now) {
@@ -70,9 +73,16 @@
       }
       return { ask, pointed };
     }
+    see(s, room, slabs, gestures, now, { toCommon = (p) => p, mine = () => false } = {}) {
+      const open = tablesOpen(s), tables = open ? M.room.tables(room, MP.minTable(s.map)) : [], hands = gestures.map((g) => {
+        const from = g.point && toCommon(g.point.from), tip = g.point && toCommon(g.point.from.map((v, i) => v + g.point.dir[i]));
+        return { id: g.id, mine: mine(g.id), start: g.kind === 'pinch' && g.start && !!g.at, at: g.at && toCommon(g.at), point: g.point && { from, dir: tip.map((v, i) => v - from[i]) } };
+      });
+      return Object.assign(this.update({ open, tables, slabs, over: s && s.table && s.table.virtual ? s.table : null }, hands, now), { tables });
+    }
   }
   // where the general board stands beside a table: [x, y]; and how far a point is from a table's edge (0: over it)
   const boardAt = (t) => { const y = -(t.hy + 0.3); return [t.cx - y * Math.sin(t.ang), t.cy + y * Math.cos(t.ang)]; };
   function tableGap(t, p) { const c = Math.cos(t.ang), s = Math.sin(t.ang), x = p[0] - t.cx, y = p[1] - t.cy; return Math.hypot(Math.max(0, Math.abs(x * c + y * s) - t.hx), Math.max(0, Math.abs(-x * s + y * c) - t.hy)); }
-  Object.assign(T, { TableDrag, TablePick, insideTable: inside, nearSlab, boardAt, tableGap });
+  Object.assign(T, { TableDrag, TablePick, tablesOpen, insideTable: inside, nearSlab, boardAt, tableGap });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.TUMBLE = globalThis.TUMBLE || {}));

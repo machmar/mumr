@@ -75,7 +75,7 @@
     constructor(ref) { this.ref = ref; this.bodies = [[], []]; this.course = null; this.reset(); }
     reset() { this.t = [0, 0]; this.left = [0, 0]; this.up = [0, 0]; this.went = [false, false]; this.course = null; }
     moving() { return this.went.some(Boolean); }
-    items() { return this.up.flatMap((up, k) => (up > 0 ? [{ i: 60300 + k, kind: (node ? require('./net.js') : T).KIND.belly, side: k, val: this.left[k] > 0 ? 1 : 0, p: [up, 0, 0], q: [0, 0, 0, 1] }] : [])); }
+    items() { return this.up.flatMap((up, k) => (up > 0 ? [{ i: 60500 + k, kind: (node ? require('./net.js') : T).KIND.belly, side: k, val: this.left[k] > 0 ? 1 : 0, p: [up, 0, 0], q: [0, 0, 0, 1] }] : [])); }
     // (another course: other boxes)
     build(M) {
       const { ref } = this, c = ref.course; for (const b of this.bodies.flat()) ref.world.remove(b); this.course = c; this.bodies = [[], []]; if (!c) return;

@@ -75,3 +75,10 @@ test('everybody\'s pointing lights a table up, only this page\'s player\'s pinch
 test('the board beside a table, and how far a point is from a table', () => {
   const t = { ...TABLE, ang: Math.PI / 2 }, b = boardAt(t); near(b[0], 1.65); near(b[1], 0); near(tableGap(t, b), 0.3); near(tableGap(t, [1, 0]), 0); near(tableGap(TABLE, [2, 0.75]), 0.5);
 });
+test('the PC view lights up what the players\' pages do: the same tables of the shared room and the same pointing, from everybody\'s hands, and it picks nothing', () => {
+  const M = require('../../engine/client/index.js'), room = { planes: [M.room.tablePlane({ cx: 2, cy: 0, hx: 0.8, hy: 0.45, ang: 0, z: 0.74 })] }, s = { phase: 'setup', page: 'tables', map: 's', table: null }, g = (id, turn = (p) => p) => { const from = turn([0, 0, 1.5]), tip = turn([2.5, 0, 0.55]); return { id, kind: null, point: { from, dir: from.map((v, i) => tip[i] - v) } }; };
+  const view = new TablePick(), v = view.see(s, room, [], [g('p0-right')], 0); assert.strictEqual(v.tables.length, 1); assert.deepStrictEqual([...v.pointed], [v.tables[0].id]);
+  const away = (p) => [-p[1] + 3, p[0], p[2]], back = (p) => [p[1], 3 - p[0], p[2]], page = new TablePick(), mine = { toCommon: back, mine: (id) => id === 'right' }, p = page.see(s, room, [], [g('right', away)], 0, mine); assert.deepStrictEqual([p.tables, p.pointed], [v.tables, v.pointed], 'a page with a floor plan of its own');
+  const shut = { kind: 'pinch', start: true }; assert.strictEqual(view.see(s, room, [], [{ ...shut, id: 'p0-right', at: [0, 0, 1.4] }], 100).ask, null); assert.strictEqual(page.see(s, room, [], [{ ...shut, id: 'right', at: away([0, 0, 1.4]) }], 100, mine).ask, v.tables[0].id);
+  for (const o of [{ page: 'main' }, { phase: 'match' }]) { const r = view.see({ ...s, ...o }, room, [], [g('p0-right')], 200); assert.deepStrictEqual([r.tables, r.pointed.size], [[], 0]); } assert.deepStrictEqual(view.see(null, null, [], [], 300).tables, []);
+});

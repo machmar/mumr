@@ -413,6 +413,14 @@ t('a hand that stops the other side\'s rolling boulder with the block it holds i
     assert.strictEqual(ref.rules.isNumb(id, ref.t), numb, l); assert.strictEqual(ref.holds.has(id), !numb, `${l}: still in the hand`); if (numb) assert.ok(!ref.blocks.includes(blk) || blk.body.p[2] < ref.course.table.z + ref.course.rise + 0.05, l); ref.destroy(); made = made.filter((x) => x !== ref);
   }
 });
+t('only a boulder that rolls overgrows a hand: one that still waits on its pad does nothing to a palm or a held block on it', () => {
+  const ref = started('s'); build(ref, 0); const b = ref.boulderBody(0); assert.ok(b && ref.rules.s.boulders[0].state === 'ready'); ref.rules.s.gold = [100, 100];
+  run(ref, 3, () => [hand('p1-right', 1, add(b.p, [0, 0, -0.03]), false)]); assert.ok(!ref.rules.isNumb('p1-right', ref.t), 'a palm');
+  const tray = add(ref.course.trays[1].loose, [0, 0, TRAY.H]), up = { name: 'palm' }; let met = 0;
+  run(ref, 4, (s) => { const at = s < 0.1 ? tray : s < 0.25 ? add(tray, [0, 0, 0.35]) : s < 0.6 ? add(b.p, [0, 0, 0.3]) : add(b.p, [0, 0, 0.03]), h = hand('p1-left', 1, at, s > 0.05); h.points[2] = Object.assign({}, up, { x: at[0], y: at[1], z: at[2] + 0.12 }); const o = ref.holds.get('p1-left'); if (o && ref.gapTo(o.blk, b.p) < b.ball + 0.004) met++; return [h]; });
+  assert.ok(met > 60, `the block lay on it for ${met} steps`); assert.ok(!ref.rules.isNumb('p1-left', ref.t), 'a held block'); assert.ok(ref.holds.has('p1-left'));
+  launch(ref, 0); const r = ref.boulderBody(0); run(ref, 0.4, () => [hand('p1-right', 1, add(r.p, [0, 0, -0.03]), false)]); assert.ok(ref.rules.isNumb('p1-right', ref.t), 'once it rolls');
+});
 t('only a palm held on the other side\'s boulder freezes a hand, not fingers brushing it, nor a boulder rolling past', () => {
   const ref = started('s'); launch(ref, 0); const b = ref.boulderBody(0), h = (dz) => ({ id: 'p1-right', slot: 1, pinch: false, points: [{ name: 'index', x: b.p[0], y: b.p[1], z: b.p[2] + 0.015 }, { name: 'palm', x: b.p[0], y: b.p[1], z: b.p[2] + dz }] });
   run(ref, 0.6, () => [h(0.09)]); assert.ok(!ref.rules.isNumb('p1-right', ref.t), 'fingers');
@@ -476,6 +484,15 @@ t('the host never lays a virtual table smaller than the map needs or bigger than
   assert.ok(ref.command('nudge', { l: 0.1 })); stone({ w: -0.1 }); assert.deepStrictEqual(size(), [1.7, 0.7]); stone({ w: -0.1 }); assert.deepStrictEqual(size(), [1.7, 0.7]);
   stone({ x: 0.05 }); assert.ok(Math.abs(ref.rules.s.table.cy - 0.05) < 1e-9 && Math.abs(ref.rules.s.table.cx) < 1e-9, 'along a table that stands across'); stone({ turn: 0.5 }); assert.ok(Math.abs(ref.rules.s.table.ang - Math.PI / 2 - 0.5) < 1e-9);
   const was = JSON.stringify(ref.rules.s.table); assert.ok(!ref.command('nudge', { x: 'a' })); assert.ok(!ref.command('nudge', {})); assert.ok(!ref.command('move', { cx: NaN, cy: 0, ang: 0 }, 0)); run(ref, 1); assert.strictEqual(JSON.stringify(ref.rules.s.table), was);
+});
+t('whatever a page asks for, the virtual table stays within 20 m, at a height there is, with a turn that can be sent, and the host goes on', () => {
+  const BAD = [1e300, -1e300, 1.7e308, 25, -25], ODD = ['a', null, NaN, Infinity, {}, undefined];
+  const fine = (ref, what) => { const sent = N.pack(ref.pack()), d = N.unpack(new DataView(sent.buffer, sent.byteOffset, sent.byteLength)).drag; for (const x of [ref.rules.s.table, d].filter(Boolean)) { assert.ok(N.PLACE.every((k) => Number.isFinite(x[k])), `${what}: ${JSON.stringify(x)}`); assert.ok(Math.abs(x.cx) <= 20 && Math.abs(x.cy) <= 20 && x.z > 0.4999 && x.z < 1.2001 && x.hx <= 1.5 && x.hy <= 0.75, `${what}: ${JSON.stringify(x)}`); } };
+  const open = (real) => { const ref = real ? referee() : referee({ planes: [] }); run(ref, 0.05); ref.command('page', { id: 'tables' }); if (real) assert.ok(ref.command('table', { id: M.room.tables(ref.realRoom(), K.MIN_TABLE).find((x) => x.ok).id })); else ref.command('virtual', { cx: 0, cy: 0, ang: 0 }); return ref; };
+  const ask = (ref, what, a, secs = 0) => { const l = `${what} ${Object.entries(a)}`; ref.command(what, a, 0); fine(ref, l); run(ref, secs); fine(ref, l); assert.ok(ref.course, l); };
+  for (const [what, bad, odd] of [['virtual', [1e300], ['a']], ['move', [-25], [null]], ['drag', BAD, ODD]]) { const ref = open(false); for (const k of N.PLACE) for (const v of ['hx', 'hy', 'z'].includes(k) ? bad.concat(odd) : bad) ask(ref, what, { cx: 0, cy: 0, ang: 0, [k]: v }); ask(ref, what, { cx: 1e300, cy: -25, ang: 1e300, z: 1e300 }, 1.2); }
+  for (const k of ['hx', 'hy', 'z']) { const ref = open(true); ask(ref, 'virtual', { cx: 0, cy: 0, ang: 0, [k]: 'a' }); ref.destroy(); made = made.filter((x) => x !== ref); }
+  const ref = open(false); for (const k of ['l', 'w', 'turn', 'x', 'y', 'z']) for (const v of BAD.slice(0, 3)) ask(ref, 'nudge', { [k]: v }); run(ref, 1); fine(ref, 'laid after the stones');
 });
 t('a drag ends where everybody saw the table last when the page closes or a match starts; while it is held the stones do nothing', () => {
   const ref = referee(), hold = (cx) => { ref.command('page', { id: 'tables' }); ref.command('drag', { cx, cy: 0, ang: 0, hx: 0.9, hy: 0.45 }, 0); assert.strictEqual(ref.pack().drag.cx, cx); };
@@ -708,6 +725,20 @@ t('on a high course a boulder that is steered well comes down every map to the g
   }
 });
 
+// (the pages glide a thing from where the last packet had its number to where this one has it: one number for two things makes them jump)
+t('everything the host sends has a number of its own, whatever else is there, and no two kinds ever share one', () => {
+  const whose = new Map(), q = [0, 0, 0, 1];
+  for (const map of K.MAPS.map((m) => m.id)) {
+    const ref = started(map), c = ref.course, p = c.lanes[0].main[5], body = { p, q }, id = () => ref.newId(); launch(ref, 0); launch(ref, 1); const split = ref.split(1, () => true); assert.ok(split);
+    for (const k of [0, 1]) { c.traps[1 - k].forEach((x, i) => { ref.rules.trap(k, i, x.p); ref.rules.aim(ref.rules.s.traps.length - 1, x.at - 0.2, 0, x.p); }); ref.rules.s.owls = ref.rules.s.owls.concat(ref.rules.s.perches[k].map((_, i) => ({ side: k, i, kind: 'sleeper' }))); }
+    if (c.bellies.some(Boolean)) ref.bellies.up = [0.5, 0.5]; for (let i = 0; i < 64; i++) ref.owls.pebbles.push({ b: { p, q }, kind: 'sleeper', side: 0, t: 0, time: 1, was: p, v: [0, 0, 0], i: 60420 + i }); for (let i = 0; i < 40; i++) ref.ruins.push({ kind: 'fixed', p, q });
+    for (const k of [0, 1]) { const x = c.traps[1 - k]; ref.rules.s.traps = ref.rules.s.traps.filter((y) => y.side !== k || y.i); ref.blocks.push({ id: id(), kind: 'trap', side: k, n: 0, body: { p: x[0].p.slice(), q } }, { id: id(), kind: 'trunk', side: k, hp: 100, p, q, log: {}, at: { a: 0 } }, { id: id(), kind: 'ramp', side: k, hp: 100, p, q, slab: {}, fist: { a: 0 } }, { id: id(), kind: 'stone', side: k, n: 0, body }, { id: id(), kind: 'loose', side: k, hp: 100, body }); }
+    const items = ref.pack().items; assert.strictEqual(new Set(items.map((x) => x.i)).size, items.length, `${map}: ${items.filter((x, n) => items.findIndex((y) => y.i === x.i) !== n).map((x) => x.i)} twice`);
+    for (const x of items.filter((x) => x.i >= 50000)) { if (!whose.has(x.i)) whose.set(x.i, x.kind); assert.strictEqual(whose.get(x.i), x.kind, `${map}: ${x.i} is a ${Object.keys(N.KIND)[x.kind]} and a ${Object.keys(N.KIND)[whose.get(x.i)]}`); }
+    ref.destroy(); made = made.filter((x) => x !== ref);
+  }
+  const seen = new Set(whose.values()); for (const kind of ['ruin', 'mark', 'mill', 'small', 'spin', 'swing', 'punch', 'owl', 'pebble', 'belly']) assert.ok(seen.has(N.KIND[kind]), `no ${kind} was sent`);
+});
 // ---- step 2 (2026-12-23): blocks real from the grab, gold from the sky, mossy hands
 const N2 = require('./net.js'), Q2 = M.physics.quat;
 const grab = (ref, kind, to, secs = 0.8) => { const tray = add(ref.course.trays[1][kind], [0, 0, TRAY.H]); run(ref, secs, (s) => [hand('p1-right', 1, s < 0.1 ? tray : s < 0.25 ? add(tray, [0, 0, 0.32]) : s < 0.45 ? [to[0], to[1], Math.max(to[2], ref.course.table.z + 0.35)] : to, true)]); return ref.blocks[ref.blocks.length - 1]; };
