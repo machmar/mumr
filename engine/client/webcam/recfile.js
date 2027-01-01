@@ -2,7 +2,9 @@
 // page or the browser dies, and is copied to Downloads from there, so none of it is ever in memory.
 //
 //   const f = await open(name)   f.write(bytes)   f.room(n)   f.length(seconds)   f.size   f.close()      (each a promise; a write that fails rejects, and so does every one after it)
-//   list() -> [{ name, size }], the oldest first   save(name): the browser's own download   remove(name)
+//   list() -> [{ name, size }], the oldest first (and what a dead page's look at the disk left is deleted)   save(name): the browser's own download   remove(name)
+import { ROOM } from './recwriter.js';
+
 const FOLDER = 'recordings';
 const folder = async () => (await navigator.storage.getDirectory()).getDirectoryHandle(FOLDER, { create: true });
 
@@ -25,8 +27,9 @@ export async function open(name) {
 }
 
 export async function list() {
-  const out = [];
-  for await (const h of (await folder()).values()) if (h.kind === 'file') out.push({ name: h.name, size: (await h.getFile()).size });
+  const out = [], dir = await folder(), left = [];
+  for await (const h of dir.values()) if (h.name.endsWith(ROOM)) left.push(h.name); else if (h.kind === 'file') out.push({ name: h.name, size: (await h.getFile()).size });
+  for (const name of left) await dir.removeEntry(name).catch(() => {});      // (a page that died left it, perhaps 1 GB long; one that another page still uses cannot be deleted)
   return out.sort((a, b) => (a.name < b.name ? -1 : 1));
 }
 

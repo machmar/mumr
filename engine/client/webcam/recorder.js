@@ -20,6 +20,7 @@ import { open, save, remove } from './recfile.js';
 const MUXER = 'https://cdn.jsdelivr.net/npm/mediabunny@1.65.2/+esm';
 const GB = 1e9, KEEP = GB, CHECK = 10000;      // bytes of the disk that are left free (the game's server writes there too); ms between two looks at it
 const MAX_WAITING = 64e6;                      // bytes encoded and not on the disk yet: more than that and pictures are left out
+const LOOSE = 'This browser did not promise to keep recordings: it may delete them when the disk gets full';
 
 export function createRecorder({ renderer, scene, getSize, audio = null }) {
   const render = renderer.render.bind(renderer), setSize = renderer.setSize.bind(renderer), setPixelRatio = renderer.setPixelRatio.bind(renderer);
@@ -48,10 +49,10 @@ export function createRecorder({ renderer, scene, getSize, audio = null }) {
     const pick = await pickCodec(w, h, fps);
     if (!pick) { text = `No HEVC or H.264 encoder for ${w} x ${h} at ${fps} fps.`; return; }
     const name = `webcam-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.mp4`;
-    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});      // (Firefox asks once: without a yes a page gets 10 GB, and may lose them)
     let file = null, out = null;
-    const r = { fps, w, h, name, kind: pick.name, t0: 0, slot: -1, nextKey: 0, frames: 0, coded: 0, waiting: 0, adding: Promise.resolve(), dropped: 0, error: null, sound: 0, pace: new Pace(fps), note: '' };
-    const fail = (e) => { if (r.ending || r.error) return; r.error = e.message; stop(); };
+    const r = { fps, w, h, name, kind: pick.name, t0: 0, slot: -1, nextKey: 0, frames: 0, coded: 0, waiting: 0, adding: Promise.resolve(), dropped: 0, error: null, cut: false, loose: false, sound: 0, pace: new Pace(fps), note: '' };
+    const fail = (e) => { if (r.ending || r.error) return; r.error = e.message; r.cut = true; stop(); };
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => false).then((yes) => { r.loose = !yes; });      // (Firefox asks once: without a yes a page gets 10 GB, and may lose them)
     try {
       try { file = await open(name); } catch (e) { throw new Error(`this browser keeps no files for this page (a private window?): ${e.message}`); }
       if (!(await file.room(2 * KEEP))) throw new Error(`less than ${2 * KEEP / GB} GB free on the disk`);
@@ -93,7 +94,7 @@ export function createRecorder({ renderer, scene, getSize, audio = null }) {
     r.error = 'no room left: the disk is nearly full, or the browser gives this page no more of it'; stop();
   }
   const tell = (r) => {
-    text = `Recording ${r.w} x ${r.h}, ${r.fps} fps, ${r.kind}${sound(r)}: ${fmt(seconds(r))}, ${bytes(r.file.size)}${r.dropped ? `, ${r.dropped} frames left out` : ''}${r.note ? `. ${r.note}` : ''}`;
+    text = `Recording ${r.w} x ${r.h}, ${r.fps} fps, ${r.kind}${sound(r)}: ${fmt(seconds(r))}, ${bytes(r.file.size)}${r.dropped ? `, ${r.dropped} frames left out` : ''}${r.note ? `. ${r.note}` : ''}${r.loose ? `. ${LOOSE}` : ''}`;
   };
   const seconds = (r) => (r.slot + 1) / r.fps;
   const sound = (r) => (r.sound ? `, ${r.sound} audio ${r.sound === 1 ? 'track' : 'tracks'}` : ', no sound');
@@ -142,28 +143,34 @@ export function createRecorder({ renderer, scene, getSize, audio = null }) {
       if (r.enc.state !== 'closed') {
         await r.enc.flush();
         for (let n = 0; r.coded < r.frames && n < 40; n++) await new Promise((ok) => setTimeout(ok, 50));       // (Firefox hands the last pictures over after its flush)
-        r.enc.close();
       }
+    } catch (e) {
+      r.cut = true; if (!r.error) r.error = e.message;
+    }
+    if (r.enc.state !== 'closed') r.enc.close();
+    try {                                                      // (also after an encoder that failed: what came out of it until then is still on its way into the file)
       await r.adding;
       r.ending = true;                                         // (a sound that comes now is too late, which is no error)
       await r.out.finalize();
     } catch (e) {
-      if (!r.error) r.error = e.message;                       // (what is on the disk plays without its end too)
+      r.cut = true; if (!r.error) r.error = e.message;         // (what is on the disk plays without its end too)
     }
     r.ending = true;
     if (audio) audio.end();
+    const why = r.error ? `Stopped: ${r.error}. ${r.cut ? 'The end may be missing. ' : ''}` : '';
     try {
       // (asked only now: for a long file the answer takes seconds, in which the disk looks full to everybody)
       const copy = await r.file.room(r.file.size + KEEP).catch(() => false);
       await r.file.length(seconds(r)).catch(() => {});
       await r.file.close();
-      const why = r.error ? `Stopped: ${r.error}. ` : '', what = `${r.name} (${fmt(seconds(r))}, ${bytes(r.file.size)}, ${r.kind})`;
+      const what = `${r.name} (${fmt(seconds(r))}, ${bytes(r.file.size)}, ${r.kind})`;
       if (!copy) text = `${why}${what} is kept in this browser: the disk may have no room for the copy to Downloads. Make some, then press Save.`;
       else { await save(r.name); text = `${why}Saving ${what} to Downloads. It also stays in this browser until you delete it here.`; }
     } catch (e) {
-      text = `${r.name} is kept in this browser; the copy to Downloads failed (${e.message}).`;
+      text = `${why}${r.name} is kept in this browser; the copy to Downloads failed (${e.message}).`;
     }
     if (r.note) text += ` ${r.note}.`;
+    if (r.loose) text += ` ${LOOSE}.`;
     busy = false;
   }
 
