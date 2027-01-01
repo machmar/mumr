@@ -10,7 +10,7 @@ Remarks go into `2027-01-02-tumblekeep-two-player-notes.md` only. Nothing is cha
 
 - [ ] Restart the laptop (it gives back the disk space, and stops last night's old server) and plug it in
 - [ ] At least 25 GB free on C: if the whole session is recorded (10 GB an hour, and as much again for the copy in Downloads)
-- [ ] Start the game in the folder of the joined branch: `node tools/run.js tumblekeep`
+- [ ] Start the game in the main folder (`Documents\MUMRengine`, on `main`): `node tools/run.js tumblekeep`
 - [ ] Close every other game tab on every PC
 - [ ] Webcam: `https://<PC>:8443/webcam.html` in **Edge**, calibrated there; record 1 minute and play the file
 - [ ] Settings: switchbacks, starting gold 120, trickle double
