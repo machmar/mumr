@@ -145,9 +145,9 @@ must collide, put them in one set.
 2. **Two browser tabs.** `node tools/run.js app --http`, then `/?name=A&frame=0,0,0` and `/?name=B&frame=1,0.5,40`. Add `&room=demo` for a
    room and `&ctrl=1` for a pretend controller. Left mouse on the floor is a fingertip: Shift makes it a pinch (or the trigger), Ctrl a fist
    (or squeeze), Alt makes the controller point. In the console, `__mumr.poke(x, y, pinch, fist, z)` moves the pretend hand and
+   `__mumr.frame()` runs one frame (a tab in the background draws none). The preview configs are in `.claude/launch.json`.
    `&vr=1` shows what a VR player sees (add `&people=all`, or PC tabs are nobody); on a Quest `?vr=1` makes the button Enter VR.
    `?hands=off` on a headset: controllers only, hand tracking is not asked for (Steam Frame: it guesses fingers while the controllers are held).
-   `__mumr.frame()` runs one frame (a tab in the background draws none). The preview configs are in `.claude/launch.json`.
 3. **Headsets**, with the server and its log running first. Before blaming the code for a two-headset fault, check in the log that both
    headsets fetched the page after the last change.
 

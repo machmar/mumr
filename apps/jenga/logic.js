@@ -103,8 +103,20 @@
     return { w: BOARD.px, h: BOARD.py, title: { text: 'JENGA', note: s.tower ? `take from below level ${tw.full + 1}` : '', h: 0 }, status, buttons };
   }
 
+  // everybody's hands for the pinch's aim (fx.js), [{ at, gap (m, thumb to index), pinch }] in the common frame. A controller holds at its tip and has no
+  // thumb: its aim shows all the time, brighter as the trigger goes in. A hand that rests (a VR player whose line-up is not sure yet) aims at nothing.
+  function aimHands(sources, toCommon) {
+    const out = [];
+    for (const s of sources || []) {
+      if (s.foot || s.rest) continue;
+      const P = (n) => (s.points || []).find((q) => q.name === n), a = P(s.ctrl ? 'ctrl' : 'thumb'), b = s.ctrl ? a : P('index');
+      if (!a || !b) continue;
+      out.push({ at: toCommon([(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2]), gap: s.ctrl ? 0.045 * (1 - ((s.pad && s.pad.t) || 0)) : Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), pinch: !!s.pinch });
+    }
+    return out;
+  }
   // what a page shows before the host has said anything: the lobby, in the default place
   const waiting = () => ({ v: 1, rev: 0, size: 'normal', seed: 1, place: { x: 1.6, y: 0.6, yaw: 0 }, phase: 'lobby', round: 0, rounds: 3, players: [], turn: 0, roll: null, moves: 0, scores: {}, ticker: [], handled: null, fall: null, winner: null, last: null, tower: { full: 17, top: 17, topCount: 3 } });
 
-  Object.assign(J, { GAME, PLAYER, ACTIONS, VOL, DIM, GARDEN, QUALITY, press, KINDS, BOARD, board, colourLabel, scoreboard, banner, waiting });
+  Object.assign(J, { GAME, PLAYER, ACTIONS, VOL, DIM, GARDEN, QUALITY, press, KINDS, BOARD, board, colourLabel, scoreboard, banner, aimHands, waiting });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.JENGA = globalThis.JENGA || {}));

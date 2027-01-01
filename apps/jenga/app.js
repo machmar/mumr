@@ -50,7 +50,7 @@ function marking(a, now, lights) {
   if (markerSlot !== slot) { marker = new R.LightMarker(); markerSlot = slot; }
   const mine = slot === a.S.me, o = mine ? null : a.presence.others(now).find((q) => q.slot === slot), head = mine ? a.head() : o && o.head;
   if (!head) return null;
-  const srcs = mine ? a.everyone.filter((s) => s.slot === undefined || s.slot === null) : (o.sources || []);
+  const srcs = (mine ? a.everyone.filter((s) => s.slot === undefined || s.slot === null) : (o.sources || [])).filter((s) => !s.rest);      // (rest: a VR player not lined up for sure touches nothing)
   const cs = srcs.map((s) => Object.assign({}, s, { points: (s.points || []).map((q) => { const v = sp.toCommon([q.x, q.y, q.z]); return { name: q.name, x: v[0], y: v[1], z: v[2] }; }) }));
   const r = markCursor(R, marker, sp.toCommon([head[0], head[1], head[3]]), cs, R.ceilingHeight(serverRoom()), lights, now);
   if (mine && r.done) { a.S.emit(r.done); a.life(`jenga: ${r.done.del ? 'a ceiling light unshaded' : 'a ceiling light marked'} (${r.done.id})`); }
@@ -62,7 +62,7 @@ function demoPress(a) {
   const b = scene3d.demoButton(), s = state(), jd = a.S.doc.jdemo, t = a.S.serverNow();
   if (!b || s.phase !== 'lobby' || !s.place || (jd && t - jd.at < DEMO_S * 1000 + 800)) return;
   for (const src of a.everyone) {
-    if (!(src.slot === undefined || src.slot === null) || src.foot) continue;
+    if (!(src.slot === undefined || src.slot === null) || src.foot || src.rest) continue;
     const q = (src.points || []).find((p) => p.name === 'index' || p.name === 'ctrl');
     if (!q) continue;
     const c = a.toCommon([q.x, q.y, q.z]);
@@ -70,18 +70,6 @@ function demoPress(a) {
   }
 }
 function startDemo(a, how = 'by hand') { a.S.emit({ k: 'jdemo', at: a.S.serverNow(), slot: a.S.me }); a.life(`jenga: the ghost demo started (${how})`); }
-// everybody's hands for the pinch's aim (fx.js): the point between the thumb and the index, how far apart they are, the pinch, in the common frame
-function pinchHands(a) {
-  const out = [];
-  for (const s of a.everyone || []) {
-    if (s.foot) continue;
-    const th = (s.points || []).find((q) => q.name === 'thumb'), ix = (s.points || []).find((q) => q.name === 'index');
-    if (!th || !ix) continue;
-    const m = [(th.x + ix.x) / 2, (th.y + ix.y) / 2, (th.z + ix.z) / 2];
-    out.push({ at: a.toCommon(m), gap: Math.hypot(th.x - ix.x, th.y - ix.y, th.z - ix.z), pinch: !!s.pinch });
-  }
-  return out;
-}
 // where everybody stands, in the common frame (this player's head and the others' from presence): the scene lights the feet of whoever is on turn
 function heads(a, now) {
   const c = (x, y) => a.toCommon([x, y]), yw = a.yawToCommon, h = a.head(), out = [];
@@ -140,7 +128,7 @@ app = await createApp({
     occluder.update(serverRoom(), !!(a.xr && a.xr()));
     const lights = roomLights();
     demoPress(a);
-    scene3d.update({ state: state(), snap, now, t: a.S.serverNow(), jdemo: a.S.doc.jdemo || null, lay: J.board(state(), info()), touches: a.boardTouches('main'), heads: heads(a, now), hands: pinchHands(a), me: a.S.me, deco: a.S.doc.jdeco || null, garden: a.S.game('garden'),
+    scene3d.update({ state: state(), snap, now, t: a.S.serverNow(), jdemo: a.S.doc.jdemo || null, lay: J.board(state(), info()), touches: a.boardTouches('main'), heads: heads(a, now), hands: J.aimHands(a.everyone, a.toCommon), me: a.S.me, deco: a.S.doc.jdeco || null, garden: a.S.game('garden'),
       shades: { lights, cursor: marking(a, now, lights), dark: a.dimLevel().dark } });
     a.relight(scene3d.relights());                       // (the lantern lights the real room: the dim lifts round it, the walls warm)
     perf.frames++; perf.worst = Math.max(perf.worst, now - lastDraw); perf.ms += performance.now() - perf.t0;

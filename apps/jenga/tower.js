@@ -133,12 +133,12 @@
       this.t = t;
       const grips = this.grips.update(sources || []), tun = this.tun, W = this.world;
       const noHold = new Set((sources || []).filter((s) => s.noHold).map((s) => s.id));
-      // hands that let go (a pinch that drops for a moment keeps its hold, unless the fingers have opened)
+      // hands that let go (a pinch that drops for a moment keeps its hold, unless the fingers have opened; a trigger does not flicker: it lets go at once)
       for (const [id, h] of [...this.holds]) {
         const g = grips.find((q) => q.id === id), src = (sources || []).find((q) => q.id === id);
         if (g && g.kind === h.kind) { h.lapse = null; h.lost = null; continue; }
         if (!src) { if (h.lost === null || h.lost === undefined) h.lost = t; if (t - h.lost < LOST) continue; }
-        else if (h.kind === 'pinch' && !(g && g.kind) && gap(src) < OPEN && (h.lapse === null || t - h.lapse < GRACE)) { h.lost = null; if (h.lapse === null) h.lapse = t; continue; }
+        else if (h.kind === 'pinch' && !src.ctrl && !(g && g.kind) && gap(src) < OPEN && (h.lapse === null || t - h.lapse < GRACE)) { h.lost = null; if (h.lapse === null) h.lapse = t; continue; }
         W.release(this.body(h.i)); this.holds.delete(id); this.quiet.set(id, t + SEEN); this.log.push(`${id} let go of ${this.name(h.i)}`);
       }
       // hands that take hold: a pinch takes the nearest block or the die within reach; a fist takes only the die

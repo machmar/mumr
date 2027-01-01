@@ -43,11 +43,19 @@ everybody sees it swing. A plaque that cannot be pressed now **hangs turned roun
 cord and comes back with the new words. The score is a **hanging scroll** (kakejiku) on a stand like the board's: names, the points of each round, the total, an ensō round whose
 turn it is, the referee's last words.
 
+## A headset that cannot see the room
+
+A headset with VR only (a Rift S on a PC, in Microsoft Edge) gets **Enter VR** and plays along with controllers: docs/GUIDE.md section 4. The room and the
+people are drawn as plain shapes, and the room's dim and the relight (the lantern, the lamps, the shades) work on those gray walls and floor as on the
+real ones. Look at it on the PC: `/?name=B&frame=1,0.5,40&room=demo&vr=1&people=all&ctrl=1`.
+
 ## Taking a block
 
 - **The aim.** A hand whose thumb and index come within 7 cm of each other shows what a pinch there would take: a thread of light from between the fingers to the
   block, a bead where it would be held, the block's edges lit, brighter as the fingers close. Every page draws everybody's aim from everybody's hands; the host
   takes with the same rule (`spec.js aim`: the nearest block within reach, 3 cm at the normal size, or the die if it is nearer).
+- **A controller** (a headset with no hand tracking, or a player who likes it better): its tip is the fingertip, the trigger is the pinch, and its thread shows
+  all the time, brighter as the trigger goes in. A block out of the tower turns with it, and a trigger let go lets go at once (the 0.3 s below is for hands).
 - **What may be held** in the tower (`spec.js grabRule`, the host and the aim alike), as fingers could: a block **by an end** only once it sticks out 1 cm (so a
   centre block is poked out first), **by a side** only a side nothing lies against (an outer block's outer side: it then comes out sideways, never along its
   length, until it is clear), **from above** only with nothing on it. The aim shows a block that may not be held where the fingers are with a dull red thread,
