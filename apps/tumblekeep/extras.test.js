@@ -1,6 +1,6 @@
 // The moss bed and the swinging trunk (trunk.js, rules.js, referee.js) on Jolt: bought, set across the road, what they do to a boulder and how they wear out.
 const { test } = require('node:test'), assert = require('node:assert'), M = require('../../engine/client/index.js'), Q = M.physics.quat;
-const { t, drop, run, until, hand, started, rollAt, whereOn, steer } = require('./traps/testkit.js');
+const { t, drop, run, until, hand, started, rollAt, whereOn, steer, throwAt } = require('./traps/testkit.js');
 const K = require('./course.js'), Ru = require('./rules.js'), N = require('./net.js'), Tr = require('./trunk.js'), { TRAY } = require('./referee.js');
 const add = (a, b) => a.map((v, i) => v + b[i]), of = (ref, kind) => ref.pack().items.filter((x) => x.kind === N.KIND[kind]), blockOf = (ref, kind) => ref.blocks.find((b) => b.kind === kind);
 const TABLE = { cx: 0, cy: 0, hx: 0.7, hy: 0.35, ang: 0, z: 0.74 };
@@ -59,6 +59,13 @@ t('a trunk stands some crashes and leaves ruins on which nothing is set again; i
   while (blockOf(ref, 'trunk') && n < 30) { n++; ref.rules.s.boulders[0].hp = 100; const b = rollAt(ref, 0, 0, x, 0.06, 0.6); until(ref, 5, () => !ref.rolling(0) || whereOn(ref, 0, b) > x.at + 0.06 || !blockOf(ref, 'trunk')); }
   assert.ok(n >= 2 && n < 20, `${n} boulders`); assert.strictEqual(ref.ruins.length, 1); assert.strictEqual(of(ref, 'ruin')[0].val, 3); assert.strictEqual(of(ref, 'swing').length, 0); run(ref, 0.1); assert.ok(!ref.world.bodies.some((b) => b.kinematic));
   assert.strictEqual(Ru.placeBlock(ref.course, 1, 'moss', add(x.p, [0, 0, 0.02]), 0, null, [], ref.ruins).why, 'ruins');
+});
+t('five thrown loose blocks bring a trunk down, whoever throws them: each one shows at once; worn it hangs crooked, off the floor and the walls; then it is gone, without ruins, and its place is free', () => {
+  const ref = started('s'), x = place(ref, 'trunk'); set(ref, 'trunk', x); const b = blockOf(ref, 'trunk'), sent = () => of(ref, 'trunk')[0].val, seen = [sent()]; ref.rules.s.gold = [500, 500]; assert.strictEqual(Tr.TRUNK.HITS, 5);
+  ref.take({ id: 'q', at: add(b.p, [0, 0, 0.082]), kind: 'pinch' }, [], 'loose', 1); ref.holds.clear(); run(ref, 1); assert.strictEqual(b.hp, 100, 'one laid on its beam does nothing'); ref.drop(blockOf(ref, 'loose'));
+  for (let i = 1; i < 5; i++) { throwAt(ref, b, 1.5, i % 2, 0.05); assert.strictEqual(Math.round(b.hp), 100 - i * 20, `hit ${i}`); seen.push(sent()); } assert.ok(seen.every((v, i) => !i || v < seen[i - 1] - 15), `${seen}`);
+  for (let a = -Tr.TRUNK.SWING; a <= Tr.TRUNK.SWING; a += 0.05) { const l = Tr.logAt({ p: [0, 0, 0], q: [0, 0, 0, 1], hp: 20 }, a); for (const e of [-1, 1]) { const q = Q.rotate(l.q, [e * l.size[0] / 2, 0, 0]).map((v, i) => v + l.p[i]); assert.ok(q[2] > Tr.TRUNK.R && Math.abs(q[1]) < K.C.LANE_W / 2 - Tr.TRUNK.R + 0.0005, `${a}: ${q}`); } }
+  throwAt(ref, b, 1.5, 0, 0.05); assert.ok(!blockOf(ref, 'trunk') && !ref.ruins.length); assert.strictEqual(of(ref, 'trunk').length + of(ref, 'swing').length + ref.world.bodies.filter((q) => q.kinematic).length, 0); assert.ok(ref.rules.s.bursts.some((e) => e.kind === 'collapse')); set(ref, 'trunk', x); assert.ok(blockOf(ref, 'trunk'), 'another may stand there');
 });
 t('a boulder that lies at the wall is not crushed by the trunk, nor thrown off the road, however long', () => {
   const ref = started('s'), x = place(ref, 'trunk'); set(ref, 'trunk', x); rollAt(ref, 0, 0, x, 0, 0, 0.024);

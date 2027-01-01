@@ -12,6 +12,7 @@
 //   takes(c, k, x)         -> [[from, to], ...] (m along that road): what it needs of the road when its button lies at x.at. No other place, button or trap may be there
 //   spots(c, k, x)         -> [{ p, r }]: rounds where no fixed block stands and no gold falls (its button's are added)
 //   step(ref, x, n, k, { before, dt })      on the host, every tick, once its button is laid. x.open is when that went down. Changes x only with ref.rules.put(n, { fields }, p, burst); it is ready again when it puts open: null
+//   hits, boxes(c, k, x)   (if any) so many blocks thrown at these boxes ({ p, q, size }) bring it down (referee.js thrownSteps); its state has an hp of 100
 //   holds(ref, side, b, x, dt)              on the host: moves a boulder it has taken out of the physics (ref.rolling(side) is null while b.belly = { n, at, ... } is set). It ends in ref.free(side, b) or ref.breakBoulder(side, why)
 // both a trap and a button:
 //   want(x)                -> { name: 0 to 1 }: how far each of its movements should be; the pages glide there, glide[name] ms for the whole way (250)
@@ -28,7 +29,7 @@
 (function (T) {
   const node = typeof module !== 'undefined', K = node ? require('../course.js') : T;
   const X = K.C.TRAP, traps = {}, buttons = {}, TRAPS = [], BUTTONS = [];      // (TRAPS, BUTTONS: the ids in the order they come round on the stand)
-  const none = () => [], still = { state: {}, takes: none, spots: none, want: () => ({}), glide: {}, fx: {}, live: () => null };
+  const none = () => [], still = { state: {}, takes: none, spots: none, hits: 0, want: () => ({}), glide: {}, fx: {}, live: () => null };
   const trapKind = (o) => { traps[o.id] = Object.assign({}, still, o); TRAPS.push(o.id); }, buttonKind = (o) => { buttons[o.id] = Object.assign({}, still, o); BUTTONS.push(o.id); };
   const trapOf = (x) => traps[x.kind || 'mouth'], buttonOf = (x) => buttons[x.button || 'round'];
   const newTrap = (side, i, kind = 'mouth', button = 'round') => ({ side, i, kind, button, at: null, off: 0, open: null, ...traps[kind].state, ...buttons[button].state });

@@ -47,6 +47,8 @@
   const NAME = Ru.NAMES;
   // a boulder that runs into the swinging trunk is thrown at the wall with SHOVE u, KEEP of its speed is left, and each crash takes K health for every u off the trunk, at most MOST (WEAR is the fixed blocks')
   const CRASH = { SHOVE: 0.45, KEEP: 0.5, K: 60, MOST: 40 };
+  // a loose block that comes at FAST m/s or more at a ramp, a trunk or a chisel breaks it a step more; the same block not again for AGAIN s; NEAR: how near its middle must come (m)
+  const THROWN = { FAST: 0.8, AGAIN: 0.4, NEAR: 0.016 };
   const PALM = { REACH: 0.02, HOLD: 0.2 };                                // m from the boulder's surface, s: a palm held on the other side's boulder that long goes numb
   // m: how near a pinch, or a fist, must be to a loose block to take it; for how long (s) after it closed; and how near an opening of thumb and index finger
   // makes a hand stop pushing, so that it does not shove away what it is about to take (they could hardly be picked up: headset run 2026-12-22)
@@ -185,7 +187,7 @@
       for (const h of hands) { const k = slotOf(h), p = h.points && h.points[0]; if (k !== null && p) this.seen.set(k, [p.x, p.y]); }
       if (this.course) { this.numbCheck(hands, dt); this.useHands(dt, hands); }
       this.rules.tick(this.t, dt);
-      if (this.course) { this.boulderSteps(dt); this.snoreSteps(dt); this.millSteps(dt); this.bellies.steps(dt, M); this.mossSteps(); this.trunkSteps(dt); this.ramps.steps(dt); this.owls.steps(dt); this.bellySteps(dt); this.handPush(dt, hands); }
+      if (this.course) { this.boulderSteps(dt); this.snoreSteps(dt); this.millSteps(dt); this.bellies.steps(dt, M); this.mossSteps(); this.trunkSteps(dt); this.thrownSteps(dt); this.ramps.steps(dt); this.owls.steps(dt); this.bellySteps(dt); this.handPush(dt, hands); }
       const key = `${this.rules.s.bridges} ${this.rules.s.laid}`; if (key !== this.bridgeKey) { this.bridgeKey = key; this.refreshFixtures(); }
       this.before = this.boulders.map((b) => (b ? Object.assign(b.v.slice(), { at: b.p.slice() }) : null));
       this.applyWorld();
@@ -527,6 +529,26 @@
         const a = b.at.a, from = Tr.logAt(b, a); if (this.rules.s.phase === 'match') Tr.swing(b.at, dt, (to) => !near.some((o) => Tr.reaches(b, a, to, o)));
         const to = Tr.logAt(b, b.at.a); Object.assign(b.log, { p: from.p, q: from.q, v: sub(to.p, from.p).map((v) => v / dt), w: Q.rotate(b.q, [(b.at.a - a) / dt, 0, 0]) }); this.world.wake(b.log);
       }
+    }
+
+    // ---- loose blocks thrown at what stands on a road, by anybody: each breaks it a step more; the last one takes it away, and its place is free
+    thrownSteps(dt) {
+      if (this.rules.s.phase !== 'match') return; const held = new Set([...this.holds.values()].map((h) => h.blk)), fast = this.blocks.filter((o) => o.kind === 'loose' && o.body && !held.has(o) && this.t - (o.struck ?? -9) >= THROWN.AGAIN && len(o.body.v) >= THROWN.FAST); if (!fast.length) return;
+      const marks = this.blocks.flatMap((b) => (b.slab ? [{ b, hits: Ra.RAMP.HITS, boxes: [b.slab, Ra.fistAt(b)] }] : b.log ? [{ b, hits: Tr.TRUNK.HITS, boxes: [b.log, ...Tr.trunkFrame(b)] }] : []))
+        .concat(this.rules.s.traps.flatMap((x) => { const T_ = B.trapOf(x); return T_.hits ? [{ x, hits: T_.hits, boxes: T_.boxes(this.course, 1 - x.side, x) }] : []; }));
+      for (const o of fast) {
+        const m = marks.find((m) => m.boxes.some((s) => [0, 0.5, 1].some((f) => len(Q.rotate(Q.conj(s.q), o.body.p.map((v, i) => v + o.body.v[i] * dt * f - s.p[i])).map((v, i) => Math.max(0, Math.abs(v) - s.size[i] / 2))) < THROWN.NEAR))); if (!m) continue;
+        const on = m.b || m.x, n = this.rules.s.traps.indexOf(m.x), p = m.b ? on.p : this.course.traps[1 - on.side][on.i].p, hp = on.hp - 100 / m.hits, gone = hp < 1; o.struck = this.t; if (m.b) on.hp = hp; else { this.rules.put(n, { hp }); o.body.v = o.body.v.map((v) => -0.3 * v); }      // (shortcut: a trap's frame is no body, so the block is thrown back here; make it one if slow blocks must lie on it too)
+        this.rules.burst(p, gone ? 'collapse' : 'crack', on.side); this.life(`tumblekeep: a thrown block ${gone ? 'broke' : 'cracked'} a ${NAME[on.kind]}`); if (!gone) continue;
+        marks.splice(marks.indexOf(m), 1); if (m.b) { this.drop(on); this.refreshFixtures(); } else this.untrap(n);
+      }
+    }
+    // trap n is gone, with its button if that is in a hand still; the ones after it move up, wherever their numbers are kept
+    untrap(n) {
+      const less = (m) => (m > n ? m - 1 : m);
+      for (const b of this.blocks.filter((x) => x.kind === 'button')) { if (b.n === n) { for (const [id, h] of this.holds) if (h.blk === b) this.holds.delete(id); this.drop(b); } else b.n = less(b.n); }
+      for (const b of this.boulders) if (b) { if (b.eaten) b.eaten = b.eaten.filter((m) => m !== n).map(less); if (b.belly) b.belly.n = less(b.belly.n); }
+      this.down.splice(n, 1); this.rules.untrap(n);
     }
 
     // ---- the traps (traps/): a boulder that sets off a button, whoever's it is, sets off its trap, and so does any fingertip or loose block that comes down on it; what happens then is that kind's own

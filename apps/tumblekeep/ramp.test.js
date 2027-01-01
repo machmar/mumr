@@ -1,6 +1,6 @@
 // The ramp (ramp.js: a fist under a slab of the road) on Jolt: bought, set across the road, and what it does to a boulder: a kick ahead and up; then the physics alone. Ridden well it is a hop on the same road, ridden badly it is over the wall.
 const { test } = require('node:test'), assert = require('node:assert'), M = require('../../engine/client/index.js'), Q = M.physics.quat;
-const { t, drop, run, until, hand, started, rollAt, whereOn } = require('./traps/testkit.js');
+const { t, drop, run, until, hand, started, rollAt, whereOn, throwAt } = require('./traps/testkit.js');
 const K = require('./course.js'), Ru = require('./rules.js'), N = require('./net.js'), Ra = require('./ramp.js'), { TRAY } = require('./referee.js');
 const { RAMP } = Ra, r = 0.015, add = (a, b) => a.map((v, i) => v + b[i]), of = (ref, kind) => ref.pack().items.filter((x) => x.kind === N.KIND[kind]), ramp = (ref) => ref.blocks.find((b) => b.kind === 'ramp'), speed = (b) => Math.hypot(b.v[0], b.v[1]);
 const TABLE = { cx: 0, cy: 0, hx: 0.7, hy: 0.35, ang: 0, z: 0.74 };
@@ -90,8 +90,6 @@ t('the slab is shoved up when it throws and sinks back, everybody is sent how fa
   let most = 0, high = 0; const o = rollAt(ref, 0, 0, x, 0.09, 0.5 * ref.full(0)); until(ref, 3, () => { most = Math.max(most, a()); high = Math.max(high, over() - z); return most > RAMP.REST + 0.01 && !o.air && Math.abs(a() - RAMP.REST) < 1e-6; }); assert.ok(most > RAMP.UP - 0.05, `${most}`); assert.ok(high > 0.003, `tossed ${high}`); assert.ok(Math.abs(a() - RAMP.REST) < 1e-6, 'it sinks back');
   assert.ok(ref.rules.s.bursts.some((e) => e.kind === 'punch') && ref.rules.s.bursts.some((e) => e.kind === 'slam')); assert.ok(ref.command('again')); run(ref, 0.1); assert.strictEqual(ref.blocks.length, 0); assert.ok(!ref.world.bodies.some((q) => q.kinematic) && !ref.world.fixtures.some((f) => f.kind === 'fist'));
 });
-// a loose block comes at the ramp b from above and before it at v m/s; from: 1 as if side 1 threw it
-const throwAt = (ref, b, v, side = 1) => { const to = add(b.p, Q.rotate(b.q, [0, 0, 0.022])), from = add(to, Q.rotate(b.q, [-0.07, 0, 0.05])), d = to.map((x, i) => x - from[i]), l = Math.hypot(...d); ref.take({ id: 'q', at: from, kind: 'pinch' }, [], 'loose', side); ref.holds.clear(); const o = ref.blocks.findLast((x) => x.kind === 'loose'); o.body.p = from.slice(); o.body.v = d.map((x) => (x / l) * v); ref.world.wake(o.body); run(ref, 0.5); if (ref.blocks.includes(o)) ref.drop(o); return o; };
 t('five thrown loose blocks break it, whoever throws them: each one shows at once and more, a fifth of it a time; then it is gone, its fist too, and the place is free', () => {
   const ref = started('s'), x = places(ref)[1], b = lay(ref, x), sent = () => of(ref, 'ramp')[0].val, seen = [sent()]; ref.rules.s.gold = [500, 500];
   for (let i = 1; i < RAMP.HITS; i++) { throwAt(ref, b, 1.5, i % 2); assert.strictEqual(Math.round(b.hp), 100 - i * 20, `hit ${i}`); seen.push(sent()); } assert.strictEqual(RAMP.HITS, 5); assert.ok(seen.every((v, i) => !i || v < seen[i - 1] - 15), `${seen}`);

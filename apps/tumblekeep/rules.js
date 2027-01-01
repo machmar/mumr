@@ -136,6 +136,7 @@
     trap(k, i, p, kind, button) { if (this.s.phase !== 'match' || this.s.traps.some((x) => x.side === k && x.i === i)) return false; this.s.traps.push(B.newTrap(k, i, kind, button)); return this.burst(p, 'laid', k); }
     aim(n, at, off, p) { const x = this.s.traps[n]; if (!x || x.at !== null) return false; Object.assign(x, { at, off }); return this.burst(p, 'laid', x.side); }
     press(n, p, nowS) { const x = this.s.traps[n]; return this.s.phase === 'match' && !!x && x.at !== null && x.open === null && this.put(n, { open: nowS }, p, 'press'); }
+    untrap(n) { this.s.traps.splice(n, 1); return this._touch(); }
     put(n, fields, p, burst) { const x = this.s.traps[n]; Object.assign(x, fields); return burst ? this.burst(p, burst, x.side) : this._touch(); }
     // side k chooses what lies ready for it: the number of a trap, of a button
     choose(k, trap, button = this.s.pick[k].button) { const x = this.s.pick[k]; if (!ROW[trap] || !B.BUTTONS[button] || (x.trap === trap && x.button === button)) return false; this.s.pick[k] = { trap, button }; return this._touch(); }

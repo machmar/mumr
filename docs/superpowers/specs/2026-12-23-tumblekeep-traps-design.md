@@ -73,6 +73,7 @@ It opens 0.25 s after the button. After a swallow it shuts at once, and that bou
 ### The chisel (5)
 
 1. A stone frame stands over the road, a chisel hanging in it. The button wakes it: it draws itself up and waits for a boulder (6 s, then it sleeps again), works out when that will be under it, and falls so that they meet (M, headset run 5; built 2026-12-27). It is pulled up again at once, so it never blocks the road.
+   Eight loose blocks thrown at it, by anybody, break it *(M, 2027-01-01: since it costs 150)*: its `hp` is in the shared state, each throw shows, it works until the last one, and then its place is free (`referee.js` thrownSteps, the same for the ramp and the swinging trunk). The mouth and the falling road lie flat in the road and cannot be broken.
 2. Past it: a sudden change of speed as it falls, luck (15% of its falls come too early or too late), or waiting before it until it sleeps. It falls 0.35 s; when the boulder is near already, or only just round a bend, 0.12 s. Measured at every place with several speeds and ways to steer: it hits 81 to 84%, on the double spiral 72%.
 3. Hit: the boulder splits into **three small ones** (2 cm across). One stick steers all three. Each has a third of the health and does a third of the damage at the gate.
 4. The next boulder is made when the last of the three is gone.
