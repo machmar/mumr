@@ -184,11 +184,9 @@ export function createDraw({ THREE, parent }) {
   }
   // a tray's block is greyed out while its side cannot pay for it
   function drawTrays(state, snap, c) {
-    // the stand with the traps: its lights are out while its side cannot buy the one that stands there (no gold, or no place left for it)
-    const items = (snap && snap.items) || [], traps = !!(c && c.traps.length), at = (k) => (state && state.pick ? state.pick[k].trap : 0), none = (k) => !!(state && state.gold && state.gold[k] < T.T.COST[T.goods(at(k))])
-      || (traps && T.goods(at(k)) === 'trap' && T.freePlaces(c, k, T.TRAPS[at(k)], state && state.phase !== 'setup' ? state.traps : []).length <= items.filter((x) => x.kind === T.KIND.trap && x.side === k).length)
-      || !!(state && T.OWLS[T.goods(at(k))] && state.perches[k].length - state.owls.filter((o) => o.side === k).length <= items.filter((x) => x.kind === T.KIND.ghost && x.side === k && T.OWLS[T.FORMS[x.val]]).length);
-    selector.update(c, [0, 1].map((k) => { const x = items.find((y) => y.kind === T.KIND.spin && y.side === k); return x ? x.p[0] : 0; }), [0, 1].map(none), T.rowOf(state && state.set), snap && snap.sticks);
+    // the row of traps: each piece is dark while its side cannot buy it (no gold, or no place left for it)
+    const items = (snap && snap.items) || [], on = !!(state && c && c.traps.length);
+    selector.update(c, [0, 1].map((k) => { const x = items.find((y) => y.kind === T.KIND.spin && y.side === k); return x ? x.p[0] : 0; }), [0, 1].map((k) => T.ROW.map((_, i) => on && T.cannotBuy(state, c, items, k, i))), T.rowOf(state && state.set), snap && snap.sticks);
     for (const t of trays) { t.pair.look(); t.pair.set(t.at, [0, 1].map((k) => !!(state && state.gold && state.gold[k] < T.T.COST[t.kind]))); }
   }
   function drawSticks(c, tilts) {

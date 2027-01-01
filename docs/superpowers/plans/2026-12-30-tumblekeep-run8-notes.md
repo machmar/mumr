@@ -19,4 +19,4 @@ Marek's remarks during the run, as he said them. Nothing here is built yet.
 1. "I can't pick anything up from the cover cell [the carousel]. I can pick up blocks. I can break the stones just though, but I can't pick anything up from the carousel."
    It was too little gold, not a bug. (The log shows him taking fixed and loose blocks, and no line for a carousel piece.)
 2. The real problem: a piece you can't pay for should go dark, but the button traps on the carousel don't. "Only the light goes dark." So nothing showed him why he couldn't take them.
-
+   **Built 2026-12-31:** the stone of the button traps now goes dark as well, as dark as the trunk, the moss, the owls and the ramp already went. Each piece in the row goes by its own price (before, all went by the price of the one on the stand), and by its own side's gold. It lights up again as soon as there is enough. A trap also goes dark when no place is left for it, an owl when no pedestal is free. The light round the arches and the stand still goes with the piece on the stand. Looked at in the browser, all eight pieces, both sides; not tried on a headset.

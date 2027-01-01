@@ -1,5 +1,5 @@
 // The stand with the tunnels where a side chooses its trap (selector.js), on Jolt with pretend hands.
-const assert = require('node:assert'), K = require('./course.js'), N = require('./net.js'), Ru = require('./rules.js'), B = require('./traps/base.js'), { CAROUSEL, carouselPose } = require('./carousel.js'), { t, run, hand, started } = require('./traps/testkit.js');
+const assert = require('node:assert'), K = require('./course.js'), N = require('./net.js'), Ru = require('./rules.js'), B = require('./traps/base.js'), { CAROUSEL, carouselPose } = require('./carousel.js'), { cannotBuy } = require('./selector.js'), { t, run, hand, started } = require('./traps/testkit.js');
 const n = Ru.ROW.length, off = (ref, k, right, up = 0) => { const p = ref.trayAt(k, 'trap'), a = ref.course.shelves[k].yaw; return [p[0] + Math.sin(a) * right, p[1] - Math.cos(a) * right, p[2] + up]; };      // (right: to the player's right)
 // slot k's right hand pinches on side j's stand and goes `right` m that way in `secs`, stays there for `rest` s, and lets go
 const drag = (ref, k, right, { j = k, secs = 0.3, rest = 0.4, up = 0 } = {}) => run(ref, secs + rest + 0.1, (s) => { const f = Math.min(1, Math.max(0, (s - 0.05) / secs)); return [hand(`p${k}-right`, k, off(ref, j, right * f, up * f), s < secs + rest)]; });
@@ -34,4 +34,9 @@ t('the trunk and the moss bed come round with the traps, each at its own price',
 t('a new match begins with the first one again; without the map\'s features there is no stand', () => {
   const ref = started('s'); drag(ref, 0, CAROUSEL.SLOT); run(ref, 1.5); ref.rules.s.pick = [{ trap: 0, button: 0 }, { trap: 0, button: 0 }]; run(ref, 0.1); assert.strictEqual(on(ref, 0), 0);
   ref.course.traps = []; run(ref, 0.1); assert.ok(!ref.pack().items.some((x) => x.kind === N.KIND.spin));
+});
+t('what a side cannot pay for goes dark, every kind at its own price, wherever it is in the row; the other side\'s gold does not matter; it lights up again with the gold', () => {
+  const ref = started('s'), s = ref.rules.s, dark = (k) => Ru.ROW.filter((_, i) => cannotBuy(s, ref.course, ref.pack().items, k, i)), dearer = (gold) => Ru.ROW.filter((_, i) => Ru.T.COST[Ru.goods(i)] > gold); s.gold = [0, 1000];
+  assert.deepStrictEqual(dark(0), Ru.ROW); assert.deepStrictEqual(dark(1), []); for (const gold of [15, 40, 149]) { s.gold[0] = gold; assert.deepStrictEqual(dark(0), dearer(gold)); assert.ok(B.TRAPS.every((id) => dark(0).includes(id))); } s.gold[0] = Ru.T.COST.trap; assert.deepStrictEqual(dark(0), []);
+  ref.course.traps[1].forEach((x, i) => ref.rules.trap(0, i, x.p)); assert.deepStrictEqual(dark(0), B.TRAPS, 'no place is left'); assert.deepStrictEqual(dark(1), []);
 });

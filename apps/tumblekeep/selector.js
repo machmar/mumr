@@ -1,10 +1,17 @@
 // The stand where a side chooses its trap, a swinging trunk or a moss bed (rules.js ROW): they come out of one tunnel, stand on it and go into the other (carousel.js). The host's half: any hand pinches there and pushes sideways, and the row goes with it and spins on with the
 // hand's speed; lifted up, the trap on the stand is bought and in that hand (referee.js take). Where it stands: course.js `tunnels`. How it looks: selector-draw.js, from the turn that every tick carries (net.js KIND.spin: p[0]).
+//   cannotBuy(state, course, items: the packet's, side, i: which of the ROW) -> has that side not got the gold for it, or no place left: so every page draws it dark
 //   new Selector(referee): hands(dt, gripOf, hands): once a tick; grab(grip) -> did it take hold; has(id): does this hand hold one of the two; items() for the packet
 (function (T) {
   const need = (n) => (typeof module !== 'undefined' ? require(`./${n}.js`) : T);
-  const { CAROUSEL, carouselStep } = need('carousel'), B = need('traps/base'), Ru = need('rules'), N = need('net');
+  const { CAROUSEL, carouselStep } = need('carousel'), B = need('traps/base'), Ru = need('rules'), N = need('net'), { OWLS } = need('owl');
   const REACH = 0.045, LIFT = 0.025, SLOW = 1;                // how near a pinch has to be; how high a trap is lifted before it is off the stand, and how fast (slots a second) the row may still go then
+
+  function cannotBuy(s, course, items, k, i) {
+    const kind = Ru.goods(i), held = (what) => items.filter((x) => x.side === k && what(x)).length; if (s.gold[k] < Ru.T.COST[kind]) return true;
+    if (kind === 'trap') return Ru.freePlaces(course, k, B.TRAPS[i], s.phase !== 'setup' ? s.traps : []).length <= held((x) => x.kind === N.KIND.trap);
+    return !!OWLS[kind] && s.perches[k].length - s.owls.filter((o) => o.side === k).length <= held((x) => x.kind === N.KIND.ghost && OWLS[N.FORMS[x.val]]);
+  }
 
   class Selector {
     constructor(ref) { this.ref = ref; this.many = Ru.ROW.length; this.rows = [0, 1].map(() => ({ p: 0, v: 0, hand: null, from: null, p0: 0 })); }      // (p: its turn, in places of the row as it is now (rules.js rowOf), never folded back to 0, so that the pages can go smoothly from one to the next)
@@ -35,5 +42,5 @@
     }
     items() { return this.ref.course && this.ref.course.traps.length ? this.rows.map((w, k) => ({ i: 60300 + k, kind: N.KIND.spin, side: k, val: 0, p: [w.p, 0, 0], q: [0, 0, 0, 1] })) : []; }
   }
-  Object.assign(T, { Selector });
+  Object.assign(T, { Selector, cannotBuy });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.TUMBLE = globalThis.TUMBLE || {}));
