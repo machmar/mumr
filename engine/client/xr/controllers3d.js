@@ -14,21 +14,33 @@ const BUTTONS = 7;            // xr-standard: trigger, squeeze, touchpad, thumbs
 
 export function createControllers({ THREE, renderer, scene, world }) {
   const factory = new XRControllerModelFactory();
+  // One model per connection, in a holder of its own that is taken out with it, never used again. (Used again while its files load, as when a browser
+  // goes generic -> Touch -> the right one, the factory's model keeps all three on top of each other, and until the right file is here the factory takes the Touch file for
+  // it, for every player's controllers on this page. Told 'disconnected' while they load, it throws.)
+  function attach(parent, source) {
+    const holder = new THREE.Group(); holder.add(factory.createControllerModel(holder)); parent.add(holder);
+    holder.dispatchEvent({ type: 'connected', data: source });
+    return holder;
+  }
   // this headset's own: the grips three.js moves (a hand-tracking source gets no model: the factory skips it)
-  const own = [0, 1].map((i) => { const grip = renderer.xr.getControllerGrip(i); grip.add(factory.createControllerModel(grip)); scene.add(grip); return grip; });
+  const own = [0, 1].map((i) => {
+    const grip = renderer.xr.getControllerGrip(i); let holder = null;
+    const off = () => { if (holder) holder.removeFromParent(); holder = null; };
+    grip.addEventListener('connected', (e) => { off(); holder = attach(grip, e.data); });
+    grip.addEventListener('disconnected', off);
+    scene.add(grip);
+    return grip;
+  });
   const remote = new Map();      // key -> { holder (Object3D in world), source (a pretend XRInputSource), profile }
   const P = (s, name) => (s.points || []).find((q) => q.name === name);
   function make(key, profile, side) {
-    const holder = new THREE.Group(), model = factory.createControllerModel(holder);
-    holder.add(model); world.add(holder);
-    const source = { handedness: side, targetRayMode: 'tracked-pointer', profiles: [profile || 'generic-trigger-squeeze-thumbstick', 'generic-trigger'], hand: null,
+    const source = { handedness: side, targetRayMode: 'tracked-pointer', profiles: (profile ? profile.split(',') : []).concat('generic-trigger-squeeze-thumbstick', 'generic-trigger'), hand: null,
       gamepad: { mapping: 'xr-standard', buttons: Array.from({ length: BUTTONS }, () => ({ value: 0, pressed: false, touched: false })), axes: [0, 0, 0, 0] } };
-    holder.dispatchEvent({ type: 'connected', data: source });
-    const r = { holder, model, source, profile };
+    const r = { holder: attach(world, source), source, profile };
     remote.set(key, r);
     return r;
   }
-  function drop(key) { const r = remote.get(key); if (!r) return; r.holder.dispatchEvent({ type: 'disconnected', data: r.source }); world.remove(r.holder); remote.delete(key); }
+  function drop(key) { const r = remote.get(key); if (!r) return; r.holder.removeFromParent(); remote.delete(key); }
   function update(list) {
     const seen = new Set();
     for (const c of list || []) {

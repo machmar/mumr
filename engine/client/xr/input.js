@@ -61,7 +61,7 @@ export function readInput(xr, frame, space, pinch) {
       const fx = -2 * (o.x * o.z + o.w * o.y), fy = -2 * (o.y * o.z - o.w * o.x), fz = -(1 - 2 * (o.x * o.x + o.y * o.y));
       const tip = [p.x + fx * 0.06, p.y + fy * 0.06, p.z + fz * 0.06], gp = src.gamepad, pad = H.padOf(gp);
       const trig = !!(gp && gp.buttons[0] && gp.buttons[0].pressed), grip = !!(gp && gp.buttons[1] && gp.buttons[1].pressed);
-      sources.push(H.controller(id, tip, space, { grip, pinch: trig || sel, yaw: Math.atan2(-fz, fx), pad, profile: (src.profiles && src.profiles[0]) || null }, [p.x, p.y, p.z], [o.x, o.y, o.z, o.w]));
+      sources.push(H.controller(id, tip, space, { grip, pinch: trig || sel, yaw: Math.atan2(-fz, fx), pad, profile: (src.profiles && src.profiles.join(',')) || null }, [p.x, p.y, p.z], [o.x, o.y, o.z, o.w]));
       hands.push({ id, tip, at: tip, pinch: trig || sel, ctrl: true, src, sel, grip: [p.x, p.y, p.z], dir: [fx, fy, fz] });
     }
   }

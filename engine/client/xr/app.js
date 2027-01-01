@@ -544,6 +544,7 @@ export async function createApp(o) {
     for (const s of ownCtrl) if (s.id === 'left' || s.id === 'right') want[s.id] = s.profile || null;
     const kept = (S.doc.ctrlp || {})[S.me], sig = JSON.stringify(want);
     if (sig === profSent && kept && kept.left === want.left && kept.right === want.right) return;
+    if (sig !== profSent) life(`xr: controllers: left ${want.left || 'none'}; right ${want.right || 'none'}`);
     profAt = now; profSent = sig;
     S.emit({ k: 'ctrlp', slot: S.me, left: want.left, right: want.right });
   }

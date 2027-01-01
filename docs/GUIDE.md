@@ -86,7 +86,7 @@ is 'p1-left' etc. in `app.everyone`, with `slot`). Point names: index, thumb, mi
 A **controller** (hands.js `controller`) has the SAME id as the hand that holds it, so code that works with hands works with it. It is
 never drawn as a hand: every page draws the model of that exact controller (`xr/controllers3d.js`, its WebXR profile in `doc.ctrlp`). It has
 `ctrl: true`, `q` (its turn, floor-plan axes, forward is +y), `pad` (`t` trigger, `s` squeeze, `x` and `y` for the stick, `b` bits:
-`M.hands.PAD`), `grip`, and `profile`. What the engine makes of it:
+`M.hands.PAD`), `grip`, and `profile` (its WebXR profiles, best first, with commas; the log has them: `xr: controllers:`). What the engine makes of it:
 
 | Hand | Controller |
 |---|---|

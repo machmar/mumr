@@ -43,7 +43,8 @@
     const ax = gp.axes || [];
     return { t: v(0), s: v(1), x: +ax[2] || 0, y: +ax[3] || 0, b: (on(4) ? PAD.a : 0) | (on(5) ? PAD.b : 0) | (on(3) ? PAD.stick : 0) | (touch(6) ? PAD.rest : 0) | (touch(0) ? PAD.trigTouch : 0) };
   }
-  // the document's kind for which controller each player holds (its WebXR input profile), so that every page draws the exact model
+  // the document's kind for which controller each player holds (its WebXR input profiles, best first, with commas: a page
+  // takes the first it has a model for, as the holder's own page does), so that every page draws the exact model
   const PROFILE_KIND = {
     keep: (e) => ({ key: `ctrlp:${e.slot}`, scope: 'slot' }),
     apply(S, e) { if (!Number.isInteger(e.slot)) return; S.doc.ctrlp = S.doc.ctrlp || {}; S.doc.ctrlp[e.slot] = { left: typeof e.left === 'string' ? e.left : null, right: typeof e.right === 'string' ? e.right : null }; },
