@@ -7,6 +7,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PLAYER_COLOURS } from '/mumr/xr/players3d.js';
 import { createRoom3d } from '/mumr/xr/room3d.js';
 import { createCameraMarks } from '/mumr/xr/cammark3d.js';
+import { createControllers } from '/mumr/xr/controllers3d.js';
 import { createDraw } from './draw.js';
 import { createSound } from './sound.js';
 
@@ -30,11 +31,13 @@ for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, 
 const toV = (x, y, z) => new THREE.Vector3(x, z, -y);
 
 const info = await fetch('/info').then((r) => r.json()).catch(() => ({ build: 0 }));
-const feed = M.worldfeed.WorldFeed.connect(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, { build: info.build, name: 'PC view', session: A.session });
+const feed = M.worldfeed.WorldFeed.connect(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, { build: info.build, name: 'PC view', session: Object.assign({}, A.session, { kinds: Object.assign({ ctrlp: M.hands.PROFILE_KIND }, A.session.kinds) }) });
 let course = null, courseKey = null;
 const courseOf = (s) => { const k = JSON.stringify(s && [s.table, s.map, s.set && s.set.height, s.set && s.set.features, s.trees]); if (k !== courseKey) { courseKey = k; course = T.courseOf(s); } return course; };
 
-// each player: a cone for the head (pointing where they look) and a dot on every hand joint, in the player's colour
+// each player: a cone for the head (pointing where they look) and a dot on every hand joint, in the player's colour; a controller is its own model, as on the headsets
+const ctlGroup = new THREE.Group(); world.add(ctlGroup);
+const controllers = createControllers({ THREE, renderer, scene, world: ctlGroup });
 const drawn = new Map(), mtx = new THREE.Matrix4();
 function playerObj(slot) {
   let o = drawn.get(slot);
@@ -52,7 +55,7 @@ function frame() {
   const t = feed.serverNow(), at = t === null ? undefined : t - DELAY, S = feed.session, s = S.doc.tumble || null;
   room3d.set(S.doc.room ? S.doc.room.data : null);
   camMarks.update(Object.values(S.doc.cameras));
-  const here = new Set(), hands = [];
+  const here = new Set(), hands = [], held = [];
   for (const p of feed.players()) {
     here.add(p.slot);
     const o = playerObj(p.slot), pr = feed.sample('presence', p.slot, at);
@@ -64,12 +67,14 @@ function frame() {
       for (const src of pr.data.sources) {
         if (src.foot) continue;
         if (src.points.length) hands.push(Object.assign({}, src, { id: `p${p.slot}-${src.id}` }));
+        if (src.ctrl && src.q) { held.push({ key: `${p.slot}:${src.id}`, slot: p.slot, source: src, profile: ((S.doc.ctrlp || {})[p.slot] || {})[src.id] || null }); continue; }
         for (const q of (src.joints || src.points.map((x) => [x.x, x.y, x.z]))) if (n < 160) { const v = toV(q[0], q[1], q[2]); mtx.makeTranslation(v.x, v.y, v.z); o.dots.setMatrixAt(n++, mtx); }
       }
     }
     o.dots.count = n; o.dots.instanceMatrix.needsUpdate = true;
   }
   for (const [slot, o] of [...drawn]) if (!here.has(slot)) { world.remove(o.head, o.dots); drawn.delete(slot); }
+  controllers.update(held); ctlGroup.visible = true;                   // (shown again each frame: the webcam page's Hands switch hides it)
   const smp = feed.sample(T.TOKEN, null, at);
   draw.update({ state: s, held: smp && smp.data.drag, course: courseOf(s), snap: smp ? smp.data : null, tables: [], pointed: null, now: performance.now(), clock: at, hands });
   const now = performance.now(); sound.update(s, smp ? smp.data : null, Math.min(0.1, (now - last) / 1000), at); last = now;
@@ -86,7 +91,7 @@ renderer.setAnimationLoop(frame);
 const each = (k) => () => [...drawn.values()].map((o) => o[k]);
 window.view = { feed, scene, camera, renderer, orbit: controls, setDelay: (ms) => { DELAY = ms; }, camMarks, world, frame,
   parts: {
-    hands: each('dots'),
+    hands: () => [ctlGroup, ...each('dots')()],
     head: each('head'),
     floor: { objects: () => [room3d.group], static: true },
     grid: { objects: () => [grid], static: true },

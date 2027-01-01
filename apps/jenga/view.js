@@ -208,8 +208,8 @@ function frame() {
   requestAnimationFrame(frame);
 }
 setInterval(() => sound.music.tick(), 1000);
-// a page of another build reloads itself (the server refuses an old one)
-setInterval(async () => { try { const i = await (await fetch('/info')).json(); if (i.build && info.build && i.build !== info.build) location.reload(); } catch (e) { /* the server is away */ } }, 3000);
+// a page of another build reloads itself (the server refuses an old one), but not while the webcam page records
+setInterval(async () => { try { const i = await (await fetch('/info')).json(); if (i.build && info.build && i.build !== info.build && !(window.mixed && window.mixed.rec.busy)) location.reload(); } catch (e) { /* the server is away */ } }, 3000);
 window.__view = { feed, scene3d, camera, controls, sound, aim, renderer, scene };
 // What the webcam page (webcam.html, engine/client/webcam/mixed.js) needs of this view: the feed, the scene and its camera and controls (the page
 // replaces controls.update, which is called once a frame just before drawing), the delay, the cameras' drawing, the parts of the picture that its

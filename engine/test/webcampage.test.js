@@ -52,3 +52,20 @@ test('the line-up sheets generator and the detector agree about sheet 4 (the tes
   assert.ok(fs.existsSync(path.join(ROOT, 'tools', 'make_align_sheets.py')));
   assert.ok(fs.existsSync(path.join(ROOT, 'tools', 'make_screen_codes.py')));
 });
+
+// (the views are modules over THREE and a live feed, so these two are read, not run)
+test('Jenga and Tumblekeep: a controller is drawn as its own model in the PC view and the webcam page, as the headsets draw it, and the Hands switch hides it', () => {
+  for (const app of ['jenga', 'tumblekeep']) {
+    const src = read('apps', app, 'view.js');
+    assert.match(src, /createControllers\(\{[^}]*world: ctlGroup \}\)/, app);
+    assert.match(src, /ctrlp: M\.hands\.PROFILE_KIND/, `${app}: which controller it is comes with the document`);
+    assert.match(src, /if \(\w+\.ctrl && \w+\.q\) \{ held\.push\([^\n]*continue; \}/, `${app}: and no dots for it`);
+    assert.match(src, /controllers\.update\(held\)/, app);
+    assert.match(src, /hands: \(\) => \[ctlGroup, /, app);
+  }
+});
+
+test('Jenga\'s view, which reloads itself for a new build, waits while the webcam page records', () => {
+  const lines = read('apps', 'jenga', 'view.js').split('\n').filter((l) => l.includes('location.reload('));
+  assert.ok(lines.length); for (const line of lines) assert.match(line, /mixed\.rec\.busy/);
+});
