@@ -51,19 +51,21 @@ const disk = (free, { short = false } = {}) => {
   return f;
 };
 
-test('the file: written one piece after the other, and asking for room leaves it as it was', async () => {
-  const { Writer } = await writer(), d = disk(100), w = new Writer(d);
+test('the file: written one piece after the other; asking for room is done with another file, so a page that dies then leaves the recording whole', async () => {
+  const { Writer } = await writer(), d = disk(100), probe = disk(95), w = new Writer(d, probe), sizes = [];
+  const grow = d.truncate; d.truncate = (n) => { sizes.push(n); grow(n); };
   w.write(Uint8Array.of(1, 2, 3));
   assert.strictEqual(w.room(50), true); assert.strictEqual(w.room(98), false);
+  assert.deepStrictEqual(sizes, [], 'the recording was made longer'); assert.strictEqual(probe.bytes.length, 0, 'the room is given back');
   w.write(Uint8Array.of(4, 5));
   assert.deepStrictEqual(d.bytes, [1, 2, 3, 4, 5]); assert.strictEqual(w.size, 5);
-  w.close(); assert.ok(d.closed);
+  w.close(); assert.ok(d.closed && probe.closed);
 });
 
 test('a full disk: the piece that does not fit is taken back, what was there before stays, and nothing more is written', async () => {
   const { Writer } = await writer();
   for (const short of [false, true]) {
-    const d = disk(4, { short }), w = new Writer(d);
+    const d = disk(4, { short }), w = new Writer(d, disk(9));
     w.write(Uint8Array.of(1, 2, 3));
     assert.throws(() => w.write(Uint8Array.of(4, 5, 6)), /disk is full/);
     assert.deepStrictEqual(d.bytes, [1, 2, 3]);

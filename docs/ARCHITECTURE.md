@@ -212,7 +212,7 @@ after the view's own script (apps/cube/webcam.html), which waits for `window.vie
   1920 x 1080 and 30 a second), HEVC where the browser has it, else H.264, on the graphics chip where it can. The file grows on the disk in the browser's private
   storage (recfile.js; recwriter.js is its worker, whose writes are there even if the tab dies), as an .mp4 in fragments of about two seconds. At the end the browser copies
   it to Downloads; the kept one is listed on the panel with Save and Delete, and so is one that a page that died left behind. Every ten seconds it looks whether 1 GB is still
-  free, by making the file longer for a moment (no browser tells the real free space); if not it stops with the file whole and says so. When fewer than 80 % of
+  free, by making an empty file that long for a moment (no browser tells the real free space); if not it stops with the file whole and says so. When fewer than 80 % of
   the pictures are recorded for ten seconds the canvas is drawn with 720 lines from there on and the panel says so; the file, the camera and the calibration stay as they are.
   A page must not reload itself while `window.mixed.rec.busy`.
   Measured 2027-01-01 on the PC that also runs the game (i5-1135G7, 30 a second asked): Edge 28.6 pictures a second at 1920 x 1080 and 21.6 Mbit/s; Firefox, where taking
