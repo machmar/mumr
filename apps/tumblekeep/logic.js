@@ -64,7 +64,7 @@
     moss: ['The moss bed', 'Takes half of a boulder\u2019s speed. After three boulders it is torn away.'],
     sleeper: ['The sleeper', 'An owl that blows five pebbles at each boulder. Three thrown blocks break it.'],
     screecher: ['The screecher', 'An owl that spits a big stone at boulders. A thrown block keeps it quiet for a while.'],
-    ramp: ['The ramp', 'Throws a boulder over the walls, and it lands hard. Five thrown blocks break it.'],
+    ramp: ['The ramp', 'Kicks a boulder ahead: ridden badly, it flies off the road. Five thrown blocks break it.'],
   };
   function words(s, k) { const [title, says] = WORDS[R.ROW[s && s.pick ? s.pick[k].trap : 0]]; return lay(FACE.words, { kind: 'words', side: k, title, says }); }
 

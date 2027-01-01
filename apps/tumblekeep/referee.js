@@ -96,7 +96,7 @@
     boulderBody(k) { return this.boulders[k]; }
     // on a map with stone screws: side k's boulder on its way up to its start (screw.js), also the next one while the last still rolls; null: none
     riding(k) { const s = this.rules.s, st = s.boulders[k].state; if (s.phase !== 'match' || !SC.screwOf(this.course, k) || !(st === 'building' || (st === 'rolling' && s.next[k]))) return null; const r = SC.screwRide(this.course, k, this.rules.built(k, this.t), BALL.r); return r.up ? r : null; }
-    // (one that a trap swallowed is out of the physics and in nobody's way: `belly`; one that a ramp threw is in the air and goes its way: `air`, ramp.js)
+    // (one that a trap swallowed is out of the physics and in nobody's way: `belly`; one that a ramp kicked is in the air until it touches something: `air`, ramp.js)
     rolling(n) { return this.boulders[n] && !this.boulders[n].belly && !this.boulders[n].air && this.rules.s.boulders[n & 1].state === 'rolling' ? this.boulders[n] : null; }
     rollers() { return ALL.map((n) => this.rolling(n)).filter(Boolean); }
     make(k, r, p) { const w = this.rules.s.boulders[k].weight; return this.world.add(Object.assign(M.physics.makeBall({ r, density: BALL.density * Math.pow(w / BALL.weight, BALL.MASS), restitution: 0.05, p }), { gravity: 1 / w })); }
@@ -194,7 +194,7 @@
       const plateOf = (h) => { const g = this.lastGrips.find((x) => x.id === h.id); return g && !g.kind && g.gesture === 'flat' && !this.rules.isNumb(h.id, this.t) && !this.nearBoulder(h, 0.03) ? M.physics.plate(g) : null; };
       this.world.setHands(hands.map((h) => { const plate = this.course ? plateOf(h) : null; return { id: h.id, spheres: plate || this.closing(h) || this.rules.isNumb(h.id, this.t) || this.holds.has(h.id) || this.stickOf(h.id) !== null || this.flickOf(h.id) !== null || this.nearBoulder(h, 0.03) ? [] : M.physics.handLite(h, 0.012, 0.02), plate }; }), this.t);
       this.world.step(dt);
-      if (this.course) { this.wear(dt); this.owls.after(dt); this.wards(); this.land(dt); this.dropLoose(); this.goldSteps(dt); this.dewSteps(); this.bridgeSteps(); this.trapSteps(dt, hands); this.checkBoulders(dt); }
+      if (this.course) { this.ramps.after(dt); this.wear(dt); this.owls.after(dt); this.wards(); this.land(dt); this.dropLoose(); this.goldSteps(dt); this.dewSteps(); this.bridgeSteps(); this.trapSteps(dt, hands); this.checkBoulders(dt); }
       this.publish();
     }
     // a new room (a headset uploaded one): a real table that moved a centimetre or two is the same table; one that moved more is found again
@@ -622,7 +622,7 @@
       // Pulled this weakly, a boulder that hits a wall would climb over it: while it goes up off the surface it is pulled as hard as anything else
       const at = this.spot(k, b.p), slant = (o) => (this.course.climb.length ? Math.hypot(1, o.grade, o.lean) : 1), up = b.v[2] - at.grade * (b.v[0] * at.dir[0] + b.v[1] * at.dir[1]) - at.lean * (b.v[1] * at.dir[0] - b.v[0] * at.dir[1]);      // (slant: on a slope its middle is so many radii over the road: a blasted one was pressed into the valley's and sprang off it)
       const fast = Math.hypot(b.v[0], b.v[1], b.v[2]) / this.full(k);
-      if (this.blast[n] && fast < BLAST.FAST / 2 && b.p[2] - at.z < r + 0.01) this.blast[n] = false;
+      if (this.blast[n] && fast < BLAST.FAST / 2 && b.p[2] - at.z < r + 0.01 && !this.outside(b, at)) this.blast[n] = false;      // (beside the road too it was let go, and floated down on its light pull)
       // until its first hit a blasted boulder follows the road, also over an edge (on the fork's straight road it flew off the plaza and over the gate)
       const hill = this.bellies.free(b, at, at.own ? k : 1 - k), drop = hill ? null : this.bellies.pull(b, at, at.own ? k : 1 - k, 1 / s.boulders[k].weight);
       if (this.blast[n] && this.onRoad[n] && drop === null && !hill) { const to = this.spot(k, [b.p[0] + b.v[0] * dt, b.p[1] + b.v[1] * dt, b.p[2]]); if (to.d < K.C.LANE_W / 2) b.v[2] = Math.min(b.v[2], (to.z + r * slant(to) - b.p[2]) / dt); }
@@ -732,6 +732,7 @@
       if (near(own)) return Object.assign(own, { own: true });
       const their = K.locate(this.course, 1 - k, p); return near(their) ? Object.assign(their, { own: false }) : Object.assign(own, { own: true });
     }
+    outside(b, at) { return b.p[2] < at.z || (at.d > K.C.LANE_W / 2 && !K.plazaAt(this.course, b.p)); }
     // off the course: lost at once, but one that flies is seen flying, bouncing and rolling away first (one that jumped off the risen belly until it comes down: it may land on the road again)
     gone(n, dt, speed) { this.off[n] += dt; return this.off[n] > BLAST.LOST || (!this.boulders[n].hill && this.off[n] > (this.blast[n] ? 1 : 0) && speed < 0.8); }
     checkBoulders(dt) {
@@ -767,7 +768,9 @@
         if (b.p[2] < at.z && [0, 1].some((j) => this.rules.gone(j) && this.onBridge(j, b.p, 0.01))) b.through = true;
         if (b.through) { this.off[n] += dt; if (b.p[2] < c.table.z + b.ball + 0.006 || this.off[n] > 0.8) this.breakBoulder(n, 'lost'); continue; }
         const pz = K.plazaAt(c, b.p);                     // (on a plaza it may roll anywhere: lost only when it drops off the floor)
-        if (pz ? b.p[2] < pz.p[2] - 0.03 : (!at.open && at.d > K.C.LANE_W / 2 + 0.03) || at.d > 0.15 || b.p[2] < c.table.z - 0.03) { if (this.gone(n, dt, speed)) this.breakBoulder(n, 'lost'); continue; }
+        // (one that flew off and lies against a wall from outside never gets back, nor does any that lies on the table under a road)
+        const out = (this.blast[n] && this.outside(b, at)) || (b.p[2] < c.table.z + b.ball + 0.006 && at.z > c.table.z + 0.03);
+        if (pz ? b.p[2] < pz.p[2] - 0.03 : out || (!at.open && at.d > K.C.LANE_W / 2 + 0.03) || at.d > 0.15 || b.p[2] < c.table.z - 0.03) { if (this.gone(n, dt, speed)) this.breakBoulder(n, 'lost'); continue; }
         this.off[n] = 0;
         this.still[n] = speed < Ru.T.STUCK_V && Math.hypot(...this.sticks[k].tilt) < 0.3 ? this.still[n] + dt : 0;
         if (this.still[n] >= Ru.T.STUCK_S) { this.breakBoulder(n, 'stuck'); continue; }
