@@ -52,8 +52,8 @@ export function createSelector(THREE, blocks) {
   }
   function priceTag() {
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 68 * T.ROW.length; const g = cv.getContext('2d'), t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    T.ROW.forEach((_, i) => { g.setTransform(1, 0, 0, 1, 0, 68 * i);                  // (one under the other; update() shows the one of what stands there)
-    g.fillStyle = '#ffd84a'; g.beginPath(); g.arc(70, 34, 22, 0, 7); g.fill(); g.strokeStyle = '#a8801a'; g.lineWidth = 4; g.beginPath(); g.arc(70, 34, 15, 0, 7); g.stroke(); g.fillStyle = '#ffd84a'; g.font = '800 52px Georgia, serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(String(T.T.COST[T.goods(i)]), 104, 37); }); return t;
+    T.ROW.forEach((id, i) => { g.setTransform(1, 0, 0, 1, 0, 68 * i);                  // (one under the other; update() shows the one of what stands there)
+    g.fillStyle = '#ffd84a'; g.beginPath(); g.arc(70, 34, 22, 0, 7); g.fill(); g.strokeStyle = '#a8801a'; g.lineWidth = 4; g.beginPath(); g.arc(70, 34, 15, 0, 7); g.stroke(); g.fillStyle = '#ffd84a'; g.font = '800 52px Georgia, serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(String(T.T.COST[id]), 104, 37); }); return t;
   }
 
   // the sticks, as far as they are pushed: only their own points are written and sent again (all of them, while a whole new picture has not been sent yet: whole)

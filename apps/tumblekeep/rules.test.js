@@ -339,7 +339,7 @@ test('a fallen bridge\'s stones go back in any order, only not the keystone as t
   }
 });
 test('a trap is bought for the whole match, one in each place, and does nothing until it has its button; a boulder on that sets it off', () => {
-  const r = started(), P = [0, 0, 0]; assert.deepStrictEqual(r.s.traps, []); assert.ok(R.T.COST.trap >= 5 * R.T.COST.fixed); assert.ok(!r.pay(0, 'trap'), 'more than one starts with'); r.s.gold[0] = R.T.COST.trap; assert.ok(r.pay(0, 'trap')); assert.strictEqual(r.s.gold[0], 0);
+  const r = started(), P = [0, 0, 0]; assert.deepStrictEqual(r.s.traps, []); assert.deepStrictEqual(['mouth', 'road', 'chisel', 'trunk', 'trap'].map((x) => R.T.COST[x]), [75, 150, 150, 80, undefined], 'each at its own price'); assert.ok(!r.pay(0, 'mouth'), 'more than one starts with'); r.s.gold[0] = R.T.COST.mouth; assert.ok(!r.pay(0, 'road')); assert.ok(r.pay(0, 'mouth')); assert.strictEqual(r.s.gold[0], 0);
   assert.ok(r.trap(0, 1, P)); assert.ok(!r.trap(0, 1, P), 'there is one already'); assert.ok(r.trap(0, 2, P)); assert.ok(r.trap(1, 1, P), 'the other side has its own places'); assert.strictEqual(r.s.traps.length, 3);
   assert.ok(!r.press(0, P, 5), 'it has no button yet'); assert.ok(r.aim(0, 0.4, 0.01, P)); assert.ok(!r.aim(0, 0.5, 0, P), 'the button stays where it is'); assert.ok(!r.aim(7, 0.5, 0, P)); assert.deepStrictEqual([r.s.traps[0].at, r.s.traps[0].off], [0.4, 0.01]);
   assert.ok(r.press(0, P, 5)); assert.strictEqual(r.s.traps[0].open, 5); assert.strictEqual(r.s.bursts.at(-1).kind, 'press'); assert.ok(!r.press(0, P, 6), 'it is open already'); assert.ok(!r.press(1, P, 6));

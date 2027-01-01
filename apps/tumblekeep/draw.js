@@ -297,7 +297,7 @@ export function createDraw({ THREE, parent }) {
     const evs = (state && state.events) || [], top = evs.length ? evs[evs.length - 1].n : 0;
     if (seenEvn === null || !c) seenEvn = top;
     for (const e of evs) if (e.n > seenEvn && c) {
-      const at = e.p || (e.amount < 0 && c.trays[e.side][e.what] ? c.trays[e.side][e.what] : c.shelves[e.side].p);
+      const at = e.p || (e.amount < 0 && (c.trays[e.side][e.what] || c.trays[e.side].trap)) || c.shelves[e.side].p;
       const sp = popText(`${e.amount > 0 ? '+' : ''}${e.amount}`, e.amount < 0 ? '#ff7a6b' : '#ffd84a');
       pops.push({ sp, from: [at[0], at[1], at[2] + 0.05], t0: now });
     }

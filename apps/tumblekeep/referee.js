@@ -409,7 +409,7 @@
     // a hand let go of its block (seen: its page still sees the hand). In its tray again it is paid back, if it has never been let go before; a fixed one held still just over
     // where it may stand is put down there; everything else falls, or flies with the hand's speed
     letGo(h, seen) {
-      const b = h.blk, back = () => { this.drop(b); this.rules.reward(b.side, Ru.T.COST[b.kind], 'refund'); };
+      const b = h.blk, back = () => { this.drop(b); this.rules.reward(b.side, Ru.T.COST[b.kind === 'trap' ? B.TRAPS[b.n] : b.kind], 'refund'); };
       this.world.release(b.body); if (b.kind === 'stone' && len(h.v) < LAND.STILL && this.lay(b, h.to)) return;
       if (Ow.OWLS[b.kind]) { if (!this.owls.seat(b)) back(); return; }
       if (b.kind === 'trap') { if (!this.seat(b)) back(); return; }                    // (these never lie about, but go home: a trap to its tray; a button slides, and is back on its trap where it may not lie)

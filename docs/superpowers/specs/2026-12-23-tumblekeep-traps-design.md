@@ -6,7 +6,7 @@ It replaces the pressure stone that raises a wall (built on 2026-12-23, never co
 
 ## What a trap is
 
-- You **buy** it (M: dear, about 150 gold) and it stays for the whole match (M). A new match starts without it.
+- You **buy** it (M: dear: about 150 gold; since 2027-01-01 the mouth is 75) and it stays for the whole match (M). A new match starts without it.
 - It goes on **the other player's road**, in one of the marked places: three a road, two where a third makes no sense (M).
 - It comes with a **button** (M). A boulder that rolls over the button sets the trap off on itself; so does any fingertip that presses it, and any loose block pushed onto it (M, headset run 5). **The button is there to be avoided** (M).
 - The buyer sets the button by hand, **anywhere within 30 cm of the trap, along the road and side to side** (M). Proposal: always before the trap, since a button behind it could never catch the boulder that pressed it.
@@ -31,7 +31,7 @@ Every trap and every button, now and later, follows these (Claude's proposal, 20
 2. **Seen first.** From the road you can tell which trap it is, where its button is and how far it reaches, before you get there.
 3. **One rhythm.** Press (a clack), a short warning (about half a second; 0.25 s for the mouth, which is further on), the trap acts, and it gets ready again by itself.
 4. **One language.** It is made of the road's own stone. Only its light has a colour: that of the side that set it. Flat when it waits, it moves only when set off.
-5. **One handling.** 150 gold, lifted off the stand, set in a ringed place, its button slid to a spot within 30 cm. It stays for the match.
+5. **One handling.** 150 gold (the mouth 75), lifted off the stand, set in a ringed place, its button slid to a spot within 30 cm. It stays for the match.
 6. **Shared.** The host runs it, everybody sees the same state (Rule 1). Any boulder sets it off.
 7. **Keeps its distance.** Traps, buttons and what they reach never overlap on a road.
 

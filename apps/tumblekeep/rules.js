@@ -19,7 +19,7 @@
   // STICK: the stick's full push, as a share of the boulder's own pull: more than the steepest climb (15%), reached after RAMP[1] seconds from RAMP[0] of it
   const R = { OWN_GATE: 0.3, STUCK_S: 180, STUCK_V: 0.02, STICK: 0.75, RAMP: [0.7, 0.4], // (it answers at once: 0.25 after 3 s felt dead, headset run 2026-12-22)
     GRID: 0.004, GAP: 0.008, OUT: 0.036, TURN: Math.PI / 4, AHEAD: 0.12,
-    COST: { fixed: 25, loose: 10, moss: 15, trunk: 40, trap: 150, sleeper: 60, screecher: 60, ramp: 30 },
+    COST: { fixed: 25, loose: 10, moss: 15, trunk: 80, mouth: 75, road: 150, chisel: 150, sleeper: 60, screecher: 60, ramp: 30 },
     // MOSS: a bed with nothing torn off takes that share of a boulder's speed; so many passes tear it away, and what is left brakes that much less. BEND: how straight the road has to be for it, and for the trunk (cosine)
     MOSS: { TAKES: 0.55, PASSES: 3 }, BEND: 0.95,
     // gold from the sky: FALL s of glinting before it lies there, at most MOST on a lane, OFF m beside the lane's middle (a boulder in the middle just misses it); its sums, and
@@ -323,7 +323,7 @@
     return [tilt[0] * k, tilt[1] * k];
   }
 
-  // what comes round on the stand between the tunnels (selector.js; rules.s.pick[k].trap: the number of one): the traps, then what goes across the road, then the owls. goods(i): what number i is bought as (COST, NAMES). rowOf(settings): the numbers that come round now: with Shooters off there are no owls in it
-  const ROW = [...B.TRAPS, 'trunk', 'moss', 'sleeper', 'screecher', 'ramp'], goods = (i) => (B.TRAPS[i] ? 'trap' : ROW[i]), rowOf = (set) => ROW.map((_, i) => i).filter((i) => !(set && set.shooters === 0 && ['sleeper', 'screecher'].includes(ROW[i]))), NAMES = { fixed: 'fixed block', loose: 'loose block', moss: 'moss bed', trunk: 'swinging trunk', trap: 'trap', sleeper: 'sleeping owl', screecher: 'screeching owl', ramp: 'ramp' };
+  // what comes round on the stand between the tunnels (selector.js; rules.s.pick[k].trap: the number of one): the traps, then what goes across the road, then the owls. goods(i): what kind of block number i is in the hand (each trap has its own price and name: COST, NAMES). rowOf(settings): the numbers that come round now: with Shooters off there are no owls in it
+  const ROW = [...B.TRAPS, 'trunk', 'moss', 'sleeper', 'screecher', 'ramp'], goods = (i) => (B.TRAPS[i] ? 'trap' : ROW[i]), rowOf = (set) => ROW.map((_, i) => i).filter((i) => !(set && set.shooters === 0 && ['sleeper', 'screecher'].includes(ROW[i]))), NAMES = { fixed: 'fixed block', loose: 'loose block', moss: 'moss bed', trunk: 'swinging trunk', trap: 'trap', mouth: 'mouth', road: 'falling road', chisel: 'chisel', sleeper: 'sleeping owl', screecher: 'screeching owl', ramp: 'ramp' };
   Object.assign(T, { T: R, SETTINGS, changed, BLOCK, ROW, rowOf, goods, NAMES, HELD, ROOTS, roots, Rules, sideOf, goldSpot, placeBlock, trapSpots, freePlaces, onTrap, half, stickForce });
 })(typeof module !== 'undefined' ? module.exports : (globalThis.TUMBLE = globalThis.TUMBLE || {}));

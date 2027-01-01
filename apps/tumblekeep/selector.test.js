@@ -19,7 +19,7 @@ t('a flick lets it spin on by itself, the harder the further', () => {
   assert.ok(far[1] >= far[0] + 2, `${far}`); assert.ok(far.every((x) => Math.abs(x - Math.round(x)) < 1e-6));
 });
 t('lifted off the stand it is bought, the kind that stood there; without the gold, or with every place taken, it stays', () => {
-  const ref = started('s'), lift = (up = 0.12) => { let kind = null; run(ref, 0.5, (s) => { const b = ref.blocks.find((x) => x.kind === 'trap'); if (b) kind = B.TRAPS[b.n]; return [hand('p0-right', 0, off(ref, 0, 0, s < 0.1 ? 0 : up), s < 0.45)]; }); run(ref, 0.2); return kind; }, cost = Ru.T.COST.trap;
+  const ref = started('s'), lift = (up = 0.12) => { let kind = null; run(ref, 0.5, (s) => { const b = ref.blocks.find((x) => x.kind === 'trap'); if (b) kind = B.TRAPS[b.n]; return [hand('p0-right', 0, off(ref, 0, 0, s < 0.1 ? 0 : up), s < 0.45)]; }); run(ref, 0.2); return kind; }, cost = Ru.T.COST[B.TRAPS[1 % n]];
   assert.strictEqual(lift(), null); assert.match(ref.rules.s.say, /gold/);
   ref.rules.s.gold[0] = cost + 5; drag(ref, 0, CAROUSEL.SLOT); run(ref, 1.5); assert.strictEqual(lift(0.01), null, 'not at the first twitch'); assert.strictEqual(lift(), B.TRAPS[1 % n]); assert.ok(ref.rules.s.gold[0] >= cost, 'let go in the air it is paid back'); assert.strictEqual(on(ref, 0), 1 % n);
   ref.course.traps[1].forEach((x, i) => ref.rules.trap(0, i, x.p)); ref.rules.s.gold[0] = cost + 5; assert.strictEqual(lift(), null); assert.ok(ref.rules.s.gold[0] >= cost);
@@ -36,7 +36,7 @@ t('a new match begins with the first one again; without the map\'s features ther
   ref.course.traps = []; run(ref, 0.1); assert.ok(!ref.pack().items.some((x) => x.kind === N.KIND.spin));
 });
 t('what a side cannot pay for goes dark, every kind at its own price, wherever it is in the row; the other side\'s gold does not matter; it lights up again with the gold', () => {
-  const ref = started('s'), s = ref.rules.s, dark = (k) => Ru.ROW.filter((_, i) => cannotBuy(s, ref.course, ref.pack().items, k, i)), dearer = (gold) => Ru.ROW.filter((_, i) => Ru.T.COST[Ru.goods(i)] > gold); s.gold = [0, 1000];
-  assert.deepStrictEqual(dark(0), Ru.ROW); assert.deepStrictEqual(dark(1), []); for (const gold of [15, 40, 149]) { s.gold[0] = gold; assert.deepStrictEqual(dark(0), dearer(gold)); assert.ok(B.TRAPS.every((id) => dark(0).includes(id))); } s.gold[0] = Ru.T.COST.trap; assert.deepStrictEqual(dark(0), []);
+  const ref = started('s'), s = ref.rules.s, dark = (k) => Ru.ROW.filter((_, i) => cannotBuy(s, ref.course, ref.pack().items, k, i)), dearer = (gold) => Ru.ROW.filter((_, i) => Ru.T.COST[Ru.ROW[i]] > gold); s.gold = [0, 1000];
+  assert.deepStrictEqual(dark(0), Ru.ROW); assert.deepStrictEqual(dark(1), []); for (const gold of [15, 40, 74, 75, 80, 149]) { s.gold[0] = gold; assert.deepStrictEqual(dark(0), dearer(gold)); assert.strictEqual(dark(0).includes('mouth'), gold < 75); assert.ok(dark(0).includes('road') && dark(0).includes('chisel')); } s.gold[0] = Ru.T.COST.road; assert.deepStrictEqual(dark(0), []);
   ref.course.traps[1].forEach((x, i) => ref.rules.trap(0, i, x.p)); assert.deepStrictEqual(dark(0), B.TRAPS, 'no place is left'); assert.deepStrictEqual(dark(1), []);
 });

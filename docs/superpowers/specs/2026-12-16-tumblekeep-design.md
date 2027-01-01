@@ -331,7 +331,7 @@ The first plan, for the record:
 
 | Piece | Price | What it does |
 |---|---|---|
-| **Swinging trunk** *(M)* | 40 *(M)* | A tree trunk on two ropes between posts on both sides of the lane, swinging across it like a pendulum. Pass at the right moment, or it knocks you into the wall. Put it across any free stretch of lane; it stays put, wears with each crash, and leaves ruins |
+| **Swinging trunk** *(M)* | 80 *(M; 40 until 2027-01-01)* | A tree trunk on two ropes between posts on both sides of the lane, swinging across it like a pendulum. Pass at the right moment, or it knocks you into the wall. Put it across any free stretch of lane; it stays put, wears with each crash, and leaves ruins |
 | **Moss bed** *(M)* | 15 *(M)* | A soft mat as wide as the lane, about 8 cm long, that brakes a boulder. Against something this slow to speed up, that hurts. Each pass tears some of it away; after three it is gone |
 | **Ramp** *(M)* | 30 | A slab across the road with a giant's fist under it *(M, 2026-12-24: picked from three looks)*. It throws every boulder, whatever its weight and speed, over the walls and over what stands behind it, and it comes down 21 to 30 cm further on the same road, no faster than it came. That costs a fifth of its health (to be tuned on a headset). Five thrown loose blocks break it, and each one shows *(M, headset run 5; built 2026-12-27)*. A plain wedge did nothing: the heavy boulder only hopped over it, unharmed |
 | **Shooter** *(M)* | 60 | The two owls above, only on pedestals |

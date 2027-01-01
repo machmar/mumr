@@ -25,8 +25,8 @@ t('where it has no room there is no outline while it is in the hand, and let go 
   B.trapOf({ kind: 'chisel' }).fits = (_, k, i) => i !== 1;
   try {
     const go = (to) => { let mark = null; run(ref, 1, (s) => { for (const it of ref.pack().items) if (it.kind === N.KIND.mark) mark = it; return [hand('p0-right', 0, s < 0.1 ? over(tray, 0.03) : s < 0.3 ? over(tray, 0.3) : over(to, 0.02), s < 0.8)]; }); run(ref, 0.1); return mark; };
-    ref.rules.choose(0, n); ref.rules.s.gold[0] = Ru.T.COST.trap + 5; assert.strictEqual(go(place.p), null, 'no outline'); assert.deepStrictEqual([ref.rules.s.traps.length, ref.blocks.length], [0, 0]); assert.ok(ref.rules.s.gold[0] >= Ru.T.COST.trap); assert.match(ref.rules.s.say, /room/);
-    assert.ok(go(c.traps[1][0].p)); assert.deepStrictEqual(ref.rules.s.traps.map((x) => [x.kind, x.i]), [['chisel', 0]]); ref.rules.s.gold[0] = Ru.T.COST.trap + 5; go(c.traps[1][0].p); assert.ok(ref.rules.s.gold[0] >= Ru.T.COST.trap); assert.strictEqual(ref.rules.s.events.filter((e) => e.amount < 0).length, 2, 'with no place left for it, it is not even sold');
+    ref.rules.choose(0, n); ref.rules.s.gold[0] = Ru.T.COST.chisel + 5; assert.strictEqual(go(place.p), null, 'no outline'); assert.deepStrictEqual([ref.rules.s.traps.length, ref.blocks.length], [0, 0]); assert.ok(ref.rules.s.gold[0] >= Ru.T.COST.chisel); assert.match(ref.rules.s.say, /room/);
+    assert.ok(go(c.traps[1][0].p)); assert.deepStrictEqual(ref.rules.s.traps.map((x) => [x.kind, x.i]), [['chisel', 0]]); ref.rules.s.gold[0] = Ru.T.COST.chisel + 5; go(c.traps[1][0].p); assert.ok(ref.rules.s.gold[0] >= Ru.T.COST.chisel); assert.strictEqual(ref.rules.s.events.filter((e) => e.amount < 0).length, 2, 'with no place left for it, it is not even sold');
     ref.rules.choose(0, 0); assert.ok(go(place.p)); assert.deepStrictEqual(ref.rules.s.traps.map((x) => x.kind), ['chisel', 'mouth']);
   } finally { B.trapOf({ kind: 'chisel' }).fits = fits; }
 });
