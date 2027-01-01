@@ -624,7 +624,8 @@
       const fast = Math.hypot(b.v[0], b.v[1], b.v[2]) / this.full(k);
       if (this.blast[n] && fast < BLAST.FAST / 2 && b.p[2] - at.z < r + 0.01 && !this.outside(b, at)) this.blast[n] = false;      // (beside the road too it was let go, and floated down on its light pull)
       // until its first hit a blasted boulder follows the road, also over an edge (on the fork's straight road it flew off the plaza and over the gate)
-      const hill = this.bellies.free(b, at, at.own ? k : 1 - k), drop = hill ? null : this.bellies.pull(b, at, at.own ? k : 1 - k, 1 / s.boulders[k].weight);
+      if (this.bellies.leaps(b, at, at.own ? k : 1 - k, this.full(k))) { this.blast[n] = b.leapt = true; this.onRoad[n] = false; } else if (!this.blast[n]) b.leapt = false;
+      const hill = this.bellies.free(b, at, at.own ? k : 1 - k), drop = hill || b.leapt ? null : this.bellies.pull(b, at, at.own ? k : 1 - k, 1 / s.boulders[k].weight);
       if (this.blast[n] && this.onRoad[n] && drop === null && !hill) { const to = this.spot(k, [b.p[0] + b.v[0] * dt, b.p[1] + b.v[1] * dt, b.p[2]]); if (to.d < K.C.LANE_W / 2) b.v[2] = Math.min(b.v[2], (to.z + r * slant(to) - b.p[2]) / dt); }
       // Over a jump one slower than C.JUMP.need (u; on a high course C.JUMP.high: its steep road made the jump too easy), or one that comes back uphill, falls through the gap (on its own light pull it floated over at almost
       // any speed: third headset run); a faster one is pulled down just so that it lands a little behind the gap whatever its speed
