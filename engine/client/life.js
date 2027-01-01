@@ -53,6 +53,10 @@
     return life;
   }
 
+  // A frame callback that never throws: three.js asks for the next picture only after this one came through, so one error would stop them all.
+  // failed(e) is told; rest(...) then draws what it can (xr/app.js: the people, for whoever cannot see the room)
+  const steady = (frame, rest, failed) => (...a) => { try { frame(...a); } catch (e) { failed(e); try { rest(...a); } catch (e2) { failed(e2); } } };
+
   // What the pictures drawn since the log's last line on them cost (xr/app.js adds them up), and that line. ms, all pictures together: page (all of
   // ours before the draw call), game (the app's step and draw in it), draw (the draw call: it only hands the work over), most (the slowest one's page +
   // draw); calls and tris: both eyes'. (The headset's browser does not tell the graphics
@@ -64,5 +68,5 @@
     return `${line}; each: page ${each(p.page)} ms (game ${each(p.game)}) + draw call ${each(p.draw)} ms, at most ${p.most.toFixed(1)}; ${(p.calls / p.n).toFixed(0)} draws, ${(p.tris / p.n / 1000).toFixed(0)}k triangles`;
   }
 
-  M.life = { make, pics, picsLine };
+  M.life = { make, steady, pics, picsLine };
 })(typeof module !== 'undefined' ? (module.exports = require('./ns.js')) : (globalThis.MUMR = globalThis.MUMR || {}));

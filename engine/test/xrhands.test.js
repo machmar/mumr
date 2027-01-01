@@ -15,3 +15,14 @@ test('with hands off no attempt at a session asks for hand tracking; without it 
     assert.ok(asked[0].includes('hand-tracking') && asked[2].includes('hand-tracking'));
   } finally { if (was) Object.defineProperty(globalThis, 'navigator', was); else delete globalThis.navigator; }
 });
+
+test('a session that cannot be drawn into is ended, or the browser refuses every later Enter (only one may be open)', async () => {
+  const { enterXR } = await import(pathToFileURL(path.join(__dirname, '../client/xr/session.js')).href);
+  let ended = 0;
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'navigator'), session = { renderState: {}, end: async () => { ended++; } };
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { xr: { requestSession: async () => session } } });
+  try {
+    await assert.rejects(enterXR({ renderer: { xr: { setReferenceSpaceType() {}, setSession: async () => { throw new Error('no layer'); } } } }), /no layer/);
+    assert.equal(ended, 1);
+  } finally { if (was) Object.defineProperty(globalThis, 'navigator', was); else delete globalThis.navigator; }
+});

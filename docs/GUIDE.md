@@ -100,6 +100,10 @@ never drawn as a hand: every page draws the model of that exact controller (`xr/
 The engine draws the line of a pointing controller for everybody. An app that draws its own pointing rays (apps/cube does, with a sign)
 passes `rays: false`. To tell hands and controllers apart, use `gesture.ctrl` or `source.ctrl`. Do not guess from the points.
 
+**A hand nobody can see is not there** (`hands.js` `Seen`, asked in `xr/input.js`): a controller the browser only guesses for more than 2 s (put down, behind
+a back), or a hand or controller more than 1.2 m from the eyes, is not sent, not drawn and touches nothing, on any page; the log says `left out`. While
+lining up a controller may be anywhere. So a source can go at any moment and come back: never keep the last one.
+
 **A controller can line up** too, for a player who cannot see the crosses: a friend stands it on the end of its handle on cross 1 and leans it
 round in a circle for about 4 s, lifts it, then the same on cross 2. The wrist menu floats over the left controller while you look at it.
 
@@ -107,7 +111,8 @@ round in a circle for about 4 s, lifts it, then the same on cross 2. The wrist m
 
 `createApp` does all of it: a browser with VR only gets **Enter VR**. If the session is opaque (`app.blind()`), the player gets the server's room
 as gray boxes, the others as figures in their colours (gray and "not tracked" where somebody was last seen), white outlines within 50 cm, and a
-message when something is wrong. Without a line-up or a server the game is not drawn. Everybody is drawn or named in the message. A line-up
+message when something is wrong. Without a line-up or a server the game is not drawn. Everybody is drawn, however low their head
+is, or named in the message. If the app throws in a frame, the people and the room are still drawn. A line-up
 that came back from the last visit, or was carried through a reset, counts only after a friend looked and **Checked** was pressed on the wrist
 menu (the browser tells the size of the Guardian area, not where it is). Until the line-up is right, and for 5 s after, this player's hands are drawn but
 touch nothing of the game on any page or the host (`rest` on the source; `presence.hands()` leaves them out); the wrist menu works. An app has
@@ -139,7 +144,7 @@ must collide, put them in one set.
 
 ## 6. Testing
 
-1. **Node first.** `node --test` runs everything (about 770 tests, one to two minutes). One file: `node --test engine/test/props.test.js`.
+1. **Node first.** `node --test` runs everything (about 1400 tests; Tumblekeep's `giant-hand*` ones are slow, the engine's own take a minute: `node --test engine/test/*.test.js`). One file: `node --test engine/test/props.test.js`.
    Two pretend headsets: `const hub = new Hub({ bodies, owned }); const S = new M.session.Session(hub.link('A'), session); hub.flush();`
    (engine/test/hubfake.js). Python: `py -3 -m unittest discover -s engine/server/tests -p "test_*.py"`.
 2. **Two browser tabs.** `node tools/run.js app --http`, then `/?name=A&frame=0,0,0` and `/?name=B&frame=1,0.5,40`. Add `&room=demo` for a

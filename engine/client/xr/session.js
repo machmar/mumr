@@ -29,7 +29,7 @@ export async function enterXR({ renderer, life = () => {}, onReset = () => {}, o
   if (mode === 'immersive-vr' && layers) Object.defineProperty(session, 'renderState', { configurable: true, value: { layers: undefined } });
   life(`xr: ${mode}, the browser ${layers ? 'has' : 'has no'} projection layers${mode === 'immersive-vr' && layers ? ': the plain layer is used' : ''}`);
   renderer.xr.setReferenceSpaceType('local-floor');
-  await renderer.xr.setSession(session);
+  try { await renderer.xr.setSession(session); } catch (e) { session.end().catch(() => {}); throw e; }       // (left open, the browser would refuse every later one)
   if (rate && session.updateTargetFrameRate && Array.from(session.supportedFrameRates || []).includes(rate)) session.updateTargetFrameRate(rate).catch((e) => life(`xr: ${rate} pictures a second refused: ${e && e.message ? e.message : e}`));
   const xr = { session, refSpace: renderer.xr.getReferenceSpace(), features: Array.from(session.enabledFeatures || []), select: new Map(), frame: null,
     mode, blind: session.environmentBlendMode === 'opaque', shared: { state: 'not asked', uuid: null }, sharedSpace: null };

@@ -63,6 +63,25 @@
     clear() { this.state.clear(); }
   }
 
+  // WHICH HANDS ARE THERE (2027-01-01: "a fully extended hand shoots out of the person"). A browser goes on giving a place for a controller that is put down
+  // or out of the cameras' view (Chromium: the last or a guessed one, with emulatedPosition), and for a tracked hand it never says that it guesses. A hand
+  // nobody can see is not drawn and touches nothing, on any page, so it is left out here, where it comes in (xr/input.js), before anything uses it.
+  const GUESS = 2000;           // ms: a controller out of view this long is still where it is guessed (what it holds does not drop); longer: it is not there
+  const REACH = 1.2;            // m: a wrist or a grip further from the eyes than this is on nobody's arm (a tall person's hanging arm: 1.1)
+  class Seen {
+    constructor(life = () => {}) { this.life = life; this.at = new Map(); this.out = new Map(); }
+    // p: the wrist or the grip [x, y, z], head: [x, y, heading, height, pitch] (floor plan); guessed: the browser's word; free: it may be anywhere
+    // (while lining up a friend stands a controller on the cross)
+    ok(id, now, p, head, guessed, free = false) {
+      if (!guessed) this.at.set(id, now);
+      const far = Math.hypot(p[0] - head[0], p[1] - head[1], p[2] - head[3]);
+      const why = free ? null : !(now - this.at.get(id) <= GUESS) ? 'only guessed' : !(far <= REACH) ? `${far.toFixed(1)} m from the head` : null;
+      if (why && !this.out.has(id)) this.life(`xr: ${id} left out: ${why}`);
+      if (why) this.out.set(id, why); else if (this.out.delete(id)) this.life(`xr: ${id} is there again`);
+      return !why;
+    }
+  }
+
   // The index fingertips as the line-up wants them: [{ id, x, y, z, pinch }] on the floor plan (a controller's tip has ctrl: true: it is a point in
   // the air, which pulls the knobs but takes no spot; stands() is how a controller does that)
   function tips(sources, pinches) {
@@ -105,5 +124,5 @@
       { name: 'heel', x: ankle[0] - ux * SHOE.back, y: ankle[1] - uy * SHOE.back, z: ankle[2] - SHOE.heelDown }] };
   }
 
-  M.hands = { J, TIP, PALM, PINCH_ON, PINCH_OFF, source, controller, padOf, PAD, PROFILE_KIND, Pinch, tips, stands, nearest, tipsDist, shoe, SHOE };
+  M.hands = { J, TIP, PALM, Seen, GUESS, REACH, PINCH_ON, PINCH_OFF, source, controller, padOf, PAD, PROFILE_KIND, Pinch, tips, stands, nearest, tipsDist, shoe, SHOE };
 })(typeof module !== 'undefined' ? (module.exports = require('./ns.js')) : (globalThis.MUMR = globalThis.MUMR || {}));

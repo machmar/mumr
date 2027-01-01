@@ -103,13 +103,14 @@
     tag(slot, page, xr) { const w = this.who.get(slot); this.who.set(slot, { page: page || (w && w.page), xr: !!xr || !!(w && w.xr) }); }
     // Where everybody is AS FAR AS WE KNOW, for a player who cannot see the room: also who went quiet or whose page is gone (live: false, where they
     // were last seen), because the person may still stand there. Never dropped by time: a lost one goes when the same headset is back, or when a
-    // live player's head comes within CLEAR of the place. A slot is not a person: somebody else may get it.
+    // live player's head comes within CLEAR of the place. A slot is not a person: somebody else may get it. Their hands go at once: an arm does not stay out.
     // Not for a simulation (others() is). -> [{ key, slot, live, xr (undefined: not said yet), age (ms), head, sources }]
     known(nowMs) {
       const S = this.session, out = [];
       if (!this.space.ok) return out;
       for (const [slot, p] of this.last) out.push(Object.assign({ key: slot, slot, live: nowMs - p.at <= this.fresh && S.peers.has(slot) && !!S.lined(slot), age: nowMs - p.at }, this.who.get(slot), this._own(p.data)));
       for (const p of this.gone) out.push(Object.assign({ key: p.key, slot: p.slot, page: p.page, xr: p.xr, live: false, age: nowMs - p.at }, this._own(p.data)));
+      for (const p of out) if (!p.live) p.sources = p.sources.filter((s) => s.foot);
       const live = out.filter((p) => p.live);
       return out.filter((p) => {
         if (p.live || !live.some((l) => (l.page && l.page === p.page) || (l.xr !== false && Math.hypot(l.head[0] - p.head[0], l.head[1] - p.head[1]) < CLEAR))) return true;

@@ -1,9 +1,10 @@
 // This headset's hands and controllers, read from the XR frame (an ES module).
 //
-//   readInput(xr, frame, space, pinch) -> { sources, hands }
+//   readInput(xr, frame, space, pinch, { seen, now, head, free }) -> { sources, hands, unseen }      seen: a hands.js Seen, asked with now (ms), head, free
 //     sources   for the simulation, presence and the line-up: hands.js sources on the floor plan ({ id, points, joints })
 //     hands     for poking menus and drawing: [{ id, tip (index tip, XR), at (between thumb and index, XR), pinch, jp (75 numbers),
 //               jr (25 radii), ctrl (a controller: no joints), src }]
+//     unseen    the browser's input sources that have a place but are left out, as nobody can see them (hands.js Seen): what three.js draws of them is hidden
 // A controller's tip is 6 cm ahead of its grip and its trigger is its pinch (hands.js controller: the same id as the hand that holds it).
 const M = () => globalThis.MUMR;
 const jointBuf = new Float32Array(16 * 25), radBuf = new Float32Array(25), spaces = new WeakMap(), bufs = {};
@@ -18,7 +19,8 @@ function readJoints(frame, hand, ref, out) {
   } else {
     for (let i = 0; i < 25; i++) { const p = frame.getJointPose(sp[i], ref); if (!p) return false; out.jp[i * 3] = p.transform.position.x; out.jp[i * 3 + 1] = p.transform.position.y; out.jp[i * 3 + 2] = p.transform.position.z; }
   }
-  for (const i of [0, 4, 9, 10, 11]) if (!Number.isFinite(out.jp[i * 3])) return false;
+  if (!out.jp.every(Number.isFinite)) return false;
+  if (Math.hypot(out.jp[33] - out.jp[0], out.jp[34] - out.jp[1], out.jp[35] - out.jp[2]) < 0.03) return false;      // (wrist to middle knuckle: no hand, every joint in one place)
   if (!(frame.fillJointRadii && frame.fillJointRadii(sp, radBuf))) radBuf.fill(0.009);
   for (let i = 0; i < 25; i++) out.jr[i] = Number.isFinite(radBuf[i]) && radBuf[i] > 0.003 ? radBuf[i] : 0.009;
   return true;
@@ -41,14 +43,15 @@ export function readFeet(xr, frame, space) {
   return out;
 }
 
-export function readInput(xr, frame, space, pinch) {
-  const H = M().hands, ref = xr.refSpace, sources = [], hands = [];
+export function readInput(xr, frame, space, pinch, { seen, now, head, free }) {
+  const H = M().hands, ref = xr.refSpace, sources = [], hands = [], unseen = new Set();
+  const there = (src, id, p, guessed) => { const ok = seen.ok(id, now, [p[0], -p[2], p[1] - space.floorY], head, guessed, free); if (!ok) unseen.add(src); return ok; };
   for (const src of xr.session.inputSources) {
     const id = src.handedness === 'left' || src.handedness === 'right' ? src.handedness : 'hand';
     const sel = !!xr.select.get(src);
     if (src.hand) {
       const buf = bufs[id] || (bufs[id] = { jp: new Float32Array(75), jr: new Float32Array(25) });
-      if (!readJoints(frame, src.hand, ref, buf)) continue;
+      if (!readJoints(frame, src.hand, ref, buf) || !there(src, id, buf.jp, false)) { unseen.add(src); continue; }
       const jp = buf.jp, at = (i) => [jp[i * 3], jp[i * 3 + 1], jp[i * 3 + 2]];
       const on = pinch.update(id, jp, sel), th = at(4), ix = at(9);
       sources.push(Object.assign(H.source(id, jp, space), { pinch: on }));
@@ -57,6 +60,7 @@ export function readInput(xr, frame, space, pinch) {
       const pose = frame.getPose(src.gripSpace, ref);
       if (!pose) continue;
       const p = pose.transform.position, o = pose.transform.orientation;
+      if (!there(src, id, [p.x, p.y, p.z], pose.emulatedPosition)) continue;
       // forward (0, 0, -1) turned by the grip's orientation
       const fx = -2 * (o.x * o.z + o.w * o.y), fy = -2 * (o.y * o.z - o.w * o.x), fz = -(1 - 2 * (o.x * o.x + o.y * o.y));
       const tip = [p.x + fx * 0.06, p.y + fy * 0.06, p.z + fz * 0.06], gp = src.gamepad, pad = H.padOf(gp);
@@ -65,7 +69,7 @@ export function readInput(xr, frame, space, pinch) {
       hands.push({ id, tip, at: tip, pinch: trig || sel, ctrl: true, src, sel, grip: [p.x, p.y, p.z], dir: [fx, fy, fz] });
     }
   }
-  return { sources, hands };
+  return { sources, hands, unseen };
 }
 
 // The planes this headset found (plane detection: its room setup), as room.js fromXR takes them -> { planes } on the floor plan, or

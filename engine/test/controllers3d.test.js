@@ -36,6 +36,13 @@ test('one controller model per hand, on the holder\'s own page and on the others
   off(); assert.deepStrictEqual(names(grips[0]), []);
   on('right-one'); off(); await wait(30); assert.deepStrictEqual(names(grips[0]), [], 'put away while it loads');
 
+  // three.js shows the grip in every frame that the browser gives it a place: the page hides one that nobody can see (input.js)
+  const src = { profiles: ['right-one'] };
+  grips[0].dispatchEvent({ type: 'connected', data: src });
+  for (const g of grips) g.visible = true;
+  ctl.update([], new Set([src])); assert.deepStrictEqual(grips.map((g) => g.visible), [false, true]);
+  grips[0].visible = true; ctl.update([], new Set()); assert.strictEqual(grips[0].visible, true);
+
   const source = { id: 'right', ctrl: true, q: [0, 0, 0, 1], points: [{ name: 'palm', x: 0, y: 0, z: 1 }] };
   for (const profile of [null, 'oculus-touch', 'right-one,oculus-touch']) ctl.update([{ key: '1:right', slot: 1, source, profile }]);
   await wait(30); assert.deepStrictEqual(names(world), ['right-one']);
