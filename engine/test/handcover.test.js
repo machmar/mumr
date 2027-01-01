@@ -21,10 +21,11 @@ async function maskOf() {
   });
   const mask = createHandMask({ THREE, renderer: { xr: { getHand: (i) => spaces[i] } }, scene: { add() {} } });
   // (which hand is which is only known once they are tracked: here the right one comes first)
-  spaces.forEach((s, i) => s.on.connected({ data: { hand: {}, handedness: ['right', 'left'][i] } }));
+  const srcs = ['right', 'left'].map((handedness) => ({ hand: {}, handedness }));
+  spaces.forEach((s, i) => s.on.connected({ data: srcs[i] }));
   // what the graphics chip is told for the hand that space i draws: how far each joint of it is covered
   const told = (i) => { const sh = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <clipping_planes_fragment>' }; spaces[i].mesh.material.onBeforeCompile(sh); return JOINTS.map((n) => sh.uniforms.uCover.value[bones.findIndex((b) => b.name === n)]); };
-  return { mask, told, spaces };
+  return { mask, told, spaces, srcs };
 }
 
 test('the cutout of a covered hand gives way joint by joint; the other hand keeps its own, and it comes back when nothing covers it any more', async () => {
@@ -34,6 +35,12 @@ test('the cutout of a covered hand gives way joint by joint; the other hand keep
   mask.update(new Map([['right', half]])); assert.deepStrictEqual(told(0), half); assert.deepStrictEqual(told(1), none);
   mask.update(new Map([['left', half]])); assert.deepStrictEqual(told(0), none); assert.deepStrictEqual(told(1), half);
   mask.update(new Map()); assert.deepStrictEqual(told(1), none);
+});
+
+test('a hand nobody can see (input.js) leaves no hole in the picture', async () => {
+  const { mask, spaces, srcs } = await maskOf();
+  mask.update(null, true, new Set([srcs[1]])); assert.deepStrictEqual(spaces.map((s) => s.model.visible), [true, false]);
+  mask.update(null, true, new Set()); assert.deepStrictEqual(spaces.map((s) => s.model.visible), [true, true]);
 });
 
 test('the same while the room\'s dim draws the hands: each hand its own material, with its own cover', async () => {

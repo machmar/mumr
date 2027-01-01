@@ -100,6 +100,10 @@ never drawn as a hand: every page draws the model of that exact controller (`xr/
 The engine draws the line of a pointing controller for everybody. An app that draws its own pointing rays (apps/cube does, with a sign)
 passes `rays: false`. To tell hands and controllers apart, use `gesture.ctrl` or `source.ctrl`. Do not guess from the points.
 
+**A hand nobody can see is not there** (`hands.js` `Seen`, asked in `xr/input.js`): a controller the browser only guesses for more than 2 s (put down, behind
+a back), or a hand or controller more than 1.2 m from the eyes, is not sent, not drawn and touches nothing, on any page; the log says `left out`. While
+lining up a controller may be anywhere. So a source can go at any moment and come back: never keep the last one.
+
 **A controller can line up** too, for a player who cannot see the crosses: a friend stands it on the end of its handle on cross 1 and leans it
 round in a circle for about 4 s, lifts it, then the same on cross 2. The wrist menu floats over the left controller while you look at it.
 

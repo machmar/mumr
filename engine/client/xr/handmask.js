@@ -4,7 +4,7 @@
 // WebXR hand (XRHandModelFactory, loaded from its CDN when a hand is first tracked). It follows the tracking and ends at the wrist.
 // An ES module; the page's import map must have three/addons/ (createApp's pages do).
 //
-//   const mask = createHandMask({ THREE, renderer, scene }); mask.update(covers) every frame; mask.enabled = false hides them;
+//   const mask = createHandMask({ THREE, renderer, scene }); mask.update(covers, on, unseen) every frame; mask.enabled = false hides them;
 //   covers: Map of 'left' / 'right' -> 25 numbers, how far something the app draws covers each joint (createApp's coverHand): where it is more than
 //   half, that hand has no cutout, so what covers it is seen; a hand that is not in it has its whole cutout
 //   mask.masked(side) whether that hand is masked now; mask.setTipReach(m), mask.grow.value (m) to fit them while the page runs
@@ -42,8 +42,8 @@ export function createHandMask({ THREE, renderer, scene, tipReach = TIP_REACH, g
   const hands = [0, 1].map((i) => {
     const space = renderer.xr.getHand(i); scene.add(space);
     const model = factory.createHandModel(space, 'mesh'); space.add(model);
-    const m = { space, model, side: null, ready: false, mesh: null };
-    space.addEventListener('connected', (e) => { m.side = e.data && e.data.hand ? e.data.handedness : null; });
+    const m = { space, model, side: null, src: null, ready: false, mesh: null };
+    space.addEventListener('connected', (e) => { m.src = e.data; m.side = e.data && e.data.hand ? e.data.handedness : null; });
     space.addEventListener('disconnected', () => { m.side = null; });
     return m;
   });
@@ -113,8 +113,8 @@ export function createHandMask({ THREE, renderer, scene, tipReach = TIP_REACH, g
     // two materials from dim3d.js cover(patch(i)), one a hand, while the dim covers the hands (drawn at COVER_ORDER), or null: depth only (they stay bright)
     cover(m, order = -102) { coverMat = m ? { m, order } : null; },
     // once a hand model has arrived, make it the mask: depth only, drawn first
-    // (on = false: no masks this frame, for a player who has no camera picture to leave a hole to)
-    update(covers, on = true) {
+    // (on = false: no masks this frame, for a player who has no camera picture to leave a hole to; unseen: input sources nobody can see, input.js)
+    update(covers, on = true, unseen = new Set()) {
       for (const [i, m] of hands.entries()) {
         if (!m.ready) m.model.traverse((o) => { if (o.isSkinnedMesh) { m.reattached = fixFingertips(o); m.mesh = o; o.frustumCulled = false; m.ready = true; } });
         if (m.ready) {
@@ -122,7 +122,7 @@ export function createHandMask({ THREE, renderer, scene, tipReach = TIP_REACH, g
           const c = (covers && covers.get(m.side)) || null;
           m.mesh.skeleton.bones.forEach((b, k) => { if (k < BONES.length) bare[i].value[k] = (c && c[BONES.indexOf(b.name)]) || 0; });
         }
-        m.model.visible = api.enabled && on;
+        m.model.visible = api.enabled && on && !unseen.has(m.src);
       }
       if (reach.value !== tipReach && hands.some((m) => m.ready && !m.reached)) { for (const m of hands) m.reached = m.ready; setTipReach(reach.value); }
     },

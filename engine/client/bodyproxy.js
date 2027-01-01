@@ -74,6 +74,7 @@
       const J = Array.isArray(s.joints) && s.joints.length >= 25 && s.joints.every(ok3) ? s.joints : null, P = Array.isArray(s.points) ? s.points : [];
       let wx, wy, wz;
       if (J) { wx = J[0][0]; wy = J[0][1]; wz = J[0][2]; } else { const q = P.find(okq); if (!q) continue; wx = q.x; wy = q.y; wz = q.z; }
+      if (Math.hypot(wx - ex, wy - ey, wz - ez) > M.hands.REACH) continue;      // (on nobody's arm: a friend stands this player's controller on a cross)
       const side = (wx - ex) * rx + (wy - ey) * ry >= 0 ? 1 : -1;
       const sx = ex + rx * SHOULDER_SIDE * side - fx * SHOULDER_BACK, sy = ey + ry * SHOULDER_SIDE * side - fy * SHOULDER_BACK;
       if (Math.hypot(wx - sx, wy - sy, wz - sz) > ARM_STRAIGHT) {

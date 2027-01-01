@@ -253,7 +253,7 @@ export async function createApp(o) {
     return app.gestures.filter((g) => g.point).map((g) => { const hit = M.grab.pointAt(g.point, boxes, room.local(), 8); return { id: g.id, ctrl: g.ctrl, from: g.point.from, at: hit ? hit.at : g.point.from.map((v, i) => v + g.point.dir[i] * 3), hit }; });
   }
   const clicks = new M.clicks.Clicks();
-  const pinch = new M.hands.Pinch(), poke = new M.menus.Poke(), follower = new M.follow.Follower(), grips = new M.grab.Grips();
+  const pinch = new M.hands.Pinch(), seenHands = new M.hands.Seen(life), poke = new M.menus.Poke(), follower = new M.follow.Follower(), grips = new M.grab.Grips();
   const HAS_MENU = o.menu !== false;
   const boards = (o.boards || []).map((d) => ({ d, id: d.id, key: `board:${d.id}`, w: d.w || 0.6, lay: null, layAt: -1e9, pose: null, own: d.panel === false }));
   let boardTouching = new Map();                                                   // (this frame's fingertips at the boards: app.boardTouches)
@@ -428,10 +428,10 @@ export async function createApp(o) {
     head = readHead(frame);
     if (xr && frame && now - headLogAt > 4000) { headLogAt = now; life(`xr: head ${Math.round(head[3] * 100)} cm above the floor, world raised ${Math.round(space.floorY * 100)} cm`); }
     // this page's hands: in mixed reality the tracked hands; on the desktop the mouse while its button is down
-    let own = [], tips = [], feet = [], handsXR = [];
+    let own = [], tips = [], feet = [], handsXR = [], unseen;
     if (xr && frame) {
-      const r = readInput(xr, frame, space, pinch);
-      own = r.sources; handsXR = r.hands; tips = r.hands.map((h) => ({ id: h.id, p: h.tip }));
+      const r = readInput(xr, frame, space, pinch, { seen: seenHands, now, head, free: lineup.active });
+      own = r.sources; handsXR = r.hands; unseen = r.unseen; tips = r.hands.map((h) => ({ id: h.id, p: h.tip }));
       if (FEET !== 'off') feet = readFeet(xr, frame, space);
       const scan = readPlanes(xr, frame, space, planeState);
       if (scan !== undefined) room.setScan(scan);
@@ -480,7 +480,7 @@ export async function createApp(o) {
     modelFrame(now, own);
     const othersNow = presence.others(now);
     players.update(othersNow.map((q) => ({ slot: q.slot, head: q.head, sources: q.sources })), dt, covers);
-    controllers.update(controllerList(othersNow, own));
+    controllers.update(controllerList(othersNow, own), unseen);
     if (ctrlRays) ctrlRays.update(controllerRays());
     players.marks(Object.assign(lineup.marks(), { camKnobs: lineup.active ? camKnobs.knobs(camsMine).slice(0, 8) : [] }));
     world.position.y = space.floorY;
@@ -491,7 +491,7 @@ export async function createApp(o) {
     }
     room3d.set(room.local()); room3d.group.visible = (!xr && !blind()) || lineup.active; if (!xr) grid.visible = !blind();
     if (handWall) handWall.update(room.local(), wallHands(), now, viewerPreview || viewerSpot());
-    if (xr) { handMask.cover(dim.over ? handCover : null); handMask.update(covers, !xr.blind); }     // (no room to see through a hole: no holes)
+    if (xr) { handMask.cover(dim.over ? handCover : null); handMask.update(covers, !xr.blind, unseen); }     // (no room to see through a hole: no holes)
     dim.surfaces(room.local(), world);                                 // (the real surfaces the app's lights light: the room this page uses)
     dim.update(M.dim.level(S.doc.dim, S.serverNow()));
     const g1 = performance.now();
@@ -536,13 +536,13 @@ export async function createApp(o) {
     return { id: 'right', ctrl: true, pinch: !!m.pinch, grip: !!m.fist, pad, profile: 'meta-quest-touch-plus', q: [0, 0, Math.sin(a / 2), Math.cos(a / 2)],
       points: [{ name: 'index', x: m.x, y: m.y, z }, { name: 'palm', x: m.x - c * 0.06, y: m.y - s * 0.06, z }, { name: 'ctrl', x: m.x, y: m.y, z }] };
   }
-  let profSent = '', profAt = -1e9, ownCtrl = [];
+  let profSent = '', profAt = -1e9;
   function ownProfiles(own, now) {
-    ownCtrl = own.filter((s) => s.ctrl);
     if (!S.connected || S.me === null || now - profAt < 1000) return;
-    const want = { left: null, right: null };
-    for (const s of ownCtrl) if (s.id === 'left' || s.id === 'right') want[s.id] = s.profile || null;
-    const kept = (S.doc.ctrlp || {})[S.me], sig = JSON.stringify(want);
+    // (a hand without a controller now keeps what it held: one that comes back into view is its own model at once, not a plain one that loads the right one again)
+    const kept = (S.doc.ctrlp || {})[S.me], want = { left: (kept && kept.left) || null, right: (kept && kept.right) || null };
+    for (const s of own) if (s.ctrl && s.profile && (s.id === 'left' || s.id === 'right')) want[s.id] = s.profile;
+    const sig = JSON.stringify(want);
     if (sig === profSent && kept && kept.left === want.left && kept.right === want.right) return;
     if (sig !== profSent) life(`xr: controllers: left ${want.left || 'none'}; right ${want.right || 'none'}`);
     profAt = now; profSent = sig;

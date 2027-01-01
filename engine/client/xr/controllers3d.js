@@ -7,7 +7,8 @@
 // An ES module; THREE handed in, the page's import map must have three/addons/.
 //
 //   const ctl = createControllers({ THREE, renderer, scene, world })
-//   ctl.update(list)   every frame: [{ key, slot, source, profile }] the controllers drawn from presence (floor plan of `world`)
+//   ctl.update(list, unseen)   every frame: [{ key, slot, source, profile }] the controllers drawn from presence (floor plan of `world`); unseen: this
+//                      headset's input sources that nobody can see (input.js): not drawn
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 
 const BUTTONS = 7;            // xr-standard: trigger, squeeze, touchpad, thumbstick, A/X, B/Y, thumbrest
@@ -24,12 +25,12 @@ export function createControllers({ THREE, renderer, scene, world }) {
   }
   // this headset's own: the grips three.js moves (a hand-tracking source gets no model: the factory skips it)
   const own = [0, 1].map((i) => {
-    const grip = renderer.xr.getControllerGrip(i); let holder = null;
+    const grip = renderer.xr.getControllerGrip(i), o = { grip, src: null }; let holder = null;
     const off = () => { if (holder) holder.removeFromParent(); holder = null; };
-    grip.addEventListener('connected', (e) => { off(); holder = attach(grip, e.data); });
+    grip.addEventListener('connected', (e) => { off(); holder = attach(grip, e.data); o.src = e.data; });
     grip.addEventListener('disconnected', off);
     scene.add(grip);
-    return grip;
+    return o;
   });
   const remote = new Map();      // key -> { holder (Object3D in world), source (a pretend XRInputSource), profile }
   const P = (s, name) => (s.points || []).find((q) => q.name === name);
@@ -41,7 +42,8 @@ export function createControllers({ THREE, renderer, scene, world }) {
     return r;
   }
   function drop(key) { const r = remote.get(key); if (!r) return; r.holder.removeFromParent(); remote.delete(key); }
-  function update(list) {
+  function update(list, unseen = new Set()) {
+    for (const o of own) if (unseen.has(o.src)) o.grip.visible = false;      // (three.js shows it again in the next frame)
     const seen = new Set();
     for (const c of list || []) {
       const s = c.source, grip = s && P(s, 'palm');
@@ -61,5 +63,5 @@ export function createControllers({ THREE, renderer, scene, world }) {
     }
     for (const key of [...remote.keys()]) if (!seen.has(key)) drop(key);
   }
-  return { update, own, get count() { return remote.size; } };
+  return { update, get count() { return remote.size; } };
 }

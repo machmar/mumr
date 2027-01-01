@@ -40,6 +40,14 @@ test('a friend who goes quiet stays where they were, not live', () => {
   assert.equal(A.presence.others(1600).length, 0, 'a simulation gets no old hands');
 });
 
+test('a lost friend keeps no hands: where they are now nobody knows', () => {
+  const { hub, P: [A, B] } = room4(2), at = { points: [{ name: 'index', x: 1.3, y: 0, z: 1 }] };
+  A.now = 1000; B.presence.send(1000, [1, 0, 0, 1.6, 0], [Object.assign({ id: 'left' }, at), Object.assign({ id: 'left-foot', foot: true }, at)]); hub.flush();
+  const ids = (t) => A.presence.known(t)[0].sources.map((s) => s.id);
+  assert.deepEqual(ids(1100), ['left', 'left-foot']);
+  assert.deepEqual(ids(1600), ['left-foot']);
+});
+
 test('a friend whose page closes stays too, and so do all when the server goes', () => {
   const { hub, P: [A, B, C] } = room4(3);
   say(hub, A, B, 1000, [1, 0, 0, 1.6, 0]); say(hub, A, C, 1000, [3, 0, 0, 1.6, 0]);
