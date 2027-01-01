@@ -251,6 +251,7 @@ the gate softer, as now.
 - **Your own boulder:** a hand nudges it a little, as now.
 - **Theirs:** nothing happens if it just rolls past or brushes fingers or the back of the hand *(M)*. Only the **palm** counts, held on it for
   about 0.2 s: that is on purpose. For a controller, its front counts as the palm.
+  A block in the hand counts too: held against their rolling boulder for the same 0.2 s, the hand is overgrown and drops it *(M, 2027-01-01)*. What lasts shorter, as lifting a block away from under it, does nothing.
 - **Then the hand is overgrown** *(M)*: moss runs over it from the palm and bends with the fingers like a glove *(M, 2026-12-25; before, the fingers stayed
   stuck in the shape they had)*. Where it has grown it hides the real hand. The hand can take or push nothing. After **10 s** *(M; was 3 s)* the moss cracks and falls off. Everybody sees the same. (It replaces the frost.)
 

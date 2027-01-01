@@ -43,7 +43,7 @@ The webcam page is built too (2026-12-31, not tried with a real webcam yet). Not
    - The ward, a pale shimmer between two small standing stones, from before each gate, over it, to the ear: a block that touches it bursts, and its gold is gone.
    **Gold** comes in slowly by itself, and **falls from the sky** two or three times a minute: a glint on a lane for 2 s, then a nugget of 10, 20 or 40, a bit beside the lane's
    middle. Any boulder that rolls over it has it; hands cannot take it. The side whose gate is worse off gets bigger ones.
-5. A hand only nudges a boulder. A **palm** held on the other side's boulder is overgrown with moss for 10 s: it drops what it holds and can take nothing. Hard knocks wear the
+5. A hand only nudges a boulder. A **palm** held on the other side's boulder, or a hand that holds a block against it, is overgrown with moss for 10 s: it drops what it holds and can take nothing. Hard knocks wear the
    boulder, and three full ones finish it: its two lines of light crack apart and go dark, cracks grow and chips fly; a worn boulder hits a gate softer. One that lies still is taken away after three minutes.
    **Map features:** on the S the road dips into a valley and climbs out of it: too slow, and you sit at the bottom until you push yourself out with the stick. No block goes on the climb. Its first and last bend lean inwards:
    fast boulders ride high on the outside, slow ones stay inside. On the crossing the sleeping giants breathe in turn; the breath out pushes boulders and loose blocks sideways on the lane just before that giant's gate (you hear it breathe in

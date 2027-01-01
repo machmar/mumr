@@ -245,8 +245,10 @@
       const m = M.grab.pinchAt(h);
       return !!m && this.blocks.some((x) => x.body && this.farFrom(x, m) < PICK.CLOSING);
     }
-    // how far a point is from a block's middle (a bridge's stone is large and hollow: from its nearest part, as if that were a small block)
-    farFrom(b, at) { const { p, q, parts } = b.body; return parts ? 0.02 + Math.min(...parts.map((x) => boxDist(at, { size: x.size, q, p: p.map((v, i) => v + Q.rotate(q, x.p)[i]) }))) : len(sub(at, p)); }
+    // how far a point is from a block that has a body (a bridge's stone is hollow: from its nearest part)
+    gapTo({ body: { p, q, size, parts } }, at) { return Math.min(...(parts || [{ size, p: [0, 0, 0] }]).map((x) => boxDist(at, { size: x.size, q, p: p.map((v, i) => v + Q.rotate(q, x.p)[i]) }))); }
+    // the same from its middle (a bridge's stone is large: from its nearest part, as if that were a small block)
+    farFrom(b, at) { return b.body.parts ? 0.02 + this.gapTo(b, at) : len(sub(at, b.body.p)); }
     // the stick's own forward and right: forward points from its shelf into the table
     stickAxes(k) { const a = this.course.table.ang + (k ? Math.PI : 0); return { f: [Math.cos(a), Math.sin(a), 0], r: [Math.sin(a), -Math.cos(a), 0] }; }
     // the lane's forward and right where a boulder is
@@ -254,15 +256,16 @@
     nearBoulder(h, reach) { return this.boulders.some((b) => b && !b.belly && (h.points || []).some((p) => len(sub([p.x, p.y, p.z], b.p)) < b.ball + reach)); }
 
     // ---- mossy hands (`numb` in the code): moss grows over a hand whose palm is held on the other side's rolling boulder for PALM.HOLD. For as long as the setting says it
-    // can take nothing, and it drops what it holds. Fingers brushing it, or a boulder rolling past, do nothing. A controller's front counts as its palm.
+    // can take nothing, and it drops what it holds. So does it over one that holds a block against that boulder for as long (Marek, 2027-01-01). Fingers brushing it, or a boulder rolling past, do nothing. A controller's front counts as its palm.
     numbCheck(hands, dt) {
       const s = this.rules.s;
       for (const h of hands) {
-        const side = s.sides[slotOf(h)], pts = (h.points || []), palm = pts.find((p) => p.name === 'palm') || (h.ctrl ? pts[0] : null);
-        const k = palm && side !== undefined ? ALL.find((n) => (n & 1) !== side && this.boulders[n] && !this.boulders[n].belly && len(sub([palm.x, palm.y, palm.z], this.boulders[n].p)) < this.boulders[n].ball + PALM.REACH + (h.ctrl ? 0 : 0.015)) : undefined;
+        const side = s.sides[slotOf(h)], pts = (h.points || []), palm = pts.find((p) => p.name === 'palm') || (h.ctrl ? pts[0] : null), blk = (this.holds.get(h.id) || {}).blk;
+        const on = (b) => !!palm && len(sub([palm.x, palm.y, palm.z], b.p)) < b.ball + PALM.REACH + (h.ctrl ? 0 : 0.015), by = (b) => !!blk && blk.kind !== 'button' && this.gapTo(blk, b.p) < b.ball + WEAR.TOUCH;
+        const k = side !== undefined ? ALL.find((n) => (n & 1) !== side && this.boulders[n] && !this.boulders[n].belly && (on(this.boulders[n]) || by(this.boulders[n]))) : undefined;
         const t = k === undefined ? 0 : (this.palms.get(h.id) || 0) + dt;
         this.palms.set(h.id, t);
-        if (t >= PALM.HOLD && !this.rules.isNumb(h.id, this.t) && this.rules.numb(h.id, this.t, this.session.serverNow ? this.session.serverNow() : this.nowMs)) { this.life(`tumblekeep: ${h.id} is overgrown (its palm on ${SIDE[k & 1]}'s boulder)`); }
+        if (t >= PALM.HOLD && !this.rules.isNumb(h.id, this.t) && this.rules.numb(h.id, this.t, this.session.serverNow ? this.session.serverNow() : this.nowMs)) { this.life(`tumblekeep: ${h.id} is overgrown (its ${on(this.boulders[k]) ? 'palm' : NAME[blk.kind] || blk.kind} on ${SIDE[k & 1]}'s boulder)`); }
       }
     }
 
