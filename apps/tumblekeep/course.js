@@ -273,7 +273,13 @@
     for (const n of c.lanes) for (const [R, q] of [[n.main, n.cumMain], [n.side, n.cumSide]]) if (R && R !== P) for (let d = 0; d < q[q.length - 1]; d += 0.01) roads.push(along(R, q, d));
     const alone = (d, bend) => taken.every((t) => Math.abs(t - d) > X.free) && clearRoad(c, 0, d, X.r, bend), free = (d, bend) => alone(d, bend) && [-X.r, 0, X.r].every((x) => { const p = along(P, cum, d + x); return !roads.some((q) => { const h = q[2] - p[2], r = Math.hypot(q[0] - p[0], q[1] - p[1]); return (r < 0.082 && Math.abs(h) < 0.03) || (r < 0.09 && h > 0 && h < X.over); }); });
     const seek = (from, most, bend) => { for (let i = 0; i * 0.004 < most; i++) for (const s of [1, -1]) if (free(from + s * i * 0.004, bend)) { taken.push(from + s * i * 0.004); return taken[taken.length - 1]; } return null; };
-    const places = want.map((f) => seek(f * len, 0.15 * len, 0.93)).filter((x) => x !== null).map((at) => { for (let i = 0, up = c.drops.length > 0; i < (up ? 100 : 38); i++) for (const s of i < (up ? 38 : 25) ? [1, -1] : [up ? 1 : -1]) { const d = at - X.back - s * i * 0.004; if (alone(d, 0.93)) { taken.push(d); return [at, d]; } } return null; }).filter(Boolean);
+    const at_ = want.map((f) => seek(f * len, 0.15 * len, 0.93)).filter((x) => x !== null);
+    // a way out also leaves every place ROOM spots for its button (base.js buttonAt), or as many as there can be: one of the S's lay just between a place and that one's way out, and the button (5.3 cm) fitted in neither gap
+    const ROOM = 5, road = at_.map((at) => [...Array(Math.floor((X.far - X.near) / 0.004) + 1).keys()].map((i) => at - X.near - i * 0.004).filter((d) => clearRoad(c, 0, d, X.button))), room = (out) => Math.min(ROOM, ...road.map((R) => R.filter((d) => taken.concat(out).every((t) => Math.abs(t - d) >= X.r + X.button + 0.002)).length));
+    const places = at_.map((at) => {
+      const D = []; for (let i = 0, up = c.drops.length > 0; i < (up ? 100 : 38); i++) for (const s of i < (up ? 38 : 25) ? [1, -1] : [up ? 1 : -1]) D.push(at - X.back - s * i * 0.004);
+      const best = D.filter((d) => alone(d, 0.93)).map((d) => [d, room(d)]).sort((a, b) => b[1] - a[1])[0]; if (!best) return null; taken.push(best[0]); return [at, best[0]];
+    }).filter(Boolean);
     return [0, 1].map((k) => places.map(([at, out]) => ({ ...spotOn(c, k, at), out: spotOn(c, k, out) })));
   }
   const onRoad = (c, k, p) => leant(c.lanes[k], nearest(...roadOf(c, k), p));

@@ -401,6 +401,19 @@ t('the stick answers at once and is stronger than the slope: a boulder at rest i
 t('a boulder that rolls back to its start is stopped there', () => {
   for (const m of ['s', 'spiral']) { const ref = started(m), c = ref.course, dir = K.locate(c, 0, onLane(c, 0, 0.1)).dir; launch(ref, 0); const b = ref.boulderBody(0); b.p = onLane(c, 0, 0.1, 0.016); b.v = [-dir[0] * 0.6, -dir[1] * 0.6, 0]; ref.world.wake(b); run(ref, 1.5); assert.strictEqual(ref.breaks.length, 0, `${m}: ${JSON.stringify(ref.breaks)}`); }
 });
+// slot `slot` holds a block of `kind` still on side j's lane where its boulder is about to come, its palm far from it, for `secs` from the first touch on -> that hand's id, and how it holds it (take: how a hand or a controller closes)
+const blockWith = (ref, slot, j, kind, take, secs) => {
+  const id = `p${slot}-right`, tray = add(ref.course.trays[slot][kind], [0, 0, TRAY.H]), to = onLane(ref.course, j, 0.3, 0.014), b = ref.boulderBody(j); ref.rules.s.gold = [100, 100]; b.p = onLane(ref.course, j, 0.25, 0.0155); b.v = [0, 0, 0]; const way = ref.laneAxes(j, b.p).f.map((v) => v * 0.3 * ref.full(j));
+  run(ref, 0.9, (s) => { b.p = onLane(ref.course, j, 0.25, 0.0155); b.v = way.slice(); return [take(id, slot, s < 0.1 ? tray : s < 0.25 ? add(tray, [0, 0, 0.35]) : s < 0.5 ? add(to, [0, 0, 0.3]) : to, s > 0.05)]; }); assert.ok(ref.holds.has(id), `${kind} ${slot}: nothing in the hand`); const blk = ref.holds.get(id).blk; let first = null;
+  run(ref, 2.5, () => { if (first === null && blk.body && Math.hypot(...b.p.map((v, i) => v - blk.body.p[i])) < 0.033) first = ref.t; return [take(id, slot, first !== null && ref.t - first > secs ? add(to, [0, 0, 0.3]) : to, true)]; }); assert.ok(first !== null, `${kind} ${slot}: they never met`); return { id, blk };
+};
+t('a hand that stops the other side\'s rolling boulder with the block it holds is overgrown like one whose palm does, and drops the block; not at a short touch, not at its own boulder, and not with the moss off', () => {
+  const up = (at) => ({ name: 'palm', x: at[0], y: at[1], z: at[2] + 0.12 }), far = (id, slot, at, pinch) => { const h = hand(id, slot, at, pinch); h.points[2] = up(at); return h; }, pad = (id, slot, at, shut) => ({ id, slot, ctrl: true, pinch: shut, grip: false, q: [0, 0, 0, 1], pad: { x: 0, y: 0, b: 0 }, points: [{ name: 'index', x: at[0], y: at[1], z: at[2] }, up(at), { name: 'ctrl', x: at[0], y: at[1], z: at[2] }] });
+  for (const [how, take] of [['hand', far], ['controller', pad]]) for (const kind of ['loose', 'fixed']) for (const [what, slot, secs, moss, numb] of [['held', 1, 9, 10, true], ['a tap', 1, 0.1, 10, false], ['its own', 0, 9, 10, false], ['off', 1, 9, 0, false]]) {
+    const ref = started('s'), l = `${how}, ${kind}, ${what}`; ref.rules.set('moss', moss); launch(ref, 0); const { id, blk } = blockWith(ref, slot, 0, kind, take, secs);
+    assert.strictEqual(ref.rules.isNumb(id, ref.t), numb, l); assert.strictEqual(ref.holds.has(id), !numb, `${l}: still in the hand`); if (numb) assert.ok(!ref.blocks.includes(blk) || blk.body.p[2] < ref.course.table.z + ref.course.rise + 0.05, l); ref.destroy(); made = made.filter((x) => x !== ref);
+  }
+});
 t('only a palm held on the other side\'s boulder freezes a hand, not fingers brushing it, nor a boulder rolling past', () => {
   const ref = started('s'); launch(ref, 0); const b = ref.boulderBody(0), h = (dz) => ({ id: 'p1-right', slot: 1, pinch: false, points: [{ name: 'index', x: b.p[0], y: b.p[1], z: b.p[2] + 0.015 }, { name: 'palm', x: b.p[0], y: b.p[1], z: b.p[2] + dz }] });
   run(ref, 0.6, () => [h(0.09)]); assert.ok(!ref.rules.isNumb('p1-right', ref.t), 'fingers');
@@ -870,22 +883,22 @@ const rollAt = (ref, k, j, x, back, v, off = 0) => {
   if (ref.rules.s.boulders[k].state !== 'rolling') { build(ref, k); ref.flick(k, 0.05); }
   const s = K.spotOn(ref.course, j, x.at - back, off), b = ref.boulderBody(k); b.p = [s.p[0], s.p[1], s.p[2] + 0.0152]; b.v = [s.dir[0] * v, s.dir[1] * v, s.grade * v]; b.w = [-b.v[1] / 0.015, b.v[0] / 0.015, 0]; ref.world.wake(b); return b;
 };
-const rich = (ref, k) => { ref.rules.s.gold[k] = Ru.T.COST.trap + 5; }, upTo = (x, h = 0.02) => [x.p[0], x.p[1], x.p[2] + h];
+const rich = (ref, k) => { ref.rules.s.gold[k] = Ru.T.COST[Ru.ROW[ref.rules.s.pick[k].trap]] + 5; }, upTo = (x, h = 0.02) => [x.p[0], x.p[1], x.p[2] + h];
 const buy = (ref, k, to, slot = k) => carry(ref, slot, ref.course.trays[k].trap, to);
 // side k's trap in place i with its button `before` m before it and `off` m beside the middle -> its button
 const setTrap = (ref, k, i, before = 0.12, off = 0) => { const x = ref.course.traps[1 - k][i], n = ref.rules.s.traps.length, b = Tr.buttonAt(ref.course, 1 - k, { i }, upTo(K.spotOn(ref.course, 1 - k, x.at - before, off)), []); assert.ok(b); ref.rules.trap(k, i, x.p); ref.rules.aim(n, b.at, b.off, x.p); return K.spotOn(ref.course, 1 - k, b.at, b.off); };
 const whereOn = (ref, j, b) => K.locate(ref.course, j, b.p).at;
 t('a trap costs a lot, is taken from its own tray and set in a marked place on the other side\'s road, for good; there is one for each place', () => {
   const ref = started('s'), c = ref.course, x = c.traps[1]; buy(ref, 0, upTo(x[2])); assert.strictEqual(ref.rules.s.traps.length, 0); assert.match(ref.rules.s.say, /gold/);
-  rich(ref, 0); const g0 = ref.rules.s.gold[0]; buy(ref, 0, upTo(x[2])); assert.deepStrictEqual(ref.rules.s.traps.map((q) => [q.side, q.i, q.at]), [[0, 2, null]]); assert.ok(ref.rules.s.gold[0] < g0 - Ru.T.COST.trap + 2); assert.strictEqual(ref.blocks.length, 0);
-  rich(ref, 0); buy(ref, 0, upTo(x[2])); assert.strictEqual(ref.rules.s.traps.length, 1, 'that place is taken'); assert.ok(ref.rules.s.gold[0] >= Ru.T.COST.trap, 'and it is paid back');
-  for (const i of [0, 1]) { rich(ref, 0); buy(ref, 0, upTo(x[i])); } assert.strictEqual(ref.rules.s.traps.length, 3); rich(ref, 0); buy(ref, 0, upTo(x[0])); assert.strictEqual(ref.rules.s.traps.length, 3); assert.ok(ref.rules.s.gold[0] > Ru.T.COST.trap, 'the tray is empty: nothing is paid');
+  rich(ref, 0); const g0 = ref.rules.s.gold[0]; buy(ref, 0, upTo(x[2])); assert.deepStrictEqual(ref.rules.s.traps.map((q) => [q.side, q.i, q.at]), [[0, 2, null]]); assert.ok(ref.rules.s.gold[0] < g0 - Ru.T.COST.mouth + 2); assert.strictEqual(ref.blocks.length, 0);
+  rich(ref, 0); buy(ref, 0, upTo(x[2])); assert.strictEqual(ref.rules.s.traps.length, 1, 'that place is taken'); assert.ok(ref.rules.s.gold[0] >= Ru.T.COST.mouth, 'and it is paid back');
+  for (const i of [0, 1]) { rich(ref, 0); buy(ref, 0, upTo(x[i])); } assert.strictEqual(ref.rules.s.traps.length, 3); rich(ref, 0); buy(ref, 0, upTo(x[0])); assert.strictEqual(ref.rules.s.traps.length, 3); assert.ok(ref.rules.s.gold[0] > Ru.T.COST.mouth, 'the tray is empty: nothing is paid');
 });
 t('while it is carried everybody sees it, and an outline where it would go; let go anywhere else it is back in its tray and paid back', () => {
   const ref = started('s'), c = ref.course, x = c.traps[0][0]; rich(ref, 1); const seen = new Set(); let mark = null;
   run(ref, 0.8, (s) => { for (const it of ref.pack().items) { seen.add(it.kind); if (it.kind === N.KIND.mark) mark = it; } const tray = add(c.trays[1].trap, [0, 0, TRAY.H]); return [hand('p1-right', 1, s < 0.1 ? tray : s < 0.3 ? add(tray, [0, 0, 0.3]) : upTo(x), true)]; });
   assert.ok(seen.has(N.KIND.trap)); assert.ok(mark && mark.val === 6 && Math.hypot(...mark.p.map((v, i) => v - x.p[i])) < 0.004); assert.ok(ref.rules.s.gold[1] < 20);
-  run(ref, 0.6, (s) => [hand('p1-right', 1, [c.trays[1].trap[0], c.trays[1].trap[1], 1.2], s < 0.4)]); assert.strictEqual(ref.rules.s.traps.length, 0); assert.strictEqual(ref.blocks.length, 0); assert.ok(ref.rules.s.gold[1] >= Ru.T.COST.trap);
+  run(ref, 0.6, (s) => [hand('p1-right', 1, [c.trays[1].trap[0], c.trays[1].trap[1], 1.2], s < 0.4)]); assert.strictEqual(ref.rules.s.traps.length, 0); assert.strictEqual(ref.blocks.length, 0); assert.ok(ref.rules.s.gold[1] >= Ru.T.COST.mouth);
   buy(ref, 1, upTo(c.traps[1][0])); assert.strictEqual(ref.rules.s.traps.length, 0, 'not on its own road');
 });
 t('its button lies on it until a hand slides it along the road before it: it never leaves the road, whatever the hand does, and is nothing the physics knows. Let go there it stays; let go on its trap it is back on it', () => {
@@ -896,7 +909,7 @@ t('its button lies on it until a hand slides it along the road before it: it nev
   assert.ok(!move(upTo(to, 0.01), upTo(x)).held, 'set is set'); assert.strictEqual(ref.rules.s.traps[0].at, q.at);
 });
 t('a trap does not go where a fixed block stands on its place or on its way out, nor its button onto one', () => {
-  const ref = started('fork'), c = ref.course, [x, y] = c.traps[1], s = x.out; assert.ok(ref.plant(1, upTo(s), Math.atan2(s.dir[1], s.dir[0]))); rich(ref, 0); buy(ref, 0, upTo(x)); assert.strictEqual(ref.rules.s.traps.length, 0); assert.match(ref.rules.s.say, /block/); assert.ok(ref.rules.s.gold[0] >= Ru.T.COST.trap);
+  const ref = started('fork'), c = ref.course, [x, y] = c.traps[1], s = x.out; assert.ok(ref.plant(1, upTo(s), Math.atan2(s.dir[1], s.dir[0]))); rich(ref, 0); buy(ref, 0, upTo(x)); assert.strictEqual(ref.rules.s.traps.length, 0); assert.match(ref.rules.s.say, /block/); assert.ok(ref.rules.s.gold[0] >= Ru.T.COST.mouth);
   buy(ref, 0, upTo(y)); assert.strictEqual(ref.rules.s.traps.length, 1); const b = K.spotOn(c, 1, y.at - 0.15); assert.ok(ref.plant(1, upTo(b), Math.atan2(b.dir[1], b.dir[0]))); assert.strictEqual(ref.aimAt(0, upTo(b)), null);
 });
 t('on every map, at every place: over the button the mouth opens, swallows the boulder, and spits it out further up the road, rolling and whole; it takes the same one only once', () => {

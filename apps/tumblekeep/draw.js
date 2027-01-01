@@ -163,8 +163,11 @@ export function createDraw({ THREE, parent }) {
   const looseOf = (what, n, k) => (what === 'trap' && selector.mini(T.TRAPS[n], k)) || (land && land.loose ? land.loose(what, n, k) : box(T.BLOCK[what], M.side[k]));
   // the traps that are set (state.traps): traps/, model.js. And the light of a boulder that is on its way through the rock, seen through the road over it
   const isBall = (x) => (x.kind === 0 && x.i < 2) || x.kind === 12, sunk = [0, 1, 0, 1, 0, 1].map((k) => { const o = new THREE.Mesh(new THREE.CircleGeometry(0.013, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: A.SIDES[k].glow, transparent: true, opacity: 0.6, depthWrite: false })); o.visible = false; root.add(o); return o; });
+  let stood = [];
   function drawTraps(state, snap, c, now) {
     const on = !!c && !!state && state.phase !== 'setup', traps = on ? state.traps : [], items = (snap && snap.items) || [];
+    // (a trap that thrown blocks have broken falls into pieces, as a ramp does)
+    if (on && state.phase === 'match') { for (const x of stood) if (x.hp < 100 && !traps.some((y) => y.side === x.side && y.i === x.i)) { const s = c.traps[1 - x.side] && c.traps[1 - x.side][x.i], o = new THREE.Object3D(); if (s) { o.userData.block = { kind: 'trap' }; blocks.fall(place(o, s.p, s.q), null, now); } } stood = traps.map(({ side, i, hp }) => ({ side, i, hp })); } else stood = [];
     for (let k = 0; k < 6; k++) {
       const b = traps.length && items.filter((x) => isBall(x) && x.side === k % 2)[k >> 1], s = b && [0, 1].map((j) => Object.assign(T.locate(c, j, b.p), { lane: j })).sort((x, y) => x.d - y.d)[0]; sunk[k].visible = !!s && b.p[2] < s.z;
       if (sunk[k].visible) { place(sunk[k], [b.p[0], b.p[1], s.z + 0.001], T.spotOn(c, s.lane, s.at).q); sunk[k].material.opacity = 0.45 + 0.2 * Math.sin(now / 90); }
@@ -250,7 +253,7 @@ export function createDraw({ THREE, parent }) {
       // a fixed block that has just left its ruins there: it falls into pieces, away from the boulder that broke it
       const at = (o.userData.kind === 4 || o.userData.kind === 15) && snap && snap.items.find((x) => x.kind === 5 && v3(x.p).distanceTo(o.position) < 0.003);
       if (at) { const by = snap.items.filter(isBall).map((x) => v3(x.p)).sort((a, b) => a.distanceTo(o.position) - b.distanceTo(o.position))[0]; if (o.userData.kind === 4) blocks.fall(o, by && by.distanceTo(o.position) < 0.12 ? by : null, now); for (const n of o.userData.kind === 4 ? [1, 2] : [1, 2, 3, 4]) nature.fly(['dust', 'chip', 'splinter', 'splinter'][n - 1], at.p, i * 3 + n, 0, now); }
-      if (o.userData.kind === T.KIND.ramp && o.userData.block.stage === 'slab_4' && state && state.phase === 'match') blocks.fall(o, null, now);      // (the fifth thrown block broke this ramp)
+      const last = !at && state && state.phase === 'match' && o.userData.block && { [T.KIND.ramp]: 'slab_4', [T.KIND.trunk]: 'trunk_4' }[o.userData.kind]; if (last && o.userData.block.stage === last) { blocks.fall(o, null, now); if (last === 'trunk_4') for (const n of [1, 2, 3]) nature.fly('splinter', [o.position.x, -o.position.z, o.position.y + 0.02], i * 3 + n, 0, now); }      // (the fifth thrown block broke this ramp, or this trunk)
       root.remove(o); if (o.userData.dispose) o.userData.dispose(); bodies.delete(i); }
     for (const k of [0, 1]) {
       const playing = !!(c && state && state.phase === 'match' && snap), b = building[k] = madeOf(building[k], k, numberOf(state, k, true));
@@ -297,7 +300,7 @@ export function createDraw({ THREE, parent }) {
     const evs = (state && state.events) || [], top = evs.length ? evs[evs.length - 1].n : 0;
     if (seenEvn === null || !c) seenEvn = top;
     for (const e of evs) if (e.n > seenEvn && c) {
-      const at = e.p || (e.amount < 0 && c.trays[e.side][e.what] ? c.trays[e.side][e.what] : c.shelves[e.side].p);
+      const at = e.p || (e.amount < 0 && (c.trays[e.side][e.what] || c.trays[e.side].trap)) || c.shelves[e.side].p;
       const sp = popText(`${e.amount > 0 ? '+' : ''}${e.amount}`, e.amount < 0 ? '#ff7a6b' : '#ffd84a');
       pops.push({ sp, from: [at[0], at[1], at[2] + 0.05], t0: now });
     }

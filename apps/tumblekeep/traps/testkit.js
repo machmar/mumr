@@ -30,4 +30,9 @@ function setTrap(ref, k, i, kind, button = 'round', before = 0.2, off = 0) {
   assert.ok(b, `no room for the button of ${kind} in place ${i} on ${ref.course.map}`); assert.ok(ref.rules.trap(k, i, x.p, kind, button)); assert.ok(ref.rules.aim(n, b.at, b.off, x.p)); return n;
 }
 const buttonOf = (ref, n) => { const x = ref.rules.s.traps[n]; return K.spotOn(ref.course, 1 - x.side, x.at, x.off); };      // (where it lies)
-module.exports = { t, drop, run, until, hand, started, rollAt, whereOn, steer, setTrap, buttonOf, TABLE };
+// side `side` throws a loose block at v m/s at the place `up` m over the road at `at` ({ p, q }), from before it and above
+function throwAt(ref, at, v, side = 1, up = 0.022) {
+  const to = at.p.map((x, i) => x + M.physics.quat.rotate(at.q, [0, 0, up])[i]), from = to.map((x, i) => x + M.physics.quat.rotate(at.q, [-0.07, 0, 0.05])[i]), d = to.map((x, i) => x - from[i]), l = Math.hypot(...d);
+  ref.take({ id: 'q', at: from, kind: 'pinch' }, [], 'loose', side); ref.holds.clear(); const o = ref.blocks.findLast((x) => x.kind === 'loose'); o.body.p = from.slice(); o.body.v = d.map((x) => (x / l) * v); ref.world.wake(o.body); run(ref, 0.5); if (ref.blocks.includes(o)) ref.drop(o); return o;
+}
+module.exports = { throwAt, t, drop, run, until, hand, started, rollAt, whereOn, steer, setTrap, buttonOf, TABLE };

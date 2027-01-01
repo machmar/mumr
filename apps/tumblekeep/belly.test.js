@@ -44,6 +44,24 @@ t('a straight landing lets the giant sleep; one that touches the tall stones wak
     assert.ok(ref.bellies.up[1 - k] === 0, 'the other one sleeps'); if (off) assert.ok(ref.bellies.up[k] > 0.35, `${what}: ${ref.bellies.up[k]}`); else assert.strictEqual(ref.bellies.up[k], 0, what); made.pop().destroy();
   }
 });
+// side 0's boulder goes over the edge at `u`, turned `turn` to the left, `off` beside the middle; nobody steers, and the giant sleeps on -> 'road' (it lands and stays on the same road), 'other' (on the other side's, which leads to its own gate), 'own gate', 'lost', 'stuck'
+function over(ref, u, turn, off = 0) {
+  const D = ref.course.drops[0], full = ref.full(0); ref.clearSide(0); ref.rules.s.boulders[0] = ref.rules._boulder(ref.t); ref.rules.s.gates = [100, 100]; ref.bellies.left[0] = ref.bellies.t[0] = 0;
+  const b = put(ref, 0, D.lip - 0.004, off, u), s = K.spotOn(ref.course, 0, D.lip - 0.004, off), [x, y] = s.dir, v = u * full; b.v = [(x * Math.cos(turn) - y * Math.sin(turn)) * v, (y * Math.cos(turn) + x * Math.sin(turn)) * v, s.grade * v]; b.w = [-b.v[1] / b.ball, b.v[0] / b.ball, 0]; let on = 0, last = '';
+  for (let i = 0; i < 60 * 8; i++) { ref.bellies.left[0] = 0; tick(ref); if (ref.boulders[0] !== b) return ref.breaks.at(-1).why === 'lost' ? 'lost' : ref.rules.s.gates[0] < 100 ? 'own gate' : 'road'; const at = ref.spot(0, b.p), is = at.d > 0.04 || Math.abs(b.p[2] - b.ball - at.z) > 0.004 || (at.own && at.at < D.foot) ? '' : at.own ? 'road' : 'other'; on = is && is === last ? on + 1 : 0; last = is; if (on > 15) return is; }
+  return 'stuck';
+}
+for (const [l, w, h] of [[1.2, 0.6, 1], [1.4, 0.7, 0.5], [1.4, 0.7, 1], [2.4, 1.2, 1]]) t(`${l} x ${w}, height ${h}: fairly straight at a sensible speed a boulder lands at the foot of the edge; crooked or far too fast it falls for real, mostly off the table or onto the road to its own gate`, () => {
+  const ref = match(l, w, h), seen = {}; let bad = 0, wrong = 0; for (const [u, turn, off] of [[0.3, 0, 0], [0.6, 0.15, 0], [0.9, -0.15, 0.01], [1.3, 0, 0.0245], [1.2, 0.08, -0.02]]) assert.strictEqual(over(ref, u, turn, off), 'road', `${u} u, ${turn}, ${off}`);
+  for (const how of [[1.2, 0.5], [1.2, -0.5], [1, 0.7], [1, -0.7], [1.6, 0.2], [1.6, -0.2], [2.5, 0.12], [2.5, -0.12]]) { const is = over(ref, ...how); assert.ok(is !== 'stuck', `${how}`); bad++; if (is !== 'road') wrong++; seen[is] = (seen[is] || 0) + 1; } assert.ok(wrong >= bad / 2, `${wrong} of ${bad}: ${JSON.stringify(seen)}`);      // (half on a low course, whose edge is only 6 cm high; elsewhere more)
+});
+t('in the air after a bad jump it falls as a hard-flicked boulder does: it does not float', () => {
+  const ref = match(), D = ref.course.drops[0]; over(ref, 1.2, 0.6); ref.clearSide(0); ref.rules.s.boulders[0] = ref.rules._boulder(ref.t); const b = put(ref, 0, D.lip - 0.002, 0, 1.2), d = K.spotOn(ref.course, 0, D.lip, 0).dir, v = 1.2 * ref.full(0); b.v = [(d[0] - 0.6 * d[1]) * v * 0.86, (d[1] + 0.6 * d[0]) * v * 0.86, 0]; let n = 0;
+  for (let i = 0; i < 12; i++) { const z = b.v[2]; tick(ref); if (i > 1 && i < 10 && Math.abs(z - b.v[2] - (0.3 * 9.81) / 60) < 0.002) n++; } assert.ok(n >= 7, `${n} of 8 steps`);
+});
+t('on every table and course height a boulder nobody steers goes over the edge well, whatever its weight', () => {
+  for (const [l, w] of SIZES) for (const h of [1, 0.5, 1.5]) { const ref = match(l, w, h), D = ref.course.drops[0]; for (const heavy of [7, 22]) { ref.clearSide(0); ref.rules.s.boulders[0] = ref.rules._boulder(ref.t); ref.rules.s.set.weight = ref.rules.s.boulders[0].weight = heavy; const b = put(ref, 0, D.lip - 0.1, 0, 0.55), what = `${l} x ${w}, height ${h}, ${heavy}`; let at = null; for (let i = 0; i < 60 * 12; i++) { tick(ref); assert.ok(ref.boulders[0] === b && !b.leapt, `${what}: it fell`); at = ref.spot(0, b.p); if (at.at > D.land) break; } assert.ok(at.own && at.at > D.land && at.d < 0.04, `${what}: ${at.at}`); } made.pop().destroy(); }
+});
 t('the belly stays up as long as the game settings say, everybody is sent how high it is, and it sinks again', () => {
   const x = Ru.SETTINGS.find((q) => q.id === 'belly'); assert.deepStrictEqual([x.def, x.choices.map((q) => q[0])], [15, [15, 20, 30, 5, 10]]);
   for (const secs of [15, 20, 5]) {

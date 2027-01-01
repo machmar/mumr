@@ -10,14 +10,14 @@
 //   shut(course, k, at, e) -> is anything within e m of `at` (m along lane k) the drop, where a boulder comes down, or the belly: nothing may be set down there
 //   bellyFar(x, y) -> how far a place is from the belly as it was made (models/belly.py; its own frame, m: the origin in the middle of its road, x along that, y to the table's edge), less than 0: over it;  PINES: [x, y, z, height, turn] on it
 //   bellyRise(B, z, f, h) -> [how much higher a point of the belly is on a whole breath, how steeply that grows along it]: the point f of the way along it and h over the table, z: the road's height there
-//   new Bellies(referee): reset(); steps(dt): once a tick before the physics; pull(b, at, k): how hard a boulder that goes over the drop is pulled down (or null); free(b, at, j, met): is it on the risen belly of lane j or flying off it, where only the physics moves it; up: [0 to 1, of both lanes]; items(); moving()
+//   new Bellies(referee): reset(); steps(dt): once a tick before the physics; leaps(b, at, k, full): does a boulder go over the drop badly just now, so that nothing helps it down; pull(b, at, k): how hard one that goes over it well is pulled down (or null); free(b, at, j, met): is it on the risen belly of lane j or flying off it, where only the physics moves it; up: [0 to 1, of both lanes]; items(); moving()
 (function (T) {
   const node = typeof module !== 'undefined', Q = (node ? require('../../engine/client/index.js') : globalThis.MUMR).physics.quat, G = 9.81;
-  // SHARE: of the course's height that the drop takes, RUN: how long its cliff is along the road; STONES round the landing, each WIDE along it, the first TALL over the others' height; FAR: how far on a boulder comes down, in no less than LEAST s, and
-  // pulled at most HARD times its weight. LEN: the belly at the giant's own size; HILL: how high it rises, as a share of that; EASY: how steep the road is over a sleeping belly, as a share of the rest; N: the pieces it is made of
+  // SHARE: of the course's height that the drop takes, RUN: how long its cliff is along the road; STONES round the landing, each WIDE along it, the first TALL over the others' height, or LOW of the fall; FAR: how far on a boulder comes down, in no less than LEAST s, and
+  // pulled at most HARD times its weight, if it goes over the edge no faster than BRAVE times a whole road's speed and no more than CROOKED of that across the road; any other one falls as it came. LEN: the belly at the giant's own size; HILL: how high it rises, as a share of that; EASY: how steep the road is over a sleeping belly, as a share of the rest; N: the pieces it is made of
   // LOW: on a low course the road behind the belly is so many times as steep as before it: it stays above the sleeping giant's back until it is past him (land.test.js)
   // RISE, SINK: how long it takes to go up and down (s); NEAR: so near to a wall a boulder touches it
-  const DROP = { SHARE: 1 / 3, RUN: 0.008, STONES: 8, WIDE: 0.0205, TALL: 0.036, FAR: 0.075, LEAST: 0.09, HARD: 3 }, BELLY = { LEN: 0.212, HILL: 0.4, EASY: 0.45, LOW: 2.5, N: 18, RISE: 0.6, SINK: 3, NEAR: 0.0015 };
+  const DROP = { SHARE: 1 / 3, RUN: 0.008, STONES: 8, WIDE: 0.0205, TALL: 0.036, LOW: 0.2, FAR: 0.075, LEAST: 0.09, HARD: 3, BRAVE: 1.4, CROOKED: 0.2 }, BELLY = { LEN: 0.212, HILL: 0.4, EASY: 0.45, LOW: 2.5, N: 18, RISE: 0.6, SINK: 3, NEAR: 0.0015 };
   const HALF = 0.04, WALL = 0.05, TOP = 0.025, THICK = 0.01;      // (the road's: course.js C)
   const mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
   const lerp = (a, b, f) => a + (b - a) * f, ease = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
@@ -57,14 +57,14 @@
     }
     return out.map((x) => ({ ...x, side: k, belly: true }));
   }
-  // how high the tall stone number n is over the road (land.js draws them): lower and lower, and none quite like the next
-  const stoneTop = (n) => TOP + DROP.TALL * (1 - n / DROP.STONES) + 0.002 * (((n * 7) % 3) - 1);
+  // how high the tall stone number n is over the road where that falls so many m (land.js draws them): lower and lower, and none quite like the next. Under a low edge they are low too: what goes over it badly must be able to fly over them
+  const stoneTop = (n, falls) => TOP + Math.min(DROP.TALL, DROP.LOW * falls) * (1 - n / DROP.STONES) + 0.002 * (((n * 7) % 3) - 1);
   function dropBoxes(c, k) {
     const D = c.drops[k], P = c.lanes[k].main, a = P[D.i], b = P[D.i + 1], e = P[D.i + 2], L = Math.hypot(e[0] - b[0], e[1] - b[1]), u = [(e[0] - b[0]) / L, (e[1] - b[1]) / L], q = Q.fromAxisAngle([0, 0, 1], Math.atan2(u[1], u[0])), top = a[2] - THICK, low = b[2] - THICK;
     const out = [{ kind: 'pier', side: k, drop: true, size: [THICK, 2 * WALL, top - low], p: [a[0] - (u[0] * THICK) / 2, a[1] - (u[1] * THICK) / 2, (top + low) / 2], q }];
     out.push({ kind: 'floor', side: k, drop: true, size: [DROP.RUN + 0.006, 2 * WALL, THICK], p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, b[2] - THICK / 2], q });
     for (let n = 0; n < DROP.STONES; n++) for (const s of [1, -1]) {
-      const x = DROP.WIDE * (n + 0.5), z = b[2] + ((e[2] - b[2]) / L) * x, h = stoneTop(n), y = (s * (HALF + WALL)) / 2;
+      const x = DROP.WIDE * (n + 0.5), z = b[2] + ((e[2] - b[2]) / L) * x, h = stoneTop(n, a[2] - b[2]), y = (s * (HALF + WALL)) / 2;
       out.push({ kind: 'rail', friction: 0, side: k, drop: true, size: [DROP.WIDE + 0.001, WALL - HALF, h + THICK], p: [b[0] + u[0] * x - u[1] * y, b[1] + u[1] * x + u[0] * y, z + (h - THICK) / 2], q });
     }
     return out;
@@ -108,7 +108,12 @@
       if (B && this.up[j] > 0 && at.at > B.from && at.at < B.to && at.d < WALL) b.hill = true; else if (met) b.hill = false;
       return !!b.hill;
     }
-    // over the edge a boulder is pulled down just so that it lands a little way on whatever its speed: a slow one falls lightly, a fast one does not fly off the table
+    // is boulder b just going over the edge of lane k, and not as one should: faster than BRAVE (full: a whole road's speed), or too far across the road? Then nothing helps it down: it flies as it came and falls for real (referee.js roll: as one that was blasted away)
+    leaps(b, at, k, full) {
+      const D = this.course && !at.side && this.course.drops[k], [x, y] = at.dir, fast = b.v[0] * x + b.v[1] * y; if (!D || at.at <= D.lip) { b.over = false; return false; } if (b.over || at.at > D.land) return false;
+      b.over = true; return b.p[2] - b.ball - D.z > 0.02 && fast > 0 && (fast > DROP.BRAVE * full || Math.abs(b.v[1] * x - b.v[0] * y) > DROP.CROOKED * fast);
+    }
+    // over the edge one that goes straight at a sensible speed is pulled down just so that it lands a little way on: a slow one falls lightly
     pull(b, at, k, light) {
       const D = this.course && !at.side && this.course.drops[k]; if (!D || at.at <= D.lip || at.at > D.land + 0.1) return null;
       const h = b.p[2] - b.ball - D.z; if (h < 0.004) return null; const fast = b.v[0] * at.dir[0] + b.v[1] * at.dir[1], gone = at.at < D.foot ? 0 : at.at - D.foot, t = Math.max(0.02, DROP.LEAST * (1 - gone / DROP.FAR), (DROP.FAR - gone) / Math.max(0.02, fast));

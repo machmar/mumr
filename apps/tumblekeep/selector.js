@@ -8,7 +8,7 @@
   const REACH = 0.045, LIFT = 0.025, SLOW = 1;                // how near a pinch has to be; how high a trap is lifted before it is off the stand, and how fast (slots a second) the row may still go then
 
   function cannotBuy(s, course, items, k, i) {
-    const kind = Ru.goods(i), held = (what) => items.filter((x) => x.side === k && what(x)).length; if (s.gold[k] < Ru.T.COST[kind]) return true;
+    const kind = Ru.goods(i), held = (what) => items.filter((x) => x.side === k && what(x)).length; if (s.gold[k] < Ru.T.COST[Ru.ROW[i]]) return true;
     if (kind === 'trap') return Ru.freePlaces(course, k, B.TRAPS[i], s.phase !== 'setup' ? s.traps : []).length <= held((x) => x.kind === N.KIND.trap);
     return !!OWLS[kind] && s.perches[k].length - s.owls.filter((o) => o.side === k).length <= held((x) => x.kind === N.KIND.ghost && OWLS[N.FORMS[x.val]]);
   }
@@ -35,9 +35,9 @@
       });
     }
     lift(k, g, hands) {
-      const { ref } = this, { rules } = ref, s = rules.s, kind = Ru.goods(s.pick[k].trap); if (kind === 'trap' && ref.freePlaces(k, B.TRAPS[s.pick[k].trap]).length <= ref.blocks.filter((b) => b.kind === 'trap' && b.side === k).length) { rules.say('No place is left for that trap on the other road'); return; }
+      const { ref } = this, { rules } = ref, s = rules.s, id = Ru.ROW[s.pick[k].trap], kind = Ru.goods(s.pick[k].trap); if (kind === 'trap' && ref.freePlaces(k, B.TRAPS[s.pick[k].trap]).length <= ref.blocks.filter((b) => b.kind === 'trap' && b.side === k).length) { rules.say('No place is left for that trap on the other road'); return; }
       if (ref.owls.full(k, kind)) { rules.say('All your pedestals have an owl'); return; }
-      if (!rules.pay(k, kind)) { rules.say(`${['Orange', 'Blue'][k]} has not got the gold for a ${Ru.NAMES[kind]} (${Ru.T.COST[kind]})`); return; }
+      if (!rules.pay(k, id)) { rules.say(`${['Orange', 'Blue'][k]} has not got the gold for a ${Ru.NAMES[id]} (${Ru.T.COST[id]})`); return; }
       ref.take(g, hands, kind, k, kind === 'trap' ? { n: s.pick[k].trap, knob: s.pick[k].button } : undefined);
     }
     items() { return this.ref.course && this.ref.course.traps.length ? this.rows.map((w, k) => ({ i: 60300 + k, kind: N.KIND.spin, side: k, val: 0, p: [w.p, 0, 0], q: [0, 0, 0, 1] })) : []; }

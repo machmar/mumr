@@ -168,7 +168,7 @@ const had = cut.length; cut = hides.flatMap((h) => [h.stone, ...h.glow].flatMap(
       };
       // traps: the state's; live: { its number: { p, q } }
       g.traps = (traps, now, live = {}) => {
-        const id = JSON.stringify(traps.map((x) => [x.side, x.i, x.kind, x.button, x.at, x.off, x.held])), ms = Math.max(0, now - at); at = now; if (id !== set_) { build(traps); set_ = id; posed = ''; }
+        const id = JSON.stringify(traps.map((x) => [x.side, x.i, x.kind, x.button, x.at, x.off, x.held, x.hp])), ms = Math.max(0, now - at); at = now; if (id !== set_) { build(traps); set_ = id; posed = ''; }
         const v = traps.map((x) => { const key = `${x.side} ${x.i} ${x.kind}`, was = vals.get(key) || {}, o = {}; for (const by of [T.trapOf(x), T.buttonOf(x)]) for (const [name, to] of Object.entries(by.want(x))) { const a = was[name] || 0, s = ms / (by.glide[name] || 250); o[name] = to > a ? Math.min(to, a + s) : Math.max(to, a - s); } vals.set(key, o); return o; });
         const key = JSON.stringify([v, live]); if (key === posed) return; posed = key; let n = 0; const G_ = X.geometry, P = new THREE.Vector3(), q = new THREE.Quaternion(), c = new THREE.Vector3();
         for (const a of parts) {

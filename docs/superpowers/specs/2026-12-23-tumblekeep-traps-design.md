@@ -6,7 +6,7 @@ It replaces the pressure stone that raises a wall (built on 2026-12-23, never co
 
 ## What a trap is
 
-- You **buy** it (M: dear, about 150 gold) and it stays for the whole match (M). A new match starts without it.
+- You **buy** it (M: dear: about 150 gold; since 2027-01-01 the mouth is 75) and it stays for the whole match (M). A new match starts without it.
 - It goes on **the other player's road**, in one of the marked places: three a road, two where a third makes no sense (M).
 - It comes with a **button** (M). A boulder that rolls over the button sets the trap off on itself; so does any fingertip that presses it, and any loose block pushed onto it (M, headset run 5). **The button is there to be avoided** (M).
 - The buyer sets the button by hand, **anywhere within 30 cm of the trap, along the road and side to side** (M). Proposal: always before the trap, since a button behind it could never catch the boulder that pressed it.
@@ -31,7 +31,7 @@ Every trap and every button, now and later, follows these (Claude's proposal, 20
 2. **Seen first.** From the road you can tell which trap it is, where its button is and how far it reaches, before you get there.
 3. **One rhythm.** Press (a clack), a short warning (about half a second; 0.25 s for the mouth, which is further on), the trap acts, and it gets ready again by itself.
 4. **One language.** It is made of the road's own stone. Only its light has a colour: that of the side that set it. Flat when it waits, it moves only when set off.
-5. **One handling.** 150 gold, lifted off the stand, set in a ringed place, its button slid to a spot within 30 cm. It stays for the match.
+5. **One handling.** 150 gold (the mouth 75), lifted off the stand, set in a ringed place, its button slid to a spot within 30 cm. It stays for the match.
 6. **Shared.** The host runs it, everybody sees the same state (Rule 1). Any boulder sets it off.
 7. **Keeps its distance.** Traps, buttons and what they reach never overlap on a road.
 
@@ -58,6 +58,7 @@ Everything is in `apps/tumblekeep/traps/`. `base.js` describes, at its head, the
 **How:** the road is cut into steps of 3 cm there. A step's floor, walls and columns sink together (they are basalt columns, so it looks natural). The hole itself exists already: the fork's fallen bridges (`hole`, `gone`, the floor boxes taken out of the course). New: the steps, their timing, and drawing those columns as moving pieces instead of a part of the still land.
 
 **As built** (2026-12-24, tested, not on a headset): steps of about 3.5 cm. The wait before the first one falls is about half of the whole chase, so shorter than half a second where the button lies close. The hole reaches the end about when a boulder that nobody pushes would. Measured in 78 cases (every place, map and button distance, a boulder at its own rolling speed): whoever pushes as the button goes down gets away in 77; whoever pushes 0.4 s later in 46, but always when the chase lasts 0.65 s or more; whoever does nothing is caught in 59. A boulder that already comes 10% faster is caught in only 7. After a short chase the push gains 1 cm or less, so no timing can tell that player from one who does nothing: a button close to the trap has to be seen and pushed for early.
+Since 2027-01-01 that time is counted from the rim of the button, where a boulder presses it (the bigger button of run 7 was pressed 9 mm earlier, and the hole ran ahead). The ways out of the mouth keep clear of the road before each place, so that its button always has a spot.
 
 ### Swallowed (3)
 
@@ -72,6 +73,7 @@ It opens 0.25 s after the button. After a swallow it shuts at once, and that bou
 ### The chisel (5)
 
 1. A stone frame stands over the road, a chisel hanging in it. The button wakes it: it draws itself up and waits for a boulder (6 s, then it sleeps again), works out when that will be under it, and falls so that they meet (M, headset run 5; built 2026-12-27). It is pulled up again at once, so it never blocks the road.
+   Eight loose blocks thrown at it, by anybody, break it *(M, 2027-01-01: since it costs 150)*: its `hp` is in the shared state, each throw shows, it works until the last one, and then its place is free (`referee.js` thrownSteps, the same for the ramp and the swinging trunk). The mouth and the falling road lie flat in the road and cannot be broken.
 2. Past it: a sudden change of speed as it falls, luck (15% of its falls come too early or too late), or waiting before it until it sleeps. It falls 0.35 s; when the boulder is near already, or only just round a bend, 0.12 s. Measured at every place with several speeds and ways to steer: it hits 81 to 84%, on the double spiral 72%.
 3. Hit: the boulder splits into **three small ones** (2 cm across). One stick steers all three. Each has a third of the health and does a third of the damage at the gate.
 4. The next boulder is made when the last of the three is gone.

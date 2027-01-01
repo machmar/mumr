@@ -59,12 +59,12 @@
   const WORDS = {
     mouth: ['The mouth', 'Opens across the road and swallows a slow boulder. It spits it out further back.'],
     road: ['The falling road', 'The road drops away behind the boulder. If the hole catches up with it, it is lost.'],
-    chisel: ['The chisel', 'Waits for the boulder, then drops on it. A hit splits it into three small ones.'],
-    trunk: ['The trunk', 'Swings across the road and knocks boulders into the wall. Boulders can break it.'],
+    chisel: ['The chisel', 'Drops on a boulder and splits it into three small ones. Eight thrown blocks break it.'],
+    trunk: ['The trunk', 'Swings and knocks boulders into the wall. Crashes and five thrown blocks break it.'],
     moss: ['The moss bed', 'Takes half of a boulder\u2019s speed. After three boulders it is torn away.'],
     sleeper: ['The sleeper', 'An owl that blows five pebbles at each boulder. Three thrown blocks break it.'],
     screecher: ['The screecher', 'An owl that spits a big stone at boulders. A thrown block keeps it quiet for a while.'],
-    ramp: ['The ramp', 'Throws a boulder over the walls, and it lands hard. Five thrown blocks break it.'],
+    ramp: ['The ramp', 'Kicks a boulder ahead: ridden badly, it flies off the road. Five thrown blocks break it.'],
   };
   function words(s, k) { const [title, says] = WORDS[R.ROW[s && s.pick ? s.pick[k].trap : 0]]; return lay(FACE.words, { kind: 'words', side: k, title, says }); }
 
