@@ -115,7 +115,7 @@ export function createWebcamView({ calib, getSpots, say, marksVisible, feed = nu
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { say('This page cannot open a camera (it needs https or localhost)'); return false; }
     let s;
     try {
-      s = await navigator.mediaDevices.getUserMedia({ audio: false, video: Object.assign({ width: { ideal: 1280 }, height: { ideal: 720 } }, deviceId ? { deviceId: { exact: deviceId } } : {}) });
+      s = await navigator.mediaDevices.getUserMedia({ audio: false, video: Object.assign({ width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }, deviceId ? { deviceId: { exact: deviceId } } : {}) });
     } catch (e) { say(e && e.name === 'NotAllowedError' ? 'The browser did not allow the camera' : `Camera: ${e && e.message ? e.message : e}`); return false; }
     attach(s, (s.getVideoTracks()[0].getSettings().deviceId || 'camera').slice(0, 16));
     listDevices();

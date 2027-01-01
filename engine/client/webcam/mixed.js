@@ -22,6 +22,8 @@ import { buildPage } from './page.js';
 import { createPeopleCut } from './peoplecut.js';
 import { createSegmenter } from './segmenter.js';
 import { createRecorder } from './recorder.js';
+import * as recordings from './recfile.js';
+import { bytes } from './recplan.js';
 import { createMixer } from './mixer.js';
 
 export async function startMixedView(V) {
@@ -224,11 +226,26 @@ export async function startMixedView(V) {
   recFps.value = String(LS.get('mumr.webcam.recFps', 30));
   recFps.addEventListener('change', () => LS.set('mumr.webcam.recFps', +recFps.value));
   recBtn.addEventListener('click', async () => { if (rec.on) await rec.stop(); else await rec.start(+recFps.value); });
+  let wasBusy = null;
   setInterval(() => {
-    recBtn.disabled = !rec.on && !WCV.running; recFps.disabled = rec.on;
+    recBtn.disabled = !rec.on && (rec.busy || !WCV.running); recFps.disabled = rec.busy;
     recBtn.classList.toggle('on', rec.on); recBtn.textContent = rec.on ? 'Stop' : 'Record';
     $('wcRecInfo').textContent = rec.text;
+    if (rec.busy !== wasBusy) { wasBusy = rec.busy; listFiles(); }
   }, 250);
+  // the recordings that this browser still has (recfile.js): also the one a page that died left behind. Shown while nothing is recorded
+  async function listFiles() {
+    const box = $('wcRecFiles'), files = rec.busy ? [] : await recordings.list().catch(() => []);
+    box.textContent = '';
+    if (rec.busy || !files.length) return;
+    box.append('Recordings kept in this browser:');
+    for (const f of files) {
+      const row = document.createElement('div'), button = (label, run) => { const b = document.createElement('button'); b.textContent = label; b.addEventListener('click', () => run().catch((e) => say(e.message)).then(listFiles)); return b; };
+      row.append(`${f.name}, ${bytes(f.size)} `, button('Save', () => recordings.save(f.name)), ' ',
+        button('Delete', async () => { if (confirm(`Delete ${f.name} from this browser? Check first that its copy in Downloads is whole.`)) await recordings.remove(f.name); }));
+      box.append(row);
+    }
+  }
 
   window.mixed = { WCV, calib, rec, mix, feed, get DELAY() { return DELAY; }, show, myCam, ADJ, KEEP, occ, lensPass, dim, people, get seg() { return seg; } };
   // straight into the camera calibration (?calibrate in the address, or a view that asks for it: apps/webcam, `node tools/run.js webcam`): the camera is started
