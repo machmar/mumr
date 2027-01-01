@@ -12,7 +12,7 @@ the ear, and the Game settings page. Marek tried step 1 on a headset on 2026-12-
 "The third headset run"). **Step 2** (2026-12-23, not tried on a headset yet): gold from the sky, fixed blocks that are real things from the grab, mossy hands, and
 boulders whose lights fail. **Step 3, begun** (2026-12-23, not tried on a headset yet): the first map features, the giants' snore on the crossing, the dew pools on the double spiral, and the millstone and the crumbling bridges on the fork; and the traps a player buys for the other side's road, on every map (the mouth that swallows, the falling road and the chisel, chosen at the tunnels). **Step 4** (2026-12-24 and 25, not tried on a headset yet): the blocks' sleeping faces, the living giants, the swinging trunk, the moss bed, the ramp, the stone owls on their pedestals, and the giant's own hand that makes the boulder on all five maps.
 The switchbacks' big drop and the giant's belly, the double spiral's hollow trees, and the S's valley and banked bends, are built too (2026-12-25, not tried on a headset yet).
-The webcam page is built too (2026-12-31, not tried with a real webcam yet). Not yet: the hollow log. What is left, in order: `docs/superpowers/plans/2026-12-25-tumblekeep-what-is-left.md`.
+The webcam page is built too (2026-12-31; the match that night was recorded with it, 58 minutes). Not yet: the hollow log. What is left, in order: `docs/superpowers/plans/2026-12-25-tumblekeep-what-is-left.md`.
 
 ## Run it
 
