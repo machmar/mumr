@@ -1,6 +1,6 @@
 {
   "name": "mumr",
-  "version": "0.1.0",
+  "version": "0.10.0",
   "private": true,
   "description": "Multi-user mixed reality for WebXR headsets: a shared world, authority by touch, a PC hub. No build step; the only dependency is jolt-physics, for the PC host's physics.",
   "scripts": {

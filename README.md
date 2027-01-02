@@ -11,6 +11,7 @@ Extracted from **Nudgy** (KTE Project2, a toy loco tried out in mixed reality), 
 apps') and 49 Python tests, all passing but one (the lab's 30-cube pile, which fails on `main` too). The cube and Lookout have run on two
 headsets; Nudgy on MUMR (PLAN phase 7) is rehearsed in a browser and waits for its two-headset run ([apps/nudgy/README.md](apps/nudgy/README.md)).
 See [docs/PLAN.md](docs/PLAN.md).
+What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
 ## The idea
 
